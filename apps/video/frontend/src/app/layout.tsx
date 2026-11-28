@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
+import { SessionHandoff } from "@/components/auth/SessionHandoff";
 
 export const viewport: Viewport = { themeColor: "#0A0C14" };
 
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className="dark">
       <body className="min-h-screen bg-[#0A0C14] text-white antialiased">
         <Navbar />
+        <SessionHandoff />
         <main className="pt-16">{children}</main>
         <footer className="mt-20 border-t border-white/5 px-6 py-10 text-center text-xs text-[#5A607A]">
           <p className="mb-2">

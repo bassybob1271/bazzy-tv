@@ -1,0 +1,43 @@
+"use client";
+/**
+ * The other Bazzy site asks for this site's session: /auth/handoff?to=live&next=/path.
+ * Signed in here: send the session back to live's /auth/callback in the URL fragment (never sent to a server).
+ * Signed out: go back with ?sso=none. Only ever redirects to the one fixed peer address.
+ */
+import { Suspense, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
+import { useStore } from "@/store/useStore";
+
+const LIVE_URL = (process.env.NEXT_PUBLIC_BAZZY_LIVE_URL ?? "https://live.bazzy.tv").replace(/\/$/, "");
+
+function stillValid(token: string) {
+  try {
+    const p = JSON.parse(atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/")));
+    return !p.typ && typeof p.exp === "number" && p.exp * 1000 > Date.now() + 60_000;
+  } catch {
+    return false;
+  }
+}
+
+function Handoff() {
+  const params = useSearchParams();
+  const { hydrated, isAuthenticated, token, userId, role } = useStore();
+  useEffect(() => {
+    if (!hydrated) return;
+    const peer = (LIVE_URL).replace(/\/$/, "");
+    if (params.get("to") !== "live") { window.location.replace("/"); return; }
+    const raw = params.get("next") ?? "/";
+    const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
+    if (isAuthenticated && token && userId && role && stillValid(token)) {
+      const f = new URLSearchParams({ token, user_id: userId, role, next });
+      window.location.replace(`${peer}/auth/callback#${f}`);
+    } else {
+      window.location.replace(`${peer}${next}${next.includes("?") ? "&" : "?"}sso=none`);
+    }
+  }, [hydrated, isAuthenticated, token, userId, role, params]);
+  return <div className="min-h-screen grid place-items-center bg-[#0A0C14] text-[#A0A8C0] text-sm">Signing you in…</div>;
+}
+
+export default function HandoffPage() {
+  return <Suspense><Handoff /></Suspense>;
+}

@@ -17,6 +17,9 @@ function Authorize() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
+  // prompt=none: the app is only checking whether you're already signed in. Never show a page;
+  // send it back with login_required (or consent_required) instead.
+  const silent = q.get("prompt") === "none";
 
   const req = {
     client_id: q.get("client_id") ?? "",
@@ -40,9 +43,17 @@ function Authorize() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  function giveBack(error: string) {
+    const u = new URL(req.redirect_uri);
+    u.searchParams.set("error", error);
+    if (req.state) u.searchParams.set("state", req.state);
+    window.location.replace(u.toString());
+  }
+
   // 2. Not signed in to Bazzy TV yet: sign in, then come straight back here.
   useEffect(() => {
     if (!hydrated || !app || isAuthenticated) return;
+    if (silent) { giveBack("login_required"); return; }
     // screen=signup (sent by BazzyBox's "Create account") opens the sign-up page; both pages return here after.
     const screen = new URLSearchParams(window.location.search).get("screen") === "signup" ? "register" : "login";
     router.replace(`/auth/${screen}?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`);
@@ -55,7 +66,7 @@ function Authorize() {
       window.location.assign(redirect);
     } catch (e: any) {
       if (/credentials/i.test(e.message ?? "")) {
-        logout(); // session expired: the effect above sends them to sign in
+        logout(); // session expired: the effect above sends them to sign in (or back, if silent)
       } else {
         setError(e.message ?? "Couldn't sign you in. Try again.");
         setBusy(false);
@@ -72,6 +83,7 @@ function Authorize() {
 
   // 3. First-party apps (BazzyBox) don't need a consent click.
   useEffect(() => {
+    if (silent && hydrated && isAuthenticated && app && !app.trusted) { giveBack("consent_required"); return; }
     if (hydrated && isAuthenticated && app?.trusted && !started.current) {
       started.current = true;
       void approve();

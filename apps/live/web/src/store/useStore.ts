@@ -33,6 +33,16 @@ interface BazzyStore extends AuthState, WalletState, PlayerState {
   setHydrated: (v: boolean) => void;
 }
 
+/** Shared "signed in somewhere on Bazzy" marker on .bazzy.tv (no account data), read by the other sites. */
+function setMemberMarker(on: boolean) {
+  if (typeof document === "undefined") return;
+  const host = location.hostname;
+  if (host !== "bazzy.tv" && !host.endsWith(".bazzy.tv")) return;
+  document.cookie = on
+    ? "bazzy_member=live; Domain=.bazzy.tv; Path=/; Max-Age=31536000; SameSite=Lax; Secure"
+    : "bazzy_member=; Domain=.bazzy.tv; Path=/; Max-Age=0; SameSite=Lax; Secure";
+}
+
 export const useStore = create<BazzyStore>()(
   persist(
     (set, get) => ({
@@ -45,10 +55,12 @@ export const useStore = create<BazzyStore>()(
 
       login: (token, userId, role) => {
         localStorage.setItem("bl_token", token);
+        setMemberMarker(true);
         set({ token, userId, role, isAuthenticated: true });
       },
       logout: () => {
         localStorage.removeItem("bl_token");
+        setMemberMarker(false);
         set({ token: null, userId: null, role: null, isAuthenticated: false, wallet: null });
       },
 
