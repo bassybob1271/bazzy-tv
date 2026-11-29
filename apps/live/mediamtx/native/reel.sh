@@ -33,7 +33,8 @@ DEFAULT_PLAYLIST="LIVE REEL"
 token_for_name() {
   command -v sqlite3 >/dev/null && [ -f "$BOX_DB" ] || return 1
   local q; q=$(printf '%s' "$1" | sed "s/'/''/g")
-  sqlite3 "$BOX_DB" "select share_token from playlists where lower(trim(title)) = lower(trim('$q')) and share_token is not null order by updated_at desc limit 1;" 2>/dev/null | head -1
+  # Spaces typed on a phone can be non-breaking (char 160); treat them as ordinary spaces.
+  sqlite3 "$BOX_DB" "select share_token from playlists where lower(trim(replace(title, char(160), ' '))) = lower(trim('$q')) and share_token is not null order by updated_at desc limit 1;" 2>/dev/null | head -1
 }
 # What the reel plays: playlist.txt holds a share token, or "name:<playlist name>"; empty means LIVE REEL.
 current_token() {
