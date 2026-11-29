@@ -100,7 +100,7 @@ export function NowLivePreview({ show }: { show: Title }) {
 
   return (
     // 12×9 box, ~1.5× the first version; title and Join sit on the video
-    <div className="relative w-60 md:w-96 aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60">
+    <div className="relative w-48 md:w-72 aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60">
       <button
         type="button"
         onClick={join}
@@ -123,7 +123,7 @@ export function NowLivePreview({ show }: { show: Title }) {
       <span className="pointer-events-none absolute top-2.5 right-2.5 text-[10px] text-white/80 bg-black/60 px-1.5 py-0.5 rounded">🔇 preview</span>
 
       {/* Title + Join over the bottom of the video */}
-      <div className="absolute inset-x-0 bottom-0 p-3 md:p-4 bg-gradient-to-t from-black/90 via-black/60 to-transparent">
+      <div className="absolute inset-x-0 bottom-0 p-2.5 md:p-3 bg-gradient-to-t from-black/90 via-black/60 to-transparent">
         <p className="text-white text-sm md:text-base font-bold leading-tight line-clamp-1">{show.title}</p>
         {show.performer_name && show.performer_name !== show.title && (
           <p className="text-white/70 text-[11px] md:text-xs line-clamp-1">{show.performer_name}</p>
@@ -133,7 +133,7 @@ export function NowLivePreview({ show }: { show: Title }) {
             type="button"
             onClick={join}
             disabled={joining}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs md:text-sm font-bold text-white hover:brightness-110 disabled:opacity-60"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs md:text-sm font-bold text-white whitespace-nowrap hover:brightness-110 disabled:opacity-60"
             style={{ background: LIVE_RED }}
           >
             {joining ? "Joining…" : show.is_free ? "Join now · free" : <>Join now <span className="font-mono">◈ {price}</span></>}

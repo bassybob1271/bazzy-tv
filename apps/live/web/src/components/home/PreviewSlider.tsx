@@ -86,6 +86,9 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
   const router = useRouter();
   const [index, setIndex] = useState(0);
   const [previewing, setPreviewing] = useState<string | null>(null); // title id
+  // A preview box (live show or off-air replays) sits top left: the slide text makes room for it.
+  const [reelUp, setReelUp] = useState(false);
+  const boxed = !!current || reelUp;
 
   const count = slides.length;
   const go = useCallback((i: number) => {
@@ -117,7 +120,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
   return (
     <section
       // -mt-16 pulls it under the fixed, transparent navbar so the poster fills the screen
-      className={`relative -mt-16 h-[100svh] overflow-hidden bg-[#0A0C14] select-none ${current ? "min-h-[780px]" : "min-h-[560px]"}`}
+      className={`relative -mt-16 h-[100svh] overflow-hidden bg-[#0A0C14] select-none ${boxed ? "min-h-[700px]" : "min-h-[560px]"}`}
       aria-roledescription="carousel"
       aria-label="Upcoming livestreams"
     >
@@ -162,7 +165,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
                     <img
                       src={t.poster_url}
                       alt={`${t.title} poster`}
-                      className={`hidden md:block absolute right-[6%] top-24 bottom-16 h-[calc(100%-10rem)] w-auto max-w-[42%] object-contain rounded-xl shadow-2xl shadow-black/60 transition-transform ease-out duration-[6000ms] ${active ? "scale-[1.03]" : "scale-100"}`}
+                      className={`hidden md:block absolute right-[5%] top-24 bottom-16 h-[calc(100%-10rem)] w-auto max-w-[40%] object-contain rounded-xl shadow-2xl shadow-black/60 transition-transform ease-out duration-[6000ms] ${active ? "scale-[1.03]" : "scale-100"}`}
                     />
                   </>
                 ) : (
@@ -180,10 +183,11 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
 
               {/* Pane content */}
               <div
-                className={`relative z-20 h-full max-w-[1440px] mx-auto px-16 pb-28 flex items-end transition-opacity duration-300
+                className={`relative z-20 h-full max-w-[1440px] mx-auto px-6 md:px-16 pb-24 md:pb-28 flex items-end transition-opacity duration-300
+                  ${boxed ? "pt-[calc(5rem+144px+1.5rem)] md:pt-[calc(5rem+216px+2rem)]" : "pt-24"}
                   ${isPreviewing ? "opacity-0" : "opacity-100"}`}
               >
-                <div className="max-w-2xl md:max-w-[50%] [text-shadow:0_2px_12px_rgba(0,0,0,0.6)]">
+                <div className="max-w-2xl md:max-w-[48%] min-w-0 [text-shadow:0_2px_12px_rgba(0,0,0,0.6)]">
                   {onAir ? (
                     <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.25em] mb-4 px-3 py-1 rounded-full text-white" style={{ background: LIVE_RED }}>
                       <span className="w-2 h-2 rounded-full bg-white animate-pulse" /> Live now
@@ -193,9 +197,9 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
                       {slide.advance ? "Next up" : "Upcoming livestream"} · {countdown(t.starts_at)}
                     </span>
                   )}
-                  <h2 className={`font-black leading-[1.02] mb-3 ${current ? "text-3xl md:text-5xl" : slide.advance ? "text-4xl md:text-7xl" : "text-4xl md:text-6xl"}`}>{t.title}</h2>
+                  <h2 className={`font-black leading-[1.02] mb-3 text-balance break-words line-clamp-3 ${boxed ? "text-3xl md:text-5xl" : slide.advance ? "text-4xl md:text-7xl" : "text-4xl md:text-6xl"}`}>{t.title}</h2>
                   {t.performer_name && t.performer_name !== t.title && (
-                    <p className="text-white text-lg md:text-2xl font-semibold mb-3">{t.performer_name}</p>
+                    <p className="text-white text-lg md:text-2xl font-semibold mb-3 line-clamp-2 text-balance">{t.performer_name}</p>
                   )}
                   <p className="text-white/85 text-sm md:text-lg mb-1">{showTime(t.starts_at)}</p>
                   {t.venue && <p className="text-white/60 text-sm mb-5 line-clamp-1">{t.venue}</p>}
@@ -226,9 +230,9 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
       {/* Now live: 12×9 preview of the show on air, upper left above the description */}
       {/* Off air: silent replays of past shows in the same spot (hidden unless the reel is running) */}
       <div className="absolute inset-x-0 top-20 z-30 pointer-events-none">
-        <div className="max-w-[1440px] mx-auto px-16">
+        <div className="max-w-[1440px] mx-auto px-6 md:px-16">
           <div className="pointer-events-auto w-fit">
-            {current ? <NowLivePreview show={current} /> : <ReelPreview />}
+            {current ? <NowLivePreview show={current} /> : <ReelPreview onChange={setReelUp} />}
           </div>
         </div>
       </div>
