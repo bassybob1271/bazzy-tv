@@ -12,6 +12,7 @@ from app.models.models import Title, ContentCategory, ContentStatus, FanVote, Li
 from app.core.config import settings
 from typing import Optional, List
 import re
+from datetime import datetime, timedelta, timezone
 
 
 class DiscoveryService:
@@ -68,7 +69,11 @@ class DiscoveryService:
         result = await db.execute(
             select(Title)
             .where(Title.status == ContentStatus.LIVE,
-                   Title.live_state.in_([LiveState.ON_AIR, LiveState.SCHEDULED]))
+                   or_(Title.live_state == LiveState.ON_AIR,
+                       # A scheduled show that never went on air drops off 6 hours after its start time
+                       # (test shows, cancelled dates), instead of sitting at "starting now" forever.
+                       and_(Title.live_state == LiveState.SCHEDULED,
+                            or_(Title.starts_at.is_(None), Title.starts_at >= datetime.now(timezone.utc) - timedelta(hours=6)))))
             # On-air shows first, then soonest. Explicit, because Postgres sorts enums by declaration
             # order (SCHEDULED before ON_AIR) while SQLite sorts them as text.
             .order_by(case((Title.live_state == LiveState.ON_AIR, 0), else_=1), Title.starts_at)
