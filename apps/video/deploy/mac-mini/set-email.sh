@@ -11,7 +11,8 @@ read -r -p "SMTP server (Enter for Proton: smtp.protonmail.ch): " HOST; HOST="${
 read -r -p "Port (Enter for 587): " PORT; PORT="${PORT:-587}"
 read -r -p "Sending address (Enter for noreply@bazzy.tv): " USER; USER="${USER:-noreply@bazzy.tv}"
 read -r -s -p "SMTP token / password (hidden): " PW; echo
-PW="$(printf '%s' "$PW" | tr -d '[:space:]')"
+# Drop whitespace and the invisible "bracketed paste" markers some terminals wrap around pasted text.
+PW="$(printf '%s' "$PW" | LC_ALL=C sed -e $'s/\x1b\[20[01]~//g' | LC_ALL=C tr -d '[:space:][:cntrl:]')"
 [ -n "$PW" ] || { echo "✗ No token entered."; exit 1; }
 echo "  (got a ${#PW}-character token)"
 # A pasted token often brings its own Enter: drop any extra keypresses before the next question.
