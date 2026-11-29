@@ -12,7 +12,7 @@
 # Videos come from the shared Mazzy playlist "LIVE REEL" in BazzyBox (or another, see `playlist`): add, remove
 # or reorder its videos in BazzyBox and the reel follows within a minute. Videos dropped in ~/Bazzy TV/reel/
 # play too. Each is converted once, straight from BazzyBox, to a small silent 4:3 copy of its first
-# REEL_CLIP_SEC seconds (default 90) in reel/.ready/; nothing full-size is copied to this Mac. The first clip
+# 10 seconds (REEL_CLIP_SEC) from 30 s in (REEL_START_SEC) in reel/.ready/; nothing full-size is copied to this Mac. The first clip
 # plays as soon as it's ready and the rest join as they finish. Converting reads each video once from
 # BazzyBox, which counts once against the owner's share allowance, not on every loop.
 # Needs ffmpeg (brew install ffmpeg) and Bazzy TV's ingest running on this Mac (tv.bazzy.ingest).
@@ -30,8 +30,10 @@ PL_DIR="$DIR/.playlist"
 BOX_LOCAL="${BOX_LOCAL:-http://127.0.0.1:8787}"
 BOX_DB="${BOX_DB:-$HOME/Stowage/data/stowage.db}"
 DEFAULT_PLAYLIST="LIVE REEL"
-# Each video contributes its first REEL_CLIP_SEC seconds (default 90): a preview window, not a concert.
-MAX_SEC=${REEL_CLIP_SEC:-90}
+# Each video contributes a REEL_CLIP_SEC-second clip (default 10), taken from REEL_START_SEC in
+# (default 30: past the count-in and the camera settling). Shorter videos start from the top.
+MAX_SEC=${REEL_CLIP_SEC:-10}
+START_SEC=${REEL_START_SEC:-30}
 
 # The share token of the newest shared Mazzy playlist with this name (case doesn't matter). Read-only.
 token_for_name() {
@@ -135,11 +137,11 @@ wanted() {
     fi
     while IFS=$'\t' read -r idx kind size name; do
       [ "$kind" = video ] || continue
-      printf '%s\t%s\t%s\n' "$BOX_LOCAL/p/$tok/t/$idx" "$READY/pl-$(safe "${name%.*}")-$size-${MAX_SEC}s.mp4" "$name"
+      printf '%s\t%s\t%s\n' "$BOX_LOCAL/p/$tok/t/$idx" "$READY/pl-$(safe "${name%.*}")-$size-${START_SEC}+${MAX_SEC}s.mp4" "$name"
     done <<< "$list"
   fi
   find "$DIR" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.m4v' -o -iname '*.mkv' -o -iname '*.webm' \) | sort |
-    while IFS= read -r f; do printf '%s\t%s\t%s\n' "$f" "$READY/f-$(safe "$(basename "${f%.*}")")-$(stat -f%m "$f")-${MAX_SEC}s.mp4" "$(basename "$f")"; done
+    while IFS= read -r f; do printf '%s\t%s\t%s\n' "$f" "$READY/f-$(safe "$(basename "${f%.*}")")-$(stat -f%m "$f")-${START_SEC}+${MAX_SEC}s.mp4" "$(basename "$f")"; done
 }
 
 # Convert the first video that isn't ready yet. Returns 1 when everything is ready.
@@ -149,7 +151,9 @@ prepare_next() {
     [ -s "$out" ] && continue
     grep -Fxq "$out" "$READY/failed.txt" 2>/dev/null && continue
     log "INF reel: preparing $name"
-    if "$FF" -nostdin -loglevel error -y -i "$src" -t "$MAX_SEC" -an -vf "$VF" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null; then
+    # A clip from START_SEC in; if the video is shorter than that, from the top.
+    if { "$FF" -nostdin -loglevel error -y -ss "$START_SEC" -i "$src" -t "$MAX_SEC" -an -vf "$VF" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null && [ "$(stat -f%z "$out.part.mp4" 2>/dev/null || echo 0)" -gt 2000 ]; } ||
+       "$FF" -nostdin -loglevel error -y -i "$src" -t "$MAX_SEC" -an -vf "$VF" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null; then
       mv "$out.part.mp4" "$out"
     else
       rm -f "$out.part.mp4"; printf '%s\n' "$out" >> "$READY/failed.txt"; log "ERR reel: couldn't convert $name, skipped"
