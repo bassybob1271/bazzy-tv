@@ -11,7 +11,9 @@ read -r -p "SMTP server (Enter for Proton: smtp.protonmail.ch): " HOST; HOST="${
 read -r -p "Port (Enter for 587): " PORT; PORT="${PORT:-587}"
 read -r -p "Sending address (Enter for noreply@bazzy.tv): " USER; USER="${USER:-noreply@bazzy.tv}"
 read -r -s -p "SMTP token / password (hidden): " PW; echo
+PW="$(printf '%s' "$PW" | tr -d '[:space:]')"
 [ -n "$PW" ] || { echo "✗ No token entered."; exit 1; }
+echo "  (got a ${#PW}-character token)"
 read -r -p "Name people see (Enter for Bazzy TV): " NAME; NAME="${NAME:-Bazzy TV}"
 
 cp .env ".env.before-email-$(date +%Y%m%d-%H%M%S)"
@@ -34,7 +36,7 @@ docker compose -p bazzy-video up -d --force-recreate api worker beat >/dev/null 
 sleep 5
 
 read -r -p "Send a test email to (your address): " TO
-[ -n "$TO" ] || { echo "Skipped the test. Settings are saved."; exit 0; }
+[ -n "$TO" ] || { echo "Skipped the test. Settings are saved. To test later, run this again."; exit 0; }
 printf '%s\n' "$TO" | docker compose -p bazzy-video exec -T api python -c '
 import sys, smtplib
 from email.message import EmailMessage
