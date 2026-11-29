@@ -90,8 +90,14 @@ case "$MODE" in
   <key>StandardErrorPath</key><string>$LOG</string>
 </dict></plist>
 PL
+    # Stop the old copy and wait until macOS has really let go of it, or the new start fails (error 5).
     launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null
-    launchctl bootstrap "$DOMAIN" "$PLIST" && echo "✓ Replay reel running, and it starts at login. Videos go in: $DIR"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 || break; sleep 1; done
+    pkill -f "$OUT" 2>/dev/null
+    ok=0
+    for _ in 1 2 3; do launchctl bootstrap "$DOMAIN" "$PLIST" 2>/dev/null && { ok=1; break; }; sleep 2; done
+    [ "$ok" = 1 ] || launchctl kickstart -k "$DOMAIN/$LABEL" 2>/dev/null && ok=1
+    [ "$ok" = 1 ] && echo "✓ Replay reel running, and it starts at login. Videos go in: $DIR" || { echo "✗ macOS wouldn't start the reel. Try again in a few seconds."; exit 1; }
     n=$(find "$PL_DIR" "$DIR" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.m4v' -o -iname '*.mkv' -o -iname '*.webm' \) | wc -l | tr -d ' ')
     if [ -n "$(current_token)" ]; then echo "  Playing the Mazzy playlist $( [ -s "$PL_FILE" ] && head -1 "$PL_FILE" | sed 's/^name://' || echo "\"$DEFAULT_PLAYLIST\""). Videos added there show up within a minute."
     elif [ "$n" = 0 ]; then echo "  Waiting for a shared Mazzy playlist called \"$DEFAULT_PLAYLIST\": open it in Mazzy and click Share."
