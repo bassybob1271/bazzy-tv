@@ -98,14 +98,15 @@ async def discover(
     min_runtime: Optional[int] = None,
     max_runtime: Optional[int] = None,
     limit: int = Query(20, le=100),
+    shows: bool = False,  # Bazzy Live: shows instead of films
     db: AsyncSession = Depends(get_db),
 ):
     if mood:
-        titles = await discovery.mood_query(db, mood, limit)
+        titles = await discovery.mood_query(db, mood, limit, shows=shows)
     elif category:
-        titles = await discovery.get_by_category(db, category, limit)
+        titles = await discovery.get_by_category(db, category, limit, shows=shows)
     else:
-        titles = await discovery.get_trending(db, limit)
+        titles = await discovery.get_trending(db, limit, shows=shows)
     return titles
 
 

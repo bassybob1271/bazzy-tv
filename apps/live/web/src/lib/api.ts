@@ -49,7 +49,8 @@ export const api = {
   titles: {
     homeRails: () => request<HomeRails>("/live/home-rails"),
     discover: (params: DiscoverParams) =>
-      request<Title[]>(`/titles/discover?${new URLSearchParams(params as any)}`),
+      // Bazzy Live lists shows only (never Bazzy TV's films)
+      request<Title[]>(`/titles/discover?${new URLSearchParams({ ...(params as any), shows: "true" })}`),
     get: (slug: string) => request<Title>(`/titles/${slug}`),
     /** Alias so watch/[slug]/page.tsx can call api.titles.detail(slug) */
     detail: (slug: string) => request<Title>(`/titles/${slug}`),

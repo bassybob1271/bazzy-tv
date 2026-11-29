@@ -84,10 +84,15 @@ class DiscoveryService:
         result = await db.execute(stmt.order_by(desc(Title.starts_at)).limit(limit))
         return result.scalars().all()
 
-    async def get_trending(self, db: AsyncSession, limit: int = 20) -> List[Title]:
+    @staticmethod
+    def _kind(shows: bool):
+        """Bazzy TV lists films (no live_state); Bazzy Live lists shows (scheduled, on air or replays)."""
+        return Title.live_state.is_not(None) if shows else Title.live_state.is_(None)
+
+    async def get_trending(self, db: AsyncSession, limit: int = 20, shows: bool = False) -> List[Title]:
         result = await db.execute(
             select(Title)
-            .where(Title.status == ContentStatus.LIVE, Title.live_state.is_(None))
+            .where(Title.status == ContentStatus.LIVE, self._kind(shows))
             .order_by(desc(Title.revenue_velocity), desc(Title.view_count))
             .limit(limit)
         )
@@ -123,10 +128,10 @@ class DiscoveryService:
         return result.scalars().all()
 
     async def get_by_category(self, db: AsyncSession,
-                               category: ContentCategory, limit: int = 20) -> List[Title]:
+                               category: ContentCategory, limit: int = 20, shows: bool = False) -> List[Title]:
         result = await db.execute(
             select(Title)
-            .where(Title.status == ContentStatus.LIVE, Title.live_state.is_(None), Title.category == category)
+            .where(Title.status == ContentStatus.LIVE, self._kind(shows), Title.category == category)
             .order_by(desc(Title.completion_rate), desc(Title.fan_vote_score))
             .limit(limit)
         )
@@ -151,7 +156,7 @@ class DiscoveryService:
         "weird":       (None, None, None, True),
     }
 
-    async def mood_query(self, db: AsyncSession, query: str, limit: int = 20) -> List[Title]:
+    async def mood_query(self, db: AsyncSession, query: str, limit: int = 20, shows: bool = False) -> List[Title]:
         """Natural language mood-based query → list of titles."""
         q_lower = query.lower()
         matched_mood = None
@@ -160,7 +165,7 @@ class DiscoveryService:
                 matched_mood = params
                 break
 
-        stmt = select(Title).where(Title.status == ContentStatus.LIVE, Title.live_state.is_(None))
+        stmt = select(Title).where(Title.status == ContentStatus.LIVE, self._kind(shows))
 
         if matched_mood:
             categories, min_rt, max_rt, editorial = matched_mood
@@ -180,6 +185,7 @@ class DiscoveryService:
                 or_(
                     Title.title.ilike(f"%{query}%"),
                     Title.synopsis.ilike(f"%{query}%"),
+                    Title.performer_name.ilike(f"%{query}%"),
                 )
             ).order_by(desc(Title.completion_rate))
 
