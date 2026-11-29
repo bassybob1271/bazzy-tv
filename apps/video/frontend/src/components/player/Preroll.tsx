@@ -12,6 +12,7 @@ export function Preroll({ children }: { children: ReactNode }) {
   const [done, setDone] = useState(false);
   const [canSkip, setCanSkip] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [blocked, setBlocked] = useState(false); // the browser refused to start it: show a play button, don't skip
   const ref = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -19,12 +20,13 @@ export function Preroll({ children }: { children: ReactNode }) {
     const v = ref.current;
     if (!v) return;
     const skipTimer = setTimeout(() => setCanSkip(true), 1000);
-    const safety = setTimeout(() => setDone(true), 9000); // never hold up the show
-    v.play().catch(() => {
+    const safety = setTimeout(() => { if (!v.paused || v.currentTime > 0) return; console.info("[preroll] never started"); setBlocked(true); }, 2500);
+    v.play().then(() => console.info("[preroll] playing")).catch((e) => {
+      console.info("[preroll] play with sound refused:", e?.name);
       // Sound not allowed yet: play it muted instead.
       v.muted = true;
       setMuted(true);
-      v.play().catch(() => setDone(true));
+      v.play().catch((e2) => { console.info("[preroll] muted play refused:", e2?.name); setBlocked(true); });
     });
     return () => { clearTimeout(skipTimer); clearTimeout(safety); };
   }, [done]);
@@ -39,9 +41,19 @@ export function Preroll({ children }: { children: ReactNode }) {
         playsInline
         preload="auto"
         onEnded={() => setDone(true)}
-        onError={() => setDone(true)}
+        onError={() => { console.info("[preroll] opener failed to load"); setDone(true); }}
       />
-      {muted && (
+      {blocked && (
+        <button
+          type="button"
+          onClick={() => { const v = ref.current; if (!v) return; v.muted = false; setMuted(false); setBlocked(false); v.play().catch(() => setDone(true)); }}
+          className="absolute inset-0 m-auto w-20 h-20 rounded-full bg-black/50 backdrop-blur-sm border-2 border-white/60 flex items-center justify-center text-white text-3xl"
+          aria-label="Play"
+        >
+          ▶
+        </button>
+      )}
+      {muted && !blocked && (
         <button
           type="button"
           onClick={() => { const v = ref.current; if (v) { v.muted = false; setMuted(false); } }}
