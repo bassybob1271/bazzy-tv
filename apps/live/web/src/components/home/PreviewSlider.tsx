@@ -7,6 +7,7 @@
  * again to go to the show's page at the ticket button. Shows without a
  * preview go straight to tickets; a show that's on air opens the player.
  */
+import { Preroll } from "@/components/player/Preroll";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Hls from "hls.js";
@@ -178,7 +179,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
 
               {/* Preview video */}
               {isPreviewing && previewSrc && (
-                <PreviewVideo src={previewSrc} onEnded={() => setPreviewing(null)} />
+                <Preroll fill><PreviewVideo src={previewSrc} onEnded={() => setPreviewing(null)} /></Preroll>
               )}
 
               {/* Pane content */}

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 const SRC = "/brand/bazzy-tv-opener.mp4";
 
-export function Preroll({ children }: { children: ReactNode }) {
+export function Preroll({ children, fill = false }: { children: ReactNode; fill?: boolean }) {
   const [done, setDone] = useState(false);
   const [canSkip, setCanSkip] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -33,7 +33,7 @@ export function Preroll({ children }: { children: ReactNode }) {
 
   if (done) return <>{children}</>;
   return (
-    <div className="relative bg-black aspect-video w-full overflow-hidden">
+    <div className={fill ? "absolute inset-0 z-20 bg-black overflow-hidden" : "relative bg-black aspect-video w-full overflow-hidden"}>
       <video
         ref={ref}
         src={SRC}
@@ -46,7 +46,7 @@ export function Preroll({ children }: { children: ReactNode }) {
       {blocked && (
         <button
           type="button"
-          onClick={() => { const v = ref.current; if (!v) return; v.muted = false; setMuted(false); setBlocked(false); v.play().catch(() => setDone(true)); }}
+          onClick={(e) => { e.stopPropagation(); const v = ref.current; if (!v) return; v.muted = false; setMuted(false); setBlocked(false); v.play().catch(() => setDone(true)); }}
           className="absolute inset-0 m-auto w-20 h-20 rounded-full bg-black/50 backdrop-blur-sm border-2 border-white/60 flex items-center justify-center text-white text-3xl"
           aria-label="Play"
         >
@@ -56,7 +56,7 @@ export function Preroll({ children }: { children: ReactNode }) {
       {muted && !blocked && (
         <button
           type="button"
-          onClick={() => { const v = ref.current; if (v) { v.muted = false; setMuted(false); } }}
+          onClick={(e) => { e.stopPropagation(); const v = ref.current; if (v) { v.muted = false; setMuted(false); } }}
           className="absolute top-4 right-4 px-3 py-1.5 rounded-full bg-black/60 text-xs font-semibold text-white hover:bg-black/80"
         >
           🔇 Tap for sound
@@ -65,7 +65,7 @@ export function Preroll({ children }: { children: ReactNode }) {
       {canSkip && (
         <button
           type="button"
-          onClick={() => setDone(true)}
+          onClick={(e) => { e.stopPropagation(); setDone(true); }}
           className="absolute bottom-5 right-5 px-4 py-2 rounded-full bg-white/10 border border-white/25 text-sm font-semibold text-white backdrop-blur hover:bg-white/20"
         >
           Skip ▸

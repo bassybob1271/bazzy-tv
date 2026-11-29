@@ -6,6 +6,7 @@
  * Click a pane once to play its preview in place (rotation pauses);
  * click it again to go to the film's page, scrolled to the Rent button.
  */
+import { Preroll } from "@/components/player/Preroll";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Hls from "hls.js";
@@ -156,7 +157,7 @@ export function PreviewSlider({ slides }: { slides: Slide[] }) {
 
               {/* Preview video */}
               {isPreviewing && previewSrc && (
-                <PreviewVideo src={previewSrc} onEnded={() => setPreviewing(null)} />
+                <Preroll fill><PreviewVideo src={previewSrc} onEnded={() => setPreviewing(null)} /></Preroll>
               )}
 
               {/* Pane content */}
