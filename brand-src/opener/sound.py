@@ -34,19 +34,21 @@ def lowpass_sweep(x, f0, f1, t0, t1, steps=64):
 
 L = np.zeros(n); R = np.zeros(n)
 
-# 1) Riser: detuned supersaw gliding up an octave, filter opening, into the hit.
+# 1) Smooth riser: warm detuned saw pad through a steep, slowly opening filter, a sine sub, and an airy
+#    noise swell, all on an exponential volume curve that peaks right on the hit.
 rise = np.clip(t / HIT, 0, 1)
-f = 55 * 2 ** (rise ** 2)                       # A1 -> A2
-for i, det in enumerate([-0.12, -0.05, 0, 0.06, 0.11]):
-    v = saw(f * 2 ** (det / 12), rng.random())
-    v = lowpass_sweep(v, 180, 6000, 0.0, HIT)
-    g = 0.11 * np.clip(t / 0.3, 0, 1) * (t < HIT + 0.02)
-    (L if i % 2 else R)[:] += v * g * (1.0 if det else 0.7)
-    (R if i % 2 else L)[:] += v * g * 0.6
-# Noise whoosh riding up with it.
-noise = rng.standard_normal(n)
-wh = lowpass_sweep(noise, 300, 12000, 0.0, HIT) * 0.05 * (rise ** 2) * (t < HIT + 0.02)
-L += wh; R += np.roll(wh, 90)
+swell = (np.exp(3.2 * rise) - 1) / (np.exp(3.2) - 1) * (t < HIT + 0.01)
+f = 55 * 2 ** (rise ** 1.5)                        # A1 -> A2, gentle curve
+pad = np.zeros(n)
+for det in [-0.09, -0.04, 0.0, 0.035, 0.08, 0.12]:
+    pad += saw(f * 2 ** (det / 12), rng.random()) + 0.5 * saw(2 * f * 2 ** (det / 12), rng.random())
+pad = lowpass_sweep(pad, 140, 3200, 0.0, HIT, steps=120)
+pad = lowpass_sweep(pad, 140, 3200, 0.0, HIT, steps=120)   # twice = 4-pole, smoother top
+sub = np.sin(2 * np.pi * np.cumsum(f / 2) / SR) * 0.6
+air = lowpass_sweep(rng.standard_normal(n), 600, 9000, 0.0, HIT, steps=120)
+air = sosfilt(butter(2, 400, "high", fs=SR, output="sos"), air)
+riser = (pad * 0.05 + sub * 0.12 + air * 0.05) * swell
+L += riser; R += np.roll(riser, 120)
 
 # 2) Neon "tink" crackles on the flicker steps.
 for at, amp in [(0.55, 0.45), (0.62, 0.2), (0.70, 0.35), (0.74, 0.2), (0.80, 0.45), (0.86, 0.25), (1.02, 0.4), (1.06, 0.25), (1.12, 0.5)]:
@@ -60,24 +62,29 @@ for a, b, v in [(0.55, 0.62, 0.9), (0.70, 0.74, 0.6), (0.80, 0.86, 1.0), (1.02, 
     on[int(a * SR):int(b * SR)] = v
 on = np.convolve(on, np.ones(96) / 96, mode="same")
 buzz = sum(np.sign(np.sin(2 * np.pi * 120 * k * t)) / k for k in (1, 2, 3))
-buzz = sosfilt(butter(2, [100, 3000], "band", fs=SR, output="sos"), buzz) * on * 0.045
+buzz = sosfilt(butter(2, [100, 3000], "band", fs=SR, output="sos"), buzz) * on * 0.03
 buzz *= 1 - 0.6 * np.clip((t - 1.4) / 1.5, 0, 1)          # settles under the chord
 L += buzz; R += buzz * 0.9
 
-# 3) The hit: sub drop + wide chord stab (A minor add9, open voicing) with a long tail.
-sub_f = 70 * np.exp(-np.clip(t - HIT, 0, None) * 3) + 38
-sub = np.sin(2 * np.pi * np.cumsum(sub_f) / SR) * env(0.003, 0.9, HIT) * 0.55
-L += sub; R += sub
-chord = [110.0, 164.81, 220.0, 246.94, 329.63, 440.0]       # A2 E3 A3 B3 E4 A4
+# 3) The stinger on the hit: punchy kick + sub drop, a bright "shing", and a short wide chord stab.
+kick_f = 140 * np.exp(-np.clip(t - HIT, 0, None) * 22) + 42
+kick = np.sin(2 * np.pi * np.cumsum(kick_f) / SR) * env(0.001, 0.55, HIT) * 0.7
+L += kick; R += kick
+shing = sosfilt(butter(2, [3500, 14000], "band", fs=SR, output="sos"), rng.standard_normal(n)) * env(0.001, 0.22, HIT) * 0.22
+L += shing; R += np.roll(shing, 60)
+chord = [110.0, 164.81, 220.0, 246.94, 329.63, 440.0, 659.26]   # A2 E3 A3 B3 E4 A4 E5
 stab = np.zeros(n)
-for i, fq in enumerate(chord):
-    for det in (-0.08, 0.08):
+for fq in chord:
+    for det in (-0.07, 0.07):
         stab += saw(np.full(n, fq * 2 ** (det / 12)), rng.random())
-stab = lowpass_sweep(stab, 7000, 900, HIT, DUR) * env(0.004, 1.6, HIT) * 0.035
-L += stab * 1.0; R += np.roll(stab, 240) * 1.0
-# Shimmer: high sine bell an octave up, slow fade.
-bell = (np.sin(2 * np.pi * 880 * t) + 0.5 * np.sin(2 * np.pi * 1318.5 * t)) * env(0.01, 1.2, HIT) * 0.05
-L += bell * 0.8; R += bell
+stab = lowpass_sweep(stab, 9000, 700, HIT, HIT + 1.6) * env(0.003, 0.55, HIT) * 0.04
+pad2 = sum(np.sin(2 * np.pi * fq * t + rng.random() * 6) for fq in chord[:5]) * env(0.08, 1.8, HIT) * 0.035
+L += stab + pad2; R += np.roll(stab, 240) + pad2
+# Title chime as "BAZZY TV" lands: soft bell, E5 + A5 + B5.
+ch_t = 2.25
+bell = sum(np.sin(2 * np.pi * fq * t) * amp for fq, amp in [(659.26, 1), (880, 0.8), (987.77, 0.5), (1760, 0.25)])
+bell *= env(0.02, 0.9, ch_t) * 0.06
+L += bell * 0.85; R += bell
 
 # 4) Simple stereo reverb: a few feedback delays, then a gentle master fade.
 def verb(x, delays, fb):
