@@ -28,8 +28,21 @@ export default function SplitsPage() {
   const [mine, setMine] = useState<{ id: string; title: string; live_state: string | null; starts_at: string | null }[]>([]);
 
   async function load() {
-    setSheets(await api.splits.list());
+    const list = await api.splits.list();
+    setSheets(list);
     setMine(await api.splits.myTitles());
+    // Links from the Bazzy Live dashboard: ?sheet=<id> opens a split, ?show=<id>&name=… starts one for that show.
+    const q = new URLSearchParams(window.location.search);
+    const sheetId = q.get("sheet"), show = q.get("show");
+    if (sheetId || show) {
+      window.history.replaceState(null, "", "/splits");
+      const existing = list.find((x) => x.id === sheetId || (show && x.app === "live" && x.source_ref === show));
+      if (existing) await open(existing);
+      else if (show) {
+        setStatement(null);
+        setDraft({ name: q.get("name") ?? "", app: "live", source_ref: show, shares: [{ email: "", name: "", role: "band", percent: 100 }] });
+      }
+    }
   }
 
   useEffect(() => {

@@ -176,3 +176,8 @@ export interface TitleAnalytics { title_id: string; title_name: string; view_cou
 export interface PayoutResult { payout_id: string; amount_usd: number; stripe_transfer_id: string; }
 export interface Payout { id: string; amount_usd: number; status: string; created_at: string; paid_at?: string; }
 export interface PlatformMetrics { total_users: number; live_titles: number; total_transactions: number; total_credits_sold: number; total_filmmaker_paid_usd: number; }
+
+
+/** Split sheets you're on (from Bazzy TV): used to show each show's split status on the dashboard. */
+export interface SplitSummary { id: string; name: string; app: "live" | "tv"; source_ref: string; owner: boolean; shares: { email: string }[] }
+export const listSplits = () => request<SplitSummary[]>("/splits");

@@ -9,7 +9,7 @@
  * Then press ON AIR on the ATEM: the show goes live on Bazzy Live.
  */
 import { useEffect, useState } from "react";
-import { api, MyLivestream } from "@/lib/api";
+import { api, MyLivestream, listSplits, type SplitSummary } from "@/lib/api";
 import { CATEGORIES, LIVE_RED, showTime } from "@/lib/live";
 
 const STATE_STYLE: Record<string, string> = {
@@ -179,12 +179,20 @@ function ScheduleForm({ onDone }: { onDone: () => void }) {
   );
 }
 
+const BAZZY_TV = (process.env.NEXT_PUBLIC_BAZZY_TV_URL || "https://video.bazzy.tv").replace(/\/$/, "");
+
 export function LivestreamManager() {
   const [shows, setShows] = useState<MyLivestream[]>([]);
+  const [splits, setSplits] = useState<Record<string, SplitSummary>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [scheduling, setScheduling] = useState(false);
 
-  const load = () => api.live.mine().then(setShows).catch(() => {});
+  const load = () => {
+    api.live.mine().then(setShows).catch(() => {});
+    listSplits()
+      .then((list) => setSplits(Object.fromEntries(list.filter((x) => x.app === "live").map((x) => [x.source_ref, x]))))
+      .catch(() => {});
+  };
   useEffect(() => { load(); }, []);
 
   return (
@@ -224,6 +232,22 @@ export function LivestreamManager() {
                   {s.live_state === "on_air" ? "● On air" : s.live_state}
                 </span>
                 <span className="text-xs text-[#F5C842] font-mono">◈ {s.rent_credits}</span>
+                {(() => {
+                  const sp = splits[s.id];
+                  const href = sp
+                    ? `${BAZZY_TV}/splits?sheet=${encodeURIComponent(sp.id)}`
+                    : `${BAZZY_TV}/splits?show=${encodeURIComponent(s.id)}&name=${encodeURIComponent(s.title)}`;
+                  return (
+                    <>
+                      <span className={`text-xs ${sp ? "text-[#3DCC7E]" : "text-[#5A607A]"}`}>
+                        {sp ? `Split: ${sp.shares.length} ${sp.shares.length === 1 ? "person" : "people"}` : "No split · 100% to you"}
+                      </span>
+                      <a href={href} className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-white hover:bg-white/5">
+                        {sp ? (sp.owner ? "Edit split" : "View split") : "Set up split"}
+                      </a>
+                    </>
+                  );
+                })()}
                 {s.ingest && (
                   <button
                     onClick={() => setOpen(open === s.id ? null : s.id)}
@@ -233,6 +257,11 @@ export function LivestreamManager() {
                   </button>
                 )}
               </div>
+              {!splits[s.id] && s.live_state === "scheduled" && (
+                <p className="text-xs text-[#F5C842] mt-3">
+                  Playing with others? Set up the split before tickets sell: each sale is paid out under the split in place at that moment.
+                </p>
+              )}
               {open === s.id && <AtemSetup show={s} onChange={load} />}
             </div>
           ))}
