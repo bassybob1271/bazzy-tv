@@ -108,6 +108,9 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: List[str] = [
         "http://localhost:3000",
         "https://video.bazzy.tv",
+        "https://live.bazzy.tv",
+        "https://box.bazzy.tv",
+        "https://bazzy.tv",
         "https://www.bazzyvideo.com",
     ]
 

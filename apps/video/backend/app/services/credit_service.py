@@ -42,7 +42,7 @@ class CreditService:
         "cinephile": {"usd": 100.00, "credits": 13000, "bonus": 3000},
     }
 
-    async def create_checkout_session(self, user_id: str, tier: str) -> str:
+    async def create_checkout_session(self, user_id: str, tier: str, return_to: str | None = None, email: str | None = None) -> str:
         """Create Stripe Checkout session for credit purchase. Returns checkout URL."""
         if tier not in self.CREDIT_TIERS:
             raise HTTPException(400, f"Invalid tier. Choose: {list(self.CREDIT_TIERS.keys())}")
@@ -53,23 +53,35 @@ class CreditService:
         if not stripe:
             raise HTTPException(503, "Stripe not configured")
 
+        # Come back to the site the purchase started on, if it's one of ours; otherwise Bazzy TV.
+        allowed = {o.rstrip("/") for o in [settings.PUBLIC_URL, *settings.ALLOWED_ORIGINS] if o}
+        base = (return_to or "").rstrip("/")
+        if base not in allowed:
+            base = settings.PUBLIC_URL.rstrip("/")
+        if not settings.STRIPE_SECRET_KEY:
+            raise HTTPException(503, "Card payments aren't switched on yet")
+
+        # No payment_method_types: Checkout offers whatever is on in the Stripe Dashboard
+        # (cards, Apple Pay, Google Pay, Link…).
         session = stripe.checkout.Session.create(
-            payment_method_types=["card"],
             line_items=[{
                 "price_data": {
                     "currency": "usd",
                     "unit_amount": int(t["usd"] * 100),
                     "product_data": {
-                        "name": f"Bazzy Video — {total_credits:,} Credits",
+                        "name": f"Bazzy — {total_credits:,} credits",
                         "description": f"{t['credits']:,} credits" + (f" + {t['bonus']:,} bonus" if t["bonus"] else ""),
                     },
                 },
                 "quantity": 1,
             }],
             mode="payment",
-            success_url="http://localhost:3000/wallet?success=1",
-            cancel_url="http://localhost:3000/wallet",
+            success_url=f"{base}/wallet?success=1",
+            cancel_url=f"{base}/wallet",
+            customer_email=email or None,
+            client_reference_id=user_id,
             metadata={"user_id": user_id, "tier": tier, "credits": total_credits},
+            payment_intent_data={"metadata": {"user_id": user_id, "tier": tier, "credits": total_credits}},
         )
         return session.url
 
@@ -360,7 +372,7 @@ class CreditService:
             amount=int(total_usd * 100),
             currency="usd",
             destination=fm.stripe_connect_id,
-            description=f"Bazzy Video payout — {filmmaker_id[:8]}",
+            description=f"Bazzy payout — {filmmaker_id[:8]}",
         )
 
         payout = Payout(

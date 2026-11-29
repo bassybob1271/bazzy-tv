@@ -21,6 +21,7 @@ if stripe and getattr(settings, "STRIPE_SECRET_KEY", None):
 
 class CheckoutRequest(BaseModel):
     tier: str   # starter / plus / pro / cinephile
+    return_to: str | None = None  # the site to come back to (Bazzy TV or Bazzy Live); must be one of ours
 
 
 @router.get("/")
@@ -37,7 +38,7 @@ async def create_checkout(
     req: CheckoutRequest,
     current_user: User = Depends(get_current_user),
 ):
-    url = await credits_svc.create_checkout_session(current_user.id, req.tier)
+    url = await credits_svc.create_checkout_session(current_user.id, req.tier, return_to=req.return_to, email=current_user.email)
     return {"checkout_url": url}
 
 
@@ -73,9 +74,16 @@ async def stripe_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     except stripe.error.SignatureVerificationError:
         raise HTTPException(400, "Invalid webhook signature")
 
-    if event["type"] == "checkout.session.completed":
+    if event["type"] in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
         session = event["data"]["object"]
         meta = session.get("metadata", {})
+        if session.get("payment_status") != "paid" or not meta.get("user_id"):
+            return {"received": True}  # e.g. a bank payment still clearing: credited on async_payment_succeeded
+        # Stripe retries webhooks: credit each payment once.
+        from app.models.models import CreditTransaction
+        seen = (await db.execute(select(CreditTransaction.id).where(CreditTransaction.stripe_payment_id == session["payment_intent"]))).first()
+        if seen:
+            return {"received": True}
         await credits_svc.fulfill_credit_purchase(
             db,
             user_id=meta["user_id"],

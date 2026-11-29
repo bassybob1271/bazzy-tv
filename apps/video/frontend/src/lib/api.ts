@@ -91,7 +91,7 @@ export const api = {
     get: () => request<WalletInfo>("/wallet/"),
     tiers: () => request<Record<string, CreditTier>>("/wallet/tiers"),
     checkout: (tier: string) => request<{ checkout_url: string }>("/wallet/checkout", {
-      method: "POST", body: JSON.stringify({ tier }),
+      method: "POST", body: JSON.stringify({ tier, return_to: typeof window !== "undefined" ? window.location.origin : undefined }),
     }),
     transactions: (limit = 50) => request<Transaction[]>(`/wallet/transactions?limit=${limit}`),
   },
