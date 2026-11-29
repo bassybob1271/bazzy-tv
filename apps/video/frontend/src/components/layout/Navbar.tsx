@@ -204,6 +204,19 @@ export function Navbar() {
               {l.label}
             </Link>
           ))}
+          {isAuthenticated && (
+            <>
+              {(role === "filmmaker" || role === "admin") && (
+                <Link href={role === "admin" ? "/admin" : "/filmmaker"} onClick={() => setMenuOpen(false)}
+                  className="block py-2.5 text-sm text-white border-b border-white/5">
+                  {role === "admin" ? "Admin" : "Dashboard"}
+                </Link>
+              )}
+              <Link href="/splits" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm text-white border-b border-white/5">
+                Splits <span className="text-[#5A607A]">· who gets paid</span>
+              </Link>
+            </>
+          )}
           {SISTER_SITES.map((s) => (
             <a
               key={s.label}

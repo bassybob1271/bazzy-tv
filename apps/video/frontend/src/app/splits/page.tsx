@@ -183,9 +183,9 @@ export default function SplitsPage() {
 
               <div className="mt-4 flex flex-col gap-2">
                 {draft.shares.map((r, i) => (
-                  <div key={i} className="grid grid-cols-[10px_1.4fr_1fr_130px_96px_32px] gap-2 items-center">
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />
-                    <input className="inp" type="email" placeholder="email@example.com" value={r.email} onChange={(e) => setRow(i, { email: e.target.value })} />
+                  <div key={i} className="grid grid-cols-[1fr_1fr] md:grid-cols-[10px_1.4fr_1fr_130px_96px_32px] gap-2 items-center pb-3 md:pb-0 border-b border-white/5 md:border-0">
+                    <span className="hidden md:block w-2.5 h-2.5 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />
+                    <input className="inp col-span-2 md:col-span-1" style={{ borderLeft: `3px solid ${COLORS[i % COLORS.length]}` }} type="email" placeholder="email@example.com" value={r.email} onChange={(e) => setRow(i, { email: e.target.value })} />
                     <input className="inp" placeholder="Name (optional)" value={r.name ?? ""} onChange={(e) => setRow(i, { name: e.target.value })} />
                     <input className="inp" list="split-roles" value={r.role} onChange={(e) => setRow(i, { role: e.target.value })} />
                     <div className="relative">

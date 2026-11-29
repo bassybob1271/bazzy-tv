@@ -137,6 +137,10 @@ export function Navbar() {
                 {role === "admin" ? "Admin" : "Dashboard"}
               </Link>
             )}
+            <a href={`${SISTER_SITES[0]?.href ?? "https://video.bazzy.tv"}/splits`.replace(/\/\/splits$/, "/splits")}
+              className="hidden md:block text-xs px-2.5 py-1 rounded border border-white/15 text-[#A0A8C0] hover:text-white hover:border-white/30 transition-colors">
+              Splits
+            </a>
 
             {/* Add credits */}
             <Link
@@ -200,6 +204,18 @@ export function Navbar() {
               {l.label}
             </Link>
           ))}
+          {isAuthenticated && (
+            <>
+              <Link href={role === "admin" ? "/admin" : "/filmmaker"} onClick={() => setMenuOpen(false)}
+                className="block py-2.5 text-sm text-white border-b border-white/5">
+                {role === "admin" ? "Admin" : "Artist dashboard"} <span className="text-[#5A607A]">· your shows</span>
+              </Link>
+              <a href={`${SISTER_SITES[0]?.href ?? "https://video.bazzy.tv"}/splits`.replace(/\/\/splits$/, "/splits")}
+                className="block py-2.5 text-sm text-white border-b border-white/5">
+                Splits <span className="text-[#5A607A]">· who gets paid</span>
+              </a>
+            </>
+          )}
           {SISTER_SITES.map((s) => (
             <a
               key={s.label}
