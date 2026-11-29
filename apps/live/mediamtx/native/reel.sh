@@ -28,6 +28,9 @@ OUT="rtmp://127.0.0.1:1935/reel"
 PL_FILE="$DIR/playlist.txt"
 PL_DIR="$DIR/.playlist"
 BOX_LOCAL="${BOX_LOCAL:-http://127.0.0.1:8787}"
+# BazzyBox's on-this-Mac key: the reel's own reads aren't billed as share-link downloads.
+BOX_KEY_FILE="$(dirname "$BOX_DB")/internal.key"
+box_key() { head -1 "$BOX_KEY_FILE" 2>/dev/null | tr -d '[:space:]'; }
 BOX_DB="${BOX_DB:-$HOME/Stowage/data/stowage.db}"
 DEFAULT_PLAYLIST="LIVE REEL"
 # Each video contributes a REEL_CLIP_SEC-second clip (default 15), taken from REEL_START_SEC in
@@ -130,7 +133,7 @@ wanted() {
   local tok list n=0
   tok=$(current_token)
   if [ -n "$tok" ]; then
-    if list=$(curl -fsS --max-time 20 "$BOX_LOCAL/p/$tok/tracks.tsv") && printf '%s' "$list" | grep -q $'\tvideo\t'; then
+    if list=$(curl -fsS --max-time 20 -H "X-Box-Internal: $(box_key)" "$BOX_LOCAL/p/$tok/tracks.tsv") && printf '%s' "$list" | grep -q $'\tvideo\t'; then
       printf '%s\n' "$list" > "$READY/playlist.tsv"; rm -f "$READY/.warned"
     else
       # Unreachable, or no videos (often a file moved in BazzyBox): keep playing the last good list.
@@ -143,8 +146,9 @@ wanted() {
       printf '%s\t%s\t%s\n' "$BOX_LOCAL/p/$tok/t/$idx" "$READY/pl-$(safe "${name%.*}")-$size-${START_SEC}+${MAX_SEC}s.mp4" "$name"
     done <<< "$list"
   fi
+  [ "$n" -lt "$MAX_CLIPS" ] || return 0
   find "$DIR" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.m4v' -o -iname '*.mkv' -o -iname '*.webm' \) | sort |
-    head -n "$(( MAX_CLIPS - n > 0 ? MAX_CLIPS - n : 0 ))" | while IFS= read -r f; do printf '%s\t%s\t%s\n' "$f" "$READY/f-$(safe "$(basename "${f%.*}")")-$(stat -f%m "$f")-${START_SEC}+${MAX_SEC}s.mp4" "$(basename "$f")"; done
+    head -n "$(( MAX_CLIPS - n ))" | while IFS= read -r f; do printf '%s\t%s\t%s\n' "$f" "$READY/f-$(safe "$(basename "${f%.*}")")-$(stat -f%m "$f")-${START_SEC}+${MAX_SEC}s.mp4" "$(basename "$f")"; done
 }
 
 # Convert the first video that isn't ready yet. Returns 1 when everything is ready.
@@ -154,9 +158,11 @@ prepare_next() {
     [ -s "$out" ] && continue
     grep -Fxq "$out" "$READY/failed.txt" 2>/dev/null && continue
     log "INF reel: preparing $name"
+    local hdr=()
+    case "$src" in http*) hdr=(-headers "X-Box-Internal: $(box_key)"$'\r\n') ;; esac
     # A clip from START_SEC in; if the video is shorter than that, from the top.
-    if { "$FF" -nostdin -loglevel error -y -ss "$START_SEC" -i "$src" -t "$MAX_SEC" -an -vf "$VF" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null && [ "$(stat -f%z "$out.part.mp4" 2>/dev/null || echo 0)" -gt 2000 ]; } ||
-       "$FF" -nostdin -loglevel error -y -i "$src" -t "$MAX_SEC" -an -vf "$VF" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null; then
+    if { "$FF" -nostdin -loglevel error -y -ss "$START_SEC" ${hdr[@]+"${hdr[@]}"} -i "$src" -t "$MAX_SEC" -an -vf "$VF" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null && [ "$(stat -f%z "$out.part.mp4" 2>/dev/null || echo 0)" -gt 2000 ]; } ||
+       "$FF" -nostdin -loglevel error -y ${hdr[@]+"${hdr[@]}"} -i "$src" -t "$MAX_SEC" -an -vf "$VF" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null; then
       mv "$out.part.mp4" "$out"
     else
       rm -f "$out.part.mp4"; printf '%s\n' "$out" >> "$READY/failed.txt"; log "ERR reel: couldn't convert $name, skipped"
@@ -188,6 +194,8 @@ log "INF reel: starting (playlist ${DEFAULT_PLAYLIST} or $(head -1 "$PL_FILE" 2>
 pid=""
 playing=""
 while :; do
+  # Failures are often passing (BazzyBox restarting, a storage hiccup): try them again after 15 minutes.
+  [ -n "$(find "$READY/failed.txt" -mmin +15 2>/dev/null)" ] && rm -f "$READY/failed.txt" && log "INF reel: retrying videos that failed earlier"
   wanted > "$READY/wanted.tsv"
   busy=0
   prepare_next && busy=1
