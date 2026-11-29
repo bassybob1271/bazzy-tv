@@ -184,7 +184,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
               {/* Pane content */}
               <div
                 className={`relative z-20 h-full max-w-[1440px] mx-auto px-6 md:px-16 pb-24 md:pb-28 flex items-end transition-opacity duration-300
-                  ${boxed ? "pt-[calc(5rem+144px+1.5rem)] md:pt-[calc(5rem+216px+2rem)]" : "pt-24"}
+                  ${boxed ? "pt-[calc(5rem+144px+1.5rem)] md:pt-[calc(5rem+180px+2rem)] xl:pt-[calc(5rem+216px+2rem)]" : "pt-24"}
                   ${isPreviewing ? "opacity-0" : "opacity-100"}`}
               >
                 <div className="max-w-2xl md:max-w-[48%] min-w-0 [text-shadow:0_2px_12px_rgba(0,0,0,0.6)]">
@@ -197,9 +197,9 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
                       {slide.advance ? "Next up" : "Upcoming livestream"} · {countdown(t.starts_at)}
                     </span>
                   )}
-                  <h2 className={`font-black leading-[1.02] mb-3 text-balance break-words line-clamp-3 ${boxed ? "text-3xl md:text-5xl" : slide.advance ? "text-4xl md:text-7xl" : "text-4xl md:text-6xl"}`}>{t.title}</h2>
+                  <h2 className={`font-black leading-[1.02] mb-3 text-balance break-words line-clamp-3 ${boxed ? "text-2xl md:text-4xl xl:text-5xl" : slide.advance ? "text-4xl md:text-5xl xl:text-7xl" : "text-4xl md:text-5xl xl:text-6xl"}`}>{t.title}</h2>
                   {t.performer_name && t.performer_name !== t.title && (
-                    <p className="text-white text-lg md:text-2xl font-semibold mb-3 line-clamp-2 text-balance">{t.performer_name}</p>
+                    <p className="text-white text-lg md:text-xl xl:text-2xl font-semibold mb-3 line-clamp-2 text-balance">{t.performer_name}</p>
                   )}
                   <p className="text-white/85 text-sm md:text-lg mb-1">{showTime(t.starts_at)}</p>
                   {t.venue && <p className="text-white/60 text-sm mb-5 line-clamp-1">{t.venue}</p>}

@@ -28,7 +28,7 @@ export function ReelPreview({ onChange }: { onChange?: (up: boolean) => void }) 
   if (!up) return null;
   return (
     <div
-      className="relative block w-48 md:w-72 aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60"
+      className="relative block w-48 md:w-60 xl:w-72 aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60"
       role="img"
       aria-label="Replays from past concerts, playing while no show is on air"
     >

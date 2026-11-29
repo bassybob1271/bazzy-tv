@@ -100,7 +100,7 @@ export function NowLivePreview({ show }: { show: Title }) {
 
   return (
     // 12×9 box, ~1.5× the first version; title and Join sit on the video
-    <div className="relative w-48 md:w-72 aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60">
+    <div className="relative w-48 md:w-60 xl:w-72 aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60">
       <button
         type="button"
         onClick={join}
