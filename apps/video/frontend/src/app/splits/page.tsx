@@ -142,7 +142,12 @@ export default function SplitsPage() {
                     const options = mine.filter((t) => (draft.app === "live") === !!t.live_state);
                     const known = options.some((t) => t.id === draft.source_ref);
                     return options.length > 0 && (known || !draft.source_ref) ? (
-                      <select className="inp" disabled={!!draft.id} value={draft.source_ref} onChange={(e) => setDraft({ ...draft, source_ref: e.target.value })}>
+                      <select className="inp" disabled={!!draft.id} value={draft.source_ref} onChange={(e) => {
+                        const v = e.target.value;
+                        const picked = options.find((t) => t.id === v);
+                        // No name yet: use the show's (you can still change it)
+                        setDraft({ ...draft, source_ref: v, name: draft.name || (picked ? picked.title : "") });
+                      }}>
                         <option value="">Pick {draft.app === "live" ? "a show" : "a film"}…</option>
                         {options.map((t) => (
                           <option key={t.id} value={t.id}>
