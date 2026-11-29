@@ -50,21 +50,15 @@ air = sosfilt(butter(2, 400, "high", fs=SR, output="sos"), air)
 riser = (pad * 0.05 + sub * 0.12 + air * 0.05) * swell
 L += riser; R += np.roll(riser, 120)
 
-# 2) Neon "tink" crackles on the flicker steps.
-for at, amp in [(0.55, 0.45), (0.62, 0.2), (0.70, 0.35), (0.74, 0.2), (0.80, 0.45), (0.86, 0.25), (1.02, 0.4), (1.06, 0.25), (1.12, 0.5)]:
-    e = env(0.0005, 0.018, at)
+# 2) Just a tiny electrical crackle near the end, as the sign settles (no rattle before the sweep).
+for at, amp in [(4.05, 0.16), (4.12, 0.09), (4.31, 0.12), (4.36, 0.06)]:
+    e = env(0.0004, 0.012, at)
     c = sosfilt(butter(2, [2500, 9000], "band", fs=SR, output="sos"), rng.standard_normal(n)) * e * amp
-    L += c; R += c * 0.8
-
-# Neon transformer buzz: 120 Hz hum with harmonics, stuttering with the flicker, then a steady low hum.
-on = np.zeros(n)
-for a, b, v in [(0.55, 0.62, 0.9), (0.70, 0.74, 0.6), (0.80, 0.86, 1.0), (1.02, 1.06, 0.85), (1.12, DUR, 0.55)]:
-    on[int(a * SR):int(b * SR)] = v
-on = np.convolve(on, np.ones(96) / 96, mode="same")
-buzz = sum(np.sign(np.sin(2 * np.pi * 120 * k * t)) / k for k in (1, 2, 3))
-buzz = sosfilt(butter(2, [100, 3000], "band", fs=SR, output="sos"), buzz) * on * 0.03
-buzz *= 1 - 0.6 * np.clip((t - 1.4) / 1.5, 0, 1)          # settles under the chord
-L += buzz; R += buzz * 0.9
+    L += c * 0.8; R += c
+fz = np.zeros(n); fz[int(4.04 * SR):int(4.40 * SR)] = 1
+fz = np.convolve(fz, np.ones(240) / 240, mode="same")
+buzz = sosfilt(butter(2, [100, 2500], "band", fs=SR, output="sos"), np.sign(np.sin(2 * np.pi * 120 * t))) * fz * 0.012
+L += buzz; R += buzz
 
 # 3) The stinger on the hit: punchy kick + sub drop, a bright "shing", and a short wide chord stab.
 kick_f = 140 * np.exp(-np.clip(t - HIT, 0, None) * 22) + 42
