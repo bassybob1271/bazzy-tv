@@ -9,10 +9,12 @@
 #   bash reel.sh stop        stop it for now
 #   bash reel.sh uninstall   stop it and don't start at login
 #
-# Videos come from a Mazzy playlist in BazzyBox (share it, then `reel.sh playlist <link>`): add, remove or
-# reorder its videos in BazzyBox and the reel follows within a minute. Videos dropped in ~/Bazzy TV/reel/ play
-# too. Each is converted once to a small silent 4:3 copy in reel/.ready/ (the originals aren't touched).
-# Downloads from the playlist count once against the BazzyBox owner's share allowance, not on every loop.
+# Videos come from the shared Mazzy playlist "LIVE REEL" in BazzyBox (or another, see `playlist`): add, remove
+# or reorder its videos in BazzyBox and the reel follows within a minute. Videos dropped in ~/Bazzy TV/reel/
+# play too. Each is converted once, straight from BazzyBox, to a small silent 4:3 copy of its first
+# REEL_MAX_MIN minutes (default 10) in reel/.ready/; nothing full-size is copied to this Mac. The first clip
+# plays as soon as it's ready and the rest join as they finish. Converting reads each video once from
+# BazzyBox, which counts once against the owner's share allowance, not on every loop.
 # Needs ffmpeg (brew install ffmpeg) and Bazzy TV's ingest running on this Mac (tv.bazzy.ingest).
 set -u
 ROOT="$HOME/Bazzy TV"
@@ -28,6 +30,7 @@ PL_DIR="$DIR/.playlist"
 BOX_LOCAL="${BOX_LOCAL:-http://127.0.0.1:8787}"
 BOX_DB="${BOX_DB:-$HOME/Stowage/data/stowage.db}"
 DEFAULT_PLAYLIST="LIVE REEL"
+MAX_SEC=$(( ${REEL_MAX_MIN:-10} * 60 ))
 
 # The share token of the newest shared Mazzy playlist with this name (case doesn't matter). Read-only.
 token_for_name() {
@@ -100,79 +103,91 @@ esac
 
 [ -n "$FF" ] || { log "ERR reel: ffmpeg not found (brew install ffmpeg)"; sleep 300; exit 1; }
 
-sources() {
-  find "$PL_DIR" "$DIR" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.m4v' -o -iname '*.mkv' -o -iname '*.webm' \) | sort
-}
+# Apple's hardware video encoder when there is one (much faster, barely touches the CPU), else x264.
+if "$FF" -hide_banner -encoders 2>/dev/null | grep -q h264_videotoolbox; then
+  PREP_V=(-c:v h264_videotoolbox -b:v 1500k -g 60 -allow_sw 1)
+  LIVE_V=(-c:v h264_videotoolbox -realtime 1 -b:v 900k -maxrate 1100k -bufsize 2200k -g 60 -allow_sw 1)
+else
+  PREP_V=(-c:v libx264 -preset veryfast -crf 23 -g 60 -keyint_min 60 -sc_threshold 0)
+  LIVE_V=(-c:v libx264 -preset veryfast -tune zerolatency -b:v 900k -maxrate 1100k -bufsize 2200k -g 60 -keyint_min 60 -sc_threshold 0)
+fi
+VF="scale=640:480:force_original_aspect_ratio=increase,crop=640:480,fps=30,format=yuv420p"
+safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-80; }
 
-# Copy the playlist's videos down (only new or changed ones), in playlist order, and drop removed ones.
-sync_playlist() {
+# Everything the reel should play, in order: "source<TAB>ready copy<TAB>label".
+wanted() {
   local tok list
   tok=$(current_token)
-  [ -n "$tok" ] || return 0
-  list=$(curl -fsS --max-time 20 "$BOX_LOCAL/p/$tok/tracks.tsv") || { log "WRN reel: couldn't reach the playlist; keeping what's here"; return 0; }
-  : > "$PL_DIR/.keep"
-  local pos=0
-  while IFS=$'\t' read -r idx kind size name; do
-    [ "$kind" = video ] || continue
-    pos=$((pos + 1))
-    dest="$PL_DIR/$(printf '%03d' "$pos") $name"
-    printf '%s\n' "$dest" >> "$PL_DIR/.keep"
-    [ -f "$dest" ] && [ "$(stat -f%z "$dest")" = "$size" ] && continue
-    # Moved in the playlist: rename the copy we already have instead of downloading it again.
-    for old in "$PL_DIR"/[0-9][0-9][0-9]\ *; do
-      [ -f "$old" ] && [ "${old#"$PL_DIR"/??? }" = "$name" ] && [ "$(stat -f%z "$old")" = "$size" ] && mv "$old" "$dest" && break
-    done
-    [ -f "$dest" ] && [ "$(stat -f%z "$dest")" = "$size" ] && continue
-    log "INF reel: downloading $name from the playlist"
-    if curl -fsS --max-time 3600 -o "$dest.part" "$BOX_LOCAL/p/$tok/t/$idx"; then mv "$dest.part" "$dest"; else rm -f "$dest.part"; log "ERR reel: couldn't download $name"; fi
-  done <<< "$list"
-  for f in "$PL_DIR"/*; do
-    [ -f "$f" ] || continue
-    grep -Fxq "$f" "$PL_DIR/.keep" || rm -f "$f"
-  done
-}
-signature() { sources | while IFS= read -r f; do stat -f '%N %m %z' "$f"; done | shasum | cut -c1-16; }
-
-# One small, silent, same-shape copy per clip, so the loop can join them seamlessly.
-prepare() {
-  : > "$READY/list.txt"
-  : > "$READY/keep.txt"
-  while IFS= read -r src; do
-    name=$(basename "$src"); out="$READY/${name%.*}.mp4"
-    if [ ! -s "$out" ] || [ "$src" -nt "$out" ]; then
-      log "INF reel: preparing $name"
-      if "$FF" -nostdin -loglevel error -y -i "$src" -an -t 1800 \
-        -vf "scale=640:480:force_original_aspect_ratio=increase,crop=640:480,fps=30,format=yuv420p" \
-        -c:v libx264 -preset veryfast -crf 23 -g 60 -keyint_min 60 -sc_threshold 0 -movflags +faststart \
-        "$out.part.mp4"; then mv "$out.part.mp4" "$out"; else rm -f "$out.part.mp4"; log "ERR reel: couldn't read $name, skipped"; continue; fi
+  if [ -n "$tok" ]; then
+    if list=$(curl -fsS --max-time 20 "$BOX_LOCAL/p/$tok/tracks.tsv"); then
+      printf '%s\n' "$list" > "$READY/playlist.tsv"
+    else
+      log "WRN reel: couldn't reach the playlist; using the last list"
+      list=$(cat "$READY/playlist.tsv" 2>/dev/null)
     fi
-    printf '%s\n' "$out" >> "$READY/keep.txt"
-    printf "file '%s'\n" "$(printf '%s' "$out" | sed "s/'/'\\\\''/g")" >> "$READY/list.txt"
-  done < <(sources)
-  # Drop copies whose original was removed.
+    while IFS=$'\t' read -r idx kind size name; do
+      [ "$kind" = video ] || continue
+      printf '%s\t%s\t%s\n' "$BOX_LOCAL/p/$tok/t/$idx" "$READY/pl-$(safe "${name%.*}")-$size.mp4" "$name"
+    done <<< "$list"
+  fi
+  find "$DIR" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.m4v' -o -iname '*.mkv' -o -iname '*.webm' \) | sort |
+    while IFS= read -r f; do printf '%s\t%s\t%s\n' "$f" "$READY/f-$(safe "$(basename "${f%.*}")")-$(stat -f%m "$f").mp4" "$(basename "$f")"; done
+}
+
+# Convert the first video that isn't ready yet. Returns 1 when everything is ready.
+prepare_next() {
+  local src out name
+  while IFS=$'\t' read -r src out name; do
+    [ -s "$out" ] && continue
+    grep -Fxq "$out" "$READY/failed.txt" 2>/dev/null && continue
+    log "INF reel: preparing $name"
+    if "$FF" -nostdin -loglevel error -y -i "$src" -t "$MAX_SEC" -an -vf "$VF" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null; then
+      mv "$out.part.mp4" "$out"
+    else
+      rm -f "$out.part.mp4"; printf '%s\n' "$out" >> "$READY/failed.txt"; log "ERR reel: couldn't convert $name, skipped"
+    fi
+    return 0
+  done < "$READY/wanted.tsv"
+  return 1
+}
+
+# The play list: every ready copy, in order. Copies nothing wants any more are removed.
+build_list() {
+  : > "$READY/list.next"
+  local src out name
+  while IFS=$'\t' read -r src out name; do
+    [ -s "$out" ] && printf "file '%s'\n" "$(printf '%s' "$out" | sed "s/'/'\\\\''/g")" >> "$READY/list.next"
+  done < "$READY/wanted.tsv"
   for c in "$READY"/*.mp4; do
     [ -e "$c" ] || continue
-    grep -Fxq "$c" "$READY/keep.txt" || rm -f "$c"
+    cut -f2 "$READY/wanted.tsv" | grep -Fxq "$c" || rm -f "$c"
   done
 }
 
-log "INF reel: starting (videos from $DIR)"
+# Older versions copied full-size originals here; they're no longer needed.
+for old in "$PL_DIR"/*; do [ -f "$old" ] && rm -f "$old"; done
+
+log "INF reel: starting (playlist ${DEFAULT_PLAYLIST} or $(head -1 "$PL_FILE" 2>/dev/null), folder $DIR)"
+pid=""
+playing=""
 while :; do
-  sync_playlist
-  sig=$(signature)
-  prepare
-  if [ ! -s "$READY/list.txt" ]; then sleep 60; continue; fi
-  log "INF reel: looping $(wc -l < "$READY/list.txt" | tr -d ' ') clip(s)"
-  "$FF" -nostdin -loglevel error -re -stream_loop -1 -f concat -safe 0 -i "$READY/list.txt" \
-    -c:v libx264 -preset veryfast -tune zerolatency -b:v 900k -maxrate 1100k -bufsize 2200k -g 60 -keyint_min 60 -sc_threshold 0 \
-    -an -f flv "$OUT" >> "$LOG" 2>&1 &
-  pid=$!
-  # Start over when the folder changes or the stream stops (for example while the ingest restarts).
-  while kill -0 "$pid" 2>/dev/null; do
-    sleep 60
-    sync_playlist
-    [ "$(signature)" = "$sig" ] || { log "INF reel: folder changed, reloading"; kill "$pid" 2>/dev/null; break; }
-  done
-  wait "$pid" 2>/dev/null
-  sleep 5
+  wanted > "$READY/wanted.tsv"
+  busy=0
+  prepare_next && busy=1
+  build_list
+  if [ -s "$READY/list.next" ]; then
+    if [ "$(cat "$READY/list.next")" != "$playing" ] || ! { [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; }; then
+      [ -n "$pid" ] && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null
+      mv "$READY/list.next" "$READY/list.txt"
+      playing=$(cat "$READY/list.txt")
+      log "INF reel: looping $(wc -l < "$READY/list.txt" | tr -d ' ') clip(s)"
+      "$FF" -nostdin -loglevel error -re -stream_loop -1 -f concat -safe 0 -i "$READY/list.txt" \
+        "${LIVE_V[@]}" -an -f flv "$OUT" < /dev/null >> "$LOG" 2>&1 &
+      pid=$!
+    fi
+  elif [ -n "$pid" ]; then
+    kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; pid=""; playing=""; log "INF reel: nothing to play"
+  fi
+  # Busy converting: go straight to the next one. Otherwise look for changes once a minute.
+  [ "$busy" = 1 ] || sleep 60
 done
