@@ -14,6 +14,12 @@ const NAV_LINKS = [
   { href: "/discover?category=sound_baths", label: "Sound Baths" },
 ];
 
+// The other two Bazzy sites, shown in every header (set at build time; empty hides a link).
+const SISTER_SITES = [
+  { href: process.env.NEXT_PUBLIC_BAZZY_TV_URL || "https://video.bazzy.tv", label: "Bazzy TV", hint: "Films" },
+  { href: process.env.NEXT_PUBLIC_BAZZYBOX_URL ?? "https://box.bazzy.tv", label: "BazzyBox", hint: "Storage for creators" },
+].filter((s) => s.href);
+
 export function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
@@ -63,7 +69,7 @@ export function Navbar() {
         </Link>
 
         {/* Desktop nav */}
-        <nav className="hidden lg:flex items-center gap-1 ml-4">
+        <nav className="hidden xl:flex items-center gap-1 ml-4">
           {NAV_LINKS.map((l) => (
             <Link
               key={l.href}
@@ -82,8 +88,22 @@ export function Navbar() {
         {/* Spacer */}
         <div className="flex-1" />
 
+        {/* Bazzy TV + BazzyBox */}
+        <nav aria-label="Bazzy sites" className="hidden sm:flex flex-shrink-0 items-center gap-1">
+          {SISTER_SITES.map((s) => (
+            <a
+              key={s.label}
+              href={s.href}
+              title={s.hint}
+              className="px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap text-[#A0A8C0] hover:text-white hover:bg-white/5 transition-colors"
+            >
+              {s.label}
+            </a>
+          ))}
+        </nav>
+
         {/* Search */}
-        <form onSubmit={handleSearch} className="hidden md:flex items-center">
+        <form onSubmit={handleSearch} className="hidden xl:flex items-center">
           <div className="relative">
             <input
               type="text"
@@ -101,7 +121,7 @@ export function Navbar() {
 
         {/* Auth / credits */}
         {isAuthenticated ? (
-          <div className="flex items-center gap-3">
+          <div className="flex flex-shrink-0 items-center gap-3">
             {/* Credit balance */}
             <Link href="/wallet" className={`hidden md:flex items-center gap-1.5 text-sm font-mono ${creditColor}`}>
               <span>◈</span>
@@ -151,7 +171,7 @@ export function Navbar() {
 
         {/* Mobile menu toggle */}
         <button
-          className="lg:hidden text-white p-1 ml-1"
+          className="xl:hidden text-white p-1 ml-1"
           onClick={() => setMenuOpen(!menuOpen)}
         >
           {menuOpen ? "✕" : "☰"}
@@ -160,7 +180,7 @@ export function Navbar() {
 
       {/* Mobile menu */}
       {menuOpen && (
-        <div className="lg:hidden bg-[#0A0C14]/98 border-t border-white/5 px-4 pb-4">
+        <div className="xl:hidden bg-[#0A0C14]/98 border-t border-white/5 px-4 pb-4">
           <form onSubmit={handleSearch} className="pt-4 pb-2">
             <input
               type="text"
@@ -179,6 +199,15 @@ export function Navbar() {
             >
               {l.label}
             </Link>
+          ))}
+          {SISTER_SITES.map((s) => (
+            <a
+              key={s.label}
+              href={s.href}
+              className="block py-2.5 text-sm text-[#A0A8C0] hover:text-white border-b border-white/5"
+            >
+              {s.label} <span className="text-[#5A607A]">· {s.hint}</span>
+            </a>
           ))}
           {isAuthenticated && wallet && (
             <div className={`pt-3 text-sm font-mono ${creditColor}`}>

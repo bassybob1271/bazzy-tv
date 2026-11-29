@@ -192,6 +192,7 @@ services:
         NEXT_PUBLIC_STRIPE_PK: ${STRIPE_PUBLISHABLE_KEY}
         NEXT_PUBLIC_STRIPE_CONNECT_CLIENT_ID: ${STRIPE_CONNECT_CLIENT_ID}
         NEXT_PUBLIC_BAZZY_TV_URL: ${PUBLIC_URL:-http://localhost:3000}
+        NEXT_PUBLIC_BAZZYBOX_URL: ${NEXT_PUBLIC_BAZZYBOX_URL:-https://box.bazzy.tv}
     restart: unless-stopped
     env_file: .env
     ports:
