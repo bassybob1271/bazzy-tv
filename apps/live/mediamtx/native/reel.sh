@@ -2,7 +2,8 @@
 # Bazzy Live replay reel: loops clips of past concerts, silent, into the preview window of live.bazzy.tv
 # whenever no show is on air (the site switches to the real live preview the moment one is).
 #
-#   bash reel.sh playlist <Mazzy share link>   play the videos of that BazzyBox playlist (the usual way)
+#   bash reel.sh playlist "LIVE REEL"          play the videos of the Mazzy playlist with that name (the default)
+#   bash reel.sh playlist <Mazzy share link>   or of the playlist at that share link
 #   bash reel.sh install     start now and at every login (restarts itself if it stops)
 #   bash reel.sh run         run in this window (Ctrl-C stops)
 #   bash reel.sh stop        stop it for now
@@ -25,6 +26,24 @@ OUT="rtmp://127.0.0.1:1935/reel"
 PL_FILE="$DIR/playlist.txt"
 PL_DIR="$DIR/.playlist"
 BOX_LOCAL="${BOX_LOCAL:-http://127.0.0.1:8787}"
+BOX_DB="${BOX_DB:-$HOME/Stowage/data/stowage.db}"
+DEFAULT_PLAYLIST="LIVE REEL"
+
+# The share token of the newest shared Mazzy playlist with this name (case doesn't matter). Read-only.
+token_for_name() {
+  command -v sqlite3 >/dev/null && [ -f "$BOX_DB" ] || return 1
+  local q; q=$(printf '%s' "$1" | sed "s/'/''/g")
+  sqlite3 "$BOX_DB" "select share_token from playlists where lower(trim(title)) = lower(trim('$q')) and share_token is not null order by updated_at desc limit 1;" 2>/dev/null | head -1
+}
+# What the reel plays: playlist.txt holds a share token, or "name:<playlist name>"; empty means LIVE REEL.
+current_token() {
+  local v; v=$(head -1 "$PL_FILE" 2>/dev/null)
+  case "$v" in
+    name:*) token_for_name "${v#name:}" ;;
+    "") token_for_name "$DEFAULT_PLAYLIST" ;;
+    *) printf '%s' "$v" ;;
+  esac
+}
 HERE="$(cd "$(dirname "$0")" && pwd)"
 MODE="${1:-install}"
 mkdir -p "$READY" "$PL_DIR"
@@ -35,13 +54,17 @@ log() { echo "$(date '+%Y/%m/%d %H:%M:%S') $*" >> "$LOG"; }
 
 case "$MODE" in
   playlist)
-    link="${2:-}"
+    link="${2:-$DEFAULT_PLAYLIST}"
     tok=$(printf '%s' "$link" | sed -n 's#.*/p/\([A-Za-z0-9_-]\{10,40\}\).*#\1#p')
-    [ -n "$tok" ] || { echo "✗ Give the Mazzy playlist's share link, like: bash reel.sh playlist https://box.bazzy.tv/p/AbC123…"; exit 1; }
+    if [ -n "$tok" ]; then save="$tok"
+    else
+      save="name:$link"; tok=$(token_for_name "$link")
+      [ -n "$tok" ] || { echo "✗ No shared Mazzy playlist called \"$link\" in BazzyBox. Open it in Mazzy and click Share, then run this again."; exit 1; }
+    fi
     n=$(curl -fsS "$BOX_LOCAL/p/$tok/tracks.tsv" 2>/dev/null | awk -F'\t' '$2=="video"' | wc -l | tr -d ' ') || n=""
     [ -n "$n" ] || { echo "✗ BazzyBox on this Mac doesn't know that playlist (is it shared, and is BazzyBox running?)"; exit 1; }
-    printf '%s\n' "$tok" > "$PL_FILE"
-    echo "✓ The reel plays this playlist's videos: $n found."
+    printf '%s\n' "$save" > "$PL_FILE"
+    echo "✓ The reel plays \"${link}\": $n video(s) found."
     [ "$n" = 0 ] && echo "  It has no videos yet: add some in Mazzy and they show up within a minute."
     launchctl kickstart -k "$DOMAIN/$LABEL" 2>/dev/null || echo "  Now run: bash reel.sh install"
     exit 0 ;;
@@ -66,8 +89,8 @@ PL
     launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null
     launchctl bootstrap "$DOMAIN" "$PLIST" && echo "✓ Replay reel running, and it starts at login. Videos go in: $DIR"
     n=$(find "$PL_DIR" "$DIR" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.m4v' -o -iname '*.mkv' -o -iname '*.webm' \) | wc -l | tr -d ' ')
-    if [ -s "$PL_FILE" ]; then echo "  Playing your Mazzy playlist. Videos added there show up within a minute."
-    elif [ "$n" = 0 ]; then echo "  No videos yet. Share a Mazzy playlist of concert videos, then: bash reel.sh playlist <share link>"
+    if [ -n "$(current_token)" ]; then echo "  Playing the Mazzy playlist $( [ -s "$PL_FILE" ] && head -1 "$PL_FILE" | sed 's/^name://' || echo "\"$DEFAULT_PLAYLIST\""). Videos added there show up within a minute."
+    elif [ "$n" = 0 ]; then echo "  Waiting for a shared Mazzy playlist called \"$DEFAULT_PLAYLIST\": open it in Mazzy and click Share."
     else echo "  $n video(s) found. They show on live.bazzy.tv in a minute or two."; fi
     exit 0 ;;
   run) ;;
@@ -82,9 +105,9 @@ sources() {
 
 # Copy the playlist's videos down (only new or changed ones), in playlist order, and drop removed ones.
 sync_playlist() {
-  [ -s "$PL_FILE" ] || return 0
   local tok list
-  tok=$(head -1 "$PL_FILE")
+  tok=$(current_token)
+  [ -n "$tok" ] || return 0
   list=$(curl -fsS --max-time 20 "$BOX_LOCAL/p/$tok/tracks.tsv") || { log "WRN reel: couldn't reach the playlist; keeping what's here"; return 0; }
   : > "$PL_DIR/.keep"
   local pos=0
