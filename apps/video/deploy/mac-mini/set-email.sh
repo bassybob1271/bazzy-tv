@@ -8,6 +8,7 @@ cd "$HOME/Bazzy TV/bazzy-tv/apps/video" || { echo "Can't find ~/Bazzy TV/bazzy-t
 [ -f .env ] || { echo "✗ No .env here. Run Start Bazzy TV once first."; exit 1; }
 
 read -r -p "SMTP server (Enter for Proton: smtp.protonmail.ch): " HOST; HOST="${HOST:-smtp.protonmail.ch}"
+[[ "$HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "✗ \"$HOST\" isn't a server name. Run this again and just press Enter at that question."; exit 1; }
 read -r -p "Port (Enter for 587): " PORT; PORT="${PORT:-587}"
 read -r -p "Sending address (Enter for noreply@bazzy.tv): " USER; USER="${USER:-noreply@bazzy.tv}"
 read -r -s -p "SMTP token / password (hidden): " PW; echo
@@ -16,7 +17,7 @@ PW="$(printf '%s' "$PW" | LC_ALL=C sed -e $'s/\x1b\[20[01]~//g' | LC_ALL=C tr -d
 [ -n "$PW" ] || { echo "✗ No token entered."; exit 1; }
 echo "  (got a ${#PW}-character token)"
 # A pasted token often brings its own Enter: drop any extra keypresses before the next question.
-while read -r -t 0.3 _; do :; done
+while read -r -t 1 _; do :; done
 read -r -p "Name people see (Enter for Bazzy TV): " NAME; NAME="${NAME:-Bazzy TV}"
 
 cp .env ".env.before-email-$(date +%Y%m%d-%H%M%S)"
@@ -40,7 +41,7 @@ echo "… restarting the API and workers with the new settings"
 docker compose -p bazzy-video up -d --force-recreate api worker beat </dev/null >/dev/null 2>&1 || docker compose -p bazzy-video up -d --force-recreate api </dev/null
 sleep 5
 
-while read -r -t 0.3 _; do :; done
+while read -r -t 1 _; do :; done
 read -r -p "Send a test email to (your address, or Enter to skip): " TO
 [ -n "$TO" ] || { echo "Skipped the test. Settings are saved. To test later, run this again."; exit 0; }
 printf '%s\n' "$TO" | docker compose -p bazzy-video exec -T api python -c '
