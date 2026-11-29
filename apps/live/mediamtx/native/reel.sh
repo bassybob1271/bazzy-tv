@@ -12,7 +12,7 @@
 # Videos come from the shared Mazzy playlist "LIVE REEL" in BazzyBox (or another, see `playlist`): add, remove
 # or reorder its videos in BazzyBox and the reel follows within a minute. Videos dropped in ~/Bazzy TV/reel/
 # play too. Each is converted once, straight from BazzyBox, to a small silent 4:3 copy of its first
-# 10 seconds (REEL_CLIP_SEC) from 30 s in (REEL_START_SEC) in reel/.ready/; nothing full-size is copied to this Mac. The first clip
+# 15 seconds (REEL_CLIP_SEC) from 30 s in (REEL_START_SEC) of the first 6 videos (REEL_CLIPS) in reel/.ready/; nothing full-size is copied to this Mac. The first clip
 # plays as soon as it's ready and the rest join as they finish. Converting reads each video once from
 # BazzyBox, which counts once against the owner's share allowance, not on every loop.
 # Needs ffmpeg (brew install ffmpeg) and Bazzy TV's ingest running on this Mac (tv.bazzy.ingest).
@@ -30,9 +30,11 @@ PL_DIR="$DIR/.playlist"
 BOX_LOCAL="${BOX_LOCAL:-http://127.0.0.1:8787}"
 BOX_DB="${BOX_DB:-$HOME/Stowage/data/stowage.db}"
 DEFAULT_PLAYLIST="LIVE REEL"
-# Each video contributes a REEL_CLIP_SEC-second clip (default 10), taken from REEL_START_SEC in
+# Each video contributes a REEL_CLIP_SEC-second clip (default 15), taken from REEL_START_SEC in
 # (default 30: past the count-in and the camera settling). Shorter videos start from the top.
-MAX_SEC=${REEL_CLIP_SEC:-10}
+MAX_SEC=${REEL_CLIP_SEC:-15}
+# The first REEL_CLIPS videos of the playlist (then the folder) make the loop: 6 × 15 s = 90 s.
+MAX_CLIPS=${REEL_CLIPS:-6}
 START_SEC=${REEL_START_SEC:-30}
 
 # The share token of the newest shared Mazzy playlist with this name (case doesn't matter). Read-only.
@@ -125,7 +127,7 @@ safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-80; }
 
 # Everything the reel should play, in order: "source<TAB>ready copy<TAB>label".
 wanted() {
-  local tok list
+  local tok list n=0
   tok=$(current_token)
   if [ -n "$tok" ]; then
     if list=$(curl -fsS --max-time 20 "$BOX_LOCAL/p/$tok/tracks.tsv") && printf '%s' "$list" | grep -q $'\tvideo\t'; then
@@ -137,11 +139,12 @@ wanted() {
     fi
     while IFS=$'\t' read -r idx kind size name; do
       [ "$kind" = video ] || continue
+      n=$((n + 1)); [ "$n" -le "$MAX_CLIPS" ] || break
       printf '%s\t%s\t%s\n' "$BOX_LOCAL/p/$tok/t/$idx" "$READY/pl-$(safe "${name%.*}")-$size-${START_SEC}+${MAX_SEC}s.mp4" "$name"
     done <<< "$list"
   fi
   find "$DIR" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.m4v' -o -iname '*.mkv' -o -iname '*.webm' \) | sort |
-    while IFS= read -r f; do printf '%s\t%s\t%s\n' "$f" "$READY/f-$(safe "$(basename "${f%.*}")")-$(stat -f%m "$f")-${START_SEC}+${MAX_SEC}s.mp4" "$(basename "$f")"; done
+    head -n "$(( MAX_CLIPS - n > 0 ? MAX_CLIPS - n : 0 ))" | while IFS= read -r f; do printf '%s\t%s\t%s\n' "$f" "$READY/f-$(safe "$(basename "${f%.*}")")-$(stat -f%m "$f")-${START_SEC}+${MAX_SEC}s.mp4" "$(basename "$f")"; done
 }
 
 # Convert the first video that isn't ready yet. Returns 1 when everything is ready.
