@@ -15,7 +15,7 @@ import { LIVE_RED } from "@/lib/live";
 
 const RETRY_MS = 5000;
 
-function PreviewVideo({ src }: { src: string }) {
+export function PreviewVideo({ src }: { src: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
 

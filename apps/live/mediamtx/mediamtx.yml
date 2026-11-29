@@ -40,4 +40,10 @@ paths:
     runOnReady: ""
     runOnReadyRestart: no
     runOnNotReady: ""
+  # Off-air replay channel: past-show clips looped by reel.sh from this Mac. Not recorded, no on-air hooks.
+  reel:
+    record: no
+    runOnReady: ""
+    runOnReadyRestart: no
+    runOnNotReady: ""
   all_others:

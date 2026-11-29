@@ -13,6 +13,7 @@ import Hls from "hls.js";
 import { Title } from "@/lib/api";
 import { LIVE_RED, countdown, isOnAir, showTime } from "@/lib/live";
 import { NowLivePreview } from "@/components/home/NowLivePreview";
+import { ReelPreview } from "@/components/home/ReelPreview";
 
 const ROTATE_MS = 5000;
 
@@ -223,15 +224,14 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
       })}
 
       {/* Now live: 12×9 preview of the show on air, upper left above the description */}
-      {current && (
-        <div className="absolute inset-x-0 top-20 z-30 pointer-events-none">
-          <div className="max-w-[1440px] mx-auto px-16">
-            <div className="pointer-events-auto w-fit">
-              <NowLivePreview show={current} />
-            </div>
+      {/* Off air: silent replays of past shows in the same spot (hidden unless the reel is running) */}
+      <div className="absolute inset-x-0 top-20 z-30 pointer-events-none">
+        <div className="max-w-[1440px] mx-auto px-16">
+          <div className="pointer-events-auto w-fit">
+            {current ? <NowLivePreview show={current} /> : <ReelPreview />}
           </div>
         </div>
-      )}
+      </div>
 
       {/* Arrows */}
       {count > 1 && (

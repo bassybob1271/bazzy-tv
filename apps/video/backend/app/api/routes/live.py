@@ -322,6 +322,9 @@ PREVIEW_SUFFIX = "_preview"
 LOOPBACK = {"127.0.0.1", "::1"}   # MediaMTX's own ffmpeg (makes the preview)
 
 
+REEL_PATH = "reel"
+
+
 def _parse_path(path: str) -> tuple[Optional[str], bool]:
     """live/<playback_id> → (id, False); live/<playback_id>_preview → (id, True)."""
     parts = (path or "").strip("/").split("/")
@@ -344,6 +347,13 @@ async def mediamtx_auth(request: Request, db: AsyncSession = Depends(get_db)):
     _check_hook_secret(request)
     body = await request.json()
     action = body.get("action")
+    # Only MediaMTX's own ffmpeg (the preview encoder) gets the loopback pass, and it speaks RTMP.
+    from_this_mac = body.get("ip") in LOOPBACK and body.get("protocol", "rtmp") == "rtmp"
+    if (body.get("path") or "").strip("/") == REEL_PATH:
+        # Off-air replay reel (silent clips of past shows): published by reel.sh on this Mac, watchable by anyone.
+        if (action == "publish" and from_this_mac) or action == "read":
+            return {"ok": True}
+        raise HTTPException(401, "Not allowed")
     pid, is_preview = _parse_path(body.get("path", ""))
     if not pid:
         raise HTTPException(401, "Unknown path")

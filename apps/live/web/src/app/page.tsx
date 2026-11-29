@@ -5,10 +5,10 @@ import { api, Title, HomeRails } from "@/lib/api";
 import { TitleCard } from "@/components/ui/TitleCard";
 import { PreviewSlider, Slide } from "@/components/home/PreviewSlider";
 
-function Rail({ label, titles, size = "md" }: { label: string; titles: Title[]; size?: "sm" | "md" | "lg" }) {
+function Rail({ label, titles, size = "md", id }: { label: string; titles: Title[]; size?: "sm" | "md" | "lg"; id?: string }) {
   if (!titles || titles.length === 0) return null;
   return (
-    <section className="mb-10">
+    <section id={id} className="mb-10 scroll-mt-24">
       <h2 className="text-lg font-bold text-white px-6 md:px-16 mb-4">{label}</h2>
       <div className="scroll-x flex gap-4 px-6 md:px-16 pb-2">
         {titles.map((t) => (
@@ -73,7 +73,7 @@ export default function HomePage() {
       {rails && (
         <div className="mt-8">
           {RAILS.map(({ key, label, size }) => (
-            <Rail key={key} label={label} titles={rails[key] ?? []} size={size} />
+            <Rail key={key} id={key} label={label} titles={rails[key] ?? []} size={size} />
           ))}
         </div>
       )}
