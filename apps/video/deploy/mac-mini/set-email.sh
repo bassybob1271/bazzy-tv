@@ -14,6 +14,8 @@ read -r -s -p "SMTP token / password (hidden): " PW; echo
 PW="$(printf '%s' "$PW" | tr -d '[:space:]')"
 [ -n "$PW" ] || { echo "✗ No token entered."; exit 1; }
 echo "  (got a ${#PW}-character token)"
+# A pasted token often brings its own Enter: drop any extra keypresses before the next question.
+while read -r -t 0.3 _; do :; done
 read -r -p "Name people see (Enter for Bazzy TV): " NAME; NAME="${NAME:-Bazzy TV}"
 
 cp .env ".env.before-email-$(date +%Y%m%d-%H%M%S)"
@@ -35,7 +37,8 @@ echo "… restarting the API and workers with the new settings"
 docker compose -p bazzy-video up -d --force-recreate api worker beat </dev/null >/dev/null 2>&1 || docker compose -p bazzy-video up -d --force-recreate api </dev/null
 sleep 5
 
-read -r -p "Send a test email to (your address): " TO
+while read -r -t 0.3 _; do :; done
+read -r -p "Send a test email to (your address, or Enter to skip): " TO
 [ -n "$TO" ] || { echo "Skipped the test. Settings are saved. To test later, run this again."; exit 0; }
 printf '%s\n' "$TO" | docker compose -p bazzy-video exec -T api python -c '
 import sys, smtplib
