@@ -128,6 +128,11 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
         preload="auto"
       />
 
+      {/* Bazzy bug: the round neon logo, bottom right, over everything that plays */}
+      <img src="/brand/bazzy-bug.png" alt="" aria-hidden="true" draggable={false}
+        className="absolute right-3 bottom-16 md:right-5 md:bottom-20 w-9 md:w-12 opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
+
+
       {/* Big Play button while paused: also the tap target when autoplay is blocked */}
       {!isPlaying && !loadError && (
         <button

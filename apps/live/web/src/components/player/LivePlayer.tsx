@@ -137,6 +137,11 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
         onClick={togglePlay}
       />
 
+      {/* Bazzy bug: the round neon logo, bottom right, over everything that plays */}
+      <img src="/brand/bazzy-bug.png" alt="" aria-hidden="true" draggable={false}
+        className="absolute right-3 bottom-16 md:right-5 md:bottom-20 w-9 md:w-12 opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
+
+
       {/* LIVE badge */}
       <div className="absolute top-4 left-4 flex items-center gap-2">
         <span className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-black text-white" style={{ background: LIVE_RED }}>
