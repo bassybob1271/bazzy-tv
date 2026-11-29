@@ -169,7 +169,14 @@ export default function SplitsPage() {
                         ))}
                       </select>
                     ) : (
-                      <input className="inp font-mono" disabled={!!draft.id} placeholder={draft.app === "live" ? "the show's ID" : "the film's ID"} value={draft.source_ref} onChange={(e) => setDraft({ ...draft, source_ref: e.target.value })} />
+                      <>
+                        <input className="inp font-mono" disabled={!!draft.id} placeholder={draft.app === "live" ? "the show's ID" : "the film's ID"} value={draft.source_ref} onChange={(e) => setDraft({ ...draft, source_ref: e.target.value })} />
+                        {!draft.id && options.length === 0 && (
+                          <span className="block text-xs text-[#F5C842] mt-1">
+                            The account signed in here owns no {draft.app === "live" ? "shows" : "films"}, so there&apos;s no list. Sign in with the account that owns it (then sign out and in again if you just became a creator).
+                          </span>
+                        )}
+                      </>
                     );
                   })()}
                 </Field>
