@@ -6,7 +6,8 @@ adds missing demo shows and never changes or removes existing ones.
 
 UPCOMING: the seven Greenhouse BK posters (apps/live/web/public/posters/) shown in
 the home slider. Dates were moved to after Nov 25, 2026 so they're upcoming.
-PREVIOUS: placeholder replays for the "Previous Livestreams" rails.
+PREVIOUS: none. The old placeholder replays (test streams) are hidden at startup by
+hide_placeholder_replays(); real past shows fill the "Previous Livestreams" rails.
 
 Demo logins (password for all: bazzydemo), shared with the film demo:
   demo@bazzy.tv             viewer, 5,000 credits (films and shows, one wallet)
@@ -63,7 +64,8 @@ UPCOMING = [
      "A sound bath meditation and concert celebrating Life Is a Strange Loop."),
 ]
 
-# (title, performers, category, days ago, synopsis) — placeholder replays
+# (title, performers, category, days ago, synopsis) — placeholder replays, no longer seeded
+SEED_PLACEHOLDER_REPLAYS = False
 PREVIOUS = [
     ("Fulton Street Folk Night", "The Greenhouse Songwriters", "concerts", 6,
      "Five songwriters, one microphone, an hour of new songs."),
@@ -101,7 +103,7 @@ async def seed_live_shows() -> None:
     if not is_sqlite and seed_env not in ("1", "true", "yes"):
         return
 
-    all_slugs = [_slug(r[0]) for r in UPCOMING + PREVIOUS]
+    all_slugs = [_slug(r[0]) for r in UPCOMING]
     async with AsyncSessionLocal() as db:
         if not is_sqlite:
             # Several API workers start at once: let one seed at a time.
@@ -161,7 +163,7 @@ async def seed_live_shows() -> None:
             ))
             added += 1
 
-        for i, (name, who, cat, days_ago, synopsis) in enumerate(PREVIOUS):
+        for i, (name, who, cat, days_ago, synopsis) in enumerate(PREVIOUS if SEED_PLACEHOLDER_REPLAYS else []):
             slug = _slug(name)
             if slug in existing_slugs:
                 continue
@@ -183,3 +185,21 @@ async def seed_live_shows() -> None:
 
         await db.commit()
         logger.info("bazzy_live.demo_seeded", shows=added)
+
+
+async def hide_placeholder_replays() -> None:
+    """Take down the demo replays that play test streams, so they leave every rail and slider.
+    Runs at every startup; only touches shows whose video is one of the two public test streams.
+    Reversible: set status back to LIVE."""
+    from sqlalchemy import update
+    async with AsyncSessionLocal() as db:
+        res = await db.execute(
+            update(Title)
+            .where(Title.hls_manifest_url.in_([STREAM_A, STREAM_B]),
+                   Title.live_state == LiveState.ENDED,
+                   Title.status == ContentStatus.LIVE)
+            .values(status=ContentStatus.TAKEDOWN)
+        )
+        await db.commit()
+        if res.rowcount:
+            logger.info("bazzy_live.placeholder_replays_hidden", shows=res.rowcount)
