@@ -32,7 +32,7 @@ open(".env", "w").write("\n".join(lines) + "\n")
 '
 chmod 600 .env
 echo "… restarting the API and workers with the new settings"
-docker compose -p bazzy-video up -d --force-recreate api worker beat >/dev/null 2>&1 || docker compose -p bazzy-video up -d --force-recreate api
+docker compose -p bazzy-video up -d --force-recreate api worker beat </dev/null >/dev/null 2>&1 || docker compose -p bazzy-video up -d --force-recreate api </dev/null
 sleep 5
 
 read -r -p "Send a test email to (your address): " TO
