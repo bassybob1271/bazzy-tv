@@ -50,16 +50,6 @@ air = sosfilt(butter(2, 400, "high", fs=SR, output="sos"), air)
 riser = (pad * 0.05 + sub * 0.12 + air * 0.05) * swell
 L += riser; R += np.roll(riser, 120)
 
-# 2) Just a tiny electrical crackle near the end, as the sign settles (no rattle before the sweep).
-for at, amp in [(4.05, 0.16), (4.12, 0.09), (4.31, 0.12), (4.36, 0.06)]:
-    e = env(0.0004, 0.012, at)
-    c = sosfilt(butter(2, [2500, 9000], "band", fs=SR, output="sos"), rng.standard_normal(n)) * e * amp
-    L += c * 0.8; R += c
-fz = np.zeros(n); fz[int(4.04 * SR):int(4.40 * SR)] = 1
-fz = np.convolve(fz, np.ones(240) / 240, mode="same")
-buzz = sosfilt(butter(2, [100, 2500], "band", fs=SR, output="sos"), np.sign(np.sin(2 * np.pi * 120 * t))) * fz * 0.012
-L += buzz; R += buzz
-
 # 3) The stinger on the hit: punchy kick + sub drop, a bright "shing", and a short wide chord stab.
 kick_f = 140 * np.exp(-np.clip(t - HIT, 0, None) * 22) + 42
 kick = np.sin(2 * np.pi * np.cumsum(kick_f) / SR) * env(0.001, 0.55, HIT) * 0.7
