@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { api, Title } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { VideoPlayer } from "@/components/player/VideoPlayer";
+import { Preroll } from "@/components/player/Preroll";
 import { TitleCard } from "@/components/ui/TitleCard";
 
 const CAT_COLORS: Record<string, string> = {
@@ -196,11 +197,13 @@ export default function WatchPage() {
       {/* Player */}
       {showPlayer && title.hls_master_url && (
         <div className="bg-black">
+          <Preroll>
           <VideoPlayer
             // VideoPlayer reads hls_manifest_url; pass the normalized URL through it
             title={{ ...title, hls_manifest_url: title.hls_master_url }}
             onComplete={() => setShowPlayer(false)}
           />
+          </Preroll>
         </div>
       )}
 

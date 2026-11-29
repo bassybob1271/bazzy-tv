@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { api, Title } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { VideoPlayer } from "@/components/player/VideoPlayer";
+import { Preroll } from "@/components/player/Preroll";
 import { TitleCard } from "@/components/ui/TitleCard";
 import { LivePlayer } from "@/components/player/LivePlayer";
 import { CAT_COLORS, LIVE_RED, categoryLabel, countdown, isOnAir, isReplay, isUpcoming, showTime } from "@/lib/live";
@@ -221,18 +222,20 @@ export default function WatchPage() {
       {/* Live player (ATEM feed) */}
       {showPlayer && onAir && (
         <div className="bg-black">
-          <LivePlayer title={title} onEnded={() => setShowPlayer(false)} />
+          <Preroll><LivePlayer title={title} onEnded={() => setShowPlayer(false)} /></Preroll>
         </div>
       )}
 
       {/* Replay player */}
       {showPlayer && !onAir && title.hls_master_url && (
         <div className="bg-black">
+          <Preroll>
           <VideoPlayer
             // VideoPlayer reads hls_manifest_url; pass the normalized URL through it
             title={{ ...title, hls_manifest_url: title.hls_master_url }}
             onComplete={() => setShowPlayer(false)}
           />
+          </Preroll>
         </div>
       )}
 
