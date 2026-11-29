@@ -57,7 +57,8 @@ stripe.api_key = s.STRIPE_SECRET_KEY
 try:
     acct = stripe.Account.retrieve()
     name = (acct.get("settings") or {}).get("dashboard", {}).get("display_name") or acct.get("email") or acct["id"]
-    print(f"✓ Stripe answers: account {name}; card payments {\"on\" if acct.get(\"charges_enabled\") else \"not enabled yet (finish activation in the Dashboard)\"}.")
+    state = "on" if acct.get("charges_enabled") else "not enabled yet (finish activation in the Dashboard)"
+    print(f"✓ Stripe answers: account {name}; card payments {state}.")
 except Exception as e:
     print(f"✗ Stripe refused the secret key: {type(e).__name__}: {e}")
 ' </dev/null
