@@ -105,6 +105,17 @@ async def edit_split(sheet_id: str, req: SheetEdit, me: User = Depends(get_curre
     return _out(sheet, me)
 
 
+@router.post("/{sheet_id}/resend")
+async def resend_invites(sheet_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Email everyone on the split again (for splits made before email was set up, or a lost email)."""
+    sheet = await _visible(db, sheet_id, me)
+    if sheet.owner_id != me.id:
+        raise HTTPException(403, "Only the owner can send invites for this split.")
+    emails = {x.email for x in sheet.shares if x.email != me.email.lower()}
+    await invite(db, sheet, me, emails)
+    return {"sent": len(emails)}
+
+
 @router.delete("/{sheet_id}", status_code=204)
 async def delete_split(sheet_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     sheet = await _visible(db, sheet_id, me)

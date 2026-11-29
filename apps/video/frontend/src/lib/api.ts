@@ -104,6 +104,7 @@ export const api = {
     create: (s: SplitSheetIn) => request<SplitSheet>("/splits", { method: "POST", body: JSON.stringify(s) }),
     update: (id: string, s: Partial<SplitSheetIn>) => request<SplitSheet>(`/splits/${id}`, { method: "PUT", body: JSON.stringify(s) }),
     remove: (id: string) => request<void>(`/splits/${id}`, { method: "DELETE" }),
+    resend: (id: string) => request<{ sent: number }>(`/splits/${id}/resend`, { method: "POST" }),
     statement: (id: string) => request<SplitStatement>(`/splits/${id}/statement`),
   },
   filmmaker: {

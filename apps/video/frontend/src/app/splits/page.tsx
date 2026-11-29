@@ -205,7 +205,22 @@ export default function SplitsPage() {
                   {busy ? "Saving…" : draft.id ? "Save changes" : "Create split & send invites"}
                 </button>
               </div>
-              {draft.id && <p className="text-xs text-[#5A607A] mt-3">Changes apply to sales from now on. Past sales keep the split they were paid under. New people are emailed an invite.</p>}
+              {draft.id && (
+                <div className="flex flex-wrap items-center gap-3 mt-3">
+                  <p className="text-xs text-[#5A607A] flex-1">Changes apply to sales from now on. Past sales keep the split they were paid under. New people are emailed an invite.</p>
+                  <button
+                    onClick={async () => {
+                      try {
+                        const r = await api.splits.resend(draft.id!);
+                        setError("");
+                        setCopied(r.sent ? `resent:${r.sent}` : "resent:0");
+                      } catch (e) { setError((e as Error).message); }
+                    }}
+                    className="px-4 py-2 rounded-full border border-white/15 text-sm hover:border-white/30">
+                    {copied.startsWith("resent:") ? `✓ Emailed ${copied.slice(7)} ${copied.slice(7) === "1" ? "person" : "people"}` : "Email invites again"}
+                  </button>
+                </div>
+              )}
               {error && <p className="text-sm text-[#E05252] mt-3">{error}</p>}
             </div>
           )}
