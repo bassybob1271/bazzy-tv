@@ -29,8 +29,8 @@ PL_FILE="$DIR/playlist.txt"
 PL_DIR="$DIR/.playlist"
 BOX_LOCAL="${BOX_LOCAL:-http://127.0.0.1:8787}"
 # BazzyBox's on-this-Mac key: the reel's own reads aren't billed as share-link downloads.
-BOX_KEY_FILE="$(dirname "$BOX_DB")/internal.key"
-box_key() { head -1 "$BOX_KEY_FILE" 2>/dev/null | tr -d '[:space:]'; }
+# (Read when used: BOX_DB is set further down.)
+box_key() { head -1 "$(dirname "$BOX_DB")/internal.key" 2>/dev/null | tr -d '[:space:]'; }
 BOX_DB="${BOX_DB:-$HOME/Stowage/data/stowage.db}"
 DEFAULT_PLAYLIST="LIVE REEL"
 # Each video contributes a REEL_CLIP_SEC-second clip (default 15), taken from REEL_START_SEC in
