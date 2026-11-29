@@ -24,7 +24,7 @@ printf '%s\n%s\n%s\n%s\n%s\n' "$HOST" "$PORT" "$USER" "$PW" "$NAME" | /usr/bin/p
 import sys, re
 host, port, user, pw, name = [l.rstrip("\n") for l in sys.stdin.readlines()[:5]]
 # Single quotes: Docker reads the token exactly as typed (tokens can hold " & ~ and other symbols).
-q = lambda v: "'" + v + "'" if "'" not in v else v
+q = lambda v: chr(39) + v + chr(39) if chr(39) not in v else v
 want = {"SMTP_HOST": host, "SMTP_PORT": port, "SMTP_USER": user, "SMTP_PASSWORD": q(pw), "EMAIL_FROM": f"{name} <{user}>"}
 lines = open(".env").read().splitlines()
 seen = set()
