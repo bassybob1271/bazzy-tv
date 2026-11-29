@@ -125,10 +125,11 @@ wanted() {
   local tok list
   tok=$(current_token)
   if [ -n "$tok" ]; then
-    if list=$(curl -fsS --max-time 20 "$BOX_LOCAL/p/$tok/tracks.tsv"); then
-      printf '%s\n' "$list" > "$READY/playlist.tsv"
+    if list=$(curl -fsS --max-time 20 "$BOX_LOCAL/p/$tok/tracks.tsv") && printf '%s' "$list" | grep -q $'\tvideo\t'; then
+      printf '%s\n' "$list" > "$READY/playlist.tsv"; rm -f "$READY/.warned"
     else
-      log "WRN reel: couldn't reach the playlist; using the last list"
+      # Unreachable, or no videos (often a file moved in BazzyBox): keep playing the last good list.
+      [ "$(cat "$READY/.warned" 2>/dev/null)" = "$tok" ] || { log "WRN reel: the playlist has no videos right now (were they moved or deleted?); keeping the last reel"; printf '%s' "$tok" > "$READY/.warned"; }
       list=$(cat "$READY/playlist.tsv" 2>/dev/null)
     fi
     while IFS=$'\t' read -r idx kind size name; do
@@ -157,13 +158,15 @@ prepare_next() {
   return 1
 }
 
-# The play list: every ready copy, in order. Copies nothing wants any more are removed.
+# The play list: every ready copy, in order. Copies nothing wants any more are removed,
+# but only when the reel still has something to play, so a hiccup never wipes it.
 build_list() {
   : > "$READY/list.next"
   local src out name
   while IFS=$'\t' read -r src out name; do
     [ -s "$out" ] && printf "file '%s'\n" "$(printf '%s' "$out" | sed "s/'/'\\\\''/g")" >> "$READY/list.next"
   done < "$READY/wanted.tsv"
+  [ -s "$READY/list.next" ] || return 0
   for c in "$READY"/*.mp4; do
     [ -e "$c" ] || continue
     cut -f2 "$READY/wanted.tsv" | grep -Fxq "$c" || rm -f "$c"
