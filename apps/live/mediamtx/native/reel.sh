@@ -12,7 +12,7 @@
 # Videos come from the shared Mazzy playlist "LIVE REEL" in BazzyBox (or another, see `playlist`): add, remove
 # or reorder its videos in BazzyBox and the reel follows within a minute. Videos dropped in ~/Bazzy TV/reel/
 # play too. Each is converted once, straight from BazzyBox, to a small silent 4:3 copy of its first
-# REEL_MAX_MIN minutes (default 10) in reel/.ready/; nothing full-size is copied to this Mac. The first clip
+# REEL_CLIP_SEC seconds (default 90) in reel/.ready/; nothing full-size is copied to this Mac. The first clip
 # plays as soon as it's ready and the rest join as they finish. Converting reads each video once from
 # BazzyBox, which counts once against the owner's share allowance, not on every loop.
 # Needs ffmpeg (brew install ffmpeg) and Bazzy TV's ingest running on this Mac (tv.bazzy.ingest).
@@ -30,7 +30,8 @@ PL_DIR="$DIR/.playlist"
 BOX_LOCAL="${BOX_LOCAL:-http://127.0.0.1:8787}"
 BOX_DB="${BOX_DB:-$HOME/Stowage/data/stowage.db}"
 DEFAULT_PLAYLIST="LIVE REEL"
-MAX_SEC=$(( ${REEL_MAX_MIN:-10} * 60 ))
+# Each video contributes its first REEL_CLIP_SEC seconds (default 90): a preview window, not a concert.
+MAX_SEC=${REEL_CLIP_SEC:-90}
 
 # The share token of the newest shared Mazzy playlist with this name (case doesn't matter). Read-only.
 token_for_name() {
@@ -111,13 +112,13 @@ esac
 
 # Apple's hardware video encoder when there is one (much faster, barely touches the CPU), else x264.
 if "$FF" -hide_banner -encoders 2>/dev/null | grep -q h264_videotoolbox; then
-  PREP_V=(-c:v h264_videotoolbox -b:v 1500k -g 60 -allow_sw 1)
-  LIVE_V=(-c:v h264_videotoolbox -realtime 1 -b:v 900k -maxrate 1100k -bufsize 2200k -g 60 -allow_sw 1)
+  PREP_V=(-c:v h264_videotoolbox -b:v 700k -g 48 -allow_sw 1)
+  LIVE_V=(-c:v h264_videotoolbox -realtime 1 -b:v 500k -maxrate 600k -bufsize 1200k -g 48 -allow_sw 1)
 else
-  PREP_V=(-c:v libx264 -preset veryfast -crf 23 -g 60 -keyint_min 60 -sc_threshold 0)
-  LIVE_V=(-c:v libx264 -preset veryfast -tune zerolatency -b:v 900k -maxrate 1100k -bufsize 2200k -g 60 -keyint_min 60 -sc_threshold 0)
+  PREP_V=(-c:v libx264 -preset veryfast -crf 26 -g 48 -keyint_min 48 -sc_threshold 0)
+  LIVE_V=(-c:v libx264 -preset veryfast -tune zerolatency -b:v 500k -maxrate 600k -bufsize 1200k -g 48 -keyint_min 48 -sc_threshold 0)
 fi
-VF="scale=640:480:force_original_aspect_ratio=increase,crop=640:480,fps=30,format=yuv420p"
+VF="scale=480:360:force_original_aspect_ratio=increase,crop=480:360,fps=24,format=yuv420p"
 safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-80; }
 
 # Everything the reel should play, in order: "source<TAB>ready copy<TAB>label".
@@ -134,11 +135,11 @@ wanted() {
     fi
     while IFS=$'\t' read -r idx kind size name; do
       [ "$kind" = video ] || continue
-      printf '%s\t%s\t%s\n' "$BOX_LOCAL/p/$tok/t/$idx" "$READY/pl-$(safe "${name%.*}")-$size.mp4" "$name"
+      printf '%s\t%s\t%s\n' "$BOX_LOCAL/p/$tok/t/$idx" "$READY/pl-$(safe "${name%.*}")-$size-${MAX_SEC}s.mp4" "$name"
     done <<< "$list"
   fi
   find "$DIR" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.m4v' -o -iname '*.mkv' -o -iname '*.webm' \) | sort |
-    while IFS= read -r f; do printf '%s\t%s\t%s\n' "$f" "$READY/f-$(safe "$(basename "${f%.*}")")-$(stat -f%m "$f").mp4" "$(basename "$f")"; done
+    while IFS= read -r f; do printf '%s\t%s\t%s\n' "$f" "$READY/f-$(safe "$(basename "${f%.*}")")-$(stat -f%m "$f")-${MAX_SEC}s.mp4" "$(basename "$f")"; done
 }
 
 # Convert the first video that isn't ready yet. Returns 1 when everything is ready.
