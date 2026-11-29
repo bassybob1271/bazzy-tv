@@ -98,6 +98,8 @@ export const api = {
 
   // ── Filmmaker ─────────────────────────────────────────────────────────────
   splits: {
+    /** Your shows and films (as a creator), to pick what a split is for. Viewers get []. */
+    myTitles: () => request<{ id: string; title: string; live_state: string | null; starts_at: string | null }[]>("/live/mine").catch(() => []),
     list: () => request<SplitSheet[]>("/splits"),
     create: (s: SplitSheetIn) => request<SplitSheet>("/splits", { method: "POST", body: JSON.stringify(s) }),
     update: (id: string, s: Partial<SplitSheetIn>) => request<SplitSheet>(`/splits/${id}`, { method: "PUT", body: JSON.stringify(s) }),

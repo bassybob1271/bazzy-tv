@@ -25,9 +25,11 @@ export default function SplitsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
+  const [mine, setMine] = useState<{ id: string; title: string; live_state: string | null; starts_at: string | null }[]>([]);
 
   async function load() {
     setSheets(await api.splits.list());
+    setMine(await api.splits.myTitles());
   }
 
   useEffect(() => {
@@ -135,8 +137,23 @@ export default function SplitsPage() {
                     <option value="tv">A film</option>
                   </select>
                 </Field>
-                <Field label={draft.app === "live" ? "Show ID (from Bazzy Live)" : "Film ID"}>
-                  <input className="inp font-mono" disabled={!!draft.id} placeholder={draft.app === "live" ? "show-dec5" : "title id"} value={draft.source_ref} onChange={(e) => setDraft({ ...draft, source_ref: e.target.value })} />
+                <Field label={draft.app === "live" ? "Which show" : "Which film"}>
+                  {(() => {
+                    const options = mine.filter((t) => (draft.app === "live") === !!t.live_state);
+                    const known = options.some((t) => t.id === draft.source_ref);
+                    return options.length > 0 && (known || !draft.source_ref) ? (
+                      <select className="inp" disabled={!!draft.id} value={draft.source_ref} onChange={(e) => setDraft({ ...draft, source_ref: e.target.value })}>
+                        <option value="">Pick {draft.app === "live" ? "a show" : "a film"}…</option>
+                        {options.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.title}{t.starts_at ? ` · ${new Date(t.starts_at).toLocaleDateString()}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input className="inp font-mono" disabled={!!draft.id} placeholder={draft.app === "live" ? "the show's ID" : "the film's ID"} value={draft.source_ref} onChange={(e) => setDraft({ ...draft, source_ref: e.target.value })} />
+                    );
+                  })()}
                 </Field>
               </div>
 
@@ -170,6 +187,14 @@ export default function SplitsPage() {
                 <button onClick={() => setDraft({ ...draft, shares: [...draft.shares, blankRow()] })} className="px-4 py-2 rounded-full border border-white/15 text-sm hover:border-white/30">+ Add person</button>
                 <button onClick={evenSplit} className="px-4 py-2 rounded-full border border-white/15 text-sm hover:border-white/30">Split evenly</button>
                 <span className="text-xs text-[#5A607A] ml-1">Leftover credits from rounding go to the first line: put the band first.</span>
+                {(() => {
+                  const missing = [
+                    !draft.name && "a name",
+                    !draft.source_ref && (draft.app === "live" ? "the show" : "the film"),
+                    total !== 100 && `shares adding up to 100% (now ${total}%)`,
+                  ].filter(Boolean);
+                  return missing.length > 0 && !busy ? <span className="w-full text-right text-xs text-[#F5C842]">Still needed: {missing.join(", ")}.</span> : null;
+                })()}
                 <button onClick={save} disabled={busy || total !== 100 || !draft.name || !draft.source_ref}
                   className="ml-auto px-6 py-2.5 rounded-full bg-[#4F8EF7] text-white font-semibold disabled:bg-white/10 disabled:text-[#5A607A]">
                   {busy ? "Saving…" : draft.id ? "Save changes" : "Create split & send invites"}
