@@ -9,16 +9,20 @@ cd "$HOME/Bazzy TV/bazzy-tv/apps/video" || { echo "Can't find ~/Bazzy TV/bazzy-t
 [ -f .env ] || { echo "✗ No .env here. Run Start Bazzy TV once first."; exit 1; }
 clean() { printf '%s' "$1" | LC_ALL=C sed -e $'s/\x1b\[20[01]~//g' | LC_ALL=C tr -d '[:space:][:cntrl:]'; }
 drain() { while read -r -t 1 _; do :; done; }
+# Copy a key in the Stripe Dashboard, then just press Enter here: the script takes it from the clipboard.
+fromclip() { [ -n "$1" ] && printf '%s' "$1" || pbpaste 2>/dev/null; }
 
-echo "Stripe Dashboard → Developers → API keys. Tip: type keys if pasting misbehaves."
-read -r -p "Publishable key (pk_test_… or pk_live_…): " PK; PK=$(clean "$PK"); drain
+echo "Stripe Dashboard → Developers → API keys."
+echo "For each key: click Copy (or Reveal, then Copy) in Stripe, come back here, and just press Enter."
+read -r -p "Publishable key — copy pk_… in Stripe, then press Enter: " PK; PK=$(clean "$(fromclip "$PK")"); drain
 [[ "$PK" =~ ^pk_(test|live)_[A-Za-z0-9]+$ ]] || { echo "✗ That isn't a publishable key. Got: \"${PK:0:14}…\" (${#PK} characters). Copy the pk_ key from Developers → API keys and run this again."; exit 1; }
-read -r -s -p "Secret key (sk_… or restricted rk_…, hidden): " SK; echo; SK=$(clean "$SK"); drain
+read -r -s -p "Secret key — copy sk_… in Stripe, then press Enter: " SK; echo; SK=$(clean "$(fromclip "$SK")"); drain
+[[ "$SK" =~ ^(sk|rk)_(test|live)_[A-Za-z0-9]+$ ]] || { echo "✗ The clipboard doesn't hold a secret key (it starts with \"${SK:0:8}\"). Copy the sk_ key in Stripe and run this again."; exit 1; }
 echo
 echo "Stripe Dashboard → Developers → Webhooks → Add endpoint:"
 echo "  URL:    https://video.bazzy.tv/api/v1/wallet/stripe-webhook"
 echo "  Events: checkout.session.completed, checkout.session.async_payment_succeeded"
-read -r -s -p "That endpoint's Signing secret (whsec_…, hidden): " WH; echo; WH=$(clean "$WH"); drain
+read -r -s -p "Signing secret — copy whsec_… in Stripe, then press Enter: " WH; echo; WH=$(clean "$(fromclip "$WH")"); drain
 echo
 echo "For paying creators (no key needed here): Stripe Dashboard → Connect → get started as a marketplace,"
 echo "  then Settings → Connect → Platform profile → accept responsibility for losses (Bazzy pays creators by transfer)."
