@@ -33,7 +33,7 @@ export function Preroll({ children, fill = false }: { children: ReactNode; fill?
 
   if (done) return <>{children}</>;
   return (
-    <div className={fill ? "absolute inset-0 z-20 bg-black overflow-hidden" : "relative bg-black aspect-video w-full overflow-hidden"}>
+    <div className={fill ? "group absolute inset-0 z-20 bg-black overflow-hidden" : "group relative bg-black aspect-video w-full overflow-hidden"}>
       <video
         ref={ref}
         src={SRC}
@@ -53,13 +53,14 @@ export function Preroll({ children, fill = false }: { children: ReactNode; fill?
           ▶
         </button>
       )}
-      {muted && !blocked && (
+      {!blocked && (
         <button
           type="button"
-          onClick={(e) => { e.stopPropagation(); const v = ref.current; if (v) { v.muted = false; setMuted(false); } }}
-          className={`absolute ${fill ? "top-20" : "top-4"} right-4 px-3 py-1.5 rounded-full bg-black/60 text-xs font-semibold text-white hover:bg-black/80`}
+          onClick={(e) => { e.stopPropagation(); const v = ref.current; if (v) { v.muted = !v.muted; setMuted(v.muted); } }}
+          className="absolute right-5 bottom-16 z-30 w-10 h-10 rounded-full bg-black/55 backdrop-blur border border-white/20 flex items-center justify-center text-lg text-white hover:bg-black/80 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          aria-label={muted ? "Unmute" : "Mute"}
         >
-          🔇 Tap for sound
+          {muted ? "🔇" : "🔊"}
         </button>
       )}
       {canSkip && (

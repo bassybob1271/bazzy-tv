@@ -54,7 +54,8 @@ function PreviewVideo({ src, onEnded }: { src: string; onEnded: () => void }) {
   }, [src]);
 
   return (
-    <>
+    // The speaker button shows while the slider is hovered (always on touch screens): `group` is on the <section>
+    <div className="absolute inset-0">
       <video
         ref={ref}
         className="absolute inset-0 w-full h-full object-cover bg-black"
@@ -70,12 +71,12 @@ function PreviewVideo({ src, onEnded }: { src: string; onEnded: () => void }) {
           v.muted = !v.muted;
           setMuted(v.muted);
         }}
-        className="absolute top-5 right-5 z-30 px-3 py-1.5 rounded-full bg-black/60 text-xs font-semibold text-white hover:bg-black/80"
+        className="absolute right-5 bottom-16 z-30 w-10 h-10 rounded-full bg-black/55 backdrop-blur border border-white/20 flex items-center justify-center text-lg text-white hover:bg-black/80 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
         aria-label={muted ? "Unmute preview" : "Mute preview"}
       >
-        {muted ? "🔇 Unmute" : "🔊 Mute"}
+        {muted ? "🔇" : "🔊"}
       </button>
-    </>
+    </div>
   );
 }
 
@@ -110,7 +111,7 @@ export function PreviewSlider({ slides }: { slides: Slide[] }) {
   return (
     <section
       // -mt-16 pulls it under the fixed, transparent navbar so the poster fills the screen
-      className="relative -mt-16 h-[100svh] min-h-[560px] overflow-hidden bg-[#0A0C14] select-none"
+      className="group relative -mt-16 h-[100svh] min-h-[560px] overflow-hidden bg-[#0A0C14] select-none"
       aria-roledescription="carousel"
       aria-label="Featured films"
     >
