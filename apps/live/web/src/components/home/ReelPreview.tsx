@@ -35,7 +35,7 @@ export function ReelPreview({ onChange }: { onChange?: (up: boolean) => void }) 
       >
         {/* Each clip carries its artist's name (burnt in by reel.sh); no text sits on the video. */}
         <PreviewVideo src={SRC} />
-        <img src="/brand/bazzy-bug.png" alt="" className="pointer-events-none absolute right-2 bottom-2 md:right-2.5 md:bottom-2.5 w-6 md:w-8 opacity-80 z-10" />
+        <img src="/brand/bazzy-bug.png" alt="" className="pointer-events-none absolute right-2 bottom-2 md:right-2.5 md:bottom-2.5 w-8 md:w-10 opacity-80 z-10" />
       </div>
       <p className="mt-2 flex items-center gap-2 text-[11px] md:text-xs text-white/80 [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
         <span className="px-1.5 py-0.5 rounded font-black text-white bg-white/20 backdrop-blur">⏪ REPLAY</span>

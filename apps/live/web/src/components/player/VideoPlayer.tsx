@@ -25,6 +25,7 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
   const [quality, setQuality] = useState("auto");
   const [creditsRemaining, setCreditsRemaining] = useState<number | null>(null);
   const [loadError, setLoadError] = useState("");
+  const [muted, setMuted] = useState(false);
 
   // Credit debit heartbeat — 1 cr/min
   const startCreditPing = useCallback(() => {
@@ -117,6 +118,7 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
       <video
         ref={videoRef}
         className="w-full h-full object-contain"
+        onVolumeChange={() => setMuted(!!videoRef.current?.muted)}
         onPlay={handlePlay}
         onPause={handlePause}
         onTimeUpdate={handleTimeUpdate}
@@ -130,7 +132,7 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
 
       {/* Bazzy bug: the round neon logo, bottom right, over everything that plays */}
       <img src="/brand/bazzy-bug.png" alt="" aria-hidden="true" draggable={false}
-        className="absolute right-2 bottom-12 sm:right-3 sm:bottom-16 md:right-5 md:bottom-20 w-7 sm:w-9 md:w-12 opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
+        className="absolute right-2 bottom-12 sm:right-3 sm:bottom-16 md:right-5 md:bottom-20 w-9 sm:w-11 md:w-16 opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
 
 
       {/* Big Play button while paused: also the tap target when autoplay is blocked */}
@@ -173,6 +175,13 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
         <div className="flex items-center gap-4 text-white text-sm">
           <button onClick={togglePlay} className="hover:text-[#4F8EF7] transition-colors text-lg px-1" aria-label={isPlaying ? "Pause" : "Play"}>
             {isPlaying ? "⏸" : "▶"}
+          </button>
+          <button
+            onClick={() => { const v = videoRef.current; if (v) { v.muted = !v.muted; setMuted(v.muted); } }}
+            className="hover:text-[#4F8EF7] transition-colors text-lg px-1"
+            aria-label={muted ? "Unmute" : "Mute"}
+          >
+            {muted ? "🔇" : "🔊"}
           </button>
           <span className="tabular-nums">{formatTime(currentTime)} / {formatTime(duration)}</span>
           <div className="ml-auto flex items-center gap-3">

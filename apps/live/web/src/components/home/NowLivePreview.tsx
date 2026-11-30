@@ -121,7 +121,7 @@ export function NowLivePreview({ show }: { show: Title }) {
       >
         <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" /> LIVE NOW
       </span>
-      <img src="/brand/bazzy-bug.png" alt="" className="pointer-events-none absolute right-2 bottom-2 md:right-2.5 md:bottom-2.5 w-6 md:w-8 opacity-80 z-10" />
+      <img src="/brand/bazzy-bug.png" alt="" className="pointer-events-none absolute right-2 bottom-2 md:right-2.5 md:bottom-2.5 w-8 md:w-10 opacity-80 z-10" />
 
     </div>
       {/* Artist name + Join below the video */}
