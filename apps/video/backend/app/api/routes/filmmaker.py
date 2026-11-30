@@ -124,6 +124,46 @@ async def connect_stripe(
     return {"stripe_connected": True, "connect_id": connect_id}
 
 
+@router.post("/payouts/session")
+async def payouts_session(
+    current_user: User = Depends(get_creator_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Set up (or finish setting up) where earnings are paid. Creates the creator's Stripe account the
+    first time, then returns a client secret for Stripe's embedded onboarding on our own page."""
+    from app.services import stripe_connect as sc
+    fm = current_user.filmmaker_profile
+    if not fm:
+        raise HTTPException(404, "Filmmaker profile not found")
+    if not fm.stripe_connect_id:
+        fm.stripe_connect_id = sc.create_recipient_account(current_user.email, current_user.display_name)
+        await db.commit()
+    return {"client_secret": sc.onboarding_session(fm.stripe_connect_id), "publishable_key": settings.STRIPE_PUBLISHABLE_KEY}
+
+
+@router.get("/payouts/status")
+async def payouts_status(current_user: User = Depends(get_creator_user)):
+    from app.services import stripe_connect as sc
+    fm = current_user.filmmaker_profile
+    if not fm or not fm.stripe_connect_id:
+        return {"status": "not_started"}
+    if not fm.stripe_connect_id.startswith("acct_"):
+        return {"status": "not_started"}
+    try:
+        return {"status": sc.transfers_status(fm.stripe_connect_id)}
+    except stripe.StripeError:
+        return {"status": "legacy"}  # an older OAuth-connected account: payouts still go there
+
+
+@router.post("/payouts/dashboard-link")
+async def payouts_dashboard_link(current_user: User = Depends(get_creator_user)):
+    from app.services import stripe_connect as sc
+    fm = current_user.filmmaker_profile
+    if not fm or not fm.stripe_connect_id:
+        raise HTTPException(400, "Set up payouts first")
+    return {"url": sc.express_login_link(fm.stripe_connect_id)}
+
+
 @router.post("/request-payout")
 async def request_payout(
     current_user: User = Depends(get_creator_user),

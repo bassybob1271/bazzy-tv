@@ -70,9 +70,11 @@ async def stripe_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     sig = request.headers.get("stripe-signature", "")
 
     try:
-        event = stripe.Webhook.construct_event(payload, sig, settings.STRIPE_WEBHOOK_SECRET)
-    except stripe.error.SignatureVerificationError:
+        stripe.Webhook.construct_event(payload, sig, settings.STRIPE_WEBHOOK_SECRET)  # verifies the signature
+    except (stripe.SignatureVerificationError, ValueError):
         raise HTTPException(400, "Invalid webhook signature")
+    import json
+    event = json.loads(payload)  # plain dicts, whatever the stripe library version
 
     if event["type"] in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
         session = event["data"]["object"]

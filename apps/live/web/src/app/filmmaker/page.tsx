@@ -1,4 +1,5 @@
 "use client";
+import { PayoutsSetup } from "@/components/artist/PayoutsSetup";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, FilmmakerDashboard, Payout } from "@/lib/api";
@@ -112,15 +113,6 @@ export default function FilmmakerPage() {
           <h1 className="text-3xl font-black mb-1">Artist Dashboard</h1>
           <p className="text-[#A0A8C0]">Your livestreams, ATEM setup, earnings and payouts. 80% of every ticket is yours.</p>
         </div>
-        {!dash.stripe_connected && (
-          <button
-            onClick={handleStripeConnect}
-            disabled={connectingStripe}
-            className="px-5 py-2.5 bg-[#9B72CF] text-white font-bold rounded-full text-sm hover:bg-[#B086E5] transition-colors"
-          >
-            {connectingStripe ? "Connecting…" : "Connect Stripe"}
-          </button>
-        )}
       </div>
 
       {/* Stats row */}
@@ -130,6 +122,8 @@ export default function FilmmakerPage() {
         <StatCard label="Livestreams" value={String(dash.titles.length)} sub={`${liveCount} listed`} />
         <StatCard label="Total Views" value={totalViews.toLocaleString()} sub="All time" color="#4F8EF7" />
       </div>
+
+      <PayoutsSetup />
 
       {/* Payout action */}
       <div className="mb-10 p-6 rounded-xl bg-[#1A1D2E] border border-[#F5C842]/20">
@@ -152,7 +146,7 @@ export default function FilmmakerPage() {
           </button>
         </div>
         {!dash.stripe_connected && (
-          <p className="text-xs text-[#E05252] mt-3">⚠ Connect Stripe to receive payouts.</p>
+          <p className="text-xs text-[#E05252] mt-3">⚠ Set up payouts above to withdraw.</p>
         )}
       </div>
 

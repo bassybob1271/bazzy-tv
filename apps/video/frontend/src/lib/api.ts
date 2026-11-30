@@ -112,6 +112,9 @@ export const api = {
     analytics: (titleId: string) => request<TitleAnalytics>(`/filmmaker/analytics/${titleId}`),
     requestPayout: () => request<PayoutResult>("/filmmaker/request-payout", { method: "POST" }),
     payoutHistory: () => request<Payout[]>("/filmmaker/payout-history"),
+    payoutsSession: () => request<{ client_secret: string; publishable_key: string }>("/filmmaker/payouts/session", { method: "POST" }),
+    payoutsStatus: () => request<{ status: string }>("/filmmaker/payouts/status"),
+    payoutsDashboardLink: () => request<{ url: string }>("/filmmaker/payouts/dashboard-link", { method: "POST" }),
     earningsToWallet: (credits?: number) =>
       request<{ moved_credits: number; credit_balance: number; earnings_left: number }>("/filmmaker/earnings-to-wallet", { method: "POST", body: JSON.stringify(credits ? { credits } : {}) }),
     connectStripe: (code: string) =>

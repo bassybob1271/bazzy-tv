@@ -367,6 +367,14 @@ class CreditService:
 
         if not stripe:
             raise HTTPException(503, "Stripe not configured")
+        # The account must be able to receive transfers (Stripe's capability check comes first).
+        from app.services import stripe_connect as sc
+        try:
+            status = sc.transfers_status(fm.stripe_connect_id)
+        except stripe.StripeError:
+            status = "active"  # older OAuth-connected (v1 Standard) account: transfers work as before
+        if status != "active":
+            raise HTTPException(400, "Finish setting up payouts first: Stripe still needs some details from you.")
 
         transfer = stripe.Transfer.create(
             amount=int(total_usd * 100),

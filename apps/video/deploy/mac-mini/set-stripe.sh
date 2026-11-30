@@ -19,9 +19,10 @@ echo "  URL:    https://video.bazzy.tv/api/v1/wallet/stripe-webhook"
 echo "  Events: checkout.session.completed, checkout.session.async_payment_succeeded"
 read -r -s -p "That endpoint's Signing secret (whsec_…, hidden): " WH; echo; WH=$(clean "$WH"); drain
 echo
-echo "Optional, for paying creators: Stripe Dashboard → Settings → Connect → Onboarding options → OAuth."
-echo "  Add both redirect URIs: https://video.bazzy.tv/filmmaker and https://live.bazzy.tv/filmmaker"
-read -r -p "Connect client ID (ca_…, or Enter to skip for now): " CA; CA=$(clean "$CA"); drain
+echo "For paying creators (no key needed here): Stripe Dashboard → Connect → get started as a marketplace,"
+echo "  then Settings → Connect → Platform profile → accept responsibility for losses (Bazzy pays creators by transfer)."
+echo "  Creators set up payouts on their dashboard on Bazzy TV or Bazzy Live."
+CA=""
 
 [[ "$PK" =~ ^pk_(test|live)_[A-Za-z0-9]+$ ]] || { echo "✗ The publishable key should start with pk_test_ or pk_live_."; exit 1; }
 [[ "$SK" =~ ^(sk|rk)_(test|live)_[A-Za-z0-9]+$ ]] || { echo "✗ The secret key should start with sk_test_, sk_live_, rk_test_ or rk_live_."; exit 1; }
