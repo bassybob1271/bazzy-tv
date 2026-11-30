@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     SECRET_KEY: str = "change-me-in-production"
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 30  # 30 days; signing out clears it from the browser
 
     # Database
     DATABASE_URL: str = "postgresql+asyncpg://bazzy:bazzy@localhost:5432/bazzy_video"
