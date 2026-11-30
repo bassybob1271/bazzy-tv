@@ -150,10 +150,10 @@ export function Navbar() {
               + Credits
             </Link>
 
-            {/* Sign out: its own bubble, big enough to tap on purpose and hard to hit by accident */}
+            {/* Sign out: its own bubble on wide screens; narrower screens have it in the ☰ menu, so it never crowds the header */}
             <button
               onClick={() => { if (window.confirm("Sign out?")) logout(); }}
-              className="text-xs px-3 py-1.5 rounded-full border border-white/20 bg-black/40 backdrop-blur text-[#A0A8C0] font-semibold hover:text-white hover:border-white/40 transition-colors whitespace-nowrap"
+              className="hidden xl:inline-flex text-xs px-3 py-1.5 rounded-full border border-white/20 bg-black/40 backdrop-blur text-[#A0A8C0] font-semibold hover:text-white hover:border-white/40 transition-colors whitespace-nowrap"
             >
               Sign out
             </button>
@@ -228,6 +228,14 @@ export function Navbar() {
             <div className={`pt-3 text-sm font-mono ${creditColor}`}>
               ◈ {creditBalance.toLocaleString()} credits
             </div>
+          )}
+          {isAuthenticated && (
+            <button
+              onClick={() => { setMenuOpen(false); if (window.confirm("Sign out?")) logout(); }}
+              className="mt-4 w-full py-2.5 rounded-full border border-white/20 text-sm font-semibold text-[#A0A8C0] hover:text-white hover:border-white/40"
+            >
+              Sign out
+            </button>
           )}
         </div>
       )}
