@@ -57,7 +57,7 @@ export function Preroll({ children, fill = false }: { children: ReactNode; fill?
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); const v = ref.current; if (v) { v.muted = false; setMuted(false); } }}
-          className="absolute top-4 right-4 px-3 py-1.5 rounded-full bg-black/60 text-xs font-semibold text-white hover:bg-black/80"
+          className={`absolute ${fill ? "top-20" : "top-4"} right-4 px-3 py-1.5 rounded-full bg-black/60 text-xs font-semibold text-white hover:bg-black/80`}
         >
           🔇 Tap for sound
         </button>

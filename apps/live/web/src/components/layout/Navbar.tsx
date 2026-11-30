@@ -152,9 +152,11 @@ export function Navbar() {
 
             {/* Logout */}
             <button
-              onClick={logout}
-              className="text-[#5A607A] hover:text-white text-sm transition-colors"
+              // Ask first: this small button sits where taps on a video's corner buttons can land.
+              onClick={() => { if (window.confirm("Sign out?")) logout(); }}
+              className="text-[#5A607A] hover:text-white text-sm transition-colors px-1"
               title="Sign out"
+              aria-label="Sign out"
             >
               ⎋
             </button>
