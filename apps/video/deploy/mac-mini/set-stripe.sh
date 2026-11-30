@@ -57,8 +57,8 @@ import stripe
 from app.core.config import settings as s
 stripe.api_key = s.STRIPE_SECRET_KEY
 try:
-    acct = stripe.Account.retrieve()
-    name = (acct.get("settings") or {}).get("dashboard", {}).get("display_name") or acct.get("email") or acct["id"]
+    acct = stripe.Account.retrieve().to_dict()
+    name = ((acct.get("settings") or {}).get("dashboard") or {}).get("display_name") or acct.get("email") or acct["id"]
     state = "on" if acct.get("charges_enabled") else "not enabled yet (finish activation in the Dashboard)"
     print(f"✓ Stripe answers: account {name}; card payments {state}.")
 except Exception as e:
