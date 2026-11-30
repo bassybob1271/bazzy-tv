@@ -16,8 +16,12 @@ export default function WalletPage() {
     if (!isAuthenticated) { router.push("/auth/login"); return; }
     async function load() {
       try {
-        const [t, tx] = await Promise.all([api.wallet.tiers(), api.wallet.transactions()]);
-        setTiers(t as any);
+        const [t, tx] = await Promise.all([api.wallet.tiers(), api.wallet.transactions().catch(() => [])]);
+        // The API sends {starter: {usd, credits, bonus}, …}: turn it into a list, cheapest first.
+        const list = Array.isArray(t) ? t : Object.entries(t ?? {}).map(([id, v]: [string, any]) => ({
+          id, label: id.charAt(0).toUpperCase() + id.slice(1), usd: v.usd, base_credits: v.credits, bonus_credits: v.bonus ?? 0,
+        }));
+        setTiers((list as any[]).sort((a, b) => (a.usd ?? 0) - (b.usd ?? 0)) as any);
         setTransactions(tx);
         await fetchWallet();
       } finally {
