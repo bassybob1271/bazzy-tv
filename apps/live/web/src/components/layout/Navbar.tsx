@@ -150,15 +150,12 @@ export function Navbar() {
               + Credits
             </Link>
 
-            {/* Logout */}
+            {/* Sign out: its own bubble, big enough to tap on purpose and hard to hit by accident */}
             <button
-              // Ask first: this small button sits where taps on a video's corner buttons can land.
               onClick={() => { if (window.confirm("Sign out?")) logout(); }}
-              className="text-[#5A607A] hover:text-white text-sm transition-colors px-1"
-              title="Sign out"
-              aria-label="Sign out"
+              className="text-xs px-3 py-1.5 rounded-full border border-white/20 bg-black/40 backdrop-blur text-[#A0A8C0] font-semibold hover:text-white hover:border-white/40 transition-colors whitespace-nowrap"
             >
-              ⎋
+              Sign out
             </button>
           </div>
         ) : (
