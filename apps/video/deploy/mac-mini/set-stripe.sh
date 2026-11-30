@@ -12,6 +12,7 @@ drain() { while read -r -t 1 _; do :; done; }
 
 echo "Stripe Dashboard → Developers → API keys. Tip: type keys if pasting misbehaves."
 read -r -p "Publishable key (pk_test_… or pk_live_…): " PK; PK=$(clean "$PK"); drain
+[[ "$PK" =~ ^pk_(test|live)_[A-Za-z0-9]+$ ]] || { echo "✗ That isn't a publishable key. Got: \"${PK:0:14}…\" (${#PK} characters). Copy the pk_ key from Developers → API keys and run this again."; exit 1; }
 read -r -s -p "Secret key (sk_… or restricted rk_…, hidden): " SK; echo; SK=$(clean "$SK"); drain
 echo
 echo "Stripe Dashboard → Developers → Webhooks → Add endpoint:"
@@ -24,9 +25,9 @@ echo "  then Settings → Connect → Platform profile → accept responsibility
 echo "  Creators set up payouts on their dashboard on Bazzy TV or Bazzy Live."
 CA=""
 
-[[ "$PK" =~ ^pk_(test|live)_[A-Za-z0-9]+$ ]] || { echo "✗ The publishable key should start with pk_test_ or pk_live_."; exit 1; }
-[[ "$SK" =~ ^(sk|rk)_(test|live)_[A-Za-z0-9]+$ ]] || { echo "✗ The secret key should start with sk_test_, sk_live_, rk_test_ or rk_live_."; exit 1; }
-[[ "$WH" =~ ^whsec_[A-Za-z0-9]+$ ]] || { echo "✗ The signing secret should start with whsec_."; exit 1; }
+[[ "$PK" =~ ^pk_(test|live)_[A-Za-z0-9]+$ ]] || { echo "✗ The publishable key should start with pk_test_ or pk_live_. Got: \"${PK:0:14}…\" (${#PK} characters). Run this again and type or paste just the pk_ key."; exit 1; }
+[[ "$SK" =~ ^(sk|rk)_(test|live)_[A-Za-z0-9]+$ ]] || { echo "✗ The secret key should start with sk_test_, sk_live_, rk_test_ or rk_live_. It starts with \"${SK:0:8}\" (${#SK} characters)."; exit 1; }
+[[ "$WH" =~ ^whsec_[A-Za-z0-9]+$ ]] || { echo "✗ The signing secret should start with whsec_. It starts with \"${WH:0:6}\" (${#WH} characters)."; exit 1; }
 [ -z "$CA" ] || [[ "$CA" =~ ^ca_[A-Za-z0-9]+$ ]] || { echo "✗ The Connect client ID should start with ca_."; exit 1; }
 MODE_P=$(printf '%s' "$PK" | cut -d_ -f2); MODE_S=$(printf '%s' "$SK" | cut -d_ -f2)
 [ "$MODE_P" = "$MODE_S" ] || { echo "✗ One key is test and the other is live. Use a matching pair."; exit 1; }
