@@ -99,8 +99,9 @@ export function NowLivePreview({ show }: { show: Title }) {
   }
 
   return (
-    // 12×9 box; just the artist's name and Join sit on the video
-    <div className="relative w-56 sm:w-64 md:w-80 xl:w-96 aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60">
+    // 12×9 box with only the LIVE badge on the video; the artist's name and Join sit below it
+    <div className="w-56 sm:w-64 md:w-80 xl:w-96">
+    <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60">
       <button
         type="button"
         onClick={join}
@@ -121,8 +122,9 @@ export function NowLivePreview({ show }: { show: Title }) {
         <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" /> LIVE NOW
       </span>
 
-      {/* Artist name + Join over the bottom of the video */}
-      <div className="absolute inset-x-0 bottom-0 p-2.5 md:p-3 bg-gradient-to-t from-black/80 to-transparent">
+    </div>
+      {/* Artist name + Join below the video */}
+      <div className="mt-2 [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
         <p className="text-white text-sm md:text-base font-bold leading-tight line-clamp-1">{show.performer_name || show.title}</p>
         <div className="mt-1.5 flex items-center gap-2">
           <button

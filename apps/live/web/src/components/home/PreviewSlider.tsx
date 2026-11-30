@@ -121,7 +121,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
   return (
     <section
       // -mt-16 pulls it under the fixed, transparent navbar so the poster fills the screen
-      className={`relative -mt-16 h-[100svh] overflow-hidden bg-[#0A0C14] select-none ${boxed ? "min-h-[700px]" : "min-h-[560px]"}`}
+      className={`relative -mt-16 h-[100svh] overflow-hidden bg-[#0A0C14] select-none ${boxed ? "min-h-[800px]" : "min-h-[560px]"}`}
       aria-roledescription="carousel"
       aria-label="Upcoming livestreams"
     >
@@ -185,7 +185,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
               {/* Pane content */}
               <div
                 className={`relative z-20 h-full max-w-[1440px] mx-auto px-6 md:px-16 pb-24 md:pb-28 flex items-end transition-opacity duration-300
-                  ${boxed ? "pt-[calc(5rem+144px+1.5rem)] md:pt-[calc(5rem+180px+2rem)] xl:pt-[calc(5rem+216px+2rem)]" : "pt-24"}
+                  ${boxed ? "pt-[calc(5rem+232px+1.5rem)] sm:pt-[calc(5rem+256px+1.5rem)] md:pt-[calc(5rem+304px+2rem)] xl:pt-[calc(5rem+352px+2rem)]" : "pt-24"}
                   ${isPreviewing ? "opacity-0" : "opacity-100"}`}
               >
                 <div className="max-w-2xl md:max-w-[48%] min-w-0 [text-shadow:0_2px_12px_rgba(0,0,0,0.6)]">
