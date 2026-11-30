@@ -6,14 +6,17 @@ import { useStore } from "@/store/useStore";
 
 export default function WalletPage() {
   const router = useRouter();
-  const { isAuthenticated, wallet, fetchWallet } = useStore();
+  const { hydrated, isAuthenticated, wallet, fetchWallet } = useStore();
   const [tiers, setTiers] = useState<CreditTier[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [purchasing, setPurchasing] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isAuthenticated) { router.push("/auth/login"); return; }
+    // Wait for the saved sign-in to load: coming back from Stripe is a fresh page load, and
+    // before this the store briefly reads as signed out.
+    if (!hydrated) return;
+    if (!isAuthenticated) { router.push("/auth/login?redirect=/wallet"); return; }
     async function load() {
       try {
         const [t, tx] = await Promise.all([api.wallet.tiers(), api.wallet.transactions().catch(() => [])]);
@@ -29,7 +32,7 @@ export default function WalletPage() {
       }
     }
     load();
-  }, [isAuthenticated]);
+  }, [hydrated, isAuthenticated]);
 
   async function handleCheckout(tierId: string) {
     setPurchasing(tierId);
