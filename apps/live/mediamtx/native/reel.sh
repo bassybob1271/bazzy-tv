@@ -128,6 +128,20 @@ fi
 VF="scale=480:360:force_original_aspect_ratio=increase,crop=480:360,fps=24,format=yuv420p"
 safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-80; }
 
+# Each clip carries its artist's name, lower left, taken from the video's file name
+# ("03 - Kevin Holliday.mp4" → "Kevin Holliday"). REEL_LABELS=0 turns it off.
+FONT=""
+for f in "/System/Library/Fonts/Supplemental/Arial Bold.ttf" "/Library/Fonts/Arial Bold.ttf" "/System/Library/Fonts/Helvetica.ttc"; do [ -f "$f" ] && { FONT=$f; break; }; done
+LBL=""
+if [ "${REEL_LABELS:-1}" = 1 ] && [ -n "$FONT" ] && "$FF" -hide_banner -filters 2>/dev/null | grep -q ' drawtext '; then LBL="-lb"; fi
+LABEL_TXT="${TMPDIR:-/tmp}/bazzy-reel-label.txt"
+clip_label() { local n="${1%.*}"; n=$(printf '%s' "$n" | sed -E 's/^[0-9]+[[:space:]]*[-._)]*[[:space:]]*//; s/_/ /g'); printf '%s' "${n:-$1}" | cut -c1-40; }
+clip_vf() {
+  [ -n "$LBL" ] || { printf '%s' "$VF"; return; }
+  clip_label "$1" > "$LABEL_TXT"
+  printf "%s,drawtext=fontfile='%s':textfile='%s':fontsize=22:fontcolor=white:shadowcolor=black@0.8:shadowx=1:shadowy=1:x=14:y=h-th-14" "$VF" "$FONT" "$LABEL_TXT"
+}
+
 # Everything the reel should play, in order: "source<TAB>ready copy<TAB>label".
 wanted() {
   local tok list n=0
@@ -143,12 +157,12 @@ wanted() {
     while IFS=$'\t' read -r idx kind size name; do
       [ "$kind" = video ] || continue
       n=$((n + 1)); [ "$n" -le "$MAX_CLIPS" ] || break
-      printf '%s\t%s\t%s\n' "$BOX_LOCAL/p/$tok/t/$idx" "$READY/pl-$(safe "${name%.*}")-$size-${START_SEC}+${MAX_SEC}s.mp4" "$name"
+      printf '%s\t%s\t%s\n' "$BOX_LOCAL/p/$tok/t/$idx" "$READY/pl-$(safe "${name%.*}")-$size-${START_SEC}+${MAX_SEC}s$LBL.mp4" "$name"
     done <<< "$list"
   fi
   [ "$n" -lt "$MAX_CLIPS" ] || return 0
   find "$DIR" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.m4v' -o -iname '*.mkv' -o -iname '*.webm' \) | sort |
-    head -n "$(( MAX_CLIPS - n ))" | while IFS= read -r f; do printf '%s\t%s\t%s\n' "$f" "$READY/f-$(safe "$(basename "${f%.*}")")-$(stat -f%m "$f")-${START_SEC}+${MAX_SEC}s.mp4" "$(basename "$f")"; done
+    head -n "$(( MAX_CLIPS - n ))" | while IFS= read -r f; do printf '%s\t%s\t%s\n' "$f" "$READY/f-$(safe "$(basename "${f%.*}")")-$(stat -f%m "$f")-${START_SEC}+${MAX_SEC}s$LBL.mp4" "$(basename "$f")"; done
 }
 
 # Convert the first video that isn't ready yet. Returns 1 when everything is ready.
@@ -160,9 +174,10 @@ prepare_next() {
     log "INF reel: preparing $name"
     local hdr=()
     case "$src" in http*) hdr=(-headers "X-Box-Internal: $(box_key)"$'\r\n') ;; esac
+    local vf; vf=$(clip_vf "$name")
     # A clip from START_SEC in; if the video is shorter than that, from the top.
-    if { "$FF" -nostdin -loglevel error -y -ss "$START_SEC" ${hdr[@]+"${hdr[@]}"} -i "$src" -t "$MAX_SEC" -an -vf "$VF" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null && [ "$(stat -f%z "$out.part.mp4" 2>/dev/null || echo 0)" -gt 2000 ]; } ||
-       "$FF" -nostdin -loglevel error -y ${hdr[@]+"${hdr[@]}"} -i "$src" -t "$MAX_SEC" -an -vf "$VF" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null; then
+    if { "$FF" -nostdin -loglevel error -y -ss "$START_SEC" ${hdr[@]+"${hdr[@]}"} -i "$src" -t "$MAX_SEC" -an -vf "$vf" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null && [ "$(stat -f%z "$out.part.mp4" 2>/dev/null || echo 0)" -gt 2000 ]; } ||
+       "$FF" -nostdin -loglevel error -y ${hdr[@]+"${hdr[@]}"} -i "$src" -t "$MAX_SEC" -an -vf "$vf" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null; then
       mv "$out.part.mp4" "$out"
     else
       rm -f "$out.part.mp4"; printf '%s\n' "$out" >> "$READY/failed.txt"; log "ERR reel: couldn't convert $name, skipped"
