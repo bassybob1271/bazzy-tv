@@ -237,6 +237,10 @@ export function LivestreamManager() {
   const [open, setOpen] = useState<string | null>(null);
   const [scheduling, setScheduling] = useState(false);
   const [goingLive, setGoingLive] = useState(false);
+  // The header's "Go live" link lands here with ?golive=1: open the instant-stream form right away.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("golive")) setGoingLive(true);
+  }, []);
 
   const load = () => {
     api.live.mine().then(setShows).catch(() => {});

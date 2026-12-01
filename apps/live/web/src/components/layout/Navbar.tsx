@@ -128,6 +128,14 @@ export function Navbar() {
               <span>{wallet ? creditBalance.toLocaleString() : "…"}</span>
             </Link>
 
+            {/* Anyone signed in can put on a show: straight to the artist dashboard's Go live now */}
+            <Link
+              href="/filmmaker?golive=1"
+              className="hidden md:flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full font-bold text-white bg-[#E33B3B] hover:brightness-110 transition whitespace-nowrap"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-white" /> Go live
+            </Link>
+
             {/* Filmmaker / Admin links */}
             {(role === "filmmaker" || role === "admin") && (
               <Link
@@ -205,10 +213,19 @@ export function Navbar() {
           ))}
           {isAuthenticated && (
             <>
-              <Link href={role === "admin" ? "/admin" : "/filmmaker"} onClick={() => setMenuOpen(false)}
-                className="block py-2.5 text-sm text-white border-b border-white/5">
-                {role === "admin" ? "Admin" : "Artist dashboard"} <span className="text-[#5A607A]">· your shows</span>
+              <Link href="/filmmaker?golive=1" onClick={() => setMenuOpen(false)}
+                className="block py-2.5 text-sm font-bold text-[#FF5A5A] border-b border-white/5">
+                ● Go live now <span className="font-normal text-[#5A607A]">· start a show from OBS or the ATEM</span>
               </Link>
+              <Link href="/filmmaker" onClick={() => setMenuOpen(false)}
+                className="block py-2.5 text-sm text-white border-b border-white/5">
+                Artist dashboard <span className="text-[#5A607A]">· schedule shows, earnings</span>
+              </Link>
+              {role === "admin" && (
+                <Link href="/admin" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm text-white border-b border-white/5">
+                  Admin <span className="text-[#5A607A]">· approve shows</span>
+                </Link>
+              )}
               <a href={`${SISTER_SITES[0]?.href ?? "https://video.bazzy.tv"}/splits`.replace(/\/\/splits$/, "/splits")}
                 className="block py-2.5 text-sm text-white border-b border-white/5">
                 Splits <span className="text-[#5A607A]">· who gets paid</span>
