@@ -144,7 +144,7 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
 
       {/* Bazzy bug: the round neon logo, bottom right, over everything that plays */}
       <img src="/brand/bazzy-bug.png" alt="" aria-hidden="true" draggable={false}
-        className="absolute right-2 bottom-12 sm:right-3 sm:bottom-16 md:right-5 md:bottom-20 w-14 sm:w-[72px] md:w-24 opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
+        className="absolute right-2 bottom-12 sm:right-3 sm:bottom-16 md:right-5 md:bottom-20 w-[42px] sm:w-[54px] md:w-[72px] opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
 
 
       {/* Big Play button while paused: also the tap target when autoplay is blocked */}

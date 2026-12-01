@@ -15,6 +15,14 @@ import { LIVE_RED } from "@/lib/live";
 
 const RETRY_MS = 5000;
 
+/** Full screen for a preview: the standard API, or Safari's video-only one on iPhone. */
+function fullScreen(v: HTMLVideoElement | null) {
+  if (!v) return;
+  const w = v as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+  if (v.requestFullscreen) v.requestFullscreen().catch(() => w.webkitEnterFullscreen?.());
+  else w.webkitEnterFullscreen?.();
+}
+
 export function PreviewVideo({ src }: { src: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
@@ -59,12 +67,21 @@ export function PreviewVideo({ src }: { src: string }) {
     <>
       <video
         ref={ref}
-        className="absolute inset-0 w-full h-full object-cover bg-black"
+        className="absolute inset-0 w-full h-full object-cover bg-black [&:fullscreen]:object-contain"
         muted
         playsInline
         autoPlay
         onPlaying={() => setReady(true)}
       />
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); fullScreen(ref.current); }}
+        className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-black/55 backdrop-blur border border-white/20 flex items-center justify-center text-sm text-white hover:bg-black/80 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        aria-label="Full screen"
+        title="Full screen"
+      >
+        ⛶
+      </button>
       {!ready && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/60">
           <div className="w-6 h-6 rounded-full border-2 border-white/20 border-t-white animate-spin" />
@@ -101,7 +118,7 @@ export function NowLivePreview({ show }: { show: Title }) {
   return (
     // 12×9 box with only the LIVE badge on the video; the artist's name and Join sit below it
     <div className="w-56 sm:w-64 md:w-80 xl:w-96">
-    <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60">
+    <div className="group relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60">
       <button
         type="button"
         onClick={join}
@@ -121,7 +138,7 @@ export function NowLivePreview({ show }: { show: Title }) {
       >
         <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" /> LIVE NOW
       </span>
-      <img src="/brand/bazzy-bug.png" alt="" className="pointer-events-none absolute right-2 bottom-2 md:right-2.5 md:bottom-2.5 w-12 md:w-16 opacity-80 z-10" />
+      <img src="/brand/bazzy-bug.png" alt="" className="pointer-events-none absolute right-2 bottom-2 md:right-2.5 md:bottom-2.5 w-9 md:w-12 opacity-80 z-10" />
 
     </div>
       {/* Artist name + Join below the video */}

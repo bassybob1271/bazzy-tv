@@ -29,13 +29,13 @@ export function ReelPreview({ onChange }: { onChange?: (up: boolean) => void }) 
   return (
     <div className="w-56 sm:w-64 md:w-80 xl:w-96">
       <div
-        className="relative block w-full aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60"
-        role="img"
+        className="group relative block w-full aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60"
+        role="region"
         aria-label="Replays from past concerts, playing while no show is on air"
       >
         {/* Each clip carries its artist's name (burnt in by reel.sh); no text sits on the video. */}
         <PreviewVideo src={SRC} />
-        <img src="/brand/bazzy-bug.png" alt="" className="pointer-events-none absolute right-2 bottom-2 md:right-2.5 md:bottom-2.5 w-12 md:w-16 opacity-80 z-10" />
+        <img src="/brand/bazzy-bug.png" alt="" className="pointer-events-none absolute right-2 bottom-2 md:right-2.5 md:bottom-2.5 w-9 md:w-12 opacity-80 z-10" />
       </div>
       <p className="mt-2 flex items-center gap-2 text-[11px] md:text-xs text-white/80 [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
         <span className="px-1.5 py-0.5 rounded font-black text-white bg-white/20 backdrop-blur">⏪ REPLAY</span>

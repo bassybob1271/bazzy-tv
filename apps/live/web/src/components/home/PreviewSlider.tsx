@@ -24,6 +24,14 @@ export interface Slide {
   advance?: boolean;
 }
 
+/** Full screen for a preview: the standard API, or Safari's video-only one on iPhone. */
+function fullScreen(v: HTMLVideoElement | null) {
+  if (!v) return;
+  const w = v as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+  if (v.requestFullscreen) v.requestFullscreen().catch(() => w.webkitEnterFullscreen?.());
+  else w.webkitEnterFullscreen?.();
+}
+
 function PreviewVideo({ src, onEnded }: { src: string; onEnded: () => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useState(false);
@@ -62,7 +70,7 @@ function PreviewVideo({ src, onEnded }: { src: string; onEnded: () => void }) {
     <div className="absolute inset-0">
       <video
         ref={ref}
-        className="absolute inset-0 w-full h-full object-cover bg-black"
+        className="absolute inset-0 w-full h-full object-cover bg-black [&:fullscreen]:object-contain"
         playsInline
         onEnded={onEnded}
       />
@@ -79,6 +87,15 @@ function PreviewVideo({ src, onEnded }: { src: string; onEnded: () => void }) {
         aria-label={muted ? "Unmute preview" : "Mute preview"}
       >
         {muted ? "🔇" : "🔊"}
+      </button>
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); fullScreen(ref.current); }}
+        className="absolute right-[4.25rem] bottom-16 z-30 w-10 h-10 rounded-full bg-black/55 backdrop-blur border border-white/20 flex items-center justify-center text-lg text-white hover:bg-black/80 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        aria-label="Full screen"
+        title="Full screen"
+      >
+        ⛶
       </button>
     </div>
   );
