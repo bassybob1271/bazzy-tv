@@ -56,9 +56,10 @@ def new_stream_key() -> str:
 
 
 def ingest_info(t: Title) -> dict:
-    """What the artist types into ATEM Software Control."""
+    """What the artist types into ATEM Software Control or OBS."""
     return {
         "server_url": settings.INGEST_RTMP_URL,
+        "other_servers": [u.strip() for u in settings.INGEST_RTMP_ALT_URLS.split(",") if u.strip()],
         # MediaMTX reads "<path>?key=<secret>": the path is public, the key isn't
         "stream_key": f"{t.playback_id}?key={t.stream_key}",
         "playback_id": t.playback_id,
@@ -144,6 +145,62 @@ async def schedule_livestream(
     await db.commit()
     # title_id is also the show id for its split sheet (Splits → a live show → this id).
     return {"title_id": t.id, "slug": t.slug, "status": "review", "ingest": ingest_info(t)}
+
+
+class GoLiveNow(BaseModel):
+    title: Optional[str] = None
+    is_free: bool = True
+    rent_credits: int = settings.CREDITS_TICKET_DEFAULT
+
+
+async def _trusted_creator(db: AsyncSession, user: User, fm: FilmmakerProfile) -> bool:
+    """Admins, and creators who already had a show approved, can go live without waiting for review."""
+    if str(getattr(user.role, "value", user.role)) == "admin":
+        return True
+    approved = (await db.execute(
+        select(Title.id).where(Title.filmmaker_id == fm.id, Title.live_state.is_not(None),
+                               Title.status == ContentStatus.LIVE).limit(1)
+    )).scalar_one_or_none()
+    return approved is not None
+
+
+@router.post("/now", status_code=201)
+async def go_live_now(
+    req: GoLiveNow,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Instant stream: a show that starts now, with its server and key ready for OBS or the ATEM.
+    Trusted creators are listed straight away (it shows as LIVE NOW the moment the feed arrives);
+    anyone else's goes to review like a scheduled show."""
+    fm = await _artist_profile(db, current_user)
+    name = current_user.display_name or "Bazzy Live"
+    title = (req.title or "").strip() or f"{name} — live now"
+    now = datetime.now(timezone.utc)
+    base = "".join(c if c.isalnum() else "-" for c in title.lower()).strip("-")[:90]
+    trusted = await _trusted_creator(db, current_user, fm)
+    t = Title(
+        id=str(uuid.uuid4()),
+        filmmaker_id=fm.id,
+        title=title[:200],
+        slug=f"{base}-{uuid.uuid4().hex[:6]}",
+        synopsis="",
+        category=ContentCategory.CONCERTS,
+        performer_name=name,
+        starts_at=now,
+        year=now.year,
+        rent_credits=0 if req.is_free else max(0, req.rent_credits),
+        buy_credits=0 if req.is_free else 800,
+        is_free=req.is_free,
+        drm_enabled=False,
+        live_state=LiveState.SCHEDULED,
+        playback_id=new_playback_id(),
+        stream_key=new_stream_key(),
+        status=ContentStatus.LIVE if trusted else ContentStatus.REVIEW,
+    )
+    db.add(t)
+    await db.commit()
+    return {"title_id": t.id, "slug": t.slug, "status": "live" if trusted else "review", "ingest": ingest_info(t)}
 
 
 @router.get("/mine")

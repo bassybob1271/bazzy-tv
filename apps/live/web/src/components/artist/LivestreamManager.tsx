@@ -82,13 +82,23 @@ function AtemSetup({ show, onChange }: { show: MyLivestream; onChange: () => voi
   return (
     <div className="mt-4 p-5 rounded-xl bg-black/30 border border-white/8 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h4 className="font-bold text-sm">ATEM switcher setup</h4>
+        <h4 className="font-bold text-sm">Stream setup · OBS or ATEM</h4>
         <button onClick={downloadXml} className="text-xs px-3 py-1.5 rounded-full bg-white text-black font-semibold hover:bg-[#E0E0E0]">
           ⬇ Download ATEM streaming file
         </button>
       </div>
       <CopyField label="Server (RTMP)" value={show.ingest.server_url} />
+      {(show.ingest.other_servers ?? []).map((u) => (
+        <CopyField key={u} label="Server for other Macs in the studio" value={u} />
+      ))}
       <CopyField label="Stream key" value={show.ingest.stream_key} secret />
+      <p className="text-xs font-semibold text-white">OBS (any Mac in the studio)</p>
+      <ol className="text-xs text-[#A0A8C0] space-y-1 list-decimal list-inside">
+        <li>OBS → <b className="text-white">Settings → Stream</b>: Service <b className="text-white">Custom</b>, paste the server and the whole stream key.</li>
+        <li>Output: about 5,000 kbps video, <b className="text-white">keyframe interval 2 s</b>, AAC 160 kbps audio.</li>
+        <li>Press <b className="text-white">Start Streaming</b>. The show goes LIVE NOW here within a few seconds.</li>
+      </ol>
+      <p className="text-xs font-semibold text-white">ATEM switcher</p>
       <ol className="text-xs text-[#A0A8C0] space-y-1 list-decimal list-inside">
         <li>In ATEM Software Control, open <b className="text-white">Output → Live Stream</b>.</li>
         <li>Platform: load the downloaded file and pick <b className="text-white">Bazzy Live</b> (or choose Custom and paste the server).</li>
@@ -105,6 +115,46 @@ function AtemSetup({ show, onChange }: { show: MyLivestream; onChange: () => voi
         )}
       </div>
     </div>
+  );
+}
+
+/** Instant stream: one tap makes a show that starts now and opens its stream setup. */
+function GoLiveForm({ onDone }: { onDone: (id: string, status: string) => void }) {
+  const [title, setTitle] = useState("");
+  const [free, setFree] = useState(true);
+  const [price, setPrice] = useState(200);
+  const [busy, setBusy] = useState(false);
+  async function go(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const r = await api.live.goLiveNow({ title: title.trim() || undefined, is_free: free, rent_credits: price });
+      onDone(r.title_id, r.status);
+    } catch (err: any) {
+      alert(err.message ?? "Couldn't start the show");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={go} className="mb-6 p-5 rounded-xl bg-[#12151E] border border-[#E33B3B]/30 space-y-3">
+      <p className="text-sm text-[#A0A8C0]">Starts now. Copy the server and key into OBS or the ATEM and press Start Streaming / ON AIR.</p>
+      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Show name (optional)"
+        className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-[#5A607A]" />
+      <div className="flex flex-wrap items-center gap-4 text-sm">
+        <label className="flex items-center gap-2"><input type="radio" checked={free} onChange={() => setFree(true)} /> Free</label>
+        <label className="flex items-center gap-2"><input type="radio" checked={!free} onChange={() => setFree(false)} /> Ticket</label>
+        {!free && (
+          <label className="flex items-center gap-2 text-[#A0A8C0]">◈
+            <input type="number" min={0} value={price} onChange={(e) => setPrice(Number(e.target.value))}
+              className="w-24 bg-black/40 border border-white/10 rounded-lg px-2 py-1 text-white" /> credits
+          </label>
+        )}
+        <button disabled={busy} className="ml-auto px-5 py-2 rounded-full font-bold text-white disabled:opacity-60" style={{ background: LIVE_RED }}>
+          {busy ? "Starting…" : "● Go live now"}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -186,6 +236,7 @@ export function LivestreamManager() {
   const [splits, setSplits] = useState<Record<string, SplitSummary>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [scheduling, setScheduling] = useState(false);
+  const [goingLive, setGoingLive] = useState(false);
 
   const load = () => {
     api.live.mine().then(setShows).catch(() => {});
@@ -199,14 +250,33 @@ export function LivestreamManager() {
     <section>
       <div className="flex items-center justify-between mb-5">
         <h2 className="text-xl font-bold">Your Livestreams</h2>
+        <div className="flex flex-wrap gap-2 justify-end">
         <button
-          onClick={() => setScheduling(!scheduling)}
+          onClick={() => { setGoingLive(!goingLive); setScheduling(false); }}
+          className="text-sm px-4 py-2 rounded-full font-bold text-white hover:brightness-110 transition"
+          style={{ background: LIVE_RED }}
+        >
+          {goingLive ? "Cancel" : "● Go live now"}
+        </button>
+        <button
+          onClick={() => { setScheduling(!scheduling); setGoingLive(false); }}
           className="text-sm px-4 py-2 rounded-full border border-[#E33B3B]/40 text-[#E33B3B] hover:bg-[#E33B3B]/10 transition-colors"
         >
           {scheduling ? "Cancel" : "+ Schedule livestream"}
         </button>
+        </div>
       </div>
 
+      {goingLive && (
+        <GoLiveForm
+          onDone={(id, status) => {
+            setGoingLive(false);
+            load();
+            setOpen(id);
+            if (status === "review") alert("Your show is waiting for approval. It can go live once an admin approves it.");
+          }}
+        />
+      )}
       {scheduling && <ScheduleForm onDone={() => { setScheduling(false); load(); }} />}
 
       {shows.length === 0 ? (
@@ -253,7 +323,7 @@ export function LivestreamManager() {
                     onClick={() => setOpen(open === s.id ? null : s.id)}
                     className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-white hover:bg-white/5"
                   >
-                    {open === s.id ? "Close" : "ATEM setup"}
+                    {open === s.id ? "Close" : "Stream setup"}
                   </button>
                 )}
               </div>

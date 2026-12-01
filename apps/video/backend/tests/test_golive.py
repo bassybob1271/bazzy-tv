@@ -1,0 +1,76 @@
+"""Go live now: an instant show with its server and key; trusted creators skip review."""
+import os
+import tempfile
+import uuid
+
+_tmp = tempfile.mkdtemp()
+os.environ.update({
+    "DATABASE_URL": f"sqlite+aiosqlite:///{_tmp}/golive.db",
+    "SECRET_KEY": "test-secret-" + "x" * 40,
+    "SEED_DEMO": "false",
+    "PUBLIC_URL": "https://video.bazzy.tv",
+    "MEDIAMTX_HOOK_SECRET": "hook-secret",
+    "INGEST_RTMP_URL": "rtmp://192.168.1.20/live",
+    "INGEST_RTMP_ALT_URLS": "rtmp://Greens-Mac-mini-9.local/live",
+})
+
+import httpx  # noqa: E402
+import pytest  # noqa: E402
+import pytest_asyncio  # noqa: E402
+
+from app.db.database import AsyncSessionLocal, Base, engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models.models import User, UserRole  # noqa: E402
+from app.core.security import create_access_token  # noqa: E402
+
+pytestmark = pytest.mark.asyncio(loop_scope="session")
+ADMIN, NEWBIE = str(uuid.uuid4()), str(uuid.uuid4())
+
+
+@pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
+async def setup():
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    async with AsyncSessionLocal() as db:
+        db.add(User(id=ADMIN, email="boss@example.com", hashed_password="x", display_name="Bassy Bob", role=UserRole.ADMIN, credit_balance=0))
+        db.add(User(id=NEWBIE, email="new@example.com", hashed_password="x", display_name="New Band", credit_balance=0))
+        await db.commit()
+    yield
+
+
+def client(uid: str):
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://video.bazzy.tv",
+        headers={"Authorization": f"Bearer {create_access_token({'sub': uid, 'role': 'x'})}"},
+    )
+
+
+async def test_admin_goes_live_at_once_and_the_key_publishes():
+    async with client(ADMIN) as c:
+        r = await c.post("/api/v1/live/now", json={})
+        assert r.status_code == 201, r.text
+        body = r.json()
+        assert body["status"] == "live"
+        ing = body["ingest"]
+        assert ing["server_url"] == "rtmp://192.168.1.20/live"
+        assert ing["other_servers"] == ["rtmp://Greens-Mac-mini-9.local/live"]
+        path, key = ing["stream_key"].split("?key=")
+        auth = await c.post("/api/v1/live/ingest/auth?secret=hook-secret",
+                            json={"action": "publish", "path": f"live/{path}", "query": f"key={key}", "ip": "192.168.1.30", "protocol": "rtmp"})
+        assert auth.status_code == 200
+        bad = await c.post("/api/v1/live/ingest/auth?secret=hook-secret",
+                           json={"action": "publish", "path": f"live/{path}", "query": "key=nope", "ip": "192.168.1.30", "protocol": "rtmp"})
+        assert bad.status_code == 401
+        mine = (await c.get("/api/v1/live/mine")).json()
+        assert any(s["title"] == "Bassy Bob — live now" for s in mine)
+
+
+async def test_a_new_creator_waits_for_review():
+    async with client(NEWBIE) as c:
+        r = await c.post("/api/v1/live/now", json={"title": "Garage set", "is_free": False, "rent_credits": 150})
+        assert r.status_code == 201, r.text
+        assert r.json()["status"] == "review"
+        path, key = r.json()["ingest"]["stream_key"].split("?key=")
+        auth = await c.post("/api/v1/live/ingest/auth?secret=hook-secret",
+                            json={"action": "publish", "path": f"live/{path}", "query": f"key={key}", "ip": "10.0.0.5", "protocol": "rtmp"})
+        assert auth.status_code == 401  # not approved yet

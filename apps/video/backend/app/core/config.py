@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     # Bazzy Live ingest: the ATEM streams RTMP to MediaMTX, viewers watch HLS.
     # INGEST_RTMP_URL is what artists type into ATEM Software Control.
     INGEST_RTMP_URL: str = "rtmp://ingest.bazzy.tv/live"
+    # More addresses for the same ingest, comma-separated, shown under the main one: e.g. the mini's
+    # name for other Macs in the studio (rtmp://Greens-Mac-mini-9.local/live). The ATEM needs an IP address.
+    INGEST_RTMP_ALT_URLS: str = ""
     LIVE_HLS_BASE: str = "/hls"           # browser path to MediaMTX's HLS server
     MEDIAMTX_HOOK_SECRET: str = ""        # shared secret for MediaMTX → API callbacks
     PLAYBACK_TOKEN_HOURS: int = 8         # how long a viewer's stream pass lasts

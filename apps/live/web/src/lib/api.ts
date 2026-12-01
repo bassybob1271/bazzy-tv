@@ -83,6 +83,11 @@ export const api = {
       request<{ title_id: string; slug: string; status: string; ingest: IngestInfo }>("/live/", {
         method: "POST", body: JSON.stringify(data),
       }),
+    /** Instant stream: a show starting now, with its server and key (trusted creators skip review) */
+    goLiveNow: (data: { title?: string; is_free: boolean; rent_credits?: number }) =>
+      request<{ title_id: string; slug: string; status: "live" | "review"; ingest: IngestInfo }>("/live/now", {
+        method: "POST", body: JSON.stringify(data),
+      }),
     rotateKey: (id: string) => request<{ ingest: IngestInfo }>(`/live/${id}/rotate-key`, { method: "POST" }),
     end: (id: string) => request<{ live_state: string }>(`/live/${id}/end`, { method: "POST" }),
     /** Streaming.xml for ATEM Software Control (needs the auth header, so fetched as a blob) */
@@ -162,7 +167,7 @@ export interface HomeRails { upcoming: Title[]; previous: Title[];
   concerts: Title[]; album_releases: Title[]; listening: Title[];
   screenings: Title[]; sound_baths: Title[]; }
 export interface Playback { live_state: "scheduled" | "on_air" | "ended"; hls_url: string | null; token: string | null; starts_at?: string; }
-export interface IngestInfo { server_url: string; stream_key: string; playback_id: string; }
+export interface IngestInfo { server_url: string; other_servers?: string[]; stream_key: string; playback_id: string; }
 export interface MyLivestream { id: string; slug: string; title: string; status: string;
   live_state: "scheduled" | "on_air" | "ended"; starts_at: string | null;
   performer_name: string | null; venue: string | null; rent_credits: number; view_count: number;
