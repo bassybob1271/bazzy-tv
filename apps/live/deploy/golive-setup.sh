@@ -22,7 +22,7 @@ echo "▸ This Mac: $ME (${MY_IP:-no network address})"
 
 # ── Is this the Mac that receives streams (MediaMTX listening on 1935)? ──
 INGEST_HERE=0
-lsof -nP -iTCP:1935 -sTCP:LISTEN >/dev/null 2>&1 && INGEST_HERE=1
+lsof -nP -a -c mediamtx -iTCP:1935 -sTCP:LISTEN >/dev/null 2>&1 && INGEST_HERE=1
 APP="$HOME/Bazzy TV/bazzy-tv/apps/video"
 
 if [ "$INGEST_HERE" = 1 ]; then
@@ -69,8 +69,8 @@ else
 fi
 SERVER="rtmp://$MINI/live"
 # The ATEM needs the mini's number address, not its .local name.
-MINI_IP="$MINI"
-if ! [[ "$MINI" =~ ^[0-9.]+$ ]]; then
+MINI_IP="${ATEM_SERVER_IP:-$MINI}"
+if [ -z "${ATEM_SERVER_IP:-}" ] && ! [[ "$MINI" =~ ^[0-9.]+$ ]]; then
   MINI_IP=$(dscacheutil -q host -a name "$MINI" 2>/dev/null | awk '/^ip_address:/ {print $2; exit}')
   [ -n "$MINI_IP" ] || MINI_IP=$(ping -c1 -t2 "$MINI" 2>/dev/null | sed -n 's/^PING [^(]*(\([0-9.]*\)).*/\1/p')
 fi

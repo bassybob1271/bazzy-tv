@@ -7,9 +7,9 @@ wget -q -O /dev/null --post-data= \
   "http://api:8000/api/v1/live/ingest/hook?event=ready&path=${MTX_PATH}&secret=${MEDIAMTX_HOOK_SECRET}"
 
 exec ffmpeg -nostdin -loglevel error \
-  -i "rtmp://127.0.0.1:1935/${MTX_PATH}" \
+  -i "rtmp://127.0.0.1:1935/${MTX_PATH}?internal=${MEDIAMTX_HOOK_SECRET}" \
   -an \
   -vf "scale=640:480:force_original_aspect_ratio=increase,crop=640:480,fps=15" \
   -c:v libx264 -preset veryfast -tune zerolatency \
   -b:v 800k -maxrate 1000k -bufsize 2000k -g 30 \
-  -f flv "rtmp://127.0.0.1:1935/${MTX_PATH}_preview"
+  -f flv "rtmp://127.0.0.1:1935/${MTX_PATH}_preview?internal=${MEDIAMTX_HOOK_SECRET}"

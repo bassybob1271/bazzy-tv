@@ -25,6 +25,8 @@ LABEL=tv.bazzy.reel
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 DOMAIN="gui/$(id -u)"
 OUT="rtmp://127.0.0.1:1935/reel"
+# Publishing the reel proves it comes from this Mac with the ingest hook secret (from Bazzy TV's .env).
+hook_secret() { grep -E '^MEDIAMTX_HOOK_SECRET=' "$ROOT/bazzy-tv/apps/video/.env" 2>/dev/null | head -1 | cut -d= -f2- | tr -d ' "'"'"; }
 PL_FILE="$DIR/playlist.txt"
 PL_DIR="$DIR/.playlist"
 BOX_LOCAL="${BOX_LOCAL:-http://127.0.0.1:8787}"
@@ -222,7 +224,7 @@ while :; do
       playing=$(cat "$READY/list.txt")
       log "INF reel: looping $(wc -l < "$READY/list.txt" | tr -d ' ') clip(s)"
       "$FF" -nostdin -loglevel error -re -stream_loop -1 -f concat -safe 0 -i "$READY/list.txt" \
-        "${LIVE_V[@]}" -an -f flv "$OUT" < /dev/null >> "$LOG" 2>&1 &
+        "${LIVE_V[@]}" -an -f flv "$OUT?internal=$(hook_secret)" < /dev/null >> "$LOG" 2>&1 &
       pid=$!
     fi
   elif [ -n "$pid" ]; then

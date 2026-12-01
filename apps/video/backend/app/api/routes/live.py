@@ -404,8 +404,15 @@ async def mediamtx_auth(request: Request, db: AsyncSession = Depends(get_db)):
     _check_hook_secret(request)
     body = await request.json()
     action = body.get("action")
-    # Only MediaMTX's own ffmpeg (the preview encoder) gets the loopback pass, and it speaks RTMP.
-    from_this_mac = body.get("ip") in LOOPBACK and body.get("protocol", "rtmp") == "rtmp"
+    query = parse_qs(body.get("query") or "")
+    # Tools on this Mac (the preview encoder, the replay reel) prove it with the hook secret. Loopback
+    # alone isn't enough: a relay through the Cloudflare tunnel (a studio Mac streaming in) also
+    # arrives from 127.0.0.1, and it must not get a free pass to watch shows or replace the reel.
+    from_this_mac = (
+        body.get("ip") in LOOPBACK and body.get("protocol", "rtmp") == "rtmp"
+        and bool(settings.MEDIAMTX_HOOK_SECRET)
+        and secrets.compare_digest((query.get("internal") or [""])[0], settings.MEDIAMTX_HOOK_SECRET)
+    )
     if (body.get("path") or "").strip("/") == REEL_PATH:
         # Off-air replay reel (silent clips of past shows): published by reel.sh on this Mac, watchable by anyone.
         if (action == "publish" and from_this_mac) or action == "read":
@@ -414,11 +421,9 @@ async def mediamtx_auth(request: Request, db: AsyncSession = Depends(get_db)):
     pid, is_preview = _parse_path(body.get("path", ""))
     if not pid:
         raise HTTPException(401, "Unknown path")
-    query = parse_qs(body.get("query") or "")
-    # Only MediaMTX's own ffmpeg (the preview encoder) gets the loopback pass, and it speaks RTMP.
     # Viewers' HLS requests can also arrive from loopback (the Live site proxies /hls, and a native
     # MediaMTX on a Mac sees Docker's requests as 127.0.0.1), so they always need a ticket pass.
-    from_mediamtx = body.get("ip") in LOOPBACK and body.get("protocol", "rtmp") == "rtmp"
+    from_mediamtx = from_this_mac
 
     t = (await db.execute(select(Title).where(Title.playback_id == pid))).scalar_one_or_none()
     if not t or t.status != ContentStatus.LIVE or t.live_state == LiveState.ENDED:

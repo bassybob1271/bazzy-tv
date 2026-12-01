@@ -74,3 +74,18 @@ async def test_a_new_creator_waits_for_review():
         auth = await c.post("/api/v1/live/ingest/auth?secret=hook-secret",
                             json={"action": "publish", "path": f"live/{path}", "query": f"key={key}", "ip": "10.0.0.5", "protocol": "rtmp"})
         assert auth.status_code == 401  # not approved yet
+
+
+async def test_loopback_alone_is_no_pass():
+    """A studio relay through the tunnel arrives from 127.0.0.1: it can't watch or take over the reel."""
+    async with client(ADMIN) as c:
+        r = (await c.post("/api/v1/live/now", json={})).json()
+        pid = r["ingest"]["playback_id"]
+        async def auth(action, path, query=""):
+            return (await c.post("/api/v1/live/ingest/auth?secret=hook-secret",
+                                 json={"action": action, "path": path, "query": query, "ip": "127.0.0.1", "protocol": "rtmp"})).status_code
+        assert await auth("read", f"live/{pid}") == 401
+        assert await auth("publish", "reel") == 401
+        assert await auth("read", f"live/{pid}", "internal=hook-secret") == 200
+        assert await auth("publish", "reel", "internal=hook-secret") == 200
+        assert await auth("publish", f"live/{pid}_preview", "internal=hook-secret") == 200
