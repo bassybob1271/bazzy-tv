@@ -62,6 +62,13 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
         tryPlay();
       };
 
+      // A plain video file (demo classics streamed from the Internet Archive): the browser plays it itself
+      if (/\.(mp4|m4v|webm|mov)$/i.test(new URL(src, window.location.href).pathname)) {
+        video.onerror = () => setLoadError("This video couldn't be loaded. Check your connection and try again.");
+        useNative();
+        return;
+      }
+
       if (Hls.isSupported()) {
         const hls = new Hls({
           enableWorker: true,
@@ -99,6 +106,7 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
 
     return () => {
       cancelled = true;
+      video.onerror = null;
       hlsRef.current?.destroy();
       if (pingRef.current) clearInterval(pingRef.current);
     };
