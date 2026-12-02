@@ -82,6 +82,7 @@ export function MeetingRoom({
   const panelRef = useRef<Panel>(null);
   panelRef.current = panel;
   const endReason = useRef<EndReason>("left");
+  const connected = useRef(false);
 
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(""), 3500); };
 
@@ -139,6 +140,7 @@ export function MeetingRoom({
         }
       })
       .on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
+        if (!connected.current) return;   // a failed first connect is reported by connect() below, with its reason
         if (reason === DisconnectReason.ROOM_DELETED) endReason.current = "ended";
         else if (reason === DisconnectReason.PARTICIPANT_REMOVED) endReason.current = "removed";
         else if (reason !== DisconnectReason.CLIENT_INITIATED) endReason.current = "lost";
@@ -148,6 +150,7 @@ export function MeetingRoom({
     (async () => {
       try {
         await r.connect(pass.url, pass.token);
+        connected.current = true;
         setRoom(r);
         setConnecting(false);
         await Promise.allSettled([
@@ -159,7 +162,14 @@ export function MeetingRoom({
         bump();
       } catch (e: any) {
         setConnecting(false);
-        setError(e?.message ? `Couldn't connect: ${e.message}` : "Couldn't connect to the meeting.");
+        const msg = String(e?.message ?? "");
+        setError(
+          /401|unauthori|invalid token|signature/i.test(msg)
+            ? "The meeting server turned down this pass. The LiveKit key or secret on the server doesn't match the project."
+            : /could not establish|failed to fetch|websocket|network|timeout/i.test(msg)
+            ? "Couldn't reach the meeting server from this network. Try Wi-Fi or mobile data, or another browser."
+            : `Couldn't connect to the meeting${msg ? `: ${msg}` : "."}`,
+        );
       }
     })();
 
@@ -257,7 +267,7 @@ export function MeetingRoom({
       <div className="min-h-screen grid place-items-center px-6 text-center">
         <div>
           <p className="text-lg font-bold mb-2">{error}</p>
-          <button onClick={() => onEnd("lost")} className="mt-4 px-6 h-11 rounded-full bg-[#F5C842] text-black font-bold">Back</button>
+          <button onClick={() => onEnd("lost")} className="mt-4 px-6 h-11 rounded-full bg-[#F5C842] text-black font-bold">Try again</button>
         </div>
       </div>
     );
