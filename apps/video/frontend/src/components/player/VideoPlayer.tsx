@@ -15,6 +15,8 @@ interface VideoPlayerProps {
 
 export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const boxRef   = useRef<HTMLDivElement>(null);
+  const idleRef  = useRef<NodeJS.Timeout | null>(null);
   const hlsRef   = useRef<Hls | null>(null);
   const pingRef  = useRef<NodeJS.Timeout | null>(null);
   const { sessionId } = useStore();
@@ -26,6 +28,59 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
   const [creditsRemaining, setCreditsRemaining] = useState<number | null>(null);
   const [loadError, setLoadError] = useState("");
   const [muted, setMuted] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [idle, setIdle] = useState(false);
+
+  // ── Full screen ───────────────────────────────────────────────────────────
+  // The whole player (video, controls, Bazzy bug) goes full screen. iPhone Safari
+  // can only take the bare <video> full screen, so it falls back to that.
+  const toggleFullscreen = useCallback(() => {
+    const box = boxRef.current as any;
+    const video = videoRef.current as any;
+    const doc = document as any;
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      (doc.exitFullscreen ?? doc.webkitExitFullscreen)?.call(doc);
+    } else if (box?.requestFullscreen) {
+      box.requestFullscreen().catch(() => {});
+    } else if (box?.webkitRequestFullscreen) {
+      box.webkitRequestFullscreen();
+    } else if (video?.webkitEnterFullscreen) {
+      video.webkitEnterFullscreen();
+    }
+  }, []);
+
+  useEffect(() => {
+    const onChange = () => {
+      const doc = document as any;
+      setIsFullscreen(!!(doc.fullscreenElement || doc.webkitFullscreenElement));
+    };
+    // "F" toggles full screen, unless the viewer is typing somewhere
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if ((e.key === "f" || e.key === "F") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+      window.removeEventListener("keydown", onKey);
+      if (idleRef.current) clearTimeout(idleRef.current);
+    };
+  }, [toggleFullscreen]);
+
+  // In full screen the mouse never leaves the player, so controls and cursor
+  // hide after a few still seconds and come back when the mouse moves.
+  const wake = () => {
+    setIdle(false);
+    if (idleRef.current) clearTimeout(idleRef.current);
+    idleRef.current = setTimeout(() => setIdle(true), 2500);
+  };
 
   // Credit debit heartbeat — 1 cr/min
   const startCreditPing = useCallback(() => {
@@ -130,11 +185,26 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
     videoRef.current.currentTime = (pct / 100) * duration;
   };
 
+  // Controls: always shown while paused. While playing they show on mouse-over
+  // (always on touch screens); in full screen they follow the mouse instead.
+  const hideChrome = !isPlaying
+    ? "opacity-100"
+    : isFullscreen
+      ? (idle ? "opacity-0 pointer-events-none" : "opacity-100")
+      : "opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100";
+
   const formatTime = (s: number) =>
     `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
   return (
-    <div className="relative bg-black aspect-video w-full rounded-lg overflow-hidden group">
+    <div
+      ref={boxRef}
+      onMouseMove={wake}
+      onTouchStart={wake}
+      className={`relative bg-black overflow-hidden group ${
+        isFullscreen ? "w-screen h-screen" : "aspect-video w-full rounded-lg"
+      } ${isFullscreen && isPlaying && idle ? "cursor-none" : ""}`}
+    >
       <video
         ref={videoRef}
         className="w-full h-full object-contain"
@@ -146,6 +216,7 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
         onEnded={handleEnded}
         onError={() => setLoadError("This video couldn't be loaded. Check your connection and try again.")}
         onClick={togglePlay}
+        onDoubleClick={toggleFullscreen}
         playsInline
         preload="auto"
       />
@@ -154,6 +225,20 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
       <img src="/brand/bazzy-bug.png" alt="" aria-hidden="true" draggable={false}
         className="absolute right-2 bottom-12 sm:right-3 sm:bottom-16 md:right-5 md:bottom-20 w-[42px] sm:w-[54px] md:w-[72px] opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
 
+
+      {/* Full-screen button: appears top right when the mouse is over the film */}
+      <button
+        type="button"
+        onClick={toggleFullscreen}
+        className={`absolute top-3 right-3 z-30 flex items-center gap-2 px-3 py-2 rounded-full bg-black/55 backdrop-blur-sm
+                    border border-white/25 text-white text-xs font-semibold hover:bg-black/80 hover:border-white/60
+                    transition-opacity focus:opacity-100 ${hideChrome}`}
+        aria-label={isFullscreen ? "Exit full screen" : "Full screen"}
+        title={isFullscreen ? "Exit full screen (F)" : "Full screen (F)"}
+      >
+        <FullscreenIcon exit={isFullscreen} />
+        <span className="hidden sm:inline">{isFullscreen ? "Exit full screen" : "Full screen"}</span>
+      </button>
 
       {/* Big Play button while paused: also the tap target when autoplay is blocked */}
       {!isPlaying && !loadError && (
@@ -176,8 +261,8 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
 
       {/* Controls overlay */}
       {/* Shown while paused, on hover, and always on touch screens (no hover there) */}
-      <div className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4 transition-opacity
-                      ${isPlaying ? "opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100" : "opacity-100"}`}>
+      <div className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/80 to-transparent p-4 transition-opacity
+                      ${isFullscreen ? "md:px-10 md:pb-8" : ""} ${hideChrome}`}>
         {/* Scrub bar */}
         <div
           className="w-full h-1 bg-white/30 rounded cursor-pointer mb-3"
@@ -209,14 +294,36 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
               <span className="text-[#F5C842] text-xs">{creditsRemaining.toLocaleString()} cr left</span>
             )}
             <span className="text-xs text-white/50">{quality}</span>
+            <button
+              onClick={toggleFullscreen}
+              className="hover:text-[#4F8EF7] transition-colors px-1"
+              aria-label={isFullscreen ? "Exit full screen" : "Full screen"}
+              title={isFullscreen ? "Exit full screen (F)" : "Full screen (F)"}
+            >
+              <FullscreenIcon exit={isFullscreen} />
+            </button>
           </div>
         </div>
       </div>
 
       {/* Title overlay top-left */}
-      <div className="absolute top-4 left-4 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className={`absolute top-4 left-4 transition-opacity ${isPlaying ? hideChrome : "opacity-0 group-hover:opacity-100"}`}>
         <p className="text-white text-sm font-semibold drop-shadow">{title.title}</p>
       </div>
     </div>
+  );
+}
+
+/** Four-corner expand / collapse icon. */
+function FullscreenIcon({ exit }: { exit: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {exit ? (
+        <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+      ) : (
+        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+      )}
+    </svg>
   );
 }
