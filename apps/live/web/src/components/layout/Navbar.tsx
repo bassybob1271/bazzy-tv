@@ -70,8 +70,8 @@ export function Navbar() {
         </Link>
 
         {/* Desktop nav */}
-        <nav className="hidden xl:flex items-center gap-1 ml-4">
-          {NAV_LINKS.map((l) => (
+        <nav className="hidden xl:flex items-center gap-1 ml-2">
+          {NAV_LINKS.slice(0, 2).map((l) => (
             <Link
               key={l.href}
               href={l.href}
@@ -90,7 +90,7 @@ export function Navbar() {
         <div className="flex-1" />
 
         {/* Bazzy TV + BazzyBox + Chat */}
-        <nav aria-label="Bazzy sites" className="hidden sm:flex flex-shrink-0 items-center gap-1">
+        <nav aria-label="Bazzy sites" className="hidden lg:flex flex-shrink-0 items-center gap-1">
           {SISTER_SITES.map((s) => (
             <a
               key={s.label}
@@ -104,7 +104,8 @@ export function Navbar() {
         </nav>
 
         {/* Search */}
-        <form onSubmit={handleSearch} className="hidden xl:flex items-center">
+        <Link href="/discover" aria-label="Search" title="Search" className="hidden md:flex 2xl:hidden flex-shrink-0 w-8 h-8 items-center justify-center rounded-full text-[#A0A8C0] hover:text-white hover:bg-white/5">🔍</Link>
+        <form onSubmit={handleSearch} className="hidden 2xl:flex items-center">
           <div className="relative">
             <input
               type="text"
@@ -112,7 +113,7 @@ export function Navbar() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search artists, shows or a vibe…"
               className="bg-white/8 border border-white/10 rounded-full px-4 py-1.5 text-sm text-white placeholder-[#5A607A]
-                         w-56 focus:w-80 focus:outline-none focus:border-[#4F8EF7] transition-all duration-300"
+                         w-56 focus:w-64 focus:outline-none focus:border-[#4F8EF7] transition-all duration-300"
             />
             <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5A607A] hover:text-white">
               🔍
@@ -183,7 +184,9 @@ export function Navbar() {
 
         {/* Mobile menu toggle */}
         <button
-          className="xl:hidden text-white p-1 ml-1"
+          className="flex-shrink-0 text-white p-1 ml-1"
+          aria-label="Menu"
+          aria-expanded={menuOpen}
           onClick={() => setMenuOpen(!menuOpen)}
         >
           {menuOpen ? "✕" : "☰"}
@@ -192,7 +195,7 @@ export function Navbar() {
 
       {/* Mobile menu */}
       {menuOpen && (
-        <div className="xl:hidden bg-[#0A0C14]/98 border-t border-white/5 px-4 pb-4">
+        <div className="bg-[#0A0C14] border-t border-white/5 px-4 pb-4 max-h-[calc(100dvh-4rem)] overflow-y-auto lg:absolute lg:top-16 lg:right-4 xl:right-[max(1rem,calc((100vw-1440px)/2+1rem))] lg:w-96 lg:rounded-b-2xl lg:border lg:border-white/10 lg:shadow-2xl lg:shadow-black/60">
           <form onSubmit={handleSearch} className="pt-4 pb-2">
             <input
               type="text"
