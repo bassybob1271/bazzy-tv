@@ -5,7 +5,7 @@ import {
   Room, RoomEvent, Track, VideoPresets,
 } from "livekit-client";
 import { api, JoinPass, Meeting } from "@/lib/api";
-import { shareLink } from "@/lib/share";
+import { copyText, shareLink } from "@/lib/share";
 import { Tile, initials, hue, isHost } from "./Tile";
 import type { JoinChoices } from "./PreJoin";
 
@@ -243,6 +243,10 @@ export function MeetingRoom({
     setMessages((m) => [...m, { id, from: lp.identity, name: lp.name || "You", text, ts: Date.now(), mine: true }]);
     setDraft("");
   };
+  const [idCopied, setIdCopied] = useState(false);
+  const copyId = async () => {
+    if ((await copyText(meeting.code, "Meeting ID:")) === "copied") { setIdCopied(true); setTimeout(() => setIdCopied(false), 1600); }
+  };
   const copyInvite = async () => {
     const r = await shareLink(meeting.link, `Join "${meeting.title}" on Bazzy Chat`);
     if (r === "copied") { setCopied(true); setTimeout(() => setCopied(false), 1600); }
@@ -284,7 +288,8 @@ export function MeetingRoom({
         <span className="text-lg font-black tracking-tight">B<span className="text-[#F5C842]">C</span></span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold truncate">{meeting.title}</p>
-          <p className="text-[11px] text-[#5A607A] font-mono truncate">{meeting.code} · {clock}{meeting.locked ? " · 🔒 locked" : ""}{musicMode ? " · 🎚 music mode" : ""}</p>
+          <p className="text-[11px] text-[#5A607A] font-mono truncate">
+            <button onClick={copyId} title="Copy meeting ID" className="text-[#F5C842] hover:underline">{idCopied ? "ID copied ✓" : `${meeting.code} ⧉`}</button> · {clock}{meeting.locked ? " · 🔒 locked" : ""}{musicMode ? " · 🎚 music mode" : ""}</p>
         </div>
         <button onClick={copyInvite} className="text-xs px-3 py-1.5 rounded-full border border-[#F5C842]/40 text-[#F5C842] hover:bg-[#F5C842]/10 whitespace-nowrap">
           {copied ? "Link copied ✓" : "Invite"}

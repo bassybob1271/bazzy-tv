@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api, Meeting } from "@/lib/api";
 import { useStore } from "@/store/useStore";
-import { shareLink } from "@/lib/share";
+import { copyText, shareLink } from "@/lib/share";
 
 /** Pull a meeting code out of whatever was pasted: a code or a full chat.bazzy.tv/m/… link. */
 function toCode(input: string) {
@@ -18,11 +18,11 @@ function when(m: Meeting) {
   return new Date(m.starts_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-function CopyButton({ text, label = "Copy link" }: { text: string; label?: string }) {
+function CopyButton({ text, label = "Copy link", id }: { text: string; label?: string; id?: boolean }) {
   const [done, setDone] = useState(false);
   return (
     <button
-      onClick={async () => { if ((await shareLink(text)) === "copied") { setDone(true); setTimeout(() => setDone(false), 1600); } }}
+      onClick={async () => { if ((await (id ? copyText(text, "Meeting ID:") : shareLink(text))) === "copied") { setDone(true); setTimeout(() => setDone(false), 1600); } }}
       className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-[#A0A8C0] hover:text-white hover:border-white/35 transition-colors whitespace-nowrap"
     >
       {done ? "Copied ✓" : label}
@@ -184,6 +184,7 @@ function Home() {
                   <p className="text-sm text-[#A0A8C0]">{when(created)} · <span className="font-mono">{created.link}</span></p>
                 </div>
                 <div className="flex gap-2">
+                  <CopyButton text={created.code} label="Copy ID" id />
                   <CopyButton text={created.link} label="Copy invite link" />
                   <button onClick={() => setCreated(null)} className="text-xs px-3 py-1.5 rounded-full text-[#A0A8C0] hover:text-white">Schedule another</button>
                 </div>
@@ -225,6 +226,7 @@ function Home() {
                   <p className="text-xs text-[#5A607A]">{when(m)} · <span className="font-mono">{m.code}</span>{m.guests_allowed ? " · guests welcome" : " · members only"}</p>
                 </div>
                 <div className="flex gap-2">
+                  <CopyButton text={m.code} label="Copy ID" id />
                   <CopyButton text={m.link} />
                   <Link href={`/m/${m.code}`} className="text-xs px-4 py-1.5 rounded-full bg-[#F5C842] text-black font-bold hover:bg-[#FFD966]">Start</Link>
                 </div>
