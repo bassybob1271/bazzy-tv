@@ -66,6 +66,18 @@ class Settings(BaseSettings):
     PUBLIC_URL: str = "http://localhost:3000"
     # The Bazzy Live website (same API, its own look): sign-ins started there return there.
     LIVE_SITE_URL: str = "http://localhost:3001"
+    # The Bazzy Chat website (video meetings): sign-ins started there return there.
+    CHAT_SITE_URL: str = "http://localhost:3002"
+
+    # Bazzy Chat meetings run on LiveKit (WebRTC SFU). LIVEKIT_URL is what browsers connect to
+    # (wss://…); LIVEKIT_API_URL is how this API reaches it (empty = LIVEKIT_URL with http/https).
+    # Self-hosted on the Mac mini or LiveKit Cloud: both just need these four values.
+    LIVEKIT_URL: str = ""
+    LIVEKIT_API_URL: str = ""
+    LIVEKIT_API_KEY: str = ""
+    LIVEKIT_API_SECRET: str = ""
+    CHAT_MAX_PARTICIPANTS: int = 100
+    CHAT_TOKEN_HOURS: int = 6
 
     # Bazzy Live ingest: the ATEM streams RTMP to MediaMTX, viewers watch HLS.
     # INGEST_RTMP_URL is what artists type into ATEM Software Control.
@@ -114,6 +126,7 @@ class Settings(BaseSettings):
         "https://video.bazzy.tv",
         "https://live.bazzy.tv",
         "https://box.bazzy.tv",
+        "https://chat.bazzy.tv",
         "https://bazzy.tv",
         "https://www.bazzyvideo.com",
     ]

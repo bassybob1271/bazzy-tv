@@ -414,3 +414,21 @@ class FanVote(Base):
     title_id   = Column(String(36), ForeignKey("titles.id"), index=True)
     vote       = Column(Integer, nullable=False)   # 1–5 stars
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class ChatMeeting(Base):
+    """A Bazzy Chat video meeting (Zoom/Meet-style). The room itself runs on LiveKit; this row is the invite:
+    who hosts it, its join code, and whether people without a Bazzy account may join."""
+    __tablename__ = "chat_meetings"
+
+    id             = Column(String(36), primary_key=True, default=gen_uuid)
+    code           = Column(String(16), unique=True, nullable=False, index=True)   # e.g. "bzc-4kq-7mx", the link
+    title          = Column(String(200), nullable=False)
+    host_id        = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    starts_at      = Column(DateTime(timezone=True))          # empty = an instant meeting
+    guests_allowed = Column(Boolean, default=True, nullable=False)   # people without an account can join with a name
+    locked         = Column(Boolean, default=False, nullable=False)  # host locked the room: nobody new gets in
+    ended_at       = Column(DateTime(timezone=True))
+    created_at     = Column(DateTime(timezone=True), server_default=func.now())
+
+    host = relationship("User", lazy="selectin")

@@ -83,9 +83,11 @@ def redirect_uri(provider: str) -> str:
 
 def site_url(site: str | None) -> str:
     """Where to land after sign-in. Google and Apple always return to Bazzy TV (the address registered
-    with them); a sign-in started on Bazzy Live (?site=live) is then sent back to the Live site."""
+    with them); a sign-in started on Bazzy Live (?site=live) or Bazzy Chat (?site=chat) is then sent back there."""
     if site == "live":
         return settings.LIVE_SITE_URL.rstrip("/")
+    if site == "chat":
+        return settings.CHAT_SITE_URL.rstrip("/")
     return public_url()
 
 
@@ -254,7 +256,7 @@ async def start(provider: str, next: str | None = None, site: str | None = None)
 
     cookie = jwt.encode(
         {"p": provider, "s": state, "n": nonce, "v": verifier, "next": safe_next(next),
-         "site": "live" if site == "live" else "tv", "exp": int(time.time()) + STATE_TTL},
+         "site": site if site in ("live", "chat") else "tv", "exp": int(time.time()) + STATE_TTL},
         settings.SECRET_KEY,
         algorithm=settings.ALGORITHM,
     )

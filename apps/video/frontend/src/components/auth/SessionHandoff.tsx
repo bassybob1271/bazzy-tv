@@ -10,6 +10,7 @@ import { usePathname } from "next/navigation";
 import { useStore } from "@/store/useStore";
 
 const LIVE_URL = (process.env.NEXT_PUBLIC_BAZZY_LIVE_URL ?? "https://live.bazzy.tv").replace(/\/$/, "");
+const CHAT_URL = (process.env.NEXT_PUBLIC_BAZZY_CHAT_URL ?? "https://chat.bazzy.tv").replace(/\/$/, "");
 
 const SELF = "video";
 const TRIED = "bz_sso_tried";
@@ -28,11 +29,12 @@ export function SessionHandoff() {
         return;
       }
       if (sessionStorage.getItem(TRIED)) return;
-      const marker = document.cookie.match(/(?:^|;\s*)bazzy_member=(video|live|box)\b/)?.[1];
+      const marker = document.cookie.match(/(?:^|;\s*)bazzy_member=(video|live|box|chat)\b/)?.[1];
       if (!marker) return;
       sessionStorage.setItem(TRIED, "1");
       const next = url.pathname + url.search;
-      window.location.replace(`${LIVE_URL}/auth/handoff?to=${SELF}&next=${encodeURIComponent(next)}`);
+      const peer = marker === "chat" ? CHAT_URL : LIVE_URL;
+      window.location.replace(`${peer}/auth/handoff?to=${SELF}&next=${encodeURIComponent(next)}`);
     } catch {
       /* storage blocked: stay signed out */
     }

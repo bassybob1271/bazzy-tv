@@ -1,0 +1,98 @@
+"""Bazzy Chat: hosts create meetings, members and guests get LiveKit passes, hosts lock and end them."""
+import os
+import tempfile
+import uuid
+
+_tmp = tempfile.mkdtemp()
+os.environ.update({
+    "DATABASE_URL": f"sqlite+aiosqlite:///{_tmp}/chat.db",
+    "SECRET_KEY": "test-secret-" + "x" * 40,
+    "SEED_DEMO": "false",
+    "PUBLIC_URL": "https://video.bazzy.tv",
+    "CHAT_SITE_URL": "https://chat.bazzy.tv",
+    "LIVEKIT_URL": "wss://meet.bazzy.tv",
+    "LIVEKIT_API_KEY": "lk-key",
+    "LIVEKIT_API_SECRET": "lk-secret-" + "y" * 30,
+})
+
+import httpx  # noqa: E402
+import pytest  # noqa: E402
+import pytest_asyncio  # noqa: E402
+from jose import jwt  # noqa: E402
+
+from app.db.database import AsyncSessionLocal, Base, engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models.models import User  # noqa: E402
+from app.core.security import create_access_token  # noqa: E402
+from app.core.config import settings  # noqa: E402
+
+pytestmark = pytest.mark.asyncio(loop_scope="session")
+HOST, MEMBER = str(uuid.uuid4()), str(uuid.uuid4())
+
+
+@pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
+async def setup():
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    async with AsyncSessionLocal() as db:
+        db.add(User(id=HOST, email="bob@example.com", hashed_password="x", display_name="Bassy Bob", credit_balance=0))
+        db.add(User(id=MEMBER, email="fan@example.com", hashed_password="x", display_name="Fan", credit_balance=0))
+        await db.commit()
+    yield
+
+
+def client(uid: str | None = None):
+    headers = {"Authorization": f"Bearer {create_access_token({'sub': uid, 'role': 'x'})}"} if uid else {}
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://chat.bazzy.tv", headers=headers)
+
+
+def lk_claims(token: str) -> dict:
+    return jwt.decode(token, settings.LIVEKIT_API_SECRET, algorithms=["HS256"])
+
+
+async def test_config_reports_enabled():
+    async with client() as c:
+        assert (await c.get("/api/v1/chat/config")).json()["enabled"] is True
+
+
+async def test_full_meeting_flow():
+    async with client(HOST) as host, client(MEMBER) as member, client() as guest:
+        r = await host.post("/api/v1/chat/meetings", json={"title": "Mix notes"})
+        assert r.status_code == 201, r.text
+        m = r.json()
+        code = m["code"]
+        assert m["is_host"] and m["link"] == f"https://chat.bazzy.tv/m/{code}"
+        assert any(x["code"] == code for x in (await host.get("/api/v1/chat/meetings/mine")).json())
+
+        # Host pass is a room admin; a member's isn't
+        h = (await host.post(f"/api/v1/chat/meetings/{code}/join", json={})).json()
+        assert h["is_host"] and h["url"] == "wss://meet.bazzy.tv"
+        hc = lk_claims(h["token"])
+        assert hc["iss"] == "lk-key" and hc["video"]["roomAdmin"] is True and hc["video"]["room"].startswith("chat-")
+        mc = lk_claims((await member.post(f"/api/v1/chat/meetings/{code}/join", json={})).json()["token"])
+        assert mc["name"] == "Fan" and mc["video"]["roomAdmin"] is False and mc["video"]["room"] == hc["video"]["room"]
+
+        # Guests need a name, and only get in while guests are allowed
+        assert (await guest.post(f"/api/v1/chat/meetings/{code}/join", json={})).status_code == 400
+        g = await guest.post(f"/api/v1/chat/meetings/{code}/join", json={"name": "Engineer"})
+        assert g.status_code == 200 and g.json()["name"] == "Engineer (guest)"
+        assert (await member.patch(f"/api/v1/chat/meetings/{code}", json={"guests_allowed": False})).status_code == 403
+        assert (await host.patch(f"/api/v1/chat/meetings/{code}", json={"guests_allowed": False})).status_code == 200
+        assert (await guest.post(f"/api/v1/chat/meetings/{code}/join", json={"name": "Engineer"})).status_code == 401
+
+        # Lock keeps everyone but the host out
+        await host.patch(f"/api/v1/chat/meetings/{code}", json={"locked": True})
+        assert (await member.post(f"/api/v1/chat/meetings/{code}/join", json={})).status_code == 423
+        assert (await host.post(f"/api/v1/chat/meetings/{code}/join", json={})).status_code == 200
+
+        # Only the host ends it; then nobody joins
+        assert (await member.post(f"/api/v1/chat/meetings/{code}/end")).status_code == 403
+        assert (await host.post(f"/api/v1/chat/meetings/{code}/end")).json()["ended"] is True
+        assert (await host.post(f"/api/v1/chat/meetings/{code}/join", json={})).status_code == 410
+        assert (await guest.get(f"/api/v1/chat/meetings/{code}")).json()["ended"] is True
+
+
+async def test_unknown_code_and_signed_out_create():
+    async with client() as c:
+        assert (await c.get("/api/v1/chat/meetings/nope-nope-nop")).status_code == 404
+        assert (await c.post("/api/v1/chat/meetings", json={})).status_code == 401

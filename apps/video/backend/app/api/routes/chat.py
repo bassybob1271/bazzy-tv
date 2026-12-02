@@ -1,0 +1,266 @@
+"""Bazzy Chat: Zoom / Google Meet-style video meetings on the Bazzy TV platform.
+
+Same account and wallet as Bazzy TV, Bazzy Live and BazzyBox. Bazzy Live sends one stage to many
+viewers (RTMP in, HLS out); a meeting is many-to-many and needs sub-second delay, so the room runs on
+LiveKit (a WebRTC SFU). This API is the only one that hands out LiveKit passes: it decides who may join,
+who hosts, and it can remove people or end the meeting for everyone.
+
+Pricing isn't set yet (to be researched): meetings are free for now. Hook credits in at `create`/`join`.
+"""
+from __future__ import annotations
+
+import json
+import secrets
+import time
+import uuid
+from datetime import datetime, timezone
+from typing import Optional
+
+import httpx
+import structlog
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError, jwt
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import settings
+from app.core.security import get_current_user
+from app.db.database import get_db
+from app.models.models import ChatMeeting, User
+
+log = structlog.get_logger()
+router = APIRouter(prefix="/chat", tags=["chat"])
+_optional_bearer = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token", auto_error=False)
+
+CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i: easy to read out on a call
+
+
+# ── helpers ──────────────────────────────────────────────────────────────────
+
+def livekit_ready() -> bool:
+    return bool(settings.LIVEKIT_URL and settings.LIVEKIT_API_KEY and settings.LIVEKIT_API_SECRET)
+
+
+def livekit_api_base() -> str:
+    base = settings.LIVEKIT_API_URL or settings.LIVEKIT_URL.replace("wss://", "https://").replace("ws://", "http://")
+    return base.rstrip("/")
+
+
+def room_name(m: ChatMeeting) -> str:
+    return f"chat-{m.id}"
+
+
+def new_code() -> str:
+    part = lambda n: "".join(secrets.choice(CODE_ALPHABET) for _ in range(n))  # noqa: E731
+    return f"{part(3)}-{part(4)}-{part(3)}"
+
+
+def livekit_token(identity: str, name: str, room: str, *, host: bool, metadata: str = "") -> str:
+    """A LiveKit access token: an HS256 JWT signed with the API secret (same format the official SDKs make)."""
+    now = int(time.time())
+    claims = {
+        "iss": settings.LIVEKIT_API_KEY,
+        "sub": identity,
+        "name": name,
+        "nbf": now - 10,
+        "exp": now + settings.CHAT_TOKEN_HOURS * 3600,
+        "jti": uuid.uuid4().hex,
+        "metadata": metadata,
+        "video": {
+            "room": room,
+            "roomJoin": True,
+            "canPublish": True,
+            "canSubscribe": True,
+            "canPublishData": True,
+            "roomAdmin": host,
+        },
+    }
+    return jwt.encode(claims, settings.LIVEKIT_API_SECRET, algorithm="HS256")
+
+
+def _server_token(room: str) -> str:
+    now = int(time.time())
+    return jwt.encode(
+        {"iss": settings.LIVEKIT_API_KEY, "sub": "bazzy-api", "nbf": now - 10, "exp": now + 300,
+         "video": {"room": room, "roomAdmin": True, "roomCreate": True}},
+        settings.LIVEKIT_API_SECRET, algorithm="HS256",
+    )
+
+
+async def livekit_call(method: str, room: str, body: dict) -> bool:
+    """Call LiveKit's RoomService (Twirp over HTTP). Best effort: the meeting row is the source of truth."""
+    if not livekit_ready():
+        return False
+    try:
+        async with httpx.AsyncClient(timeout=5) as c:
+            r = await c.post(
+                f"{livekit_api_base()}/twirp/livekit.RoomService/{method}",
+                json=body, headers={"Authorization": f"Bearer {_server_token(room)}"},
+            )
+        return r.status_code < 300
+    except httpx.HTTPError as e:
+        log.warning("chat.livekit_call_failed", method=method, error=str(e))
+        return False
+
+
+async def optional_user(token: Optional[str] = Depends(_optional_bearer), db: AsyncSession = Depends(get_db)) -> Optional[User]:
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+    except JWTError:
+        return None
+    if payload.get("typ") is not None or not payload.get("sub"):
+        return None
+    return (await db.execute(select(User).where(User.id == payload["sub"], User.is_active == True))).scalar_one_or_none()  # noqa: E712
+
+
+async def get_meeting(db: AsyncSession, code: str) -> ChatMeeting:
+    m = (await db.execute(select(ChatMeeting).where(ChatMeeting.code == code.strip().lower()))).scalar_one_or_none()
+    if not m:
+        raise HTTPException(404, "No meeting with that code. Check the link or the code.")
+    return m
+
+
+def public_view(m: ChatMeeting, user: Optional[User] = None) -> dict:
+    return {
+        "code": m.code,
+        "title": m.title,
+        "host_name": (m.host.display_name if m.host else None) or "Bazzy member",
+        "starts_at": m.starts_at.isoformat() if m.starts_at else None,
+        "guests_allowed": m.guests_allowed,
+        "locked": m.locked,
+        "ended": m.ended_at is not None,
+        "is_host": bool(user and user.id == m.host_id),
+        "viewer_name": (user.display_name or user.email.split("@")[0]) if user else None,   # who you'd join as
+        "link": f"{settings.CHAT_SITE_URL.rstrip('/')}/m/{m.code}",
+    }
+
+
+# ── schemas ──────────────────────────────────────────────────────────────────
+
+class CreateMeeting(BaseModel):
+    title: str = Field("", max_length=200)
+    starts_at: Optional[datetime] = None
+    guests_allowed: bool = True
+
+
+class UpdateMeeting(BaseModel):
+    title: Optional[str] = Field(None, max_length=200)
+    guests_allowed: Optional[bool] = None
+    locked: Optional[bool] = None
+
+
+class JoinMeeting(BaseModel):
+    name: str = Field("", max_length=60)   # guests only; members join with their Bazzy name
+
+
+class RemovePerson(BaseModel):
+    identity: str = Field(..., max_length=120)
+
+
+# ── routes ───────────────────────────────────────────────────────────────────
+
+@router.get("/config")
+async def chat_config():
+    """Whether meetings can run (LiveKit set up) — the site shows a notice instead of a broken room."""
+    return {"enabled": livekit_ready(), "max_participants": settings.CHAT_MAX_PARTICIPANTS}
+
+
+@router.post("/meetings", status_code=201)
+async def create_meeting(body: CreateMeeting, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    title = body.title.strip() or f"{user.display_name or 'Bazzy'}'s meeting"
+    for _ in range(5):
+        code = new_code()
+        if not (await db.execute(select(ChatMeeting.id).where(ChatMeeting.code == code))).first():
+            break
+    m = ChatMeeting(code=code, title=title, host_id=user.id, starts_at=body.starts_at, guests_allowed=body.guests_allowed)
+    db.add(m)
+    await db.commit()
+    await db.refresh(m)
+    m.host = user
+    log.info("chat.meeting_created", code=m.code, host=user.id)
+    return public_view(m, user)
+
+
+@router.get("/meetings/mine")
+async def my_meetings(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    rows = (await db.execute(
+        select(ChatMeeting).where(ChatMeeting.host_id == user.id, ChatMeeting.ended_at.is_(None))
+        .order_by(ChatMeeting.created_at.desc()).limit(50)
+    )).scalars().all()
+    return [public_view(m, user) for m in rows]
+
+
+@router.get("/meetings/{code}")
+async def meeting_info(code: str, user: Optional[User] = Depends(optional_user), db: AsyncSession = Depends(get_db)):
+    return public_view(await get_meeting(db, code), user)
+
+
+@router.post("/meetings/{code}/join")
+async def join_meeting(code: str, body: JoinMeeting, user: Optional[User] = Depends(optional_user), db: AsyncSession = Depends(get_db)):
+    m = await get_meeting(db, code)
+    if m.ended_at:
+        raise HTTPException(410, "This meeting has ended.")
+    if not livekit_ready():
+        raise HTTPException(503, "Bazzy Chat isn't switched on yet: the meeting server isn't set up.")
+    is_host = bool(user and user.id == m.host_id)
+    if m.locked and not is_host:
+        raise HTTPException(423, "The host locked this meeting.")
+    if user:
+        name = (user.display_name or user.email.split("@")[0])[:60]
+        identity = f"u-{user.id}-{secrets.token_hex(3)}"   # same person on two devices = two tiles
+    else:
+        if not m.guests_allowed:
+            raise HTTPException(401, "Sign in with your Bazzy account to join this meeting.")
+        name = body.name.strip()
+        if not name:
+            raise HTTPException(400, "Enter your name to join.")
+        name = f"{name[:50]} (guest)"
+        identity = f"g-{secrets.token_hex(6)}"
+    meta = json.dumps({"host": is_host, "member": bool(user)})
+    return {
+        "url": settings.LIVEKIT_URL,
+        "token": livekit_token(identity, name, room_name(m), host=is_host, metadata=meta),
+        "identity": identity,
+        "name": name,
+        "is_host": is_host,
+        "meeting": public_view(m, user),
+    }
+
+
+@router.patch("/meetings/{code}")
+async def update_meeting(code: str, body: UpdateMeeting, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    m = await get_meeting(db, code)
+    if m.host_id != user.id:
+        raise HTTPException(403, "Only the host can change this meeting.")
+    if body.title is not None and body.title.strip():
+        m.title = body.title.strip()
+    if body.guests_allowed is not None:
+        m.guests_allowed = body.guests_allowed
+    if body.locked is not None:
+        m.locked = body.locked
+    await db.commit()
+    return public_view(m, user)
+
+
+@router.post("/meetings/{code}/remove")
+async def remove_person(code: str, body: RemovePerson, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    m = await get_meeting(db, code)
+    if m.host_id != user.id:
+        raise HTTPException(403, "Only the host can remove people.")
+    ok = await livekit_call("RemoveParticipant", room_name(m), {"room": room_name(m), "identity": body.identity})
+    return {"removed": ok}
+
+
+@router.post("/meetings/{code}/end")
+async def end_meeting(code: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    m = await get_meeting(db, code)
+    if m.host_id != user.id:
+        raise HTTPException(403, "Only the host can end the meeting for everyone.")
+    m.ended_at = datetime.now(timezone.utc)
+    await db.commit()
+    await livekit_call("DeleteRoom", room_name(m), {"room": room_name(m)})   # disconnects everyone
+    return {"ended": True}
