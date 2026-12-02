@@ -70,6 +70,99 @@ CATALOG = [
      "Duke Ellington and his Cotton Club Orchestra in their first film, playing Black and Tan Fantasy for "
      "a dancer, Fredi Washington. Public domain.",
      f"{IA}/black-and-tan_1929/black-and-tan_1929.ia.mp4", "black-and-tan_1929"),
+
+    # True crime: films and TV drawn from real cases
+    ("The Hitch-Hiker", "crime", 1953, 71, 0.88, 0.87, 10480,
+     "Two friends on a fishing trip pick up a hitchhiker who turns out to be a killer on the run, and he "
+     "forces them across Mexico at gunpoint. Based on Billy Cook's real 1950 murder spree. Ida Lupino "
+     "directed it, the first American noir directed by a woman. Public domain.",
+     f"{IA}/Hitch_Hiker/Hitch-Hiker.mp4", "Hitch_Hiker"),
+    ("He Walked by Night", "crime", 1948, 79, 0.82, 0.84, 7215,
+     "Los Angeles detectives hunt a cop killer who knows police methods better than they do, all the way "
+     "into the city's storm drains. Based on the real Erwin Walker case. It inspired Jack Webb to "
+     "create Dragnet. Public domain.",
+     f"{IA}/He_Walked_By_Night.avi/He_Walked_By_Night.mp4", "He_Walked_By_Night.avi"),
+    ("The St. Louis Bank Robbery", "crime", 1959, 89, 0.72, 0.78, 5390,
+     "A young Steve McQueen plays the getaway driver for a crew planning a bank job that goes wrong. "
+     "Based on a real 1953 holdup and shot on location in St. Louis. Public domain.",
+     f"{IA}/Saint_Louis_Bank_Robbery/Saint_Louis_Bank_Robbery.mp4", "Saint_Louis_Bank_Robbery"),
+    ("Dragnet: The Human Bomb", "crime", 1951, 26, 0.76, 0.81, 6044,
+     "Sgt. Joe Friday and the LAPD have a bomb threat on their hands, and time is short. The first TV "
+     "episode of Dragnet, the show that adapted real cases from LAPD files. Public domain.",
+     f"{IA}/Dragnet1951/Dragnet/Season%201/Dragnet%20%281951%29%20-%20S01E01%20-%20The%20Human%20Bomb.mp4",
+     "Dragnet1951"),
+    ("Racket Squad: The Salted Mine", "crime", 1951, 25, 0.68, 0.76, 3870,
+     "Capt. John Braddock helps an old friend who was swindled by the owners of a fake mine. A 1950s TV "
+     "series built from real fraud cases, a con-artist casebook. Public domain.",
+     f"{IA}/RacketSquadTheSaltedMine1951/RacketSquad-TheSaltedMine.mp4", "RacketSquadTheSaltedMine1951"),
+
+    # Mystery and noir
+    ("Charade", "crime", 1963, 113, 0.92, 0.93, 19860,
+     "After her husband is murdered, Audrey Hepburn is chased across Paris by men after his stolen "
+     "fortune, and she can't tell whether Cary Grant is on her side. Stanley Donen's thriller with a "
+     "Henry Mancini score. Public domain.",
+     f"{IA}/charade_202604/Charade.ia.mp4", "charade_202604"),
+    ("The Lodger", "crime", 1927, 71, 0.80, 0.80, 6630,
+     "A killer called the Avenger is stalking blonde women in fog-bound London, and a family starts to "
+     "suspect their strange new lodger. Hitchcock's first thriller, inspired by Jack the Ripper. "
+     "Silent. Public domain.",
+     f"{IA}/TheLodgerAStoryOfTheLondonFog_579/TheLodger-AStoryOfTheLondonFog1927AlfredHitchcock_512kb.mp4",
+     "TheLodgerAStoryOfTheLondonFog_579"),
+    ("Sherlock Holmes: The Red-Headed League", "crime", 1954, 26, 0.74, 0.82, 5120,
+     "A pawnbroker is paid to copy out the encyclopedia for a league of red-haired men. Holmes knows "
+     "nobody pays for that. With Ronald Howard as Holmes in the 1954 TV series. Public domain.",
+     f"{IA}/SherlockHolmes1954/Sherlock%20Holmes%2011%20Red%20Headed%20League.mp4", "SherlockHolmes1954"),
+    ("Scarlet Street", "crime", 1945, 103, 0.88, 0.85, 8770,
+     "A meek cashier and Sunday painter, played by Edward G. Robinson, falls for a con woman and her "
+     "boyfriend, and they take him for everything. Fritz Lang at his darkest. Public domain.",
+     f"{IA}/ScarletStreet/Scarlet_Street.mp4", "ScarletStreet"),
+    ("The Stranger", "crime", 1946, 95, 0.85, 0.84, 9310,
+     "A war-crimes investigator tracks a Nazi fugitive to a quiet Connecticut town, where he is living as "
+     "a schoolteacher. Orson Welles directs and plays the fugitive. Public domain.",
+     f"{IA}/TheStranger_0/The_Stranger.mp4", "TheStranger_0"),
+    ("Kansas City Confidential", "crime", 1952, 99, 0.80, 0.83, 7480,
+     "An ex-con delivery driver is framed for an armored-car robbery and follows the masked crew to "
+     "Mexico to clear his name. Public domain.",
+     f"{IA}/Kansas_City_Confidential_1952/Kansas_City_Confidential_1952.mp4", "Kansas_City_Confidential_1952"),
+    ("Quicksand", "crime", 1950, 79, 0.70, 0.77, 4960,
+     "A mechanic borrows $20 from the till to take a girl out, and one cover-up leads to the next. "
+     "With Mickey Rooney and Peter Lorre. Public domain.",
+     f"{IA}/Quicksand_clear/Quicksand.mp4", "Quicksand_clear"),
+    ("Suddenly", "crime", 1954, 75, 0.74, 0.79, 6210,
+     "Hired gunmen take a family hostage in a small town on the route the President's train will "
+     "take. Frank Sinatra plays against type as their leader. Public domain.",
+     f"{IA}/suddenly/suddenly.mp4", "suddenly"),
+    ("The Strange Love of Martha Ivers", "crime", 1946, 116, 0.82, 0.83, 6880,
+     "A death the three of them shared as children comes back to haunt them as adults. With Barbara "
+     "Stanwyck and Van Heflin, and Kirk Douglas in his first film. Public domain.",
+     f"{IA}/Martha_Ivers_movie/Strange_Love_Martha_Ivers.mp4", "Martha_Ivers_movie"),
+    ("The Big Combo", "crime", 1955, 87, 0.80, 0.81, 5730,
+     "A detective's obsession with bringing down a mob boss nearly destroys him. John Alton's "
+     "cinematography makes it one of the best-looking noirs ever shot. Public domain.",
+     f"{IA}/The_Big_Combo_1955/Big_Combo_1955.mp4", "The_Big_Combo_1955"),
+
+    # Documentaries
+    ("Nanook of the North", "documentary", 1922, 78, 0.85, 0.80, 7020,
+     "A year with an Inuit family in the Canadian Arctic: hunting, fishing and building an igloo. "
+     "Robert Flaherty's film is often called the first feature-length documentary. Public domain.",
+     f"{IA}/nanookOfTheNorth1922/NanookOfTheNorth1922.mp4", "nanookOfTheNorth1922"),
+    ("Häxan", "documentary", 1922, 105, 0.82, 0.83, 8140,
+     "Witchcraft through the ages: part history lecture, part staged nightmare. Benjamin Christensen's "
+     "Swedish-Danish docu-horror, in a tinted, subtitled print. Public domain.",
+     f"{IA}/Haxan_tinted_and_subtitled/Haxan_512kb.mp4", "Haxan_tinted_and_subtitled"),
+    ("The Battle of San Pietro", "documentary", 1945, 38, 0.80, 0.79, 4380,
+     "John Huston's combat footage of the fight for an Italian village. The Army hesitated to show it "
+     "because it was too honest about the cost. A US government film. Public domain.",
+     f"{IA}/battle_of_san_pietro/battle_of_san_pietro_512kb.mp4", "battle_of_san_pietro"),
+    ("Man with a Movie Camera", "documentary", 1929, 68, 0.88, 0.82, 6590,
+     "One day in a Soviet city, from dawn to dusk, cut like a piece of music with no title cards and no "
+     "story. Dziga Vertov's experiment still looks modern. Public domain.",
+     f"{IA}/ChelovekskinoapparatomManWithAMovieCamera/Chelovek_s_kino-apparatom_512kb.mp4",
+     "ChelovekskinoapparatomManWithAMovieCamera"),
+    ("The Plow That Broke the Plains", "documentary", 1936, 25, 0.72, 0.74, 3310,
+     "How the Great Plains were farmed into the Dust Bowl. Pare Lorentz's US government film, with a "
+     "score by Virgil Thomson. Public domain.",
+     f"{IA}/plow_that_broke_the_plains/plow_that_broke_the_plains.mp4", "plow_that_broke_the_plains"),
     ("Tears of Steel", "new_releases", 2012, 12, 0.60, 0.74, 4310,
      "In a ruined Amsterdam, a group of scientists try to save the world by replaying one broken-up "
      "relationship. Live action and effects from the Blender Foundation. "
