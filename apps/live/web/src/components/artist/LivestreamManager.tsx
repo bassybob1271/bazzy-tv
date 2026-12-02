@@ -9,7 +9,7 @@
  * Then press ON AIR on the ATEM: the show goes live on Bazzy Live.
  */
 import { useEffect, useState } from "react";
-import { api, MyLivestream, listSplits, type SplitSummary } from "@/lib/api";
+import { api, MyLivestream, listSplits, type SplitSummary, type IngestInfo } from "@/lib/api";
 import { CATEGORIES, LIVE_RED, showTime } from "@/lib/live";
 
 const STATE_STYLE: Record<string, string> = {
@@ -98,6 +98,7 @@ function AtemSetup({ show, onChange }: { show: MyLivestream; onChange: () => voi
         <li>Output: about 5,000 kbps video, <b className="text-white">keyframe interval 2 s</b>, AAC 160 kbps audio.</li>
         <li>Press <b className="text-white">Start Streaming</b>. The show goes LIVE NOW here within a few seconds.</li>
       </ol>
+      <PhoneSetup ingest={show.ingest} />
       <p className="text-xs font-semibold text-white">ATEM switcher</p>
       <ol className="text-xs text-[#A0A8C0] space-y-1 list-decimal list-inside">
         <li>In ATEM Software Control, open <b className="text-white">Output → Live Stream</b>.</li>
@@ -114,6 +115,30 @@ function AtemSetup({ show, onChange }: { show: MyLivestream; onChange: () => voi
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Stream from a phone with Larix Broadcaster (free, iPhone and Android): one tap imports the connection. */
+function PhoneSetup({ ingest }: { ingest: IngestInfo }) {
+  const server = (ingest.public_server || ingest.server_url).replace(/\/+$/, "");
+  const full = `${server}/${ingest.stream_key}`;
+  const larix = `larix://set/v1?conn[][url]=${encodeURIComponent(full)}&conn[][name]=${encodeURIComponent("Bazzy Live")}&conn[][overwrite]=on`;
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-white">Phone (Larix Broadcaster, free on iPhone and Android)</p>
+      {!ingest.public_server && (
+        <p className="text-xs text-[#F5C842]">Phones need to be on the studio Wi-Fi for now (no public stream address is set up yet).</p>
+      )}
+      <ol className="text-xs text-[#A0A8C0] space-y-1 list-decimal list-inside">
+        <li>Install <b className="text-white">Larix Broadcaster</b> from the App Store or Google Play.</li>
+        <li>Open this page on the phone and tap <b className="text-white">Add to Larix</b> (or copy the URL into Larix → Settings → Connections → +).</li>
+        <li>In Larix, turn the phone sideways and tap the big red button. You&apos;re LIVE NOW within a few seconds.</li>
+      </ol>
+      <div className="flex flex-wrap gap-2">
+        <a href={larix} className="text-xs px-3 py-1.5 rounded-full font-bold text-white" style={{ background: LIVE_RED }}>📱 Add to Larix</a>
+      </div>
+      <CopyField label="Larix connection URL" value={full} secret />
     </div>
   );
 }

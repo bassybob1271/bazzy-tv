@@ -60,6 +60,7 @@ def ingest_info(t: Title) -> dict:
     return {
         "server_url": settings.INGEST_RTMP_URL,
         "other_servers": [u.strip() for u in settings.INGEST_RTMP_ALT_URLS.split(",") if u.strip()],
+        "public_server": settings.INGEST_RTMP_PUBLIC_URL or None,
         # MediaMTX reads "<path>?key=<secret>": the path is public, the key isn't
         "stream_key": f"{t.playback_id}?key={t.stream_key}",
         "playback_id": t.playback_id,
