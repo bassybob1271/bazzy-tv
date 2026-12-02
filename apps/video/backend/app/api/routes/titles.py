@@ -63,6 +63,7 @@ class TitleOut(BaseModel):
     live_state: Optional[str] = None
     preview_hls_url: Optional[str] = None   # only while on air
     join_credits: int = 0                    # price to join while on air
+    tags: Optional[List[str]] = None         # Vintage TV episodes carry show / season-N / ep-NNN
 
     class Config:
         from_attributes = True
@@ -189,6 +190,49 @@ async def get_title(slug: str, db: AsyncSession = Depends(get_db)):
     if not title:
         raise HTTPException(404, "Title not found")
     return title
+
+
+@router.get("/{title_id}/up-next", response_model=Optional[TitleOut])
+async def up_next(title_id: str, db: AsyncSession = Depends(get_db)):
+    """What autoplay plays after this title: the next episode of a Vintage TV show in airing
+    order, otherwise the next film in the same category (wrapping round, so play never runs
+    out). Only free titles, so autoplay never stops at a rental screen. None if there is none."""
+    current = (await db.execute(select(Title).where(Title.id == title_id))).scalar_one_or_none()
+    if not current:
+        raise HTTPException(404, "Title not found")
+
+    info = _episode_info(current.tags)
+    if info:
+        show, season, ep = info
+        later = sorted(
+            ((i[1], i[2]), t) for t, i in await _vintage_episodes(db)
+            if i[0] == show and (i[1], i[2]) > (season, ep) and t.is_free
+        )
+        if later:
+            return later[0][1]
+
+    rows = (await db.execute(
+        select(Title)
+        .where(Title.status == ContentStatus.LIVE, Title.category == current.category,
+               Title.live_state.is_(None))
+        .order_by(desc(Title.completion_rate), desc(Title.fan_vote_score), Title.id)
+    )).scalars().all()
+    if info:
+        # End of a show: start the next show in the shelf from its first episode
+        firsts = {}
+        for t, i in await _vintage_episodes(db):
+            if t.is_free and (i[0] not in firsts or (i[1], i[2]) < firsts[i[0]][0]):
+                firsts[i[0]] = ((i[1], i[2]), t)
+        order = [k for k in SHOWS if k in firsts]
+        if len(order) > 1:
+            nxt = order[(order.index(info[0]) + 1) % len(order)] if info[0] in order else order[0]
+            return firsts[nxt][1]
+    ids = [t.id for t in rows]
+    start = ids.index(current.id) + 1 if current.id in ids else 0
+    for t in rows[start:] + rows[:start]:
+        if t.id != current.id and t.is_free:
+            return t
+    return None
 
 
 @router.get("/{title_id}/because-you-watched")

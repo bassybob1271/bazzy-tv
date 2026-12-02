@@ -73,6 +73,8 @@ export const api = {
     access: (id: string) =>
       request<{ has_access: boolean; access_type: "free" | "rent" | "buy" | null; expires_at: string | null }>(`/titles/${id}/access`),
     becauseYouWatched: (id: string) => request<Title[]>(`/titles/${id}/because-you-watched`),
+    /** What autoplay plays next: next episode, or next free film in the category (null if none) */
+    upNext: (id: string) => request<Title | null>(`/titles/${id}/up-next`),
     rent: (id: string) => request<{ status: string }>(`/titles/${id}/rent`, { method: "POST" }),
     buy: (id: string) => request<{ status: string }>(`/titles/${id}/buy`, { method: "POST" }),
     streamPing: (id: string, sessionId: string) =>
@@ -148,6 +150,7 @@ export const api = {
 // ── Types ─────────────────────────────────────────────────────────────────────
 export interface Title {
   id: string; title: string; slug: string; synopsis?: string;
+  tags?: string[] | null;
   category: string; year?: number; runtime_minutes?: number;
   poster_url?: string; backdrop_url?: string; trailer_url?: string;
   /** Backend field name */

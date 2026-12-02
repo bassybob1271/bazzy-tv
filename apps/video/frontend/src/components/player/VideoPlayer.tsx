@@ -11,9 +11,24 @@ import { useStore } from "@/store/useStore";
 interface VideoPlayerProps {
   title: Title;
   onComplete?: () => void;
+  /** Autoplay: called with the next title when the up-next countdown finishes or "Play now" is pressed */
+  onAdvance?: (next: Title) => void;
 }
 
-export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
+const COUNTDOWN = 5; // seconds before the next title starts
+
+/** "Season 2 · Episode 14" from a Vintage TV episode's tags, else "" */
+function episodeLabel(t: Title): string {
+  const tags = t.tags ?? [];
+  const s = tags.find((x) => x.startsWith("season-"));
+  const e = tags.find((x) => x.startsWith("ep-"));
+  if (!e) return "";
+  const ep = `Episode ${parseInt(e.slice(3), 10)}`;
+  const season = s ? parseInt(s.slice(7), 10) : 0;
+  return season ? `Season ${season} · ${ep}` : ep;
+}
+
+export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const boxRef   = useRef<HTMLDivElement>(null);
   const idleRef  = useRef<NodeJS.Timeout | null>(null);
@@ -29,6 +44,30 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
   const [loadError, setLoadError] = useState("");
   const [muted, setMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [upNext, setUpNext] = useState<Title | null>(null);
+  const [countdown, setCountdown] = useState<number | null>(null);
+
+  // ── Autoplay ──────────────────────────────────────────────────────────────
+  // Look up what comes next as soon as a title loads, so the bubble is ready at the end.
+  useEffect(() => {
+    setCountdown(null);
+    setUpNext(null);
+    if (!onAdvance) return;
+    let cancelled = false;
+    api.titles.upNext(title.id).then((n) => { if (!cancelled) setUpNext(n ?? null); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [title.id, !!onAdvance]);
+
+  // Count down once a second; at zero, move on. (A ref keeps the timer steady
+  // when the page passes a fresh onAdvance function on every render.)
+  const advanceRef = useRef(onAdvance);
+  advanceRef.current = onAdvance;
+  useEffect(() => {
+    if (countdown === null || !upNext) return;
+    if (countdown <= 0) { setCountdown(null); advanceRef.current?.(upNext); return; }
+    const t = setTimeout(() => setCountdown((c) => (c === null ? null : c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [countdown, upNext]);
   const [idle, setIdle] = useState(false);
 
   // ── Full screen ───────────────────────────────────────────────────────────
@@ -171,7 +210,11 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
   const handlePause = () => { setIsPlaying(false); if (pingRef.current) clearInterval(pingRef.current); };
   const handleTimeUpdate = () => setCurrentTime(videoRef.current?.currentTime ?? 0);
   const handleDurationChange = () => setDuration(videoRef.current?.duration ?? 0);
-  const handleEnded = () => { setIsPlaying(false); onComplete?.(); };
+  const handleEnded = () => {
+    setIsPlaying(false);
+    if (upNext && onAdvance) setCountdown(COUNTDOWN);
+    else onComplete?.();
+  };
 
   const togglePlay = () => {
     const v = videoRef.current;
@@ -252,7 +295,7 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
       </button>
 
       {/* Big Play button while paused: also the tap target when autoplay is blocked */}
-      {!isPlaying && !loadError && (
+      {!isPlaying && !loadError && countdown === null && (
         <button
           type="button"
           onClick={togglePlay}
@@ -267,6 +310,54 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
       {loadError && (
         <div className="absolute inset-0 flex items-center justify-center p-6 bg-black/70 text-center text-sm text-white">
           {loadError}
+        </div>
+      )}
+
+      {/* Up-next bubble: 5-second countdown, then the next episode or film starts */}
+      {countdown !== null && upNext && (
+        <div
+          role="dialog"
+          aria-label={`Up next: ${upNext.title}`}
+          className={`absolute z-40 right-[3%] bottom-24 ${isFullscreen ? "md:bottom-32" : ""}
+                      w-[min(340px,calc(100%-2rem))] rounded-2xl bg-black/75 backdrop-blur-md border border-white/15
+                      shadow-[0_10px_40px_rgba(0,0,0,0.6)] p-3 flex gap-3 items-center fade-up`}
+        >
+          {upNext.poster_url ? (
+            <img src={upNext.poster_url} alt="" className="w-16 h-24 flex-none rounded-lg object-cover bg-white/5" />
+          ) : (
+            <div className="w-16 h-24 flex-none rounded-lg bg-white/10 flex items-center justify-center text-2xl">🎬</div>
+          )}
+          <div className="flex-1 min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[#D4A373]">
+              Up next in {countdown}
+            </p>
+            <p className="text-white text-sm font-semibold leading-snug line-clamp-2 mt-0.5">{upNext.title}</p>
+            {episodeLabel(upNext) && <p className="text-[11px] text-white/60 mt-0.5">{episodeLabel(upNext)}</p>}
+            <div className="flex gap-2 mt-2">
+              <button
+                type="button"
+                onClick={() => { setCountdown(null); onAdvance?.(upNext); }}
+                className="px-3 py-1.5 rounded-full bg-white text-black text-xs font-bold hover:bg-[#D4A373]"
+              >
+                ▶ Play now
+              </button>
+              <button
+                type="button"
+                onClick={() => setCountdown(null)}
+                className="px-3 py-1.5 rounded-full border border-white/30 text-white text-xs font-semibold hover:bg-white/10"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+          {/* Countdown ring */}
+          <svg viewBox="0 0 36 36" className="w-10 h-10 flex-none -rotate-90" aria-hidden="true">
+            <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="3" />
+            <circle cx="18" cy="18" r="15" fill="none" stroke="#D4A373" strokeWidth="3" strokeLinecap="round"
+                    strokeDasharray={2 * Math.PI * 15}
+                    strokeDashoffset={2 * Math.PI * 15 * (countdown / COUNTDOWN)}
+                    style={{ transition: "stroke-dashoffset 1s linear" }} />
+          </svg>
         </div>
       )}
 

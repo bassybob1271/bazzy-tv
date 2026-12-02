@@ -203,6 +203,13 @@ export default function WatchPage() {
             // VideoPlayer reads hls_manifest_url; pass the normalized URL through it
             title={{ ...title, hls_manifest_url: title.hls_master_url }}
             onComplete={() => setShowPlayer(false)}
+            // Autoplay: swap in the next title without leaving the page, so full screen and
+            // the player stay put; the address bar follows along for sharing and refresh.
+            onAdvance={(next) => {
+              setTitle({ ...next, hls_master_url: (next as any).hls_master_url ?? next.hls_manifest_url });
+              setHasAccess(true);
+              window.history.replaceState(null, "", `/watch/${next.slug}`);
+            }}
           />
           </Preroll>
         </div>
