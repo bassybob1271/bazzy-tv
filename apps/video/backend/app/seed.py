@@ -1,12 +1,13 @@
 """Bazzy Video — demo catalog seed.
 
 Runs at API startup when SEED_DEMO=true (or by default in SQLite preview mode)
-and any demo title (matched by slug) is missing. Safe to leave on: it only
-adds missing demo titles and never changes or removes existing ones.
+and any demo title (matched by slug) is missing. Safe to leave on: it adds missing
+demo titles, and takes the old made-up demo titles off the site (status takedown,
+nothing deleted) while they still point at the test streams. Nothing else changes.
 
 Demo logins (password for all: bazzydemo):
   demo@bazzy.tv       viewer, 5,000 credits
-  filmmaker@bazzy.tv  filmmaker who "owns" the demo catalog
+  classics@bazzy.tv   filmmaker account that "owns" the demo catalog (public-domain / CC films)
   admin@bazzy.tv      admin
 """
 import os
@@ -29,35 +30,65 @@ DEMO_PASSWORD = "bazzydemo"
 STREAM_A = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
 STREAM_B = "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"
 
+IA = "https://archive.org/download"
+IA_IMG = "https://archive.org/services/img"
+
+# Real films that are free to stream: public domain in the US, or Creative Commons (Blender's open
+# movies, credited in the synopsis). They play straight from the Internet Archive's copies: nothing is
+# downloaded or stored on B2. Columns:
+# (title, category, year, minutes, editorial, fan, views, synopsis, video URL, archive.org item for the poster)
 CATALOG = [
-    ("Second Line Sunday", "documentary", 2026, 84, True, 0.95, 0.92, 18420,
-     "A year inside New Orleans' social aid & pleasure clubs, following the brass bands, the dancers and the families who keep the parade alive."),
-    ("Frenchmen Street", "romance", 2025, 102, False, 0.90, 0.88, 12310,
-     "A touring trumpet player and a bartender on Frenchmen Street get one week before the band leaves town."),
-    ("Bayou After Dark", "horror", 2026, 91, False, 0.85, 0.81, 9875,
-     "Three friends take a night swamp tour off the map. The guide never comes back to the boat."),
-    ("The Ninth Ward Ledger", "crime", 2025, 112, False, 0.80, 0.86, 11204,
-     "A retired detective reopens a 2005 case when a ledger surfaces in a flood-damaged church."),
-    ("Sound of the Crescent", "documentary", 2024, 76, True, 0.70, 0.90, 21033,
-     "From Congo Square to bounce: three centuries of New Orleans music told by the people who made it."),
-    ("Last Call at Tipitina's", "new_releases", 2026, 97, False, 0.75, 0.79, 4310,
-     "A club owner has one night to save her venue from a developer — and a lineup of musicians who all owe her a favor."),
-    ("Magnolia & Mercy", "romance", 2026, 95, False, 0.40, 0.77, 6120,
-     "Two rival wedding planners in the Garden District are forced to co-plan the wedding of the year."),
-    ("Cold Case Carnival", "crime", 2026, 104, False, 0.45, 0.74, 5402,
-     "A Mardi Gras float builder becomes the prime suspect when a krewe captain disappears."),
-    ("The Lantern Keeper", "horror", 2025, 88, False, 0.35, 0.72, 7788,
-     "A lighthouse keeper on Lake Pontchartrain starts receiving signals from a ship that sank in 1931."),
-    ("Studio Rats", "documentary", 2026, 68, True, 0.60, 0.84, 8930,
-     "Inside the late-night sessions of New Orleans producers building records in bedrooms, garages and borrowed studios."),
-    ("Streetcar Nights", "new_releases", 2026, 89, False, 0.55, 0.70, 3120,
-     "An anthology of five strangers, five stops and one long ride down St. Charles Avenue."),
-    ("Paper Krewe", "new_releases", 2026, 81, True, 0.30, 0.68, 2201,
-     "A crew of art students builds a guerrilla Mardi Gras parade out of cardboard — and accidentally starts a movement."),
-    ("Second Liners Anonymous", "comedy", 2026, 93, False, 0.50, 0.80, 6480,
-     "A support group for people who can't stop following parades meets every Sunday — right on the parade route."),
-    ("Beignets for Breakfast", "comedy", 2025, 86, True, 0.25, 0.76, 4875,
-     "Two feuding cousins inherit a French Quarter café and have one Jazz Fest weekend to prove who should run it."),
+    ("Night of the Living Dead", "horror", 1968, 96, 0.95, 0.92, 18420,
+     "Seven strangers barricade themselves in a Pennsylvania farmhouse as the dead begin to walk. "
+     "George A. Romero's first film, and the one that invented the modern zombie. Public domain.",
+     f"{IA}/Night.Of.The.Living.Dead_1080p/NightOfTheLivingDead_iPhone.mp4", "Night.Of.The.Living.Dead_1080p"),
+    ("Carnival of Souls", "horror", 1962, 78, 0.85, 0.86, 9875,
+     "After surviving a car crash, a church organist moves to a new town and keeps seeing a pale man "
+     "no one else can see. Herk Harvey's eerie one-off, scored entirely on organ. Public domain.",
+     f"{IA}/CarnivalOfSouls_823/MoviePowderPresentsCarnivalOfSouls.mp4", "CarnivalOfSouls_823"),
+    ("Detour", "crime", 1945, 68, 0.90, 0.88, 12310,
+     "A nightclub pianist hitchhikes to Los Angeles to reach his girl, and one bad break leads to the next. "
+     "Edgar G. Ulmer's six-day poverty-row noir. Public domain.",
+     f"{IA}/Detour/Detour.mp4", "Detour"),
+    ("D.O.A.", "crime", 1950, 83, 0.80, 0.86, 11204,
+     "An accountant walks into a police station to report a murder: his own. He's been poisoned and has "
+     "days to find out who did it. With a jazz club scene that swings. Public domain.",
+     f"{IA}/doa-1950_202506/DOA%201950.ia.mp4", "doa-1950_202506"),
+    ("His Girl Friday", "comedy", 1940, 92, 0.90, 0.90, 21033,
+     "A newspaper editor will do anything to stop his star reporter, who is also his ex-wife, from "
+     "remarrying. Cary Grant and Rosalind Russell at full speed. Public domain.",
+     f"{IA}/HisGirlFriday-1940/CaryGrant-1940-HisGirlFriday.mp4", "HisGirlFriday-1940"),
+    ("The Little Shop of Horrors", "comedy", 1960, 72, 0.70, 0.79, 6120,
+     "A clumsy flower-shop clerk raises a plant with a taste for blood. Roger Corman's two-day cult comedy, "
+     "with a young Jack Nicholson. Public domain.",
+     f"{IA}/the-little-shop-of-horrors/The%20Little%20Shop%20Of%20Horrors.mp4", "the-little-shop-of-horrors"),
+    ("St. Louis Blues", "documentary", 1929, 16, 0.75, 0.84, 8930,
+     "Bessie Smith, the Empress of the Blues, in her only film: a speakeasy, a heartbreak and W. C. Handy's "
+     "song. This print is colorized. Public domain.",
+     f"{IA}/st-louis-blues-1929/st-louis-blues-1929.ia.mp4", "st-louis-blues-1929"),
+    ("Black and Tan", "documentary", 1929, 19, 0.70, 0.82, 7788,
+     "Duke Ellington and his Cotton Club Orchestra in their first film, playing Black and Tan Fantasy for "
+     "a dancer, Fredi Washington. Public domain.",
+     f"{IA}/black-and-tan_1929/black-and-tan_1929.ia.mp4", "black-and-tan_1929"),
+    ("Tears of Steel", "new_releases", 2012, 12, 0.60, 0.74, 4310,
+     "In a ruined Amsterdam, a group of scientists try to save the world by replaying one broken-up "
+     "relationship. Live action and effects from the Blender Foundation. "
+     "(CC) Blender Foundation | mango.blender.org, licensed CC BY 3.0.",
+     f"{IA}/Tears-of-Steel/tears_of_steel_720p.mp4", "Tears-of-Steel"),
+    ("Sintel", "new_releases", 2010, 15, 0.55, 0.80, 5402,
+     "A girl searches a hostile world for the baby dragon she raised. An animated short from the Blender "
+     "Foundation. (CC) Blender Foundation | durian.blender.org, licensed CC BY 3.0.",
+     f"{IA}/sintel-open-movie-by-blender/Sintel%20-%20Open%20Movie%20by%20Blender~1.ia.mp4",
+     "sintel-open-movie-by-blender"),
+]
+
+# Made-up demo titles from earlier versions. They are taken off the site (not deleted) when they
+# still point at the two test streams, so a real upload that reused a name is never touched.
+RETIRED = [
+    "Second Line Sunday", "Frenchmen Street", "Bayou After Dark", "The Ninth Ward Ledger",
+    "Sound of the Crescent", "Last Call at Tipitina's", "Magnolia & Mercy", "Cold Case Carnival",
+    "The Lantern Keeper", "Studio Rats", "Streetcar Nights", "Paper Krewe", "Second Liners Anonymous",
+    "Beignets for Breakfast",
 ]
 
 
@@ -79,8 +110,21 @@ async def seed_demo_catalog() -> None:
             await db.execute(text("SELECT pg_advisory_xact_lock(4242002)"))
         # Add any demo titles that are missing (by slug), so titles added to
         # CATALOG later also reach databases seeded by an earlier version.
+        retired = (await db.execute(
+            select(Title).where(
+                Title.slug.in_([_slug(n) for n in RETIRED]),
+                Title.hls_manifest_url.in_([STREAM_A, STREAM_B]),
+                Title.status == ContentStatus.LIVE,
+            )
+        )).scalars().all()
+        for t in retired:
+            t.status = ContentStatus.TAKEDOWN
+        if retired:
+            logger.info("bazzy_video.demo_retired", titles=len(retired))
+
         existing_slugs = set((await db.execute(select(Title.slug))).scalars())
         if all(_slug(row[0]) in existing_slugs for row in CATALOG):
+            await db.commit()
             return  # already seeded
 
         now = datetime.now(timezone.utc)
@@ -97,7 +141,7 @@ async def seed_demo_catalog() -> None:
 
         await get_or_create_user("demo@bazzy.tv", "Demo Viewer", UserRole.VIEWER, credits=5000)
         await get_or_create_user("admin@bazzy.tv", "Bazzy Admin", UserRole.ADMIN)
-        fm_user = await get_or_create_user("filmmaker@bazzy.tv", "Crescent City Films", UserRole.FILMMAKER)
+        fm_user = await get_or_create_user("classics@bazzy.tv", "Bazzy Classics", UserRole.FILMMAKER)
         await db.flush()
 
         fm = (await db.execute(
@@ -105,11 +149,11 @@ async def seed_demo_catalog() -> None:
         )).scalar_one_or_none()
         if not fm:
             fm = FilmmakerProfile(id=str(uuid.uuid4()), user_id=fm_user.id,
-                                  bio="Independent New Orleans production company (demo account).")
+                                  bio="Public-domain and Creative Commons films, streamed from the Internet Archive (demo account).")
             db.add(fm)
             await db.flush()
 
-        for i, (name, cat, year, runtime, free, editorial, fan, views, synopsis) in enumerate(CATALOG):
+        for i, (name, cat, year, runtime, editorial, fan, views, synopsis, video, ia_item) in enumerate(CATALOG):
             slug = _slug(name)
             if slug in existing_slugs:
                 continue
@@ -117,12 +161,11 @@ async def seed_demo_catalog() -> None:
                 id=str(uuid.uuid4()), filmmaker_id=fm.id,
                 title=name, slug=slug, synopsis=synopsis,
                 category=ContentCategory(cat), year=year,
-                runtime_minutes=runtime, rating="PG",
-                tags=[cat, "new orleans"], is_free=free,
-                rent_credits=0 if free else 200,
-                buy_credits=0 if free else 800,
-                poster_url=f"https://picsum.photos/seed/{slug}/600/900",
-                hls_manifest_url=STREAM_A if i % 2 == 0 else STREAM_B,
+                runtime_minutes=runtime, rating="NR",
+                tags=[cat, "classic" if year < 2000 else "open movie"], is_free=True,
+                rent_credits=0, buy_credits=0,
+                poster_url=f"{IA_IMG}/{ia_item}",
+                hls_manifest_url=video,
                 drm_enabled=False, status=ContentStatus.LIVE,
                 published_at=now - timedelta(days=i * 3),
                 view_count=views,
