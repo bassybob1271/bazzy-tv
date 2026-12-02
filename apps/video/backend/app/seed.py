@@ -12,6 +12,7 @@ Demo logins (password for all: bazzydemo):
 """
 import os
 import uuid
+from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 
 import structlog
@@ -177,6 +178,125 @@ CATALOG = [
 
 # Made-up demo titles from earlier versions. They are taken off the site (not deleted) when they
 # still point at the two test streams, so a real upload that reused a name is never touched.
+# ── Full TV seasons ──────────────────────────────────────────────────────────────
+# Every public-domain episode of three 1950s crime shows on the Internet Archive. Each episode is its
+# own title, named "<Show>: <Episode>" and tagged "tv" plus the show, so the site can group them.
+# Episode synopses describe the show, not the plot, so nothing about an episode is made up.
+SERIES_TAGS = {"Dragnet": "dragnet", "Sherlock Holmes": "sherlock-holmes", "Racket Squad": "racket-squad"}
+
+DRAGNET_EPISODES = [  # (season, episode, title); this archive item holds the public-domain episodes only
+    (1, 1, "The Human Bomb"), (1, 2, "The Big Actor"), (1, 5, "The Big Cast"), (1, 11, "The Big September Man"),
+    (1, 12, "The Big Phone Call"), (1, 13, "The Big Chasing"), (1, 14, "The Big Lamp"),
+    (2, 1, "The Big Jump"), (2, 2, "The Big Sorrow"), (2, 4, "The Big Seventeen"),
+    (2, 7, "The Big .22 Rifle for Christmas"), (2, 9, "The Big Grandma"), (2, 11, "The Big Show"),
+    (2, 14, "The Big Hate"), (2, 18, "The Big Run"), (2, 19, "The Big Break"), (2, 20, "The Big Light"),
+    (2, 22, "The Big Test"), (2, 26, "The Big Frank"), (2, 27, "The Big Lease"), (2, 28, "The Big Hands"),
+    (2, 32, "The Big Barrette"), (2, 33, "The Big Dance"),
+    (3, 4, "The Big Betty"), (3, 16, "The Big Thief"), (3, 19, "The Big Trunk"), (3, 22, "The Big Ham"),
+    (3, 24, "The Big Children"), (3, 27, "The Big Winchester"), (3, 28, "The Big Shoplift"),
+    (3, 29, "The Big Hit-Run Killer"), (3, 31, "The Big Girl"), (3, 34, "The Big Frame"), (3, 35, "The Big Plant"),
+    (4, 1, "The Big Producer"), (4, 2, "The Big Fraud"), (4, 3, "The Big Crime"), (4, 4, "The Big Pair"),
+    (4, 8, "The Big Bar"), (4, 9, "The Big Present"), (4, 12, "The Big New Year"), (4, 18, "The Big Rod"),
+    (5, 3, "The Big No Rain"), (5, 4, "The Big Lift"), (5, 6, "The Big Gap"), (5, 7, "The Big Look"),
+    (5, 9, "The Big Bird"), (5, 11, "The Big Smoke"), (5, 12, "The Big Bounce"), (5, 13, "The Big Shot"),
+    (5, 23, "The Big Child"), (5, 34, "The Big Deal"), (5, 35, "The Big Wish"),
+    (6, 12, "The Big Doting Mother"), (7, 28, "The Big War"), (8, 4, "The Big Oskar"),
+]
+
+SHERLOCK_EPISODES = [  # (number, archive file name, display title); the whole 1954 series is public domain
+    (1, "The Case of the Cunningham Heritage", None), (2, "The Case Of Lady Beryl", "The Case of Lady Beryl"),
+    (3, "The Case of the Pennsylvania Gun", None), (4, "The Case Of The Texas Cowgirl", None),
+    (5, "The Case Of The Belligerent Ghost", None), (6, "The Case Of The Shy Ballerina", None),
+    (7, "The Case Of The Winthrop Legend", None), (8, "The Case Of The Blind Man's Bluff", None),
+    (9, "The Case Of Harry Crocker", None), (10, "Mother Hubbard", "The Mother Hubbard Case"),
+    (11, "Red Headed League", "The Red-Headed League"), (12, "Shoeless Engineer", "The Shoeless Engineer"),
+    (13, "Split Ticket", "The Split Ticket"), (14, "French Interpreter", "The French Interpreter"),
+    (15, "Singing Violin", "The Singing Violin"),
+    (16, "The Case Of The Greystone Insription", "The Case of the Greystone Inscription"),
+    (17, "The Case Of The Laughing Mummy", None), (18, "The Case Of The Thistle Killer", None),
+    (19, "The Case Of The Vanished Detective", None), (20, "The Case Of The Careless Suffragette", None),
+    (21, "The Case Of The Reluctant Carpenter", None), (22, "The Case Of The Deadly Prophecy", None),
+    (23, "The Case Of The Deadly Pudding", None), (24, "The Case Of The Night Train Riddle", None),
+    (25, "The Case Of The Violent Suitor", None), (26, "The Case Of The Baker Street Nursemaids", None),
+    (27, "The Case Of The Perfect Husband", None), (28, "The Case Of The Jolly Hangman", None),
+    (29, "The Case Of The Impostor Mystery", None), (30, "The Case Of The Eiffel Tower", None),
+    (31, "The Case Of The Exhumed Client", None), (32, "The Case Of The Impromptu Performance", None),
+    (33, "The Case of the Baker Street Bachelors", None), (34, "The Case of the Royal Murder", None),
+    (35, "The Case of the Haunted Gainsborough", None), (36, "The Case of the Neurotic Detective", None),
+    (37, "The Case of the Unlucky Gambler", None), (38, "The Case of the Diamond Tooth", None),
+    (39, "The Case of the Tyrant's Daughter", None),
+]
+
+RACKET_SQUAD_EPISODES = [  # (title, year, minutes, archive item, file); each episode is its own archive item
+    ("The Salted Mine", 1951, 25, "RacketSquadTheSaltedMine1951", "RacketSquad-TheSaltedMine.mp4"),
+    ("Blessed Expense", 1951, 25, "Blessed_Expense--Racket_Squad", "Blessed_Expense--Racket_Squad.mp4"),
+    ("Babies for Sale", 1951, 25, "Babies_for_Sale--Racket_Squad", "Babies_for_Sale--Racket_Squad.mp4"),
+    ("Pick a Number", 1951, 25, "Pick_a_Number--Racket_Squad", "Pick_a_Number--Racket_Squad.mp4"),
+    ("Accidentally on Purpose", 1951, 26, "RacketSquadAccidentallyOnPurpose", "RacketSquad-accidentallyOnPurpose.mp4"),
+    ("Sure Thing", 1951, 24, "Sure_Thing--Racket_Squad", "Sure_Thing--Racket_Squad.mp4"),
+    ("The Raccoon Hunt", 1952, 23, "RacketSquad-RaccoonHunt", "RacketSquad-RaccoonHunt2x05.mp4"),
+    ("Take a Little, Leave a Little", 1951, 26, "RacketSquadTakeALittleLeaveALittle", "RacketSquad-takeALittleLeaveALittle.mp4"),
+    ("The Knockout", 1951, 27, "RacketSquadTheKnockOut", "RacketSquad-theKnockout.mp4"),
+    ("The Case of the Miracle Mud", 1952, 26, "racket-squad-s-02-e-03-the-case-of-the-miracle-mud",
+     "Racket Squad S02 E03 The Case of the Miracle Mud.mp4"),
+    ("His Brother's Keeper", 1953, 26, "RacketSquadHisBrothersKeeper1953", "Racket Squad His Brother's Keeper (1953).mp4"),
+    ("The Long Shot", 1951, 26, "RacketSquadTheLongShot", "RacketSquad-theLongShot.mp4"),
+    ("The Family Tree", 1951, 25, "RacketSquadTheFamilyTree", "RacketSquad-familyTree.mp4"),
+    ("The Soft Touch", 1951, 24, "RacketSquadTheSoftTouch", "RacketSquad-theSoftTouch.mp4"),
+    ("The Case of the Hearse Chaser", 1951, 29, "RacketSquadTheCaseOfTheHearseChaser", "RacketSquad-theHearseChaser.mp4"),
+    ("Sales Value", 1951, 27, "RacketSquadSaleValue", "RacketSquad-salesValue.mp4"),
+    ("The Bill of Sale Racket", 1951, 26, "RacketSquadTheBillOfSaleRacket", "RacketSquad-theBillOfSaleRacket.mp4"),
+    ("The Christmas Caper", 1951, 26, "RacketSquad-TheChristmasCaper", "RacketSquad-TheChristmasCaper.mp4"),
+    ("Staff of Life", 1951, 26, "Staff_of_Life--Racket_Squad", "Staff_of_Life--Racket_Squad.mp4"),
+    ("Anyone Can Be a Sucker", 1951, 26, "RacketSquadAnyoneCanBeASucker", "RacketSquad-anyoneCanBeASucker.mp4"),
+    ("The Case of the Dancing Lady", 1951, 25, "RacketSquadTheCaseOfTheDancingLady", "RacketSquad-theDancingLady.mp4"),
+    ("The Home Wreckers", 1951, 24, "RacketSquadTheHomeWreckers", "racketsquad-thehomewreckers.mp4"),
+    ("The Strange Case of James Doyle", 1951, 26, "RacketSquadTheStrangeCaseOfJamesDoyle",
+     "RacketSquad-theStrangeCaseOfJamesDoyle.mp4"),
+    ("A Place for Grandma", 1951, 29, "RacketSquadAPlaceForGrandma", "RacketSquad-aPlaceForGrandma.mp4"),
+    ("The Case of the Two Little Country Girls", 1951, 26, "RacketSquadTheCaseOfTheTwoLittleCountryGirls",
+     "RacketSquad-theCaseOfTheTwoLittleCountryGirls.mp4"),
+    ("Check and Double Check", 1952, 29, "RacketSquad-CheckAndDoubleCheck1952", "Racket_Squad_Check_double_Check_09_04_1952.mp4"),
+    ("Kite High", 1951, 26, "RacketSquadKiteHigh", "RacketSquad-kiteHigh.mp4"),
+    ("The Elephant in Stockings", 1951, 24, "RacketSquadTheElephantInStockings", "Racketsquad-theElephantInStockings.mp4"),
+    ("The Case of the Matchmaker", 1951, 26, "RacketSquadTheCaseOfTheMatchmaker", "RacketSquad-theCaseOfTheMatchmaker.mp4"),
+    ("Desperate Money", 1951, 26, "RacketSquadDesperateMoney", "RacketSquad-desperateMoney.mp4"),
+    ("Romance Unlimited", 1951, 26, "Romance_Unlimited--Racket_Squad", "Romance_Unlimited--Racket_Squad.mp4"),
+    ("The System", 1951, 26, "RacketSquadTheSystem", "RacketSquad-theSystem.mp4"),
+]
+
+
+def _series_rows():
+    rows = []
+    for s, e, ep in DRAGNET_EPISODES:
+        f = quote(f"Dragnet/Season {s}/Dragnet (1951) - S{s:02d}E{e:02d} - {ep}.mp4")
+        rows.append((f"Dragnet: {ep}", "crime", 1950 + s, 26, 0.74, 0.80, 3000 + (s * 97 + e * 31) % 2500,
+                     f"Dragnet, season {s}, episode {e}. Sgt. Joe Friday and the LAPD work a case adapted "
+                     "from real police files. Public domain.",
+                     f"{IA}/Dragnet1951/{f}", "Dragnet1951"))
+    for n, fname, title in SHERLOCK_EPISODES:
+        f = quote(f"Sherlock Holmes {n:02d} {fname}.mp4")
+        rows.append((f"Sherlock Holmes: {title or fname.replace(' Of ', ' of ').replace(' The ', ' the ')}",
+                     "crime", 1954, 26, 0.72, 0.80, 2500 + (n * 61) % 2200,
+                     f"Sherlock Holmes (1954), episode {n}. Ronald Howard as Holmes and H. Marion Crawford as "
+                     "Dr. Watson, filmed in France. Public domain.",
+                     f"{IA}/SherlockHolmes1954/{f}", "SherlockHolmes1954"))
+    for i, (ep, year, mins, item, fname) in enumerate(RACKET_SQUAD_EPISODES):
+        rows.append((f"Racket Squad: {ep}", "crime", year, mins, 0.66, 0.76, 2000 + (i * 73) % 1800,
+                     "Racket Squad: Capt. John Braddock exposes a con game. The series was built from real "
+                     "fraud cases, to warn viewers. Public domain.",
+                     f"{IA}/{item}/{quote(fname)}", item))
+    return rows
+
+
+# Add the episodes, skipping any title already in CATALOG (matched by slug).
+_have = {"".join(c if c.isalnum() else "-" for c in r[0].lower().replace("'", "")).strip("-").replace("--", "-")
+         for r in CATALOG}
+for _r in _series_rows():
+    if "".join(c if c.isalnum() else "-" for c in _r[0].lower().replace("'", "")).strip("-").replace("--", "-") not in _have:
+        CATALOG.append(_r)
+
+
 RETIRED = [
     "Second Line Sunday", "Frenchmen Street", "Bayou After Dark", "The Ninth Ward Ledger",
     "Sound of the Crescent", "Last Call at Tipitina's", "Magnolia & Mercy", "Cold Case Carnival",
@@ -255,7 +375,9 @@ async def seed_demo_catalog() -> None:
                 title=name, slug=slug, synopsis=synopsis,
                 category=ContentCategory(cat), year=year,
                 runtime_minutes=runtime, rating="NR",
-                tags=[cat, "classic" if year < 2000 else "open movie"], is_free=True,
+                tags=[cat, "classic" if year < 2000 else "open movie"]
+                + (["tv", SERIES_TAGS[name.split(":")[0]]] if name.split(":")[0] in SERIES_TAGS else []),
+                is_free=True,
                 rent_credits=0, buy_credits=0,
                 poster_url=f"{IA_IMG}/{ia_item}",
                 hls_manifest_url=video,
