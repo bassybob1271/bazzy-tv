@@ -9,6 +9,7 @@ const CAT_COLORS: Record<string, string> = {
   horror: "#9B72CF",
   new_releases: "#F5C842",
   comedy: "#3DCC7E",
+  vintage_tv: "#D4A373",
 };
 
 interface TitleCardProps {

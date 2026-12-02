@@ -39,6 +39,7 @@ const RAILS: { key: keyof HomeRails; label: string; size?: "sm" | "md" | "lg" }[
   { key: "crime",        label: "🔍 True Crime" },
   { key: "horror",       label: "👻 Horror" },
   { key: "comedy",       label: "😂 Comedy" },
+  { key: "vintage_tv",   label: "📺 Vintage TV Series" },
 ];
 
 export default function HomePage() {

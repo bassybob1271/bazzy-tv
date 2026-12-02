@@ -87,12 +87,12 @@ CATALOG = [
      "A young Steve McQueen plays the getaway driver for a crew planning a bank job that goes wrong. "
      "Based on a real 1953 holdup and shot on location in St. Louis. Public domain.",
      f"{IA}/Saint_Louis_Bank_Robbery/Saint_Louis_Bank_Robbery.mp4", "Saint_Louis_Bank_Robbery"),
-    ("Dragnet: The Human Bomb", "crime", 1951, 26, 0.76, 0.81, 6044,
+    ("Dragnet: The Human Bomb", "vintage_tv", 1951, 26, 0.76, 0.81, 6044,
      "Sgt. Joe Friday and the LAPD have a bomb threat on their hands, and time is short. The first TV "
      "episode of Dragnet, the show that adapted real cases from LAPD files. Public domain.",
      f"{IA}/Dragnet1951/Dragnet/Season%201/Dragnet%20%281951%29%20-%20S01E01%20-%20The%20Human%20Bomb.mp4",
      "Dragnet1951"),
-    ("Racket Squad: The Salted Mine", "crime", 1951, 25, 0.68, 0.76, 3870,
+    ("Racket Squad: The Salted Mine", "vintage_tv", 1951, 25, 0.68, 0.76, 3870,
      "Capt. John Braddock helps an old friend who was swindled by the owners of a fake mine. A 1950s TV "
      "series built from real fraud cases, a con-artist casebook. Public domain.",
      f"{IA}/RacketSquadTheSaltedMine1951/RacketSquad-TheSaltedMine.mp4", "RacketSquadTheSaltedMine1951"),
@@ -109,7 +109,7 @@ CATALOG = [
      "Silent. Public domain.",
      f"{IA}/TheLodgerAStoryOfTheLondonFog_579/TheLodger-AStoryOfTheLondonFog1927AlfredHitchcock_512kb.mp4",
      "TheLodgerAStoryOfTheLondonFog_579"),
-    ("Sherlock Holmes: The Red-Headed League", "crime", 1954, 26, 0.74, 0.82, 5120,
+    ("Sherlock Holmes: The Red-Headed League", "vintage_tv", 1954, 26, 0.74, 0.82, 5120,
      "A pawnbroker is paid to copy out the encyclopedia for a league of red-haired men. Holmes knows "
      "nobody pays for that. With Ronald Howard as Holmes in the 1954 TV series. Public domain.",
      f"{IA}/SherlockHolmes1954/Sherlock%20Holmes%2011%20Red%20Headed%20League.mp4", "SherlockHolmes1954"),
@@ -182,7 +182,8 @@ CATALOG = [
 # Every public-domain episode of three 1950s crime shows on the Internet Archive. Each episode is its
 # own title, named "<Show>: <Episode>" and tagged "tv" plus the show, so the site can group them.
 # Episode synopses describe the show, not the plot, so nothing about an episode is made up.
-SERIES_TAGS = {"Dragnet": "dragnet", "Sherlock Holmes": "sherlock-holmes", "Racket Squad": "racket-squad"}
+SERIES_TAGS = {"Dragnet": "dragnet", "Sherlock Holmes": "sherlock-holmes", "Racket Squad": "racket-squad",
+               "One Step Beyond": "one-step-beyond"}
 
 DRAGNET_EPISODES = [  # (season, episode, title); this archive item holds the public-domain episodes only
     (1, 1, "The Human Bomb"), (1, 2, "The Big Actor"), (1, 5, "The Big Cast"), (1, 11, "The Big September Man"),
@@ -266,26 +267,59 @@ RACKET_SQUAD_EPISODES = [  # (title, year, minutes, archive item, file); each ep
 ]
 
 
+ONE_STEP_BEYOND_SEASONS = {  # season: (archive item, [episode titles in order]); all three seasons, 1959-61
+    1: ("one-step-beyond-season-1-1959", [
+        "The Bride Possessed", "Night of April 14th", "Emergency Only", "The Dark Room", "12 Hours to Live",
+        "Epilogue", "The Dream", "Premonition", "The Dead Part of the House", "The Vision", "The Devil's Laughter",
+        "The Return of Mitchell Campion", "The Navigator", "The Secret", "The Aerialist", "The Burning Girl",
+        "The Haunted U-Boat", "The Image of Death", "The Captain's Guests", "Echo", "Front Runner"]),
+    2: ("one-step-beyond-season-2", [
+        "Delusion", "Ordeal on Locust Street", "Brainwave", "Doomsday", "The Night of the Kill", "The Inheritance",
+        "The Open Window", "Message from Clara", "Forked Lightning", "Reunion", "Dead Ringer", "The Stone Cutter",
+        "Father Image", "Make Me Not a Witch", "The Hand", "The Justice Tree", "Earthquake", "Forests of the Night",
+        "Call from Tomorrow", "Who are You", "The Day the World Wept", "The Lovers", "Vanishing Point", "The Mask",
+        "The Haunting", "The Explorer", "The Clown", "I Saw You Tomorrow", "Encounter",
+        "The Peter Hurkos Story (Part 1)", "The Peter Hurkos Story (Part 2)", "Delia", "The Visitor", "Gypsy",
+        "Contact", "The Lonely Room", "The House of the Dead", "Goodbye Grandpa", "The Storm"]),
+    3: ("one-step-beyond-season-3", [
+        "Tidal Wave", "Anniversary of a Murder", "The Death Waltz", "The Return", "If You See Sally",
+        "Moment of Hate", "To Know the End", "The Trap", "The Voice", "The Promise", "Tonight at 12.17",
+        "Where Are They", "Legacy of Love", "Rendezvous", "The Executioner", "The Last Round", "Dead Man's Tale",
+        "The Sacred Mushroom", "The Gift", "Person Unknown", "Night of Decision", "The Stranger", "Justice",
+        "The Face", "The Room Upstairs", "Signal Received", "The Confession", "The Avengers", "The Prisoner",
+        "Blood Flower", "The Sorcerer", "The Villa", "Midnight", "The Tiger", "Nightmare", "Eye Witness"]),
+}
+
+
 def _series_rows():
     rows = []
     for s, e, ep in DRAGNET_EPISODES:
         f = quote(f"Dragnet/Season {s}/Dragnet (1951) - S{s:02d}E{e:02d} - {ep}.mp4")
-        rows.append((f"Dragnet: {ep}", "crime", 1950 + s, 26, 0.74, 0.80, 3000 + (s * 97 + e * 31) % 2500,
+        rows.append((f"Dragnet: {ep}", "vintage_tv", 1950 + s, 26, 0.74, 0.80, 3000 + (s * 97 + e * 31) % 2500,
                      f"Dragnet, season {s}, episode {e}. Sgt. Joe Friday and the LAPD work a case adapted "
                      "from real police files. Public domain.",
                      f"{IA}/Dragnet1951/{f}", "Dragnet1951"))
     for n, fname, title in SHERLOCK_EPISODES:
         f = quote(f"Sherlock Holmes {n:02d} {fname}.mp4")
         rows.append((f"Sherlock Holmes: {title or fname.replace(' Of ', ' of ').replace(' The ', ' the ')}",
-                     "crime", 1954, 26, 0.72, 0.80, 2500 + (n * 61) % 2200,
+                     "vintage_tv", 1954, 26, 0.72, 0.80, 2500 + (n * 61) % 2200,
                      f"Sherlock Holmes (1954), episode {n}. Ronald Howard as Holmes and H. Marion Crawford as "
                      "Dr. Watson, filmed in France. Public domain.",
                      f"{IA}/SherlockHolmes1954/{f}", "SherlockHolmes1954"))
     for i, (ep, year, mins, item, fname) in enumerate(RACKET_SQUAD_EPISODES):
-        rows.append((f"Racket Squad: {ep}", "crime", year, mins, 0.66, 0.76, 2000 + (i * 73) % 1800,
+        rows.append((f"Racket Squad: {ep}", "vintage_tv", year, mins, 0.66, 0.76, 2000 + (i * 73) % 1800,
                      "Racket Squad: Capt. John Braddock exposes a con game. The series was built from real "
                      "fraud cases, to warn viewers. Public domain.",
                      f"{IA}/{item}/{quote(fname)}", item))
+    for season, (item, titles) in ONE_STEP_BEYOND_SEASONS.items():
+        for e, ep in enumerate(titles, 1):
+            gap = "  " if (season, e) == (2, 1) else " "  # that one archive file name has a double space
+            f = quote(f"One Step Beyond{gap}- s{season:02d}e{e:02d} - {ep}.mp4")
+            rows.append((f"One Step Beyond: {ep}", "vintage_tv", 1958 + season, 26, 0.74, 0.80,
+                         2600 + (season * 89 + e * 47) % 2400,
+                         f"One Step Beyond, season {season}, episode {e}. John Newland hosts and directs tales of "
+                         "the unexplained, each presented as drawn from a real, documented case. Public domain.",
+                         f"{IA}/{item}/{f}", item))
     return rows
 
 
@@ -334,6 +368,23 @@ async def seed_demo_catalog() -> None:
             t.status = ContentStatus.TAKEDOWN
         if retired:
             logger.info("bazzy_video.demo_retired", titles=len(retired))
+
+        # Move TV episodes seeded before the Vintage TV Series category existed into it,
+        # and give them the "tv" and show tags.
+        tv_names = {row[0]: row for row in CATALOG if row[1] == "vintage_tv"}
+        old_tv = (await db.execute(
+            select(Title).where(
+                Title.slug.in_([_slug(n) for n in tv_names]),
+                Title.category == ContentCategory.CRIME,
+            )
+        )).scalars().all()
+        for t in old_tv:
+            t.category = ContentCategory.VINTAGE_TV
+            show = t.title.split(":")[0]
+            if show in SERIES_TAGS:
+                t.tags = ["vintage_tv", "classic", "tv", SERIES_TAGS[show]]
+        if old_tv:
+            logger.info("bazzy_video.vintage_tv_moved", titles=len(old_tv))
 
         existing_slugs = set((await db.execute(select(Title.slug))).scalars())
         if all(_slug(row[0]) in existing_slugs for row in CATALOG):

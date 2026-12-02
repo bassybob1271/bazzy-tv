@@ -47,6 +47,7 @@ class DiscoveryService:
             "horror":         await self.get_by_category(db, ContentCategory.HORROR, 20),
             "new_releases":   await self.get_by_category(db, ContentCategory.NEW_RELEASES, 20),
             "comedy":         await self.get_by_category(db, ContentCategory.COMEDY, 20),
+            "vintage_tv":     await self.get_by_category(db, ContentCategory.VINTAGE_TV, 20),
             "fan_picks":      await self.get_fan_picks(db, limit=20),
         }
 

@@ -26,6 +26,7 @@ async def lifespan(app: FastAPI):
                 DO $$ BEGIN
                   IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'contentcategory') THEN
                     ALTER TYPE contentcategory ADD VALUE IF NOT EXISTS 'COMEDY';
+                    ALTER TYPE contentcategory ADD VALUE IF NOT EXISTS 'VINTAGE_TV';
                   END IF;
                   IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'contentcategory') THEN
                     ALTER TYPE contentcategory ADD VALUE IF NOT EXISTS 'CONCERTS';

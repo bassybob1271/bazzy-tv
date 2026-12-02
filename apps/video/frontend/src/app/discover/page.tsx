@@ -21,6 +21,7 @@ const CATEGORIES = [
   { slug: "crime", label: "Crime", emoji: "🔍", color: "#E05252" },
   { slug: "horror", label: "Horror", emoji: "👻", color: "#9B72CF" },
   { slug: "new_releases", label: "New Releases", emoji: "⚡", color: "#F5C842" },
+  { slug: "vintage_tv", label: "Vintage TV Series", emoji: "📺", color: "#D4A373" },
 ];
 
 function DiscoverContent() {

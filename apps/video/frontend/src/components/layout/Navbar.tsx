@@ -11,6 +11,7 @@ const NAV_LINKS = [
   { href: "/discover?category=romance", label: "Romance" },
   { href: "/discover?category=crime", label: "Crime" },
   { href: "/discover?category=horror", label: "Horror" },
+  { href: "/discover?category=vintage_tv", label: "Vintage TV" },
   { href: "/discover?category=new_releases", label: "New" },
 ];
 

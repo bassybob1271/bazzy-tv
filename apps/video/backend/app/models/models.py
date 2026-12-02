@@ -29,6 +29,7 @@ class ContentCategory(str, enum.Enum):
     HORROR       = "horror"
     NEW_RELEASES = "new_releases"
     COMEDY       = "comedy"
+    VINTAGE_TV   = "vintage_tv"
     # Bazzy Live shows
     CONCERTS       = "concerts"
     ALBUM_RELEASES = "album_releases"
