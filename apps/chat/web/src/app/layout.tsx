@@ -23,6 +23,15 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
+      <head>
+        {/* Camera and mic only work on https: move any http visit (other than this computer) to https */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "if(location.protocol==='http:'&&!/^(localhost|127\\.0\\.0\\.1|\\[::1\\])$/.test(location.hostname)&&/\\.bazzy\\.tv$/.test(location.hostname)){location.replace('https://'+location.host+location.pathname+location.search+location.hash)}",
+          }}
+        />
+      </head>
       <body className="min-h-screen bg-[#0A0C14] text-white antialiased">
         <Navbar />
         <SessionHandoff />
