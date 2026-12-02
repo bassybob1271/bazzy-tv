@@ -43,8 +43,18 @@ export function PreJoin({
         setCamError("");
         const [v, a] = await Promise.all([Room.getLocalDevices("videoinput"), Room.getLocalDevices("audioinput")]);
         if (!cancelled) { setCams(v); setMics(a); }
-      } catch {
-        if (!cancelled) setCamError("Camera blocked or not found. Allow camera access in your browser to be seen.");
+      } catch (e: any) {
+        if (cancelled) return;
+        const n = String(e?.name ?? "");
+        setCamError(
+          n === "NotReadableError" || n === "AbortError" || n === "TrackStartError"
+            ? "Your camera is busy: another tab or app is using it (another Chat tab, FaceTime, Zoom, OBS). Close it, then turn the camera on again."
+            : n === "NotFoundError" || n === "OverconstrainedError" || n === "DevicesNotFoundError"
+            ? "No camera found on this device. Plug one in, or join with your camera off."
+            : n === "NotAllowedError" || n === "SecurityError" || n === "PermissionDeniedError"
+            ? "Camera permission is off for this browser. Allow camera and microphone for chat.bazzy.tv in the browser's site settings (and in your device's privacy settings), then reload."
+            : "The camera didn't start. Turn it off and on again, or reload the page.",
+        );
       }
     })();
     return () => { cancelled = true; };
