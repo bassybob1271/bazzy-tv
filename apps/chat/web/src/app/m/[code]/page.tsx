@@ -15,7 +15,7 @@ const END_TEXT: Record<EndReason, string> = {
   left: "You left the meeting.",
   ended: "The host ended the meeting.",
   removed: "The host removed you from the meeting.",
-  lost: "The connection dropped.",
+  lost: "The connection dropped. On a phone this happens when you switch to another app or lock the screen during a call.",
 };
 
 export default function MeetingPage() {

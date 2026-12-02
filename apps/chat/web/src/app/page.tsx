@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api, Meeting } from "@/lib/api";
 import { useStore } from "@/store/useStore";
+import { shareLink } from "@/lib/share";
 
 /** Pull a meeting code out of whatever was pasted: a code or a full chat.bazzy.tv/m/… link. */
 function toCode(input: string) {
@@ -21,7 +22,7 @@ function CopyButton({ text, label = "Copy link" }: { text: string; label?: strin
   const [done, setDone] = useState(false);
   return (
     <button
-      onClick={() => { navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1600); }); }}
+      onClick={async () => { if ((await shareLink(text)) === "copied") { setDone(true); setTimeout(() => setDone(false), 1600); } }}
       className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-[#A0A8C0] hover:text-white hover:border-white/35 transition-colors whitespace-nowrap"
     >
       {done ? "Copied ✓" : label}
