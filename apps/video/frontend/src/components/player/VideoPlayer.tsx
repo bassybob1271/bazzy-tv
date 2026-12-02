@@ -193,6 +193,13 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
       ? (idle ? "opacity-0 pointer-events-none" : "opacity-100")
       : "opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100";
 
+  // Moves the bug up above the control bar while the controls are on screen
+  const bugLift = !isPlaying
+    ? "-translate-y-16"
+    : isFullscreen
+      ? (idle ? "" : "-translate-y-16")
+      : "group-hover:-translate-y-16 [@media(hover:none)]:-translate-y-16";
+
   const formatTime = (s: number) =>
     `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -221,9 +228,13 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
         preload="auto"
       />
 
-      {/* Bazzy bug: the round neon logo, bottom right, over everything that plays */}
+      {/* Bazzy bug: the round neon logo, bottom right like a TV channel bug. It scales with the
+          player (about 10% of its width) so it reads the same small or full screen, and lifts
+          clear of the control bar whenever the controls are showing. */}
       <img src="/brand/bazzy-bug.png" alt="" aria-hidden="true" draggable={false}
-        className="absolute right-2 bottom-12 sm:right-3 sm:bottom-16 md:right-5 md:bottom-20 w-[42px] sm:w-[54px] md:w-[72px] opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
+        className={`absolute right-[3%] bottom-[5%] w-[10%] min-w-[56px] max-w-[200px] aspect-square object-contain
+                    opacity-90 pointer-events-none select-none z-20 drop-shadow-[0_0_10px_rgba(0,0,0,0.7)]
+                    transition-transform duration-300 ${bugLift}`} />
 
 
       {/* Full-screen button: appears top right when the mouse is over the film */}
