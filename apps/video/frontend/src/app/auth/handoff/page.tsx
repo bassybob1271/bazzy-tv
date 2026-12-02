@@ -1,14 +1,17 @@
 "use client";
 /**
- * The other Bazzy site asks for this site's session: /auth/handoff?to=live&next=/path.
- * Signed in here: send the session back to live's /auth/callback in the URL fragment (never sent to a server).
+ * Another Bazzy site asks for this site's session: /auth/handoff?to=live|chat&next=/path.
+ * Signed in here: send the session back to that site's /auth/callback in the URL fragment (never sent to a server).
  * Signed out: go back with ?sso=none. Only ever redirects to the one fixed peer address.
  */
 import { Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useStore } from "@/store/useStore";
 
-const LIVE_URL = (process.env.NEXT_PUBLIC_BAZZY_LIVE_URL ?? "https://live.bazzy.tv").replace(/\/$/, "");
+const PEERS: Record<string, string> = {
+  live: (process.env.NEXT_PUBLIC_BAZZY_LIVE_URL ?? "https://live.bazzy.tv").replace(/\/$/, ""),
+  chat: (process.env.NEXT_PUBLIC_BAZZY_CHAT_URL ?? "https://chat.bazzy.tv").replace(/\/$/, ""),
+};
 
 function stillValid(token: string) {
   try {
@@ -24,8 +27,8 @@ function Handoff() {
   const { hydrated, isAuthenticated, token, userId, role } = useStore();
   useEffect(() => {
     if (!hydrated) return;
-    const peer = (LIVE_URL).replace(/\/$/, "");
-    if (params.get("to") !== "live") { window.location.replace("/"); return; }
+    const peer = PEERS[params.get("to") ?? ""];
+    if (!peer) { window.location.replace("/"); return; }
     const raw = params.get("next") ?? "/";
     const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
     if (isAuthenticated && token && userId && role && stillValid(token)) {

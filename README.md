@@ -1,14 +1,15 @@
 # Bazzy TV
 
-**Bazzy TV is the platform. Bazzy Video, Bazzy Live and BazzyBox run on it.**
-One account, one wallet and one storage layer, shared by all three.
+**Bazzy TV is the platform. Bazzy Video, Bazzy Live, BazzyBox and Bazzy Chat run on it.**
+One account, one wallet and one storage layer, shared by all four.
 
 | App | What it is | Folder | Storage bucket | Status |
 |-----|-----------|--------|----------------|--------|
-| **bazzy.tv** | Landing page linking all three apps | [`apps/hub`](apps/hub) | — | Static, ready for Cloudflare Pages |
+| **bazzy.tv** | Landing page linking all four apps | [`apps/hub`](apps/hub) | — | Static, ready for Cloudflare Pages |
 | **Bazzy Video** | Co-op streaming site — rent, buy, filmmakers keep 80% | [`apps/video`](apps/video) | `bazzyvideo` | Working: FastAPI + Next.js + Docker, B2 upload → HLS → playback |
 | **Bazzy Live** | Live events and streams | [`apps/live`](apps/live) | `bazzylive` | Running from the `Stowage` repo (`Stowage/apps/live`) — to be imported here |
 | **BazzyBox** | No-lock-in file storage for filmmakers and musicians | [`apps/box`](apps/box) | `bazzybox` | Running from the `Stowage` repo (its root) — to be imported here |
+| **Bazzy Chat** | Zoom/Meet-style video meetings, on Bazzy Live's engine + LiveKit | [`apps/chat`](apps/chat) | — | Built: Next.js site + meetings API; needs LiveKit keys to switch on |
 
 ## Layout
 
@@ -18,7 +19,8 @@ bazzy-tv/
 │  ├─ hub/       bazzy.tv landing page
 │  ├─ video/      Bazzy Video (moved here from the bazzy-video repo, full history kept)
 │  ├─ live/       Bazzy Live (from Stowage/apps/live)
-│  └─ box/        BazzyBox (from the Stowage repo root)
+│  ├─ box/        BazzyBox (from the Stowage repo root)
+│  └─ chat/       Bazzy Chat (video meetings)
 ├─ platform/      Shared backend: accounts & sign-in, credits/wallet, Stripe, B2 storage, admin
 ├─ packages/ui/   Shared look: navbar, player, cards, brand
 ├─ infra/         Docker, Railway, Cloudflare Tunnel (from Stowage/deploy/cloudflared), Mac mini

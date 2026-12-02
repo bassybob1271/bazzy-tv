@@ -14,10 +14,11 @@ const NAV_LINKS = [
   { href: "/discover?category=sound_baths", label: "Sound Baths" },
 ];
 
-// The other two Bazzy sites, shown in every header (set at build time; empty hides a link).
+// The other Bazzy apps, shown in every header and the ☰ menu (set at build time; empty hides a link).
 const SISTER_SITES = [
-  { href: process.env.NEXT_PUBLIC_BAZZY_TV_URL || "https://video.bazzy.tv", label: "Bazzy TV", hint: "Films" },
-  { href: process.env.NEXT_PUBLIC_BAZZYBOX_URL ?? "https://box.bazzy.tv", label: "BazzyBox", hint: "Storage for creators" },
+  { href: process.env.NEXT_PUBLIC_BAZZY_TV_URL || "https://video.bazzy.tv", label: "Bazzy TV", hint: "Films", chat: false },
+  { href: process.env.NEXT_PUBLIC_BAZZYBOX_URL ?? "https://box.bazzy.tv", label: "BazzyBox", hint: "Storage for creators", chat: false },
+  { href: process.env.NEXT_PUBLIC_BAZZY_CHAT_URL ?? "https://chat.bazzy.tv", label: "Chat", hint: "Video meetings", chat: true },
 ].filter((s) => s.href);
 
 export function Navbar() {
@@ -88,7 +89,7 @@ export function Navbar() {
         {/* Spacer */}
         <div className="flex-1" />
 
-        {/* Bazzy TV + BazzyBox */}
+        {/* Bazzy TV + BazzyBox + Chat */}
         <nav aria-label="Bazzy sites" className="hidden sm:flex flex-shrink-0 items-center gap-1">
           {SISTER_SITES.map((s) => (
             <a
@@ -97,7 +98,7 @@ export function Navbar() {
               title={s.hint}
               className="px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap text-[#A0A8C0] hover:text-white hover:bg-white/5 transition-colors"
             >
-              {s.label}
+              {s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label}
             </a>
           ))}
         </nav>
@@ -238,7 +239,7 @@ export function Navbar() {
               href={s.href}
               className="block py-2.5 text-sm text-[#A0A8C0] hover:text-white border-b border-white/5"
             >
-              {s.label} <span className="text-[#5A607A]">· {s.hint}</span>
+              {s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label} <span className="text-[#5A607A]">· {s.hint}</span>
             </a>
           ))}
           {isAuthenticated && wallet && (

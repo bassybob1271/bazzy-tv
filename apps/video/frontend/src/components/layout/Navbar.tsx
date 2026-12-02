@@ -18,6 +18,7 @@ const NAV_LINKS = [
 const SISTER_SITES = [
   { href: process.env.NEXT_PUBLIC_BAZZY_LIVE_URL ?? "https://live.bazzy.tv", label: "Live", hint: "Watch live shows", live: true },
   { href: process.env.NEXT_PUBLIC_BAZZYBOX_URL ?? "https://box.bazzy.tv", label: "BazzyBox", hint: "Storage for creators", live: false },
+  { href: process.env.NEXT_PUBLIC_BAZZY_CHAT_URL ?? "https://chat.bazzy.tv", label: "Chat", hint: "Video meetings", live: false, chat: true },
 ].filter((s) => s.href);
 
 export function Navbar() {
@@ -87,7 +88,7 @@ export function Navbar() {
         {/* Spacer */}
         <div className="flex-1" />
 
-        {/* Bazzy Live + BazzyBox */}
+        {/* Bazzy Live + BazzyBox + Chat */}
         <nav aria-label="Bazzy sites" className="hidden sm:flex flex-shrink-0 items-center gap-1">
           {SISTER_SITES.map((s) => (
             <a
@@ -97,7 +98,7 @@ export function Navbar() {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded text-sm font-medium text-[#A0A8C0] hover:text-white hover:bg-white/5 transition-colors"
             >
               {s.live && <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#FF3D5A]" />}
-              {s.label}
+              {"chat" in s && s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label}
             </a>
           ))}
         </nav>
@@ -223,7 +224,7 @@ export function Navbar() {
               className="flex items-center gap-2 py-2.5 text-sm text-[#A0A8C0] hover:text-white border-b border-white/5"
             >
               {s.live && <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#FF3D5A]" />}
-              {s.label} <span className="text-[#5A607A]">· {s.hint}</span>
+              {"chat" in s && s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label} <span className="text-[#5A607A]">· {s.hint}</span>
             </a>
           ))}
           {isAuthenticated && wallet && (

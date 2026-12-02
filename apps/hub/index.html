@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bazzy TV</title>
-<meta name="description" content="Bazzy TV: films, live shows and storage for your work, on one account and one wallet. No subscriptions. Fill your wallet with credits and go. Brooklyn, NY.">
+<meta name="description" content="Bazzy TV: films, live shows, storage for your work and video meetings, on one account and one wallet. No subscriptions. Fill your wallet with credits and go. Brooklyn, NY.">
 <meta property="og:title" content="Bazzy TV">
-<meta property="og:description" content="Watch films, catch live shows and store your work: three apps, one account, one wallet. No subscriptions.">
+<meta property="og:description" content="Watch films, catch live shows, store your work and meet face to face: four apps, one account, one wallet. No subscriptions.">
 <meta property="og:image" content="https://bazzy.tv/brand/bazzy-neon.jpg">
 <meta name="theme-color" content="#07070a">
 <link rel="icon" href="brand/favicon.png">
@@ -19,11 +19,12 @@ window.BAZZY_APPS = {
   video: { url: "https://video.bazzy.tv", open: true },
   live:  { url: "https://live.bazzy.tv",  open: true },
   box:   { url: "https://box.bazzy.tv",   open: true },
+  chat:  { url: "https://chat.bazzy.tv",  open: false },   // flip to true once chat.bazzy.tv is on the tunnel
 };
 (function () {
   try {
     if (/[?&]home\b/.test(location.search)) return;
-    var m = document.cookie.match(/(?:^|;\s*)bazzy_member=(video|live|box)\b/);
+    var m = document.cookie.match(/(?:^|;\s*)bazzy_member=(video|live|box|chat)\b/);
     if (!m) return;
     var app = window.BAZZY_APPS[m[1]];
     if (app && app.open) location.replace(app.url);
@@ -39,7 +40,7 @@ window.BAZZY_APPS = {
    PICTURE: the Bazzy waveform running edge to edge behind the title, with three tall door-cards beneath it.
    COLOUR and TYPE: black stage, Bazzy crimson #850B1E brand mark, door accents from the waveform (orange, magenta, violet); Archivo for display, Inter for text.
    LAYOUT: logo bar, full-bleed hero (title over the wave), three equal doors in one row that stack on phones, a short "one account" band, footer. */
-:root{color-scheme:dark;--bg:#07070a;--panel:#111118;--ink:#fff;--ink2:#b9bdd0;--mute:#7a7f96;--line:rgba(255,255,255,.09);--brand:#850B1E;--video:#ff8a3d;--live:#ff3d7f;--box:#a77bff}
+:root{color-scheme:dark;--bg:#07070a;--panel:#111118;--ink:#fff;--ink2:#b9bdd0;--mute:#7a7f96;--line:rgba(255,255,255,.09);--brand:#850B1E;--video:#ff8a3d;--live:#ff3d7f;--box:#a77bff;--chat:#f5c842}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -70,10 +71,13 @@ h1{font:900 clamp(52px,9vw,118px)/.92 Archivo,Inter,sans-serif;letter-spacing:-.
 .btn.ghost{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px)}.btn.ghost:hover{background:rgba(255,255,255,.16)}
 .btn:active{transform:scale(.97)}
 .doors{position:relative;z-index:2;margin-top:-56px;padding-bottom:28px}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
 .door{--c:#fff;position:relative;display:flex;flex-direction:column;min-height:400px;padding:28px;border-radius:22px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 14%,var(--panel)),var(--panel) 55%);border:1px solid color-mix(in srgb,var(--c) 30%,transparent);overflow:hidden;transition:transform .25s,border-color .25s,box-shadow .25s}
 .door:hover{transform:translateY(-6px);border-color:color-mix(in srgb,var(--c) 70%,transparent);box-shadow:0 30px 70px -30px color-mix(in srgb,var(--c) 60%,transparent)}
-.door.video{--c:var(--video)}.door.live{--c:var(--live)}.door.box{--c:var(--box)}
+.door.video{--c:var(--video)}.door.live{--c:var(--live)}.door.box{--c:var(--box)}.door.chat{--c:var(--chat)}
+.gold{color:var(--chat)}
+.bar nav a.chatlink{color:var(--chat);font-weight:700}.bar nav a.chatlink:hover{color:#ffd966;background:rgba(245,200,66,.1)}
+.btn.goldline{border:1px solid rgba(245,200,66,.6);color:var(--chat);background:rgba(245,200,66,.08);backdrop-filter:blur(8px)}.btn.goldline:hover{background:rgba(245,200,66,.16)}
 .door svg.icon{width:74%;height:120px;margin-bottom:22px}
 .status{position:absolute;top:22px;right:22px;font-size:12px;font-weight:700;padding:5px 10px;border-radius:99px;background:rgba(0,0,0,.45);border:1px solid var(--line);color:var(--ink2)}
 .status.on{color:#7dffb0;border-color:rgba(125,255,176,.35)}
@@ -104,15 +108,16 @@ h1{font:900 clamp(52px,9vw,118px)/.92 Archivo,Inter,sans-serif;letter-spacing:-.
 footer{border-top:1px solid var(--line);padding-block:30px 40px;color:var(--mute);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
 footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
-@media(max-width:980px){.grid{grid-template-columns:1fr}.door{min-height:0}.door svg.icon{height:96px}.one .wrap{grid-template-columns:1fr}}
-@media(max-width:600px){.famgrid{grid-template-columns:1fr}.bar nav{display:none}.hero{min-height:620px}.hero .wrap{padding-block:110px 90px}.doors{margin-top:-40px}.facts{grid-template-columns:1fr}}
+@media(max-width:1180px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:980px){.door{min-height:0}.door svg.icon{height:96px}.one .wrap{grid-template-columns:1fr}}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.famgrid{grid-template-columns:1fr}.bar nav{display:none}.hero{min-height:620px}.hero .wrap{padding-block:110px 90px}.doors{margin-top:-40px}.facts{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.hero .wave,.kick i{animation:none}.door,.btn{transition:none}}
 </style>
 </head>
 <body>
 <header><div class="wrap bar">
   <a class="logo" href="?home"><img src="brand/bazzy-logo.webp" alt="" width="40" height="40">Bazzy TV</a>
-  <nav aria-label="Bazzy apps"><a data-link="video" href="#">Films</a><a data-link="live" href="#">Live</a><a data-link="box" href="#">BazzyBox</a></nav>
+  <nav aria-label="Bazzy apps"><a data-link="video" href="#">Films</a><a data-link="live" href="#">Live</a><a data-link="box" href="#">BazzyBox</a><a class="chatlink" data-link="chat" href="#">Chat</a></nav>
 </div></header>
 
 <main id="top">
@@ -121,8 +126,8 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
   <div class="wrap">
       <div class="kick"><i></i>Brooklyn, NY · owned by the people who make it</div>
       <h1>Bazzy TV</h1>
-      <p class="lede">Three apps, one account. Watch independent films, catch live shows from Brooklyn, and keep your work safe in BazzyBox. No subscriptions: fill your wallet with credits and go. 80% of what you spend goes to the artist.</p>
-      <div class="cta"><a class="btn solid" data-link="video" href="#">Watch films</a><a class="btn ghost" data-link="live" href="#">Watch live</a><a class="btn ghost" data-link="box" href="#">Store your work</a></div>
+      <p class="lede">Four apps, one account. Watch independent films, catch live shows from Brooklyn, keep your work safe in BazzyBox, and meet face to face on Bazzy <span class="gold">CHAT</span>. No subscriptions: fill your wallet with credits and go. 80% of what you spend goes to the artist.</p>
+      <div class="cta"><a class="btn solid" data-link="video" href="#">Watch films</a><a class="btn ghost" data-link="live" href="#">Watch live</a><a class="btn ghost" data-link="box" href="#">Store your work</a><a class="btn goldline" data-link="chat" href="#">Start a meeting</a></div>
   </div>
 </section>
 
@@ -157,16 +162,28 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
     <h2>BazzyBox</h2>
     <p>Storage for filmmakers and musicians, from 1 TB for $4.99. Mazzy plays your songs and video and turns them into playlists for demos and dailies. Change plans any day and take every file with you.</p>
     <div class="go"><span data-host="box"></span><b>→</b></div>
+  <a class="door chat" data-link="chat" href="#">
+    <span class="status" data-status="chat"></span>
+    <svg class="icon" viewBox="0 0 320 120" aria-hidden="true">
+      <rect x="8" y="10" width="96" height="58" rx="10" fill="#f5c842" opacity=".85"/><rect x="112" y="10" width="96" height="58" rx="10" fill="#f5c842" opacity=".45"/>
+      <rect x="8" y="76" width="96" height="36" rx="10" fill="#f5c842" opacity=".3"/><rect x="112" y="76" width="96" height="36" rx="10" fill="#f5c842" opacity=".2"/>
+      <circle cx="56" cy="36" r="12" fill="#0b0b10" opacity=".55"/>
+      <path d="M232 24h72a10 10 0 0 1 10 10v34a10 10 0 0 1-10 10h-40l-20 16v-16h-12a10 10 0 0 1-10-10V34a10 10 0 0 1 10-10z" fill="none" stroke="#f5c842" stroke-width="4" stroke-linejoin="round"/>
+      <circle cx="252" cy="51" r="4" fill="#f5c842"/><circle cx="268" cy="51" r="4" fill="#f5c842"/><circle cx="284" cy="51" r="4" fill="#f5c842"/></svg>
+    <span class="eyebrow">Meet · Talk · Play</span>
+    <h2>Bazzy <span class="gold">CHAT</span></h2>
+    <p>Video meetings for bands, crews and clients. One link, nothing to download, and music mode so instruments come through clean. Guests join with just their name.</p>
+    <div class="go"><span data-host="chat"></span><b>→</b></div>
   </a>
 </div></section>
 
 <section class="one"><div class="wrap">
   <div>
-    <h3>One account. One wallet. Three apps.</h3>
+    <h3>One account. One wallet. Four apps.</h3>
     <p class="sub">No subscriptions. Fill your wallet, buy credits and go.</p>
   </div>
   <div class="facts">
-    <div class="fact"><b>One sign-in</b><span>Sign in once and you're in on Bazzy TV, Bazzy Live and BazzyBox.</span></div>
+    <div class="fact"><b>One sign-in</b><span>Sign in once and you're in on Bazzy TV, Bazzy Live, BazzyBox and Bazzy Chat.</span></div>
     <div class="fact"><b>No subscriptions</b><span>Top up your wallet and spend credits anywhere: films, show tickets, storage. Your card is never charged on a schedule.</span></div>
     <div class="fact"><b>80% to artists</b><span>Most of every credit goes to whoever made what you watch, and lands in the same wallet.</span></div>
     <div class="fact"><b>Splits for the whole crew</b><span>Bands share live-show earnings with the venue, producers and everyone who worked the night.</span></div>
@@ -196,7 +213,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
 
 <footer><div class="wrap">
   <span>© 2026 Bazzy Live LLC</span>
-  <nav aria-label="Footer"><a data-link="video" href="#">Bazzy TV Films</a><a data-link="live" href="#">Bazzy Live</a><a data-link="box" href="#">BazzyBox</a></nav>
+  <nav aria-label="Footer"><a data-link="video" href="#">Bazzy TV Films</a><a data-link="live" href="#">Bazzy Live</a><a data-link="box" href="#">BazzyBox</a><a class="gold" data-link="chat" href="#">Bazzy CHAT</a></nav>
 </div></footer>
 
 <script>
