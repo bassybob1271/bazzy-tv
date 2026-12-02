@@ -110,6 +110,76 @@ async def discover(
     return titles
 
 
+# ── Vintage TV Series: browse by show and season ─────────────────────────────
+
+SHOWS = {
+    "dragnet": {"name": "Dragnet", "years": "1951–59",
+                "blurb": "Sgt. Joe Friday and the LAPD work cases adapted from real police files."},
+    "sherlock-holmes": {"name": "Sherlock Holmes", "years": "1954–55",
+                        "blurb": "Ronald Howard as Holmes and H. Marion Crawford as Watson, filmed in France."},
+    "racket-squad": {"name": "Racket Squad", "years": "1950–53",
+                     "blurb": "Capt. John Braddock exposes con games drawn from real fraud cases."},
+    "one-step-beyond": {"name": "One Step Beyond", "years": "1959–61",
+                        "blurb": "John Newland's tales of the unexplained, each presented as a documented case."},
+}
+
+
+def _episode_info(tags):
+    """(show, season, episode) from a title's tags, or None if it isn't a TV episode."""
+    tags = tags or []
+    show = next((t for t in tags if t in SHOWS), None)
+    season = next((t for t in tags if t.startswith("season-")), None)
+    ep = next((t for t in tags if t.startswith("ep-")), None)
+    if not (show and season and ep):
+        return None
+    return show, int(season[7:]), int(ep[3:])
+
+
+async def _vintage_episodes(db: AsyncSession):
+    rows = (await db.execute(
+        select(Title).where(Title.category == ContentCategory.VINTAGE_TV, Title.status == ContentStatus.LIVE)
+    )).scalars().all()
+    return [(t, info) for t in rows if (info := _episode_info(t.tags))]
+
+
+@router.get("/series")
+async def list_series(db: AsyncSession = Depends(get_db)):
+    """Every Vintage TV show with its episode and season counts."""
+    eps = await _vintage_episodes(db)
+    out = []
+    for key, meta in SHOWS.items():
+        mine = sorted([(info, t) for t, info in eps if info[0] == key], key=lambda x: (x[0][1], x[0][2]))
+        if not mine:
+            continue
+        out.append({"show": key, **meta, "episodes": len(mine),
+                    "seasons": len({info[1] for info, _ in mine}),
+                    "poster_url": mine[0][1].poster_url})
+    return out
+
+
+@router.get("/series/{show}")
+async def get_series(show: str, db: AsyncSession = Depends(get_db)):
+    """One show's episodes, grouped by season in airing order."""
+    if show not in SHOWS:
+        raise HTTPException(404, "Show not found")
+    seasons: dict = {}
+    for t, (s_show, season, ep) in await _vintage_episodes(db):
+        if s_show == show:
+            seasons.setdefault(season, []).append((ep, t))
+    if not seasons:
+        raise HTTPException(404, "Show not found")
+    return {
+        "show": show, **SHOWS[show],
+        "seasons": [
+            {"season": n,
+             "label": f"Season {n}" if n else "All episodes",
+             "episodes": [{**TitleOut.model_validate(t).model_dump(), "episode": ep}
+                          for ep, t in sorted(seasons[n], key=lambda x: x[0])]}
+            for n in sorted(seasons)
+        ],
+    }
+
+
 @router.get("/{slug}", response_model=TitleOut)
 async def get_title(slug: str, db: AsyncSession = Depends(get_db)):
     result = await db.execute(

@@ -158,6 +158,15 @@ function DiscoverContent() {
         </div>
       )}
 
+      {!loading && activeCategory === "vintage_tv" && (
+        <a href="/series"
+           className="flex flex-wrap items-center justify-between gap-3 mb-8 px-6 py-4 rounded-2xl border border-[#D4A373]/40
+                      bg-[#D4A373]/10 hover:bg-[#D4A373]/20 transition-colors">
+          <span className="text-white font-semibold">📺 Watch in order: browse each show by season and episode</span>
+          <span className="text-[#D4A373] font-semibold text-sm">Browse by show →</span>
+        </a>
+      )}
+
       {!loading && results.length > 0 && (
         <>
           <p className="text-sm text-[#5A607A] mb-6">{results.length} titles found</p>

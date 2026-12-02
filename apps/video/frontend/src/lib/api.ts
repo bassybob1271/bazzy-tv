@@ -86,6 +86,12 @@ export const api = {
       request<{ added: boolean }>(`/titles/${id}/watchlist`, { method: "POST" }),
   },
 
+  // ── Vintage TV Series, by show and season ──────────────────────────────────
+  series: {
+    list: () => request<SeriesSummary[]>("/titles/series"),
+    get: (show: string) => request<SeriesDetail>(`/titles/series/${encodeURIComponent(show)}`),
+  },
+
   // ── Wallet ────────────────────────────────────────────────────────────────
   wallet: {
     get: () => request<WalletInfo>("/wallet/"),
@@ -155,6 +161,11 @@ export interface Title {
 export interface HomeRails { hero: Title[]; trending: Title[]; new_arrivals: Title[];
   documentary: Title[]; romance: Title[]; crime: Title[]; horror: Title[];
   new_releases: Title[]; fan_picks: Title[]; comedy: Title[]; vintage_tv: Title[]; }
+export interface SeriesSummary { show: string; name: string; years: string; blurb: string;
+  episodes: number; seasons: number; poster_url: string | null; }
+export interface SeriesEpisode extends Title { episode: number; }
+export interface SeriesDetail { show: string; name: string; years: string; blurb: string;
+  seasons: { season: number; label: string; episodes: SeriesEpisode[] }[]; }
 export interface DiscoverParams { mood?: string; category?: string; min_runtime?: number; max_runtime?: number; limit?: number; }
 export interface WalletInfo { credit_balance: number; lifetime_credits: number; usd_equivalent: number; }
 export interface CreditTier { usd: number; credits: number; bonus: number; }

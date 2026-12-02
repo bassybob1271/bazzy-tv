@@ -5,11 +5,18 @@ import { api, Title, HomeRails } from "@/lib/api";
 import { TitleCard } from "@/components/ui/TitleCard";
 import { PreviewSlider, Slide } from "@/components/home/PreviewSlider";
 
-function Rail({ label, titles, size = "md" }: { label: string; titles: Title[]; size?: "sm" | "md" | "lg" }) {
+function Rail({ label, titles, size = "md", more }: { label: string; titles: Title[]; size?: "sm" | "md" | "lg"; more?: { href: string; label: string } }) {
   if (!titles || titles.length === 0) return null;
   return (
     <section className="mb-10">
-      <h2 className="text-lg font-bold text-white px-6 md:px-16 mb-4">{label}</h2>
+      <div className="flex items-baseline justify-between gap-4 px-6 md:px-16 mb-4">
+        <h2 className="text-lg font-bold text-white">{label}</h2>
+        {more && (
+          <Link href={more.href} className="text-sm font-semibold text-[#D4A373] hover:text-white transition-colors whitespace-nowrap">
+            {more.label}
+          </Link>
+        )}
+      </div>
       <div className="scroll-x flex gap-4 px-6 md:px-16 pb-2">
         {titles.map((t) => (
           <TitleCard key={t.id} title={t} size={size} />
@@ -33,13 +40,13 @@ function buildSlides(r: HomeRails): Slide[] {
   return slides;
 }
 
-const RAILS: { key: keyof HomeRails; label: string; size?: "sm" | "md" | "lg" }[] = [
+const RAILS: { key: keyof HomeRails; label: string; size?: "sm" | "md" | "lg"; more?: { href: string; label: string } }[] = [
   { key: "new_releases", label: "⚡ New Releases", size: "lg" },
   { key: "documentary",  label: "📽️ Documentary" },
   { key: "crime",        label: "🔍 True Crime" },
   { key: "horror",       label: "👻 Horror" },
   { key: "comedy",       label: "😂 Comedy" },
-  { key: "vintage_tv",   label: "📺 Vintage TV Series" },
+  { key: "vintage_tv",   label: "📺 Vintage TV Series", more: { href: "/series", label: "Browse by show →" } },
 ];
 
 export default function HomePage() {
@@ -72,8 +79,8 @@ export default function HomePage() {
       {/* Rails */}
       {rails && (
         <div className="mt-8">
-          {RAILS.map(({ key, label, size }) => (
-            <Rail key={key} label={label} titles={rails[key] ?? []} size={size} />
+          {RAILS.map(({ key, label, size, more }) => (
+            <Rail key={key} label={label} titles={rails[key] ?? []} size={size} more={more} />
           ))}
         </div>
       )}

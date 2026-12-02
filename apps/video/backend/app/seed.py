@@ -291,6 +291,10 @@ ONE_STEP_BEYOND_SEASONS = {  # season: (archive item, [episode titles in order])
 }
 
 
+# name -> (show tag, season, episode). Season 0 means the show is listed as one run of episodes.
+SERIES_META = {}
+
+
 def _series_rows():
     rows = []
     for s, e, ep in DRAGNET_EPISODES:
@@ -299,6 +303,7 @@ def _series_rows():
                      f"Dragnet, season {s}, episode {e}. Sgt. Joe Friday and the LAPD work a case adapted "
                      "from real police files. Public domain.",
                      f"{IA}/Dragnet1951/{f}", "Dragnet1951"))
+        SERIES_META[f"Dragnet: {ep}"] = ("dragnet", s, e)
     for n, fname, title in SHERLOCK_EPISODES:
         f = quote(f"Sherlock Holmes {n:02d} {fname}.mp4")
         rows.append((f"Sherlock Holmes: {title or fname.replace(' Of ', ' of ').replace(' The ', ' the ')}",
@@ -306,11 +311,13 @@ def _series_rows():
                      f"Sherlock Holmes (1954), episode {n}. Ronald Howard as Holmes and H. Marion Crawford as "
                      "Dr. Watson, filmed in France. Public domain.",
                      f"{IA}/SherlockHolmes1954/{f}", "SherlockHolmes1954"))
+        SERIES_META[rows[-1][0]] = ("sherlock-holmes", 1, n)
     for i, (ep, year, mins, item, fname) in enumerate(RACKET_SQUAD_EPISODES):
         rows.append((f"Racket Squad: {ep}", "vintage_tv", year, mins, 0.66, 0.76, 2000 + (i * 73) % 1800,
                      "Racket Squad: Capt. John Braddock exposes a con game. The series was built from real "
                      "fraud cases, to warn viewers. Public domain.",
                      f"{IA}/{item}/{quote(fname)}", item))
+        SERIES_META[rows[-1][0]] = ("racket-squad", 0, i + 1)
     for season, (item, titles) in ONE_STEP_BEYOND_SEASONS.items():
         for e, ep in enumerate(titles, 1):
             gap = "  " if (season, e) == (2, 1) else " "  # that one archive file name has a double space
@@ -320,6 +327,7 @@ def _series_rows():
                          f"One Step Beyond, season {season}, episode {e}. John Newland hosts and directs tales of "
                          "the unexplained, each presented as drawn from a real, documented case. Public domain.",
                          f"{IA}/{item}/{f}", item))
+            SERIES_META[rows[-1][0]] = ("one-step-beyond", season, e)
     return rows
 
 
@@ -337,6 +345,14 @@ RETIRED = [
     "The Lantern Keeper", "Studio Rats", "Streetcar Nights", "Paper Krewe", "Second Liners Anonymous",
     "Beignets for Breakfast",
 ]
+
+
+def _tags(name: str, cat: str, year: int) -> list:
+    tags = [cat, "classic" if year < 2000 else "open movie"]
+    if name in SERIES_META:
+        show, season, ep = SERIES_META[name]
+        tags += ["tv", show, f"season-{season}", f"ep-{ep:03d}"]
+    return tags
 
 
 def _slug(s: str) -> str:
@@ -369,22 +385,19 @@ async def seed_demo_catalog() -> None:
         if retired:
             logger.info("bazzy_video.demo_retired", titles=len(retired))
 
-        # Move TV episodes seeded before the Vintage TV Series category existed into it,
-        # and give them the "tv" and show tags.
-        tv_names = {row[0]: row for row in CATALOG if row[1] == "vintage_tv"}
-        old_tv = (await db.execute(
-            select(Title).where(
-                Title.slug.in_([_slug(n) for n in tv_names]),
-                Title.category == ContentCategory.CRIME,
-            )
-        )).scalars().all()
-        for t in old_tv:
-            t.category = ContentCategory.VINTAGE_TV
-            show = t.title.split(":")[0]
-            if show in SERIES_TAGS:
-                t.tags = ["vintage_tv", "classic", "tv", SERIES_TAGS[show]]
-        if old_tv:
-            logger.info("bazzy_video.vintage_tv_moved", titles=len(old_tv))
+        # Keep every TV episode in Vintage TV Series with its show, season and episode tags,
+        # including episodes seeded by earlier versions (they were filed under Crime, untagged).
+        by_slug = {_slug(row[0]): row for row in CATALOG if row[0] in SERIES_META}
+        synced = 0
+        for t in (await db.execute(select(Title).where(Title.slug.in_(list(by_slug))))).scalars().all():
+            row = by_slug[t.slug]
+            want = _tags(row[0], row[1], row[2])
+            if t.category != ContentCategory.VINTAGE_TV or list(t.tags or []) != want:
+                t.category = ContentCategory.VINTAGE_TV
+                t.tags = want
+                synced += 1
+        if synced:
+            logger.info("bazzy_video.vintage_tv_synced", titles=synced)
 
         existing_slugs = set((await db.execute(select(Title.slug))).scalars())
         if all(_slug(row[0]) in existing_slugs for row in CATALOG):
@@ -426,9 +439,7 @@ async def seed_demo_catalog() -> None:
                 title=name, slug=slug, synopsis=synopsis,
                 category=ContentCategory(cat), year=year,
                 runtime_minutes=runtime, rating="NR",
-                tags=[cat, "classic" if year < 2000 else "open movie"]
-                + (["tv", SERIES_TAGS[name.split(":")[0]]] if name.split(":")[0] in SERIES_TAGS else []),
-                is_free=True,
+                tags=_tags(name, cat, year), is_free=True,
                 rent_credits=0, buy_credits=0,
                 poster_url=f"{IA_IMG}/{ia_item}",
                 hls_manifest_url=video,
