@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createLocalVideoTrack, LocalVideoTrack, Room } from "livekit-client";
 import type { Meeting } from "@/lib/api";
+import { copyText } from "@/lib/share";
 
 export interface JoinChoices { name: string; mic: boolean; cam: boolean; micId?: string; camId?: string }
 
@@ -25,6 +26,7 @@ export function PreJoin({
   const [camId, setCamId] = useState<string>();
   const [micId, setMicId] = useState<string>();
   const [camError, setCamError] = useState("");
+  const [idCopied, setIdCopied] = useState(false);
   const trackRef = useRef<LocalVideoTrack | null>(null);
 
   useEffect(() => {
@@ -98,7 +100,9 @@ export function PreJoin({
         <form onSubmit={submit} className="text-center lg:text-left">
           <p className="text-xs uppercase tracking-[.14em] font-bold text-[#F5C842] mb-2">Bazzy Chat</p>
           <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-2">{meeting.title}</h1>
-          <p className="text-sm text-[#A0A8C0] mb-7">Hosted by {meeting.host_name} · <span className="font-mono">{meeting.code}</span></p>
+          <p className="text-sm text-[#A0A8C0] mb-7">Hosted by {meeting.host_name} · <button type="button" title="Copy meeting ID"
+            onClick={async () => { if ((await copyText(meeting.code, "Meeting ID:")) === "copied") { setIdCopied(true); setTimeout(() => setIdCopied(false), 1600); } }}
+            className="font-mono text-[#F5C842] hover:underline">{idCopied ? "ID copied ✓" : `${meeting.code} ⧉`}</button></p>
 
           {meeting.ended ? (
             <p className="text-[#E9D9A0]">This meeting has ended.</p>
