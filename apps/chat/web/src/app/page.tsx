@@ -258,7 +258,13 @@ function Home() {
           </div>
           <div className="grid gap-3">
             {mine.map((m) => (
-              <div key={m.code} className={`flex flex-wrap items-center gap-3 p-4 rounded-xl bg-[#12151E] border ${editing === m.code ? "border-[#F5C842]/40" : "border-white/8"}`}>
+              <div key={m.code}
+                onClick={(e) => {
+                  // tapping anywhere on the bar opens the editor; buttons, links and the editor itself keep working normally
+                  if ((e.target as HTMLElement).closest("button, a, form, input, label")) return;
+                  setEditing(editing === m.code ? null : m.code);
+                }}
+                className={`flex flex-wrap items-center gap-3 p-4 rounded-xl bg-[#12151E] border cursor-pointer hover:border-white/20 ${editing === m.code ? "border-[#F5C842]/40" : "border-white/8"}`}>
                 <div className="flex-1 min-w-[220px]">
                   <button type="button" onClick={() => setEditing(editing === m.code ? null : m.code)} title="Edit this meeting"
                     className="block max-w-full text-left font-semibold truncate hover:text-[#F5C842]">{m.title} <span className="text-[#5A607A] text-xs">✎</span></button>

@@ -22,6 +22,7 @@ set -uo pipefail
 LABEL="tv.bazzy.autoupdate"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/bazzy-auto-update.log"
+DEPLOYED="$HOME/Library/Application Support/bazzy-deployed-commit"
 REPO_URL="${BAZZY_REPO_URL:-https://github.com/bassybob1271/bazzy-tv.git}"
 PROJECT="bazzy-video"
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
@@ -29,7 +30,7 @@ ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
 VIDEO="$ROOT/apps/video"
 export PATH="${BAZZY_EXTRA_PATH:+$BAZZY_EXTRA_PATH:}/opt/homebrew/bin:/usr/local/bin:/Applications/Docker.app/Contents/Resources/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
-mkdir -p "$(dirname "$LOG")"
+mkdir -p "$(dirname "$LOG")" "$(dirname "$DEPLOYED")"
 log() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG"; }
 
 install() {
@@ -62,7 +63,8 @@ uninstall() {
 
 status() {
   if launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then echo "Auto-update: ON"; else echo "Auto-update: OFF"; fi
-  echo "Running code: $(git -C "$ROOT" log -1 --format='%h %s (%cr)' 2>/dev/null)"
+  echo "Checked out:  $(git -C "$ROOT" log -1 --format='%h %s (%cr)' 2>/dev/null)"
+  echo "Running (built): $(cut -c1-7 "$DEPLOYED" 2>/dev/null || echo 'unknown, next check builds everything once')"
   echo "--- last log lines ---"
   tail -n 15 "$LOG" 2>/dev/null || echo "(no log yet)"
 }
@@ -78,28 +80,41 @@ check() {
   cd "$ROOT" || { log "repo not found at $ROOT"; exit 1; }
   git fetch --quiet "$REPO_URL" "+main:refs/remotes/origin/main" 2>>"$LOG" || { log "couldn't reach GitHub; will try again"; exit 0; }
 
-  local here there
+  # What's running is tracked separately from what's checked out, so a manual
+  # `git pull`, or a rebuild that got interrupted, still gets built next time.
+  local here there built
   here=$(git rev-parse HEAD); there=$(git rev-parse origin/main)
-  [ "$here" = "$there" ] && exit 0
+  built=$(cat "$DEPLOYED" 2>/dev/null)
 
-  if [ "$(git rev-parse --abbrev-ref HEAD)" != "main" ]; then
-    log "skipped: this copy is on branch $(git rev-parse --abbrev-ref HEAD), not main"; exit 0
+  if [ "$here" != "$there" ]; then
+    if [ "$(git rev-parse --abbrev-ref HEAD)" != "main" ]; then
+      log "skipped: this copy is on branch $(git rev-parse --abbrev-ref HEAD), not main"; exit 0
+    fi
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+      log "skipped: this copy has local edits (git status shows them); commit or discard them, then it resumes"; exit 0
+    fi
+    if ! git merge-base --is-ancestor HEAD origin/main; then
+      log "skipped: main on GitHub and this copy have split; run 'git pull' by hand once"; exit 0
+    fi
   fi
-  if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-    log "skipped: this copy has local edits (git status shows them); commit or discard them, then it resumes"; exit 0
-  fi
-  if ! git merge-base --is-ancestor HEAD origin/main; then
-    log "skipped: main on GitHub and this copy have split; run 'git pull' by hand once"; exit 0
-  fi
+  [ "$here" = "$there" ] && [ "$built" = "$here" ] && exit 0
 
   if curl -s -m 5 "http://localhost:8000/api/v1/live/home-rails" | grep -q '"live_state": *"on_air"'; then
     log "waiting: a Bazzy Live show is on air; will update after it ends"; exit 0
   fi
 
-  local changed
-  changed=$(git diff --name-only "$here" "$there")
-  git merge --ff-only --quiet origin/main || { log "pull failed; will try again"; exit 0; }
-  log "updated $(git rev-parse --short "$here") → $(git rev-parse --short "$there"): $(git log -1 --format=%s)"
+  if [ "$here" != "$there" ]; then
+    git merge --ff-only --quiet origin/main || { log "pull failed; will try again"; exit 0; }
+    log "updated $(git rev-parse --short "$here") → $(git rev-parse --short "$there"): $(git log -1 --format=%s)"
+  fi
+  here=$(git rev-parse HEAD)
+
+  local changed=""
+  if [ -n "$built" ] && git cat-file -e "$built^{commit}" 2>/dev/null; then
+    changed=$(git diff --name-only "$built" "$here")
+  else
+    changed="apps/video/docker-compose.yml"   # first run: build everything once
+  fi
 
   local services=() all=0
   grep -q '^apps/video/docker-compose.yml$' <<<"$changed" && all=1
@@ -111,7 +126,7 @@ check() {
   grep -q '^apps/live/mediamtx/' <<<"$changed" && log "note: streaming server (MediaMTX) files changed; restart it yourself between shows: bash apps/live/mediamtx/native/start.sh"
 
   if [ "$all" = 0 ] && [ ${#services[@]} -eq 0 ]; then
-    log "nothing to rebuild (no site code changed)"; exit 0
+    log "nothing to rebuild (no site code changed)"; echo "$here" > "$DEPLOYED"; exit 0
   fi
   docker info >/dev/null 2>&1 || { open -a Docker; for _ in $(seq 1 40); do docker info >/dev/null 2>&1 && break; sleep 3; done; }
 
@@ -123,7 +138,7 @@ check() {
     log "rebuilding: ${services[*]}"
     docker compose -p "$PROJECT" up -d --build "${services[@]}" >>"$LOG" 2>&1
   fi
-  if [ $? -eq 0 ]; then log "done ✓"; else log "REBUILD FAILED: see the lines above; the previous version keeps running"; fi
+  if [ $? -eq 0 ]; then echo "$here" > "$DEPLOYED"; log "done ✓ (running $(git -C "$ROOT" rev-parse --short "$here"))"; else log "REBUILD FAILED: see the lines above; the previous version keeps running"; fi
 
   # keep the log small
   tail -n 2000 "$LOG" > "$LOG.tmp" 2>/dev/null && mv "$LOG.tmp" "$LOG"
