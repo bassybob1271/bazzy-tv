@@ -72,6 +72,7 @@ export const api = {
     remove: (code: string, identity: string) =>
       request<{ removed: boolean }>(`/chat/meetings/${encodeURIComponent(code)}/remove`, { method: "POST", body: JSON.stringify({ identity }) }),
     end: (code: string) => request<{ ended: boolean }>(`/chat/meetings/${encodeURIComponent(code)}/end`, { method: "POST" }),
+    clear: () => request<{ cleared: number }>("/chat/meetings/clear", { method: "POST" }),
   },
 
   wallet: {

@@ -1,5 +1,5 @@
 /** "Add to calendar" for a scheduled Bazzy Chat meeting: Google Calendar link, or an .ics file
- *  that Apple Calendar, Outlook and most other calendar apps open. Meetings are booked for 1 hour. */
+ *  (served by the API) that Apple Calendar, Outlook and most other calendar apps open. Booked for 1 hour. */
 import type { Meeting } from "@/lib/api";
 
 const HOUR = 60 * 60 * 1000;
@@ -19,41 +19,9 @@ export function googleCalendarUrl(m: Meeting): string | null {
   return `https://calendar.google.com/calendar/render?${q.toString()}`;
 }
 
-const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
-
-export function downloadIcs(m: Meeting) {
-  if (!m.starts_at) return;
-  const start = new Date(m.starts_at);
-  const ics = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Bazzy TV//Bazzy Chat//EN",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
-    "BEGIN:VEVENT",
-    `UID:${m.code}@chat.bazzy.tv`,
-    `DTSTAMP:${stamp(new Date())}`,
-    `DTSTART:${stamp(start)}`,
-    `DTEND:${stamp(new Date(start.getTime() + HOUR))}`,
-    `SUMMARY:${esc(m.title)}`,
-    `DESCRIPTION:${esc(details(m))}`,
-    `LOCATION:${esc(m.link)}`,
-    `URL:${m.link}`,
-    "BEGIN:VALARM",
-    "TRIGGER:-PT10M",
-    "ACTION:DISPLAY",
-    `DESCRIPTION:${esc(m.title)} starts in 10 minutes`,
-    "END:VALARM",
-    "END:VEVENT",
-    "END:VCALENDAR",
-    "",
-  ].join("\r\n");
-  const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${m.title.replace(/[^\w\- ]+/g, "").trim() || "bazzy-meeting"}.ics`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+/** The server's calendar file: an iPhone or Mac opens it in Calendar's Add sheet; Outlook opens it too. */
+export function icsUrl(m: Meeting): string | null {
+  if (!m.starts_at) return null;
+  const base = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
+  return `${base}/chat/meetings/${encodeURIComponent(m.code)}/calendar.ics`;
 }

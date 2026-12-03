@@ -5,7 +5,7 @@ import Link from "next/link";
 import { api, Meeting } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { copyText, shareLink } from "@/lib/share";
-import { downloadIcs, googleCalendarUrl } from "@/lib/calendar";
+import { googleCalendarUrl, icsUrl } from "@/lib/calendar";
 import { SchedulePicker } from "@/components/meeting/SchedulePicker";
 
 /** Pull a meeting code out of whatever was pasted: a code or a full chat.bazzy.tv/m/… link. */
@@ -39,7 +39,7 @@ function CalendarButtons({ m }: { m: Meeting }) {
   return (
     <>
       <a href={g} target="_blank" rel="noopener noreferrer" className={cls}>+ Google Calendar</a>
-      <button type="button" onClick={() => downloadIcs(m)} className={cls} title="Apple Calendar, Outlook and others">+ Apple / Outlook</button>
+      <a href={icsUrl(m) ?? "#"} className={cls} title="Apple Calendar, Outlook and others">+ Apple / Outlook</a>
     </>
   );
 }
@@ -241,7 +241,18 @@ function Home() {
       {/* Your meetings */}
       {isAuthenticated && mine.length > 0 && (
         <section className="max-w-[1200px] mx-auto px-5 md:px-8 mb-14">
-          <h2 className="text-xl font-bold mb-4">Your meetings</h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-bold">Your meetings</h2>
+            <button
+              onClick={async () => {
+                if (!window.confirm(`Remove all ${mine.length} meeting${mine.length === 1 ? "" : "s"}? Their links stop working.`)) return;
+                try { await api.chat.clear(); setMine([]); } catch (e: any) { setError(e.message ?? "Couldn't clear them"); }
+              }}
+              className="text-xs px-3 py-1.5 rounded-full text-[#A0A8C0] hover:text-[#E05252] hover:bg-[#E05252]/10"
+            >
+              Clear all
+            </button>
+          </div>
           <div className="grid gap-3">
             {mine.map((m) => (
               <div key={m.code} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-xl bg-[#12151E] border border-white/8">
@@ -254,6 +265,18 @@ function Home() {
                   <CopyButton text={m.code} label="Copy ID" id />
                   <CopyButton text={m.link} />
                   <Link href={`/m/${m.code}`} className="text-xs px-4 py-1.5 rounded-full bg-[#F5C842] text-black font-bold hover:bg-[#FFD966]">Start</Link>
+                  <button
+                    onClick={async () => {
+                      if (!window.confirm(`Remove "${m.title}"? Its link stops working.`)) return;
+                      try { await api.chat.end(m.code); setMine((x) => x.filter((y) => y.code !== m.code)); }
+                      catch (e: any) { setError(e.message ?? "Couldn't remove it"); }
+                    }}
+                    aria-label={`Remove ${m.title}`}
+                    title="Remove"
+                    className="text-xs px-3 py-1.5 rounded-full border border-white/10 text-[#A0A8C0] hover:text-[#E05252] hover:border-[#E05252]/50"
+                  >
+                    Remove
+                  </button>
                 </div>
               </div>
             ))}

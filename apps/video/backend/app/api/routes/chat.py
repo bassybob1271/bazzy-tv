@@ -13,12 +13,13 @@ import json
 import secrets
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import httpx
 import structlog
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from pydantic import BaseModel, Field
@@ -195,18 +196,86 @@ async def create_meeting(body: CreateMeeting, user: User = Depends(get_current_u
     return public_view(m, user)
 
 
+def _aware(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+
+
+def is_stale(m: ChatMeeting, now: datetime) -> bool:
+    """Old meetings drop off the host's list by themselves: a scheduled one 12 hours after its start
+    time, an instant one a day after it was made. Their links keep working until the host ends them."""
+    starts, made = _aware(m.starts_at), _aware(m.created_at)
+    if starts is not None:
+        return starts < now - timedelta(hours=12)
+    return made is not None and made < now - timedelta(hours=24)
+
+
 @router.get("/meetings/mine")
 async def my_meetings(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     rows = (await db.execute(
         select(ChatMeeting).where(ChatMeeting.host_id == user.id, ChatMeeting.ended_at.is_(None))
-        .order_by(ChatMeeting.created_at.desc()).limit(50)
+        .order_by(ChatMeeting.created_at.desc()).limit(200)
     )).scalars().all()
-    return [public_view(m, user) for m in rows]
+    now = datetime.now(timezone.utc)
+    fresh = [m for m in rows if not is_stale(m, now)]
+    # upcoming scheduled meetings first (soonest first), then instant ones (newest first)
+    far = datetime.max.replace(tzinfo=timezone.utc)
+    fresh.sort(key=lambda m: (_aware(m.starts_at) is None, _aware(m.starts_at) or far))
+    return [public_view(m, user) for m in fresh[:50]]
+
+
+@router.post("/meetings/clear")
+async def clear_my_meetings(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """End every meeting this host still has open (the "Clear all" button)."""
+    rows = (await db.execute(
+        select(ChatMeeting).where(ChatMeeting.host_id == user.id, ChatMeeting.ended_at.is_(None))
+    )).scalars().all()
+    now = datetime.now(timezone.utc)
+    for m in rows:
+        m.ended_at = now
+    await db.commit()
+    for m in rows:
+        await livekit_call("DeleteRoom", room_name(m), {"room": room_name(m)})
+    return {"cleared": len(rows)}
 
 
 @router.get("/meetings/{code}")
 async def meeting_info(code: str, user: Optional[User] = Depends(optional_user), db: AsyncSession = Depends(get_db)):
     return public_view(await get_meeting(db, code), user)
+
+
+def _ics_text(s: str) -> str:
+    return s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+
+@router.get("/meetings/{code}/calendar.ics")
+async def meeting_calendar(code: str, db: AsyncSession = Depends(get_db)):
+    """The meeting as a calendar file. Opened on an iPhone or Mac it goes straight to Calendar's Add sheet;
+    Outlook and other calendar apps open it too. Booked for 1 hour, with a reminder 10 minutes before."""
+    m = await get_meeting(db, code)
+    starts = _aware(m.starts_at)
+    if starts is None:
+        raise HTTPException(404, "This meeting has no start time.")
+    fmt = lambda d: d.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # noqa: E731
+    link = f"{settings.CHAT_SITE_URL.rstrip('/')}/m/{m.code}"
+    lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Bazzy TV//Bazzy Chat//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+        "BEGIN:VEVENT",
+        f"UID:{m.code}@chat.bazzy.tv",
+        f"DTSTAMP:{fmt(datetime.now(timezone.utc))}",
+        f"DTSTART:{fmt(starts)}",
+        f"DTEND:{fmt(starts + timedelta(hours=1))}",
+        f"SUMMARY:{_ics_text(m.title)}",
+        f"DESCRIPTION:{_ics_text(f'Join on Bazzy Chat: {link}' + chr(10) + f'Meeting ID: {m.code}')}",
+        f"LOCATION:{_ics_text(link)}",
+        f"URL:{link}",
+        "BEGIN:VALARM", "TRIGGER:-PT10M", "ACTION:DISPLAY", f"DESCRIPTION:{_ics_text(m.title)} starts in 10 minutes", "END:VALARM",
+        "END:VEVENT", "END:VCALENDAR", "",
+    ]
+    safe = "".join(c for c in m.title if c.isalnum() or c in " -_").strip() or "bazzy-meeting"
+    return Response("\r\n".join(lines), media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": f'inline; filename="{safe}.ics"'})
 
 
 @router.post("/meetings/{code}/join")
