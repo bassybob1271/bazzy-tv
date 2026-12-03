@@ -160,3 +160,21 @@ async def test_scheduled_meeting_waits_for_its_time():
         i = (await host.post("/api/v1/chat/meetings", json={"title": "Now"})).json()
         assert i["opens_at"] is None
         assert (await member.post(f"/api/v1/chat/meetings/{i['code']}/join", json={})).status_code == 200
+
+
+async def test_host_edits_title_time_and_guests():
+    from datetime import datetime, timedelta, timezone
+    t1 = (datetime.now(timezone.utc) + timedelta(days=1)).replace(microsecond=0)
+    t2 = t1 + timedelta(days=1, hours=2)
+    async with client(HOST) as host, client(MEMBER) as member:
+        code = (await host.post("/api/v1/chat/meetings", json={"title": "Draft", "starts_at": t1.isoformat()})).json()["code"]
+        r = await host.patch(f"/api/v1/chat/meetings/{code}", json={"title": "Final mix", "starts_at": t2.isoformat(), "guests_allowed": False})
+        assert r.status_code == 200, r.text
+        m = r.json()
+        assert m["title"] == "Final mix" and m["guests_allowed"] is False
+        assert datetime.fromisoformat(m["starts_at"]) == t2
+        assert (await host.patch(f"/api/v1/chat/meetings/{code}", json={"starts_at": (t1 - timedelta(days=3)).isoformat()})).status_code == 400
+        assert (await member.patch(f"/api/v1/chat/meetings/{code}", json={"title": "Hijack"})).status_code == 403
+        # an instant meeting can be given a time
+        inst = (await host.post("/api/v1/chat/meetings", json={})).json()["code"]
+        assert (await host.patch(f"/api/v1/chat/meetings/{inst}", json={"starts_at": t1.isoformat()})).json()["starts_at"]
