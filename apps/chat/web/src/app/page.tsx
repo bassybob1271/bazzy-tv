@@ -5,6 +5,8 @@ import Link from "next/link";
 import { api, Meeting } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { copyText, shareLink } from "@/lib/share";
+import { downloadIcs, googleCalendarUrl } from "@/lib/calendar";
+import { SchedulePicker } from "@/components/meeting/SchedulePicker";
 
 /** Pull a meeting code out of whatever was pasted: a code or a full chat.bazzy.tv/m/… link. */
 function toCode(input: string) {
@@ -30,6 +32,18 @@ function CopyButton({ text, label = "Copy link", id }: { text: string; label?: s
   );
 }
 
+function CalendarButtons({ m }: { m: Meeting }) {
+  const g = googleCalendarUrl(m);
+  if (!g) return null;
+  const cls = "text-xs px-3 py-1.5 rounded-full border border-[#F5C842]/40 text-[#F5C842] hover:bg-[#F5C842]/10 whitespace-nowrap";
+  return (
+    <>
+      <a href={g} target="_blank" rel="noopener noreferrer" className={cls}>+ Google Calendar</a>
+      <button type="button" onClick={() => downloadIcs(m)} className={cls} title="Apple Calendar, Outlook and others">+ Apple / Outlook</button>
+    </>
+  );
+}
+
 function Home() {
   const router = useRouter();
   const params = useSearchParams();
@@ -41,7 +55,7 @@ function Home() {
   const [error, setError] = useState("");
   const [showSchedule, setShowSchedule] = useState(false);
   const [sTitle, setSTitle] = useState("");
-  const [sWhen, setSWhen] = useState("");
+  const [sAt, setSAt] = useState<Date | null>(null);
   const [sGuests, setSGuests] = useState(true);
   const [created, setCreated] = useState<Meeting | null>(null);
   const autoStarted = useRef(false);
@@ -69,10 +83,11 @@ function Home() {
     e.preventDefault();
     setBusy(true); setError("");
     try {
-      const m = await api.chat.create({ title: sTitle, starts_at: sWhen ? new Date(sWhen).toISOString() : null, guests_allowed: sGuests });
+      if (!sAt) { setError("Pick a day and a time for the meeting."); setBusy(false); return; }
+      const m = await api.chat.create({ title: sTitle, starts_at: sAt.toISOString(), guests_allowed: sGuests });
       setCreated(m);
-      setMine((x) => [m, ...x]);
-      setSTitle(""); setSWhen("");
+      setMine((x) => [m, ...x].sort((a, b) => (a.starts_at ?? "").localeCompare(b.starts_at ?? "")));
+      setSTitle(""); setSAt(null);
     } catch (e: any) {
       setError(e.message ?? "Couldn't schedule the meeting");
     } finally {
@@ -183,31 +198,40 @@ function Home() {
                   <p className="text-xl font-bold">{created.title}</p>
                   <p className="text-sm text-[#A0A8C0]">{when(created)} · <span className="font-mono">{created.link}</span></p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <CalendarButtons m={created} />
                   <CopyButton text={created.code} label="Copy ID" id />
                   <CopyButton text={created.link} label="Copy invite link" />
                   <button onClick={() => setCreated(null)} className="text-xs px-3 py-1.5 rounded-full text-[#A0A8C0] hover:text-white">Schedule another</button>
                 </div>
               </div>
             ) : (
-              <form onSubmit={schedule} className="grid md:grid-cols-[1.4fr_1fr_auto_auto] gap-3 items-end">
-                <label className="block">
-                  <span className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">Title</span>
-                  <input value={sTitle} onChange={(e) => setSTitle(e.target.value)} placeholder="Mix notes with the band" maxLength={200}
-                    className="w-full h-11 bg-[#0A0C14] border border-white/10 rounded-xl px-4 text-sm focus:outline-none focus:border-[#F5C842]" />
-                </label>
-                <label className="block">
-                  <span className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">When</span>
-                  <input type="datetime-local" value={sWhen} onChange={(e) => setSWhen(e.target.value)}
-                    className="w-full h-11 bg-[#0A0C14] border border-white/10 rounded-xl px-4 text-sm focus:outline-none focus:border-[#F5C842] [color-scheme:dark]" />
-                </label>
-                <label className="flex items-center gap-2 h-11 text-sm text-[#A0A8C0]">
-                  <input type="checkbox" checked={sGuests} onChange={(e) => setSGuests(e.target.checked)} className="accent-[#F5C842] w-4 h-4" />
-                  Guests can join
-                </label>
-                <button disabled={busy} className="h-11 px-6 rounded-xl bg-[#F5C842] text-black font-bold hover:bg-[#FFD966] disabled:opacity-50">
-                  {busy ? "Saving…" : "Schedule"}
-                </button>
+              <form onSubmit={schedule} className="space-y-4">
+                <div className="grid md:grid-cols-[1fr_auto] gap-3 items-end">
+                  <label className="block">
+                    <span className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">Title</span>
+                    <input value={sTitle} onChange={(e) => setSTitle(e.target.value)} placeholder="Mix notes with the band" maxLength={200}
+                      className="w-full h-11 bg-[#0A0C14] border border-white/10 rounded-xl px-4 text-sm focus:outline-none focus:border-[#F5C842]" />
+                  </label>
+                  <label className="flex items-center gap-2 h-11 text-sm text-[#A0A8C0]">
+                    <input type="checkbox" checked={sGuests} onChange={(e) => setSGuests(e.target.checked)} className="accent-[#F5C842] w-4 h-4" />
+                    Guests can join
+                  </label>
+                </div>
+                <div>
+                  <span className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">Day and time</span>
+                  <SchedulePicker value={sAt} onChange={setSAt} />
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+                  <p className="text-sm text-[#A0A8C0]">
+                    {sAt
+                      ? <>Meeting on <span className="text-white font-semibold">{sAt.toLocaleString(undefined, { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></>
+                      : "Pick a day, then a time."}
+                  </p>
+                  <button disabled={busy || !sAt} className="h-11 px-8 rounded-xl bg-[#F5C842] text-black font-bold hover:bg-[#FFD966] disabled:opacity-50">
+                    {busy ? "Saving…" : "Schedule"}
+                  </button>
+                </div>
               </form>
             )}
           </div>
@@ -225,7 +249,8 @@ function Home() {
                   <p className="font-semibold truncate">{m.title}</p>
                   <p className="text-xs text-[#5A607A]">{when(m)} · <span className="font-mono">{m.code}</span>{m.guests_allowed ? " · guests welcome" : " · members only"}</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {m.starts_at && <CalendarButtons m={m} />}
                   <CopyButton text={m.code} label="Copy ID" id />
                   <CopyButton text={m.link} />
                   <Link href={`/m/${m.code}`} className="text-xs px-4 py-1.5 rounded-full bg-[#F5C842] text-black font-bold hover:bg-[#FFD966]">Start</Link>
