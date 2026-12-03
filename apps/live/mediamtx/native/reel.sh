@@ -1,5 +1,5 @@
 #!/bin/bash
-# Bazzy Live replay reel: loops clips of past concerts, silent, into the preview window of live.bazzy.tv
+# Bazzy Live replay reel: loops clips of past concerts, with sound, into the preview window of live.bazzy.tv
 # whenever no show is on air (the site switches to the real live preview the moment one is).
 #
 #   bash reel.sh playlist "LIVE REEL"          play the videos of the Mazzy playlist with that name (the default)
@@ -11,7 +11,7 @@
 #
 # Videos come from the shared Mazzy playlist "LIVE REEL" in BazzyBox (or another, see `playlist`): add, remove
 # or reorder its videos in BazzyBox and the reel follows within a minute. Videos dropped in ~/Bazzy TV/reel/
-# play too. Each is converted once, straight from BazzyBox, to a small silent 16:9 copy of its first
+# play too. Each is converted once, straight from BazzyBox, to a small 16:9 copy (with sound) of its first
 # 15 seconds (REEL_CLIP_SEC) from 30 s in (REEL_START_SEC) of the first 6 videos (REEL_CLIPS) in reel/.ready/; nothing full-size is copied to this Mac. The first clip
 # plays as soon as it's ready and the rest join as they finish. Converting reads each video once from
 # BazzyBox, which counts once against the owner's share allowance, not on every loop.
@@ -128,7 +128,10 @@ else
   LIVE_V=(-c:v libx264 -preset veryfast -tune zerolatency -b:v 500k -maxrate 600k -bufsize 1200k -g 48 -keyint_min 48 -sc_threshold 0)
 fi
 VF="scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=24,format=yuv420p"
-SHAPE=169   # in the clip file names, so clips made at the old 4:3 shape are re-made once
+SHAPE=169a  # in the clip file names, so older clips (4:3, or silent) are re-made once
+FP="${FF%ffmpeg}ffprobe"; [ -x "$FP" ] || FP=""
+# Clips keep their sound (AAC stereo); a video with no sound gets a silent track so every clip matches.
+AUD=(-c:a aac -b:a 96k -ar 44100 -ac 2)
 safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-80; }
 
 # Each clip carries its artist's name, lower left, taken from the video's file name
@@ -178,9 +181,13 @@ prepare_next() {
     local hdr=()
     case "$src" in http*) hdr=(-headers "X-Box-Internal: $(box_key)"$'\r\n') ;; esac
     local vf; vf=$(clip_vf "$name")
+    local amap=(-map 0:v:0 -map 0:a:0) extra=()
+    if [ -z "$FP" ] || ! "$FP" -v error ${hdr[@]+"${hdr[@]}"} -select_streams a -show_entries stream=index -of csv=p=0 "$src" < /dev/null 2>/dev/null | grep -q .; then
+      amap=(-map 0:v:0 -map 1:a:0 -shortest); extra=(-f lavfi -i anullsrc=r=44100:cl=stereo)
+    fi
     # A clip from START_SEC in; if the video is shorter than that, from the top.
-    if { "$FF" -nostdin -loglevel error -y -ss "$START_SEC" ${hdr[@]+"${hdr[@]}"} -i "$src" -t "$MAX_SEC" -an -vf "$vf" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null && [ "$(stat -f%z "$out.part.mp4" 2>/dev/null || echo 0)" -gt 2000 ]; } ||
-       "$FF" -nostdin -loglevel error -y ${hdr[@]+"${hdr[@]}"} -i "$src" -t "$MAX_SEC" -an -vf "$vf" "${PREP_V[@]}" -movflags +faststart "$out.part.mp4" < /dev/null; then
+    if { "$FF" -nostdin -loglevel error -y -ss "$START_SEC" ${hdr[@]+"${hdr[@]}"} -i "$src" ${extra[@]+"${extra[@]}"} -t "$MAX_SEC" "${amap[@]}" -vf "$vf" "${PREP_V[@]}" "${AUD[@]}" -movflags +faststart "$out.part.mp4" < /dev/null && [ "$(stat -f%z "$out.part.mp4" 2>/dev/null || echo 0)" -gt 2000 ]; } ||
+       "$FF" -nostdin -loglevel error -y ${hdr[@]+"${hdr[@]}"} -i "$src" ${extra[@]+"${extra[@]}"} -t "$MAX_SEC" "${amap[@]}" -vf "$vf" "${PREP_V[@]}" "${AUD[@]}" -movflags +faststart "$out.part.mp4" < /dev/null; then
       mv "$out.part.mp4" "$out"
     else
       rm -f "$out.part.mp4"; printf '%s\n' "$out" >> "$READY/failed.txt"; log "ERR reel: couldn't convert $name, skipped"
@@ -225,7 +232,7 @@ while :; do
       playing=$(cat "$READY/list.txt")
       log "INF reel: looping $(wc -l < "$READY/list.txt" | tr -d ' ') clip(s)"
       "$FF" -nostdin -loglevel error -re -stream_loop -1 -f concat -safe 0 -i "$READY/list.txt" \
-        "${LIVE_V[@]}" -an -f flv "$OUT?internal=$(hook_secret)" < /dev/null >> "$LOG" 2>&1 &
+        "${LIVE_V[@]}" "${AUD[@]}" -f flv "$OUT?internal=$(hook_secret)" < /dev/null >> "$LOG" 2>&1 &
       pid=$!
     fi
   elif [ -n "$pid" ]; then

@@ -1,6 +1,6 @@
 "use client";
 /**
- * Off-air replay window: when no show is on air, the preview box loops silent clips of past concerts
+ * Off-air replay window: when no show is on air, the preview box loops clips of past concerts (sound on tap)
  * (the "reel" stream that reel.sh publishes on the Mac). It's labelled as a replay, never as live, and
  * it stays hidden until the reel is actually running.
  */

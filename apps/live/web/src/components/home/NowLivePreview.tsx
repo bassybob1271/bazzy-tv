@@ -1,10 +1,11 @@
 "use client";
 /**
- * "Now live" box for the home slider: a silent 16:9 preview of the show
- * that's on air right now, plus a button to join it for 100 credits.
+ * "Now live" box for the home slider: a 16:9 preview of the show that's on air
+ * right now, plus a button to join it for 100 credits.
  *
- * The preview is MediaMTX's low-res copy of the stage feed (live/<id>_preview),
- * which anyone may watch; the full show with sound needs a ticket or a join.
+ * The preview is MediaMTX's low-res copy of the stage feed (live/<id>_preview), with
+ * sound, which anyone may watch. It starts muted (browsers block auto-playing sound);
+ * the speaker button turns the sound on. The full-quality show needs a ticket or a join.
  */
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -26,6 +27,15 @@ function fullScreen(v: HTMLVideoElement | null) {
 export function PreviewVideo({ src }: { src: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
+  const [muted, setMuted] = useState(true);
+
+  const toggleSound = () => {
+    const v = ref.current;
+    if (!v) return;
+    v.muted = !v.muted;
+    if (!v.muted) { v.volume = 1; v.play().catch(() => {}); }
+    setMuted(v.muted);
+  };
 
   useEffect(() => {
     const video = ref.current;
@@ -68,11 +78,26 @@ export function PreviewVideo({ src }: { src: string }) {
       <video
         ref={ref}
         className="absolute inset-0 w-full h-full object-cover bg-black [&:fullscreen]:object-contain"
-        muted
+        muted={muted}
         playsInline
         autoPlay
         onPlaying={() => setReady(true)}
+        onVolumeChange={() => setMuted(!!ref.current?.muted)}
       />
+      {/* Sound: starts muted; one tap turns it on (shows a label until then so people find it) */}
+      <span
+        role="button"
+        tabIndex={0}
+        onClick={(e) => { e.stopPropagation(); e.preventDefault(); toggleSound(); }}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); toggleSound(); } }}
+        className="absolute left-2 bottom-2 z-10 h-8 min-w-8 px-2 rounded-full bg-black/60 backdrop-blur border border-white/25
+                   flex items-center justify-center gap-1.5 text-xs font-semibold text-white hover:bg-black/80 cursor-pointer select-none"
+        aria-label={muted ? "Turn sound on" : "Mute"}
+        title={muted ? "Turn sound on" : "Mute"}
+      >
+        <span aria-hidden="true">{muted ? "🔇" : "🔊"}</span>
+        {muted && <span className="hidden sm:inline">Tap for sound</span>}
+      </span>
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); fullScreen(ref.current); }}
