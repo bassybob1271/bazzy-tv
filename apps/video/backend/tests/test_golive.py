@@ -89,3 +89,17 @@ async def test_loopback_alone_is_no_pass():
         assert await auth("read", f"live/{pid}", "internal=hook-secret") == 200
         assert await auth("publish", "reel", "internal=hook-secret") == 200
         assert await auth("publish", f"live/{pid}_preview", "internal=hook-secret") == 200
+
+
+async def test_remove_hides_a_show_and_restore_brings_it_back():
+    async with client(ADMIN) as c:
+        r = (await c.post("/api/v1/live/now", json={"title": "Old night"})).json()
+        tid, slug = r["title_id"], r["slug"]
+        assert (await c.post(f"/api/v1/live/{tid}/remove")).status_code == 200
+        mine = {s["id"]: s for s in (await c.get("/api/v1/live/mine")).json()}
+        assert mine[tid]["status"] == "takedown"
+        assert (await c.post(f"/api/v1/live/{tid}/restore")).status_code == 200
+        mine = {s["id"]: s for s in (await c.get("/api/v1/live/mine")).json()}
+        assert mine[tid]["status"] == "live"
+    async with client(NEWBIE) as c:
+        assert (await c.post(f"/api/v1/live/{tid}/remove")).status_code == 404  # not theirs

@@ -35,7 +35,7 @@ from app.core.config import settings
 from app.core.security import get_creator_user, get_current_user
 from app.db.database import get_db
 from app.models.models import (
-    Title, User, ContentCategory, ContentStatus, LiveState, AccessType, FilmmakerProfile,
+    Title, User, ContentCategory, ContentStatus, LiveState, AccessType, FilmmakerProfile, ContentAccess,
 )
 from app.api.routes.titles import TitleOut
 from app.services.discovery_service import DiscoveryService
@@ -275,6 +275,45 @@ async def end_livestream(
     t.ended_at = datetime.now(timezone.utc)
     await db.commit()
     return {"live_state": t.live_state}
+
+
+@router.post("/{title_id}/remove")
+async def remove_livestream(
+    title_id: str,
+    current_user: User = Depends(get_creator_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Take a show off the site (slider, listings, Previous Shows). Hidden, not deleted: Restore brings it back.
+    Ticket holders keep their access, so a show with tickets sold is only hidden after it has ended."""
+    t = _owned_show((await db.execute(select(Title).where(Title.id == title_id))).scalar_one_or_none(), current_user)
+    if t.live_state == LiveState.ON_AIR:
+        raise HTTPException(409, "This show is on air. End it first.")
+    if t.live_state == LiveState.SCHEDULED and t.rent_credits and (await db.execute(
+        select(ContentAccess.id).where(ContentAccess.title_id == t.id).limit(1)
+    )).scalar_one_or_none():
+        raise HTTPException(409, "Tickets have been sold for this show. Refund them before removing it.")
+    t.status = ContentStatus.TAKEDOWN
+    await db.commit()
+    return {"status": t.status}
+
+
+@router.post("/{title_id}/restore")
+async def restore_livestream(
+    title_id: str,
+    current_user: User = Depends(get_creator_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Put a removed show back on the site."""
+    t = _owned_show((await db.execute(select(Title).where(Title.id == title_id))).scalar_one_or_none(), current_user)
+    if t.status != ContentStatus.TAKEDOWN:
+        raise HTTPException(409, "This show isn't removed")
+    # Back on the site for admins and trusted creators; anyone else's goes back to review,
+    # so removing and restoring can't skip approval.
+    fm = current_user.filmmaker_profile
+    trusted = fm is not None and await _trusted_creator(db, current_user, fm)
+    t.status = ContentStatus.LIVE if trusted else ContentStatus.REVIEW
+    await db.commit()
+    return {"status": t.status}
 
 
 @router.get("/{title_id}/atem-streaming.xml")

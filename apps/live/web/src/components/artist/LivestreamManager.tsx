@@ -321,7 +321,7 @@ export function LivestreamManager() {
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-white truncate">{s.title}</p>
                   <p className="text-xs text-[#5A607A]">
-                    {showTime(s.starts_at)}{s.status !== "live" && ` · ${s.status === "review" ? "awaiting approval" : s.status}`}
+                    {showTime(s.starts_at)}{s.status !== "live" && ` · ${s.status === "review" ? "awaiting approval" : s.status === "takedown" ? "removed from the site" : s.status}`}
                   </p>
                 </div>
                 <span
@@ -354,6 +354,26 @@ export function LivestreamManager() {
                   >
                     {open === s.id ? "Close" : "Stream setup"}
                   </button>
+                )}
+                {s.live_state !== "on_air" && (
+                  s.status === "takedown" ? (
+                    <button
+                      onClick={async () => { try { await api.live.restore(s.id); load(); } catch (e: any) { alert(e.message ?? "Couldn't restore it"); } }}
+                      className="text-xs px-3 py-1.5 rounded-full border border-[#3DCC7E]/40 text-[#3DCC7E] hover:bg-[#3DCC7E]/10"
+                    >
+                      Restore
+                    </button>
+                  ) : (
+                    <button
+                      onClick={async () => {
+                        if (!window.confirm(`Remove "${s.title}" from Bazzy Live? It disappears from the slider and listings. You can restore it here later.`)) return;
+                        try { await api.live.remove(s.id); load(); } catch (e: any) { alert(e.message ?? "Couldn't remove it"); }
+                      }}
+                      className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-[#A0A8C0] hover:text-[#E33B3B] hover:border-[#E33B3B]/40"
+                    >
+                      Remove
+                    </button>
+                  )
                 )}
               </div>
               {!splits[s.id] && s.live_state === "scheduled" && (

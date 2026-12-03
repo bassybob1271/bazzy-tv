@@ -104,6 +104,9 @@ export const api = {
       }),
     rotateKey: (id: string) => request<{ ingest: IngestInfo }>(`/live/${id}/rotate-key`, { method: "POST" }),
     end: (id: string) => request<{ live_state: string }>(`/live/${id}/end`, { method: "POST" }),
+    /** Take a show off the site (hidden, not deleted) / put it back */
+    remove: (id: string) => request<{ status: string }>(`/live/${id}/remove`, { method: "POST" }),
+    restore: (id: string) => request<{ status: string }>(`/live/${id}/restore`, { method: "POST" }),
     /** Streaming.xml for ATEM Software Control (needs the auth header, so fetched as a blob) */
     atemXml: async (id: string) => {
       const token = localStorage.getItem("bl_token");
