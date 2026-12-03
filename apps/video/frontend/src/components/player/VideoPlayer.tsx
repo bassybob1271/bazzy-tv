@@ -330,14 +330,27 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
       ? (idle ? "opacity-0 pointer-events-none" : "opacity-100")
       : "opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100";
 
+  // The menu row shows only while the mouse is over the film (or a menu is open);
+  // touch screens have no hover, so it stays up there. In full screen it follows the mouse.
+  const menuShow = menu
+    ? "opacity-100"
+    : isFullscreen
+      ? (idle ? "opacity-0 pointer-events-none" : "opacity-100")
+      : "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto "
+        + "[@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto";
+
   // Moves the bug up above the control bar while the controls are on screen
   // (On phones the player is too short for that, so the bug fades out instead.)
   const SHOWN = "max-sm:opacity-0 sm:-translate-y-28";
-  const bugLift = !isPlaying || menu
+  const HOVER = "max-sm:group-hover:opacity-0 sm:group-hover:-translate-y-28 "
+              + "max-sm:[@media(hover:none)]:opacity-0 sm:[@media(hover:none)]:-translate-y-28";
+  const bugLift = menu
     ? SHOWN
     : isFullscreen
       ? (idle ? "" : SHOWN)
-      : "max-sm:group-hover:opacity-0 sm:group-hover:-translate-y-28 max-sm:[@media(hover:none)]:opacity-0 sm:[@media(hover:none)]:-translate-y-28";
+      : !isPlaying
+        ? `max-sm:opacity-0 sm:-translate-y-16 ${HOVER}`   // paused: clear the control bar; more on hover
+        : HOVER;
 
   const formatTime = (s: number) =>
     `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -464,7 +477,7 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
                       ${isFullscreen ? "md:px-10 md:pb-8" : ""} ${hideChrome}`}>
         {/* Menus: Restart · Next episode · Subtitles & Audio · More episodes.
             Pills with words on wider screens, round icons on small ones. */}
-        <div className="relative flex flex-wrap items-center gap-2 sm:gap-3 mb-3">
+        <div className={`relative flex flex-wrap items-center gap-2 mb-3 transition-opacity duration-200 ${menuShow}`}>
           <MenuPill label="Restart" onClick={restart} primary icon={<IconRestart />} />
           {upNext && onAdvance && (
             <MenuPill label={nextLabel} onClick={() => { setCountdown(null); onAdvance(upNext); }} icon={<IconNext />} />
@@ -618,21 +631,25 @@ function FullscreenIcon({ exit }: { exit: boolean }) {
   );
 }
 
-/** A player menu button: a pill with icon and words, or a round icon button on small screens. */
+/** A player menu button: a small round icon that opens into a labelled pill while the mouse is on it. */
 function MenuPill({ label, icon, onClick, primary = false, active = false }: {
   label: string; icon: React.ReactNode; onClick: () => void; primary?: boolean; active?: boolean;
 }) {
   const tone = primary
-    ? "bg-[#F5C842] text-black hover:bg-[#ffd95a] shadow-[0_0_18px_rgba(245,200,66,0.35)]"
+    ? "bg-[#F5C842] text-black hover:bg-[#ffd95a] shadow-[0_0_14px_rgba(245,200,66,0.3)]"
     : active
       ? "bg-[#5a5a5a]/90 text-white ring-1 ring-white/40"
       : "bg-[#3c3c3c]/80 text-white hover:bg-[#555]/90";
   return (
     <button type="button" onClick={onClick} title={label} aria-label={label}
-            className={`flex items-center justify-center gap-2 h-10 w-10 sm:w-auto sm:px-4 rounded-full backdrop-blur-md
-                        text-xs sm:text-[13px] font-bold uppercase tracking-wide transition-colors ${tone}`}>
+            className={`group/pill flex items-center h-9 min-w-9 px-[9px] rounded-full backdrop-blur-md
+                        text-xs font-bold uppercase tracking-wide transition-all duration-200 ${tone}`}>
       {icon}
-      <span className="hidden sm:inline whitespace-nowrap">{label}</span>
+      <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200
+                       group-hover/pill:max-w-[240px] group-hover/pill:opacity-100 group-hover/pill:ml-2 group-hover/pill:mr-1
+                       group-focus-visible/pill:max-w-[240px] group-focus-visible/pill:opacity-100 group-focus-visible/pill:ml-2">
+        {label}
+      </span>
     </button>
   );
 }
