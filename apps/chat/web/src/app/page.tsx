@@ -6,6 +6,7 @@ import { api, Meeting } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { copyText, shareLink } from "@/lib/share";
 import { googleCalendarUrl, icsUrl } from "@/lib/calendar";
+import { shareMeeting } from "@/lib/invite";
 import { SchedulePicker } from "@/components/meeting/SchedulePicker";
 
 /** Pull a meeting code out of whatever was pasted: a code or a full chat.bazzy.tv/m/… link. */
@@ -20,11 +21,11 @@ function when(m: Meeting) {
   return new Date(m.starts_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-function CopyButton({ text, label = "Copy link", id }: { text: string; label?: string; id?: boolean }) {
+function CopyButton({ text, label = "Copy link", id, meeting }: { text: string; label?: string; id?: boolean; meeting?: Meeting }) {
   const [done, setDone] = useState(false);
   return (
     <button
-      onClick={async () => { if ((await (id ? copyText(text, "Meeting ID:") : shareLink(text))) === "copied") { setDone(true); setTimeout(() => setDone(false), 1600); } }}
+      onClick={async () => { if ((await (id ? copyText(text, "Meeting ID:") : meeting ? shareMeeting(meeting) : shareLink(text))) === "copied") { setDone(true); setTimeout(() => setDone(false), 1600); } }}
       className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-[#A0A8C0] hover:text-white hover:border-white/35 transition-colors whitespace-nowrap"
     >
       {done ? "Copied ✓" : label}
@@ -201,7 +202,7 @@ function Home() {
                 <div className="flex flex-wrap gap-2">
                   <CalendarButtons m={created} />
                   <CopyButton text={created.code} label="Copy ID" id />
-                  <CopyButton text={created.link} label="Copy invite link" />
+                  <CopyButton text={created.link} label="Share invite" meeting={created} />
                   <button onClick={() => setCreated(null)} className="text-xs px-3 py-1.5 rounded-full text-[#A0A8C0] hover:text-white">Schedule another</button>
                 </div>
               </div>
@@ -263,7 +264,7 @@ function Home() {
                 <div className="flex flex-wrap gap-2">
                   {m.starts_at && <CalendarButtons m={m} />}
                   <CopyButton text={m.code} label="Copy ID" id />
-                  <CopyButton text={m.link} />
+                  <CopyButton text={m.link} label="Share invite" meeting={m} />
                   <Link href={`/m/${m.code}`} className="text-xs px-4 py-1.5 rounded-full bg-[#F5C842] text-black font-bold hover:bg-[#FFD966]">Start</Link>
                   <button
                     onClick={async () => {

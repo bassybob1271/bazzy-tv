@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createLocalVideoTrack, LocalVideoTrack, Room } from "livekit-client";
 import type { Meeting } from "@/lib/api";
 import { copyText } from "@/lib/share";
+import { fromNow, meetingWhen } from "@/lib/invite";
 
 export interface JoinChoices { name: string; mic: boolean; cam: boolean; micId?: string; camId?: string }
 
@@ -110,6 +111,11 @@ export function PreJoin({
         <form onSubmit={submit} className="text-center lg:text-left">
           <p className="text-xs uppercase tracking-[.14em] font-bold text-[#F5C842] mb-2">Bazzy Chat</p>
           <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-2">{meeting.title}</h1>
+          {meeting.starts_at && !meeting.ended && (
+            <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#F5C842] bg-[#F5C842]/10 border border-[#F5C842]/30 rounded-full px-3 py-1 mb-3">
+              🗓 {meetingWhen(meeting)} <span className="text-[#E9D9A0] font-normal">· {fromNow(meeting)}</span>
+            </p>
+          )}
           <p className="text-sm text-[#A0A8C0] mb-7">Hosted by {meeting.host_name} · <button type="button" title="Copy meeting ID"
             onClick={async () => { if ((await copyText(meeting.code, "Meeting ID:")) === "copied") { setIdCopied(true); setTimeout(() => setIdCopied(false), 1600); } }}
             className="font-mono text-[#F5C842] hover:underline">{idCopied ? "ID copied ✓" : `${meeting.code} ⧉`}</button></p>
