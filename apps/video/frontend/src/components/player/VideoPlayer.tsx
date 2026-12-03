@@ -46,12 +46,21 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [upNext, setUpNext] = useState<Title | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
+  // Hover menus: Subtitles & Audio, and More episodes / More like this
+  const [menu, setMenu] = useState<null | "subs" | "more">(null);
+  const [moreList, setMoreList] = useState<{ label: string; items: Title[] }[] | null>(null);
+  const [moreTab, setMoreTab] = useState(0);
+  const [tracks, setTracks] = useState<{ subs: { id: number; label: string }[]; sub: number;
+                                         audio: { id: number; label: string }[]; aud: number }>(
+    { subs: [], sub: -1, audio: [], aud: 0 });
 
   // ── Autoplay ──────────────────────────────────────────────────────────────
   // Look up what comes next as soon as a title loads, so the bubble is ready at the end.
   useEffect(() => {
     setCountdown(null);
     setUpNext(null);
+    setMenu(null);
+    setMoreList(null);
     if (!onAdvance) return;
     let cancelled = false;
     api.titles.upNext(title.id).then((n) => { if (!cancelled) setUpNext(n ?? null); }).catch(() => {});
@@ -228,20 +237,107 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
     videoRef.current.currentTime = (pct / 100) * duration;
   };
 
+  const restart = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    setCountdown(null);
+    v.currentTime = 0;
+    v.play().catch(() => {});
+  };
+
+  // ── Subtitles & Audio ─────────────────────────────────────────────────────
+  // Streams (hls.js) list their own subtitle and audio tracks; plain video files
+  // use the browser's text tracks. Most archive classics have none, and the menu says so.
+  const readTracks = () => {
+    const hls = hlsRef.current;
+    const v = videoRef.current as any;
+    if (hls) {
+      setTracks({
+        subs: hls.subtitleTracks.map((t, i) => ({ id: i, label: t.name || t.lang || `Track ${i + 1}` })),
+        sub: hls.subtitleTrack,
+        audio: hls.audioTracks.map((t, i) => ({ id: i, label: t.name || t.lang || `Audio ${i + 1}` })),
+        aud: hls.audioTrack,
+      });
+      return;
+    }
+    const tt = v?.textTracks ? Array.from(v.textTracks as TextTrackList) : [];
+    const at = v?.audioTracks ? Array.from(v.audioTracks as ArrayLike<any>) : [];
+    setTracks({
+      subs: tt.map((t, i) => ({ id: i, label: t.label || t.language || `Track ${i + 1}` })),
+      sub: tt.findIndex((t) => t.mode === "showing"),
+      audio: at.map((t: any, i: number) => ({ id: i, label: t.label || t.language || `Audio ${i + 1}` })),
+      aud: Math.max(0, at.findIndex((t: any) => t.enabled)),
+    });
+  };
+  const pickSub = (id: number) => {
+    const hls = hlsRef.current;
+    if (hls) hls.subtitleTrack = id;
+    else Array.from(videoRef.current?.textTracks ?? []).forEach((t, i) => { t.mode = i === id ? "showing" : "disabled"; });
+    readTracks();
+  };
+  const pickAudio = (id: number) => {
+    const hls = hlsRef.current;
+    if (hls) hls.audioTrack = id;
+    else Array.from(((videoRef.current as any)?.audioTracks ?? []) as ArrayLike<any>).forEach((t: any, i: number) => { t.enabled = i === id; });
+    readTracks();
+  };
+
+  // ── More episodes / More like this ────────────────────────────────────────
+  const showTag = (title.tags ?? []).includes("tv")
+    ? (title.tags ?? []).find((t) => !["tv", "classic", "open movie", title.category].includes(t)
+        && !t.startsWith("season-") && !t.startsWith("ep-"))
+    : undefined;
+  const openMore = () => {
+    if (menu === "more") { setMenu(null); return; }
+    setMenu("more");
+    if (moreList) return;
+    if (showTag) {
+      api.series.get(showTag).then((d) => {
+        setMoreList(d.seasons.map((s) => ({ label: s.label, items: s.episodes })));
+        const here = d.seasons.findIndex((s) => s.episodes.some((e) => e.id === title.id));
+        setMoreTab(Math.max(0, here));
+      }).catch(() => setMoreList([]));
+    } else {
+      api.titles.discover({ category: title.category, limit: 24 })
+        .then((r) => { setMoreList([{ label: "More like this", items: r.filter((t) => t.id !== title.id) }]); setMoreTab(0); })
+        .catch(() => setMoreList([]));
+    }
+  };
+  const playOther = (t: Title) => {
+    setMenu(null);
+    if (t.id === title.id) return restart();
+    if (onAdvance) onAdvance(t);
+    else window.location.href = `/watch/${t.slug}`;
+  };
+  const nextLabel = upNext
+    ? (() => {
+        const tags = upNext.tags ?? [];
+        const s = tags.find((x) => x.startsWith("season-"));
+        const e = tags.find((x) => x.startsWith("ep-"));
+        if (e && showTag) {
+          const sn = s ? parseInt(s.slice(7), 10) : 0;
+          return `Next episode ${sn ? `S${sn} ` : ""}E${parseInt(e.slice(3), 10)}`;
+        }
+        return "Next up";
+      })()
+    : "";
+
   // Controls: always shown while paused. While playing they show on mouse-over
   // (always on touch screens); in full screen they follow the mouse instead.
-  const hideChrome = !isPlaying
+  const hideChrome = !isPlaying || menu
     ? "opacity-100"
     : isFullscreen
       ? (idle ? "opacity-0 pointer-events-none" : "opacity-100")
       : "opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100";
 
   // Moves the bug up above the control bar while the controls are on screen
-  const bugLift = !isPlaying
-    ? "-translate-y-16"
+  // (On phones the player is too short for that, so the bug fades out instead.)
+  const SHOWN = "max-sm:opacity-0 sm:-translate-y-28";
+  const bugLift = !isPlaying || menu
+    ? SHOWN
     : isFullscreen
-      ? (idle ? "" : "-translate-y-16")
-      : "group-hover:-translate-y-16 [@media(hover:none)]:-translate-y-16";
+      ? (idle ? "" : SHOWN)
+      : "max-sm:group-hover:opacity-0 sm:group-hover:-translate-y-28 max-sm:[@media(hover:none)]:opacity-0 sm:[@media(hover:none)]:-translate-y-28";
 
   const formatTime = (s: number) =>
     `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -277,7 +373,7 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
       <img src="/brand/bazzy-bug.png" alt="" aria-hidden="true" draggable={false}
         className={`absolute right-[3%] bottom-[5%] w-[10%] min-w-[56px] max-w-[200px] aspect-square object-contain
                     opacity-90 pointer-events-none select-none z-20 drop-shadow-[0_0_10px_rgba(0,0,0,0.7)]
-                    transition-transform duration-300 ${bugLift}`} />
+                    transition-[transform,opacity] duration-300 ${bugLift}`} />
 
 
       {/* Full-screen button: appears top right when the mouse is over the film */}
@@ -300,7 +396,8 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
           type="button"
           onClick={togglePlay}
           className="absolute inset-0 m-auto w-20 h-20 rounded-full bg-black/50 backdrop-blur-sm border-2 border-white/60
-                     flex items-center justify-center text-white text-3xl hover:bg-black/70"
+                     flex items-center justify-center text-white text-3xl hover:bg-black/70
+                     max-sm:w-12 max-sm:h-12 max-sm:text-xl max-sm:-translate-y-10"
           aria-label="Play"
         >
           ▶
@@ -318,7 +415,7 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
         <div
           role="dialog"
           aria-label={`Up next: ${upNext.title}`}
-          className={`absolute z-40 right-[3%] bottom-24 ${isFullscreen ? "md:bottom-32" : ""}
+          className={`absolute z-40 right-[3%] bottom-36 ${isFullscreen ? "md:bottom-44" : ""}
                       w-[min(340px,calc(100%-2rem))] rounded-2xl bg-black/75 backdrop-blur-md border border-white/15
                       shadow-[0_10px_40px_rgba(0,0,0,0.6)] p-3 flex gap-3 items-center fade-up`}
         >
@@ -365,6 +462,97 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
       {/* Shown while paused, on hover, and always on touch screens (no hover there) */}
       <div className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/80 to-transparent p-4 transition-opacity
                       ${isFullscreen ? "md:px-10 md:pb-8" : ""} ${hideChrome}`}>
+        {/* Menus: Restart · Next episode · Subtitles & Audio · More episodes.
+            Pills with words on wider screens, round icons on small ones. */}
+        <div className="relative flex flex-wrap items-center gap-2 sm:gap-3 mb-3">
+          <MenuPill label="Restart" onClick={restart} primary icon={<IconRestart />} />
+          {upNext && onAdvance && (
+            <MenuPill label={nextLabel} onClick={() => { setCountdown(null); onAdvance(upNext); }} icon={<IconNext />} />
+          )}
+          <MenuPill label="Subtitles & Audio" active={menu === "subs"} icon={<IconSubs />}
+                    onClick={() => { if (menu === "subs") setMenu(null); else { readTracks(); setMenu("subs"); } }} />
+          <MenuPill label={showTag ? "More episodes" : "More like this"} active={menu === "more"}
+                    onClick={openMore} icon={<IconList />} />
+
+          {menu === "subs" && (
+            <div className="absolute bottom-full left-0 mb-3 w-[min(320px,calc(100vw-2rem))] rounded-2xl bg-black/85 backdrop-blur-md
+                            border border-white/15 p-4 text-sm text-white shadow-2xl fade-up
+                            max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:mb-0 max-sm:w-auto max-sm:z-[60]
+                            max-sm:max-h-[70vh] max-sm:rounded-b-none max-sm:bg-[#0B0D14]/95">
+              <p className="text-xs font-bold uppercase tracking-wide text-white/50 mb-2">Subtitles</p>
+              {tracks.subs.length === 0 ? (
+                <p className="text-white/60 mb-3">No subtitles for this title.</p>
+              ) : (
+                <div className="flex flex-col mb-3">
+                  {[{ id: -1, label: "Off" }, ...tracks.subs].map((t) => (
+                    <button key={t.id} onClick={() => pickSub(t.id)}
+                            className="text-left px-2 py-1.5 rounded-lg hover:bg-white/10 flex items-center gap-2">
+                      <span className="w-4 text-[#F5C842]">{tracks.sub === t.id ? "✓" : ""}</span>{t.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="text-xs font-bold uppercase tracking-wide text-white/50 mb-2">Audio</p>
+              {tracks.audio.length <= 1 ? (
+                <p className="text-white/60 flex items-center gap-2"><span className="w-4 text-[#F5C842]">✓</span>
+                  {tracks.audio[0]?.label ?? "Original audio"}</p>
+              ) : (
+                <div className="flex flex-col">
+                  {tracks.audio.map((t) => (
+                    <button key={t.id} onClick={() => pickAudio(t.id)}
+                            className="text-left px-2 py-1.5 rounded-lg hover:bg-white/10 flex items-center gap-2">
+                      <span className="w-4 text-[#F5C842]">{tracks.aud === t.id ? "✓" : ""}</span>{t.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {menu === "more" && (
+            <div className="absolute bottom-full left-0 right-0 mb-3 max-h-[min(420px,55vh)] flex flex-col rounded-2xl bg-black/85
+                            backdrop-blur-md border border-white/15 p-4 text-white shadow-2xl fade-up
+                            max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:mb-0 max-sm:w-auto max-sm:z-[60]
+                            max-sm:max-h-[70vh] max-sm:rounded-b-none max-sm:bg-[#0B0D14]/95">
+              <div className="flex items-center gap-2 mb-3 overflow-x-auto">
+                {(moreList ?? []).map((g, i) => (
+                  <button key={g.label} onClick={() => setMoreTab(i)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors ${
+                            i === moreTab ? "border-[#F5C842] text-[#F5C842] bg-[#F5C842]/10" : "border-white/15 text-white/70 hover:text-white"}`}>
+                    {g.label}
+                  </button>
+                ))}
+                <button onClick={() => setMenu(null)} className="ml-auto text-white/60 hover:text-white text-lg px-2" aria-label="Close">✕</button>
+              </div>
+              {!moreList && <p className="text-sm text-white/60 py-6 text-center">Loading…</p>}
+              {moreList && moreList.length === 0 && <p className="text-sm text-white/60 py-6 text-center">Nothing else to show yet.</p>}
+              <div className="overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pr-1">
+                {(moreList?.[moreTab]?.items ?? []).map((t) => {
+                  const ep = (t as any).episode as number | undefined;
+                  const here = t.id === title.id;
+                  return (
+                    <button key={t.id} onClick={() => playOther(t)}
+                            className={`text-left flex items-center gap-3 p-2 rounded-xl transition-colors ${
+                              here ? "bg-[#F5C842]/15 ring-1 ring-[#F5C842]/60" : "hover:bg-white/10"}`}>
+                      {t.poster_url
+                        ? <img src={t.poster_url} alt="" className="w-10 h-14 flex-none rounded-md object-cover bg-white/5" />
+                        : <div className="w-10 h-14 flex-none rounded-md bg-white/10" />}
+                      <span className="min-w-0">
+                        <span className="block text-[11px] font-bold text-[#F5C842]">
+                          {here ? "Now playing" : ep ? `Episode ${ep}` : [t.year, t.runtime_minutes ? `${t.runtime_minutes}m` : ""].filter(Boolean).join(" · ")}
+                        </span>
+                        <span className="block text-sm leading-snug line-clamp-2">
+                          {showTag ? t.title.replace(/^[^:]+:\s*/, "") : t.title}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
         {/* Scrub bar */}
         <div
           className="w-full h-1 bg-white/30 rounded cursor-pointer mb-3"
@@ -429,3 +617,29 @@ function FullscreenIcon({ exit }: { exit: boolean }) {
     </svg>
   );
 }
+
+/** A player menu button: a pill with icon and words, or a round icon button on small screens. */
+function MenuPill({ label, icon, onClick, primary = false, active = false }: {
+  label: string; icon: React.ReactNode; onClick: () => void; primary?: boolean; active?: boolean;
+}) {
+  const tone = primary
+    ? "bg-[#F5C842] text-black hover:bg-[#ffd95a] shadow-[0_0_18px_rgba(245,200,66,0.35)]"
+    : active
+      ? "bg-[#5a5a5a]/90 text-white ring-1 ring-white/40"
+      : "bg-[#3c3c3c]/80 text-white hover:bg-[#555]/90";
+  return (
+    <button type="button" onClick={onClick} title={label} aria-label={label}
+            className={`flex items-center justify-center gap-2 h-10 w-10 sm:w-auto sm:px-4 rounded-full backdrop-blur-md
+                        text-xs sm:text-[13px] font-bold uppercase tracking-wide transition-colors ${tone}`}>
+      {icon}
+      <span className="hidden sm:inline whitespace-nowrap">{label}</span>
+    </button>
+  );
+}
+
+const ico = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2,
+              strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+function IconRestart() { return <svg {...ico}><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M10 9.5v5l4-2.5z" fill="currentColor" stroke="none" /></svg>; }
+function IconNext() { return <svg {...ico}><path d="M5 5l10 7-10 7z" fill="currentColor" stroke="none" /><path d="M19 5v14" /></svg>; }
+function IconSubs() { return <svg {...ico}><path d="M4 5h16v11H9l-5 4z" /><path d="M8 10h3M13 10h3M8 13h8" /></svg>; }
+function IconList() { return <svg {...ico}><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" fill="currentColor" /><circle cx="4.5" cy="12" r="1" fill="currentColor" /><circle cx="4.5" cy="18" r="1" fill="currentColor" /></svg>; }
