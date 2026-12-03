@@ -5,7 +5,8 @@ import {
   Room, RoomEvent, Track, VideoPresets,
 } from "livekit-client";
 import { api, JoinPass, Meeting } from "@/lib/api";
-import { copyText, shareLink } from "@/lib/share";
+import { copyText } from "@/lib/share";
+import { shareMeeting } from "@/lib/invite";
 import { Tile, initials, hue, isHost } from "./Tile";
 import type { JoinChoices } from "./PreJoin";
 
@@ -248,7 +249,7 @@ export function MeetingRoom({
     if ((await copyText(meeting.code, "Meeting ID:")) === "copied") { setIdCopied(true); setTimeout(() => setIdCopied(false), 1600); }
   };
   const copyInvite = async () => {
-    const r = await shareLink(meeting.link, `Join "${meeting.title}" on Bazzy Chat`);
+    const r = await shareMeeting(meeting);
     if (r === "copied") { setCopied(true); setTimeout(() => setCopied(false), 1600); }
   };
   const leave = () => { endReason.current = "left"; roomRef.current?.disconnect(); };

@@ -107,3 +107,39 @@ async def test_scheduled_time_round_trips_as_utc():
         # a time sent with another offset is stored and returned as the same moment in UTC
         n = (await host.post("/api/v1/chat/meetings", json={"title": "NY", "starts_at": "2026-12-04T14:30:00-05:00"})).json()
         assert n["starts_at"] == "2026-12-04T19:30:00+00:00"
+
+
+async def test_remove_clear_and_auto_tidy():
+    from datetime import datetime, timedelta, timezone
+    from app.models.models import ChatMeeting
+    async with client(HOST) as host:
+        a = (await host.post("/api/v1/chat/meetings", json={"title": "Keep"})).json()["code"]
+        b = (await host.post("/api/v1/chat/meetings", json={"title": "Remove me"})).json()["code"]
+        # old ones made directly in the database: a scheduled one from 2 days ago and a 3-day-old instant one
+        async with AsyncSessionLocal() as db:
+            db.add(ChatMeeting(code="old-sche-dul", title="Old scheduled", host_id=HOST,
+                               starts_at=datetime.now(timezone.utc) - timedelta(days=2)))
+            db.add(ChatMeeting(code="old-inst-ant", title="Old instant", host_id=HOST,
+                               created_at=datetime.now(timezone.utc) - timedelta(days=3)))
+            await db.commit()
+        codes = [m["code"] for m in (await host.get("/api/v1/chat/meetings/mine")).json()]
+        assert a in codes and b in codes and "old-sche-dul" not in codes and "old-inst-ant" not in codes
+
+        assert (await host.post(f"/api/v1/chat/meetings/{b}/end")).status_code == 200      # Remove
+        codes = [m["code"] for m in (await host.get("/api/v1/chat/meetings/mine")).json()]
+        assert b not in codes and a in codes
+
+        assert (await host.post("/api/v1/chat/meetings/clear")).json()["cleared"] >= 1      # Clear all
+        assert (await host.get("/api/v1/chat/meetings/mine")).json() == []
+
+
+async def test_calendar_file():
+    async with client(HOST) as host, client() as anyone:
+        code = (await host.post("/api/v1/chat/meetings", json={"title": "Mix, notes; v2", "starts_at": "2026-12-04T19:30:00Z"})).json()["code"]
+        r = await anyone.get(f"/api/v1/chat/meetings/{code}/calendar.ics")
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/calendar")
+        body = r.text
+        assert "DTSTART:20261204T193000Z" in body and "DTEND:20261204T203000Z" in body
+        assert "SUMMARY:Mix\\, notes\\; v2" in body and f"/m/{code}" in body and "\r\n" in body
+        instant = (await host.post("/api/v1/chat/meetings", json={})).json()["code"]
+        assert (await anyone.get(f"/api/v1/chat/meetings/{instant}/calendar.ics")).status_code == 404
