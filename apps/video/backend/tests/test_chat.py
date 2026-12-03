@@ -96,3 +96,14 @@ async def test_unknown_code_and_signed_out_create():
     async with client() as c:
         assert (await c.get("/api/v1/chat/meetings/nope-nope-nop")).status_code == 404
         assert (await c.post("/api/v1/chat/meetings", json={})).status_code == 401
+
+
+async def test_scheduled_time_round_trips_as_utc():
+    async with client(HOST) as host:
+        m = (await host.post("/api/v1/chat/meetings", json={"title": "Later", "starts_at": "2026-12-04T19:30:00.000Z"})).json()
+        assert m["starts_at"] == "2026-12-04T19:30:00+00:00"
+        again = (await host.get(f"/api/v1/chat/meetings/{m['code']}")).json()
+        assert again["starts_at"] == "2026-12-04T19:30:00+00:00"
+        # a time sent with another offset is stored and returned as the same moment in UTC
+        n = (await host.post("/api/v1/chat/meetings", json={"title": "NY", "starts_at": "2026-12-04T14:30:00-05:00"})).json()
+        assert n["starts_at"] == "2026-12-04T19:30:00+00:00"

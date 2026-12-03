@@ -124,12 +124,19 @@ async def get_meeting(db: AsyncSession, code: str) -> ChatMeeting:
     return m
 
 
+def utc_iso(dt: Optional[datetime]) -> Optional[str]:
+    """Always send times as UTC with the offset written out (some databases hand them back without one)."""
+    if dt is None:
+        return None
+    return (dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)).isoformat()
+
+
 def public_view(m: ChatMeeting, user: Optional[User] = None) -> dict:
     return {
         "code": m.code,
         "title": m.title,
         "host_name": (m.host.display_name if m.host else None) or "Bazzy member",
-        "starts_at": m.starts_at.isoformat() if m.starts_at else None,
+        "starts_at": utc_iso(m.starts_at),
         "guests_allowed": m.guests_allowed,
         "locked": m.locked,
         "ended": m.ended_at is not None,
@@ -176,7 +183,10 @@ async def create_meeting(body: CreateMeeting, user: User = Depends(get_current_u
         code = new_code()
         if not (await db.execute(select(ChatMeeting.id).where(ChatMeeting.code == code))).first():
             break
-    m = ChatMeeting(code=code, title=title, host_id=user.id, starts_at=body.starts_at, guests_allowed=body.guests_allowed)
+    starts = body.starts_at
+    if starts is not None:
+        starts = (starts.replace(tzinfo=timezone.utc) if starts.tzinfo is None else starts.astimezone(timezone.utc))
+    m = ChatMeeting(code=code, title=title, host_id=user.id, starts_at=starts, guests_allowed=body.guests_allowed)
     db.add(m)
     await db.commit()
     await db.refresh(m)
