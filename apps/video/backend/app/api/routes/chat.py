@@ -160,6 +160,7 @@ class CreateMeeting(BaseModel):
 
 class UpdateMeeting(BaseModel):
     title: Optional[str] = Field(None, max_length=200)
+    starts_at: Optional[datetime] = None   # a new day and time (also turns an instant meeting into a scheduled one)
     guests_allowed: Optional[bool] = None
     locked: Optional[bool] = None
 
@@ -327,6 +328,11 @@ async def update_meeting(code: str, body: UpdateMeeting, user: User = Depends(ge
         m.guests_allowed = body.guests_allowed
     if body.locked is not None:
         m.locked = body.locked
+    if body.starts_at is not None:
+        starts = body.starts_at.replace(tzinfo=timezone.utc) if body.starts_at.tzinfo is None else body.starts_at.astimezone(timezone.utc)
+        if starts < datetime.now(timezone.utc) - timedelta(minutes=5):
+            raise HTTPException(400, "Pick a time that hasn't passed yet.")
+        m.starts_at = starts
     await db.commit()
     return public_view(m, user)
 

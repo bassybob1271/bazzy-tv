@@ -67,7 +67,7 @@ export const api = {
     get: (code: string) => request<Meeting>(`/chat/meetings/${encodeURIComponent(code)}`),
     join: (code: string, name = "") =>
       request<JoinPass>(`/chat/meetings/${encodeURIComponent(code)}/join`, { method: "POST", body: JSON.stringify({ name }) }),
-    update: (code: string, data: { title?: string; guests_allowed?: boolean; locked?: boolean }) =>
+    update: (code: string, data: { title?: string; starts_at?: string; guests_allowed?: boolean; locked?: boolean }) =>
       request<Meeting>(`/chat/meetings/${encodeURIComponent(code)}`, { method: "PATCH", body: JSON.stringify(data) }),
     remove: (code: string, identity: string) =>
       request<{ removed: boolean }>(`/chat/meetings/${encodeURIComponent(code)}/remove`, { method: "POST", body: JSON.stringify({ identity }) }),

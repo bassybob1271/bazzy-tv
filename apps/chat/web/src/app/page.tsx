@@ -8,6 +8,7 @@ import { copyText, shareLink } from "@/lib/share";
 import { googleCalendarUrl, icsUrl } from "@/lib/calendar";
 import { shareMeeting } from "@/lib/invite";
 import { SchedulePicker } from "@/components/meeting/SchedulePicker";
+import { EditMeeting } from "@/components/meeting/EditMeeting";
 
 /** Pull a meeting code out of whatever was pasted: a code or a full chat.bazzy.tv/m/… link. */
 function toCode(input: string) {
@@ -59,6 +60,7 @@ function Home() {
   const [sAt, setSAt] = useState<Date | null>(null);
   const [sGuests, setSGuests] = useState(true);
   const [created, setCreated] = useState<Meeting | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const autoStarted = useRef(false);
 
   useEffect(() => { api.chat.config().then((c) => setEnabled(c.enabled)).catch(() => setEnabled(false)); }, []);
@@ -256,9 +258,10 @@ function Home() {
           </div>
           <div className="grid gap-3">
             {mine.map((m) => (
-              <div key={m.code} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-xl bg-[#12151E] border border-white/8">
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold truncate">{m.title}</p>
+              <div key={m.code} className={`flex flex-wrap items-center gap-3 p-4 rounded-xl bg-[#12151E] border ${editing === m.code ? "border-[#F5C842]/40" : "border-white/8"}`}>
+                <div className="flex-1 min-w-[220px]">
+                  <button type="button" onClick={() => setEditing(editing === m.code ? null : m.code)} title="Edit this meeting"
+                    className="block max-w-full text-left font-semibold truncate hover:text-[#F5C842]">{m.title} <span className="text-[#5A607A] text-xs">✎</span></button>
                   <p className="text-xs text-[#5A607A]">{when(m)} · <span className="font-mono">{m.code}</span>{m.guests_allowed ? " · guests welcome" : " · members only"}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -266,6 +269,10 @@ function Home() {
                   <CopyButton text={m.code} label="Copy ID" id />
                   <CopyButton text={m.link} label="Share invite" meeting={m} />
                   <Link href={`/m/${m.code}`} className="text-xs px-4 py-1.5 rounded-full bg-[#F5C842] text-black font-bold hover:bg-[#FFD966]">Start</Link>
+                  <button onClick={() => setEditing(editing === m.code ? null : m.code)} aria-expanded={editing === m.code}
+                    className="text-xs px-3 py-1.5 rounded-full border border-white/10 text-[#A0A8C0] hover:text-white hover:border-white/35">
+                    {editing === m.code ? "Close" : "Edit"}
+                  </button>
                   <button
                     onClick={async () => {
                       if (!window.confirm(`Remove "${m.title}"? Its link stops working.`)) return;
@@ -279,6 +286,17 @@ function Home() {
                     Remove
                   </button>
                 </div>
+                {editing === m.code && (
+                  <EditMeeting
+                    m={m}
+                    onCancel={() => setEditing(null)}
+                    onSaved={(u) => {
+                      setMine((x) => x.map((y) => (y.code === u.code ? u : y))
+                        .sort((a, b) => (a.starts_at === null ? 1 : 0) - (b.starts_at === null ? 1 : 0) || (a.starts_at ?? "").localeCompare(b.starts_at ?? "")));
+                      setEditing(null);
+                    }}
+                  />
+                )}
               </div>
             ))}
           </div>
