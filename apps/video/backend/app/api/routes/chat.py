@@ -35,6 +35,7 @@ log = structlog.get_logger()
 router = APIRouter(prefix="/chat", tags=["chat"])
 _optional_bearer = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token", auto_error=False)
 
+DOORS_OPEN_MINUTES = 10   # guests can join a scheduled meeting this long before it starts
 CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i: easy to read out on a call
 
 
@@ -138,6 +139,8 @@ def public_view(m: ChatMeeting, user: Optional[User] = None) -> dict:
         "title": m.title,
         "host_name": (m.host.display_name if m.host else None) or "Bazzy member",
         "starts_at": utc_iso(m.starts_at),
+        # when guests may join a scheduled meeting (the host can always start it early)
+        "opens_at": utc_iso(m.starts_at - timedelta(minutes=DOORS_OPEN_MINUTES)) if m.starts_at else None,
         "guests_allowed": m.guests_allowed,
         "locked": m.locked,
         "ended": m.ended_at is not None,
@@ -288,6 +291,9 @@ async def join_meeting(code: str, body: JoinMeeting, user: Optional[User] = Depe
     is_host = bool(user and user.id == m.host_id)
     if m.locked and not is_host:
         raise HTTPException(423, "The host locked this meeting.")
+    starts = _aware(m.starts_at)
+    if starts and not is_host and datetime.now(timezone.utc) < starts - timedelta(minutes=DOORS_OPEN_MINUTES):
+        raise HTTPException(425, f"This meeting hasn't started yet. You can join {DOORS_OPEN_MINUTES} minutes before it starts.")
     if user:
         name = (user.display_name or user.email.split("@")[0])[:60]
         identity = f"u-{user.id}-{secrets.token_hex(3)}"   # same person on two devices = two tiles

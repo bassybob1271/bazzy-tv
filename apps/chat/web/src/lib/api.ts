@@ -95,5 +95,6 @@ export interface Meeting {
   code: string; title: string; host_name: string; starts_at: string | null;
   guests_allowed: boolean; locked: boolean; ended: boolean; is_host: boolean; link: string;
   viewer_name: string | null;
+  opens_at: string | null;
 }
 export interface JoinPass { url: string; token: string; identity: string; name: string; is_host: boolean; meeting: Meeting; }
