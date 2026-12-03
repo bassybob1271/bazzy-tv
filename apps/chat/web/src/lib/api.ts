@@ -16,6 +16,19 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
     ...init,
   });
+  // A saved sign-in the server no longer accepts (expired, or signed with an older key):
+  // clear it and go to sign-in, coming back here after, instead of failing with "Could not validate credentials".
+  if (res.status === 401 && token && !path.startsWith("/auth/") && typeof window !== "undefined") {
+    try {
+      localStorage.removeItem("bc_token");
+      localStorage.removeItem("bazzy-chat-store");
+    } catch {}
+    if (!window.location.pathname.startsWith("/auth/")) {
+      const back = window.location.pathname + window.location.search;
+      window.location.href = `/auth/login?expired=1&redirect=${encodeURIComponent(back)}`;
+    }
+    throw new Error("Your sign-in has expired. Please sign in again.");
+  }
   if (!res.ok) {
     const error = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(error.detail ?? "API error");
