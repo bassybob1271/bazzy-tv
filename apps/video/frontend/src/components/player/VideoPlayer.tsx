@@ -480,7 +480,46 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
         <div className={`relative flex flex-wrap items-center gap-2 mb-3 transition-opacity duration-200 ${menuShow}`}>
           <MenuPill label="Restart" onClick={restart} primary icon={<IconRestart />} />
           {upNext && onAdvance && (
-            <MenuPill label={nextLabel} onClick={() => { setCountdown(null); onAdvance(upNext); }} icon={<IconNext />} />
+            <div className="relative group/next">
+              <MenuPill label={nextLabel} onClick={() => { setCountdown(null); onAdvance(upNext); }} icon={<IconNext />} />
+              {/* Next-up box: preview picture and title, shown while the mouse is on the Next button */}
+              {!menu && (
+                <div className="absolute bottom-full left-0 pb-3 z-50 opacity-0 translate-y-1 pointer-events-none
+                                transition-all duration-200 group-hover/next:opacity-100 group-hover/next:translate-y-0
+                                group-hover/next:pointer-events-auto">
+                  <button
+                    type="button"
+                    onClick={() => { setCountdown(null); onAdvance(upNext); }}
+                    className="block w-[min(260px,70vw)] text-left rounded-xl overflow-hidden bg-[#141414]/95 backdrop-blur-md
+                               border border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.65)] hover:border-[#F5C842]/70"
+                  >
+                    <div className="relative aspect-video bg-[#222]">
+                      {upNext.poster_url ? (
+                        <img src={upNext.poster_url} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-3xl text-white/40">▶</div>
+                      )}
+                      <span className="absolute left-2 top-2 text-[10px] font-black uppercase tracking-wider px-2 py-0.5
+                                       rounded bg-[#F5C842] text-black">Next up</span>
+                      <span className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
+                        <span className="w-11 h-11 rounded-full bg-black/60 border border-white/60 flex items-center justify-center text-white">▶</span>
+                      </span>
+                    </div>
+                    <div className="px-3 py-2.5">
+                      {episodeLabel(upNext) && (
+                        <p className="text-[11px] font-bold text-[#F5C842]">{episodeLabel(upNext)}</p>
+                      )}
+                      <p className="text-sm font-semibold text-white leading-snug line-clamp-2">
+                        {showTag ? upNext.title.replace(/^[^:]+:\s*/, "") : upNext.title}
+                      </p>
+                      <p className="text-[11px] text-white/50 mt-0.5">
+                        {[upNext.year, upNext.runtime_minutes ? `${upNext.runtime_minutes} min` : null].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
           )}
           <MenuPill label="Subtitles & Audio" active={menu === "subs"} icon={<IconSubs />}
                     onClick={() => { if (menu === "subs") setMenu(null); else { readTracks(); setMenu("subs"); } }} />

@@ -124,9 +124,10 @@ export function Navbar() {
 
         {/* Auth / credits */}
         {isAuthenticated ? (
-          <div className="flex flex-shrink-0 items-center gap-3">
-            {/* Credit balance */}
-            <Link href="/wallet" className={`hidden md:flex items-center gap-1.5 text-sm font-mono ${creditColor}`}>
+          <div className="flex flex-shrink-0 items-center gap-2 md:gap-3">
+            {/* Credit balance: on every screen size, right before + Credits (smaller on phones) */}
+            <Link href="/wallet" title="Your credit balance"
+                  className={`flex items-center gap-1 md:gap-1.5 text-xs md:text-sm font-mono whitespace-nowrap ${creditColor}`}>
               <span>◈</span>
               <span>{wallet ? creditBalance.toLocaleString() : "…"}</span>
             </Link>
@@ -148,9 +149,11 @@ export function Navbar() {
             {/* Add credits */}
             <Link
               href="/wallet"
-              className="text-xs px-3 py-1.5 rounded-full bg-[#4F8EF7] text-white font-semibold hover:bg-[#6AA0FF] transition-colors"
+              aria-label="Add credits"
+              className="text-xs px-3 py-1.5 rounded-full bg-[#4F8EF7] text-white font-semibold hover:bg-[#6AA0FF] transition-colors whitespace-nowrap"
             >
-              + Credits
+              {/* The narrowest phones get just "+" so the balance and ☰ still fit */}
+              +<span className="max-[379px]:hidden"> Credits</span>
             </Link>
 
             {/* Sign out: its own bubble on wide screens; narrower screens have it in the ☰ menu, so it never crowds the header */}
