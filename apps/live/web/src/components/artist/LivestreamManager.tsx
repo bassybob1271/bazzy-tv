@@ -95,7 +95,7 @@ function AtemSetup({ show, onChange }: { show: MyLivestream; onChange: () => voi
       <p className="text-xs font-semibold text-white">OBS (any Mac in the studio)</p>
       <ol className="text-xs text-[#A0A8C0] space-y-1 list-decimal list-inside">
         <li>OBS → <b className="text-white">Settings → Stream</b>: Service <b className="text-white">Custom</b>, paste the server and the whole stream key.</li>
-        <li>Output: about 5,000 kbps video, <b className="text-white">keyframe interval 2 s</b>, AAC 160 kbps audio.</li>
+        <li>Output: about 5,000 kbps video, <b className="text-white">keyframe interval 2 s</b>, <b className="text-white">AAC 320 kbps, 48 kHz audio</b> (music is the show).</li>
         <li>Press <b className="text-white">Start Streaming</b>. The show goes LIVE NOW here within a few seconds.</li>
       </ol>
       <PhoneSetup ingest={show.ingest} />

@@ -330,7 +330,7 @@ async def atem_streaming_xml(
     def config(res: str, fps: int, video_bps: int) -> str:
         return (f'          <config resolution="{res}" fps="{fps}">\n'
                 f"            <bitrate>{video_bps}</bitrate>\n"
-                f"            <audio-bitrate>128000</audio-bitrate>\n"
+                f"            <audio-bitrate>256000</audio-bitrate>\n"
                 f"            <keyframe-interval>2</keyframe-interval>\n"
                 f"          </config>\n")
 
