@@ -58,7 +58,7 @@ class DiscoveryService:
         previous + categories: finished shows, newest first."""
         return {
             "upcoming":       await self.get_upcoming(db, limit=7),
-            "previous":       await self.get_previous(db, limit=20),
+            "previous":       await self.get_previous(db, limit=3),   # the 3 most recent replays
             "concerts":       await self.get_previous(db, 20, ContentCategory.CONCERTS),
             "album_releases": await self.get_previous(db, 20, ContentCategory.ALBUM_RELEASES),
             "listening":      await self.get_previous(db, 20, ContentCategory.LISTENING),
