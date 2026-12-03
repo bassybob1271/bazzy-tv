@@ -184,7 +184,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
                     <img
                       src={t.poster_url}
                       alt={`${t.title} poster`}
-                      className={`hidden md:block absolute right-[5%] top-24 bottom-16 h-[calc(100%-10rem)] w-auto max-w-[40%] object-contain rounded-xl shadow-2xl shadow-black/60 transition-transform ease-out duration-[6000ms] ${active ? "scale-[1.03]" : "scale-100"}`}
+                      className={`hidden md:block absolute right-[5%] top-24 bottom-16 h-[calc(100%-10rem)] w-auto max-w-[40%] object-contain rounded-xl border-[3px] border-[#4F8EF7] shadow-[0_0_28px_rgba(79,142,247,0.45),0_25px_50px_-12px_rgba(0,0,0,0.6)] transition-transform ease-out duration-[6000ms] ${active ? "scale-[1.03]" : "scale-100"}`}
                     />
                   </>
                 ) : (
