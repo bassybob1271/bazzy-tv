@@ -9,7 +9,12 @@ function Rail({ label, titles, size = "md", id }: { label: string; titles: Title
   if (!titles || titles.length === 0) return null;
   return (
     <section id={id} className="mb-10 scroll-mt-24">
-      <h2 className="text-lg font-bold text-white px-6 md:px-16 mb-4">{label}</h2>
+      <div className="flex items-baseline justify-between px-6 md:px-16 mb-4">
+        <h2 className="text-lg font-bold text-white">{label}</h2>
+        {id === "previous" && (
+          <Link href="/discover?category=previous" className="text-sm text-[#A0A8C0] hover:text-white">All previous shows →</Link>
+        )}
+      </div>
       <div className="scroll-x flex gap-4 px-6 md:px-16 pb-2">
         {titles.map((t) => (
           <TitleCard key={t.id} title={t} size={size} />

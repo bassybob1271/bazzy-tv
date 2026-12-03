@@ -3,7 +3,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { api, Title } from "@/lib/api";
 import { TitleCard } from "@/components/ui/TitleCard";
-import { CATEGORIES } from "@/lib/live";
+import { CATEGORIES, PREVIOUS_SHOWS } from "@/lib/live";
 
 // Each q contains a keyword the API's mood search understands
 const MOODS = [
@@ -57,7 +57,9 @@ function DiscoverContent() {
     setHasSearched(true);
     setQuery("");
     try {
-      const res = await api.titles.discover({ category: cat, limit: 24 });
+      const res = cat === PREVIOUS_SHOWS.slug
+        ? await api.titles.discover({ previous: true, limit: 48 })
+        : await api.titles.discover({ category: cat, limit: 24 });
       setResults(res);
     } catch (e) {
       console.error(e);
@@ -117,7 +119,7 @@ function DiscoverContent() {
       <section className="mb-10">
         <h2 className="text-sm font-semibold text-[#5A607A] uppercase tracking-wider mb-4">Browse by category</h2>
         <div className="flex flex-wrap gap-3">
-          {CATEGORIES.map((c) => (
+          {[PREVIOUS_SHOWS, ...CATEGORIES].map((c) => (
             <button
               key={c.slug}
               onClick={() => browseCategory(c.slug)}

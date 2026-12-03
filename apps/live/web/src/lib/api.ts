@@ -189,7 +189,7 @@ export interface MyLivestream { id: string; slug: string; title: string; status:
 export interface NewLivestream { title: string; synopsis?: string; category: string;
   performer_name?: string; venue?: string; starts_at: string; rent_credits?: number;
   is_free?: boolean; poster_url?: string; }
-export interface DiscoverParams { mood?: string; category?: string; min_runtime?: number; max_runtime?: number; limit?: number; }
+export interface DiscoverParams { mood?: string; category?: string; previous?: boolean; min_runtime?: number; max_runtime?: number; limit?: number; }
 export interface WalletInfo { credit_balance: number; lifetime_credits: number; usd_equivalent: number; }
 export interface CreditTier { usd: number; credits: number; bonus: number; }
 export interface Transaction { id: string; transaction_type: string; credits_delta: number; usd_equivalent?: number; description?: string; created_at: string; }

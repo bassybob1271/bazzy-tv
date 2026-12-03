@@ -13,6 +13,9 @@ export const CATEGORIES = [
   { slug: "sound_baths",    label: "Sound Baths",        emoji: "🌊", color: "#3DCC7E" },
 ] as const;
 
+/** Discover's extra chip: every show that has ended, newest first (replays) */
+export const PREVIOUS_SHOWS = { slug: "previous", label: "Previous Shows", emoji: "⏪", color: "#A78BFA" } as const;
+
 export const CAT_COLORS: Record<string, string> = Object.fromEntries(
   CATEGORIES.map((c) => [c.slug, c.color]),
 );

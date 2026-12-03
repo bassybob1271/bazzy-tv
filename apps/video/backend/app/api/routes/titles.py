@@ -100,8 +100,11 @@ async def discover(
     max_runtime: Optional[int] = None,
     limit: int = Query(20, le=100),
     shows: bool = False,  # Bazzy Live: shows instead of films
+    previous: bool = False,  # Bazzy Live: shows that have ended (replays), newest first
     db: AsyncSession = Depends(get_db),
 ):
+    if previous:
+        return await discovery.get_previous(db, limit, category=category)
     if mood:
         titles = await discovery.mood_query(db, mood, limit, shows=shows)
     elif category:
