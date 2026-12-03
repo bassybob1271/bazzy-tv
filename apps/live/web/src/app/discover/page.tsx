@@ -147,7 +147,11 @@ function DiscoverContent() {
       {!loading && hasSearched && results.length === 0 && (
         <div className="text-center py-16">
           <p className="text-4xl mb-4">🎬</p>
-          <p className="text-[#A0A8C0]">No livestreams found. Try a different artist, vibe or category.</p>
+          <p className="text-[#A0A8C0]">
+            {activeCategory === PREVIOUS_SHOWS.slug
+              ? "No previous shows yet. When a livestream ends, its replay shows up here."
+              : "No livestreams found. Try a different artist, vibe or category."}
+          </p>
         </div>
       )}
 
