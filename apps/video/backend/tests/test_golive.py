@@ -103,3 +103,17 @@ async def test_remove_hides_a_show_and_restore_brings_it_back():
         assert mine[tid]["status"] == "live"
     async with client(NEWBIE) as c:
         assert (await c.post(f"/api/v1/live/{tid}/remove")).status_code == 404  # not theirs
+
+
+async def test_add_to_slider_limits_the_slider_to_promoted_shows():
+    async with client(ADMIN) as c:
+        a = (await c.post("/api/v1/live/now", json={"title": "Promo A"})).json()["title_id"]
+        b = (await c.post("/api/v1/live/now", json={"title": "Plain B"})).json()["title_id"]
+        def names(rails): return {t["title"] for t in rails["upcoming"]}
+        before = names((await c.get("/api/v1/live/home-rails")).json())
+        assert {"Promo A", "Plain B"} <= before
+        assert (await c.post(f"/api/v1/live/{a}/slider", json={"on": True})).json() == {"on_slider": True}
+        after = names((await c.get("/api/v1/live/home-rails")).json())
+        assert "Promo A" in after and "Plain B" not in after
+        await c.post(f"/api/v1/live/{a}/slider", json={"on": False})
+        assert "Plain B" in names((await c.get("/api/v1/live/home-rails")).json())

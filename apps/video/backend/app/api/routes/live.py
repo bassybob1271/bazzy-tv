@@ -221,6 +221,7 @@ async def my_livestreams(
             "live_state": t.live_state, "starts_at": t.starts_at,
             "performer_name": t.performer_name, "venue": t.venue,
             "rent_credits": t.rent_credits, "view_count": t.view_count,
+            "on_slider": bool(t.on_slider),
             "ingest": ingest_info(t) if t.playback_id else None,
         }
         for t in rows
@@ -295,6 +296,25 @@ async def remove_livestream(
     t.status = ContentStatus.TAKEDOWN
     await db.commit()
     return {"status": t.status}
+
+
+class SliderReq(BaseModel):
+    on: bool
+
+
+@router.post("/{title_id}/slider")
+async def set_on_slider(
+    title_id: str,
+    req: SliderReq,
+    current_user: User = Depends(get_creator_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Add a show to Live's home slider (promo), or take it off. Once any show is on the slider,
+    only promoted shows (and whatever is on air) appear there."""
+    t = _owned_show((await db.execute(select(Title).where(Title.id == title_id))).scalar_one_or_none(), current_user)
+    t.on_slider = req.on
+    await db.commit()
+    return {"on_slider": t.on_slider}
 
 
 @router.post("/{title_id}/restore")

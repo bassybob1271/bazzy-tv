@@ -107,6 +107,9 @@ export const api = {
     /** Take a show off the site (hidden, not deleted) / put it back */
     remove: (id: string) => request<{ status: string }>(`/live/${id}/remove`, { method: "POST" }),
     restore: (id: string) => request<{ status: string }>(`/live/${id}/restore`, { method: "POST" }),
+    /** Promote a show on the home slider (once any is promoted, only promoted shows appear there) */
+    setSlider: (id: string, on: boolean) =>
+      request<{ on_slider: boolean }>(`/live/${id}/slider`, { method: "POST", body: JSON.stringify({ on }) }),
     /** Streaming.xml for ATEM Software Control (needs the auth header, so fetched as a blob) */
     atemXml: async (id: string) => {
       const token = localStorage.getItem("bl_token");
@@ -188,7 +191,7 @@ export interface IngestInfo { server_url: string; other_servers?: string[]; publ
 export interface MyLivestream { id: string; slug: string; title: string; status: string;
   live_state: "scheduled" | "on_air" | "ended"; starts_at: string | null;
   performer_name: string | null; venue: string | null; rent_credits: number; view_count: number;
-  ingest: IngestInfo | null; }
+  on_slider?: boolean; ingest: IngestInfo | null; }
 export interface NewLivestream { title: string; synopsis?: string; category: string;
   performer_name?: string; venue?: string; starts_at: string; rent_credits?: number;
   is_free?: boolean; poster_url?: string; }

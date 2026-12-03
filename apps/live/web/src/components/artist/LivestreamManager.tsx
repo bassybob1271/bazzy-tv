@@ -355,6 +355,15 @@ export function LivestreamManager() {
                     {open === s.id ? "Close" : "Stream setup"}
                   </button>
                 )}
+                {s.live_state === "scheduled" && s.status === "live" && (
+                  <button
+                    onClick={async () => { try { await api.live.setSlider(s.id, !s.on_slider); load(); } catch (e: any) { alert(e.message ?? "Couldn't change the slider"); } }}
+                    title="Once any show is on the slider, only promoted shows (and whatever is on air) appear there"
+                    className={`text-xs px-3 py-1.5 rounded-full border ${s.on_slider ? "border-[#4F8EF7] bg-[#4F8EF7]/15 text-[#4F8EF7] font-semibold" : "border-white/15 text-[#A0A8C0] hover:text-white"}`}
+                  >
+                    {s.on_slider ? "★ On slider" : "☆ Add to slider"}
+                  </button>
+                )}
                 {s.live_state !== "on_air" && (
                   s.status === "takedown" ? (
                     <button

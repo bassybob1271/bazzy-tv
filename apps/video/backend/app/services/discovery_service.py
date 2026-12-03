@@ -7,7 +7,7 @@ Signal weights:
   10% social referral conversion
 """
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, and_, or_, desc, case
+from sqlalchemy import select, func, and_, or_, desc, case, true
 from app.models.models import Title, ContentCategory, ContentStatus, FanVote, LiveState
 from app.core.config import settings
 from typing import Optional, List
@@ -67,9 +67,16 @@ class DiscoveryService:
         }
 
     async def get_upcoming(self, db: AsyncSession, limit: int = 7) -> List[Title]:
+        """Live's home slider. Shows on air always lead. Once any show is promoted ("Add to slider"),
+        only promoted shows join them; with none promoted, every upcoming show does."""
+        promoted = (await db.execute(
+            select(Title.id).where(Title.status == ContentStatus.LIVE, Title.on_slider.is_(True),
+                                   Title.live_state.in_([LiveState.SCHEDULED, LiveState.ON_AIR])).limit(1)
+        )).scalar_one_or_none() is not None
         result = await db.execute(
             select(Title)
             .where(Title.status == ContentStatus.LIVE,
+                   or_(Title.live_state == LiveState.ON_AIR, Title.on_slider.is_(True)) if promoted else true(),
                    or_(Title.live_state == LiveState.ON_AIR,
                        # A scheduled show that never went on air drops off 6 hours after its start time
                        # (test shows, cancelled dates), instead of sitting at "starting now" forever.

@@ -222,6 +222,7 @@ class Title(Base):
     live_state     = Column(Enum(LiveState), nullable=True, index=True)
     playback_id    = Column(String(32), unique=True, index=True)  # public: /hls/live/<playback_id>/
     stream_key     = Column(String(64))                  # secret: only the artist's ATEM knows it
+    on_slider      = Column(Boolean, nullable=False, default=False, server_default="false")  # promoted on Live's home slider
 
     @property
     def is_show(self) -> bool:
