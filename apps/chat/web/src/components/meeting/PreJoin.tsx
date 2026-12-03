@@ -71,6 +71,27 @@ export function PreJoin({
   };
 
   const guestBlocked = !signedIn && !meeting.guests_allowed;
+
+  // A scheduled meeting waits for its time: guests can join from opens_at (10 minutes before);
+  // the host sees the same countdown but may start early.
+  const [now, setNow] = useState(() => Date.now());
+  const opensAt = meeting.opens_at ? new Date(meeting.opens_at).getTime() : null;
+  const waiting = opensAt !== null && now < opensAt && !meeting.ended;
+  const [startEarly, setStartEarly] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [waiting]);
+  const left = opensAt !== null ? Math.max(0, opensAt - now) : 0;
+  const countdown = (() => {
+    const s = Math.floor(left / 1000), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    if (d > 0) return `${d}d ${h}h ${m}m`;
+    if (h > 0) return `${h}h ${m}m ${String(sec).padStart(2, "0")}s`;
+    return `${m}:${String(sec).padStart(2, "0")}`;
+  })();
+  const locked = waiting && !(meeting.is_host && startEarly);
+  const opensLabel = opensAt ? new Date(opensAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
   const sel = "w-full h-10 bg-[#0A0C14] border border-white/10 rounded-lg px-3 text-sm focus:outline-none focus:border-[#F5C842] [color-scheme:dark]";
 
   return (
@@ -142,10 +163,25 @@ export function PreJoin({
                   </p>
                 </div>
               )}
-              <button disabled={busy || (!signedIn && !name.trim())}
+              {waiting && (
+                <div className="mb-5 rounded-2xl border border-[#F5C842]/30 bg-[#F5C842]/5 p-4">
+                  <p className="text-xs uppercase tracking-[.14em] text-[#E9D9A0] mb-1">Doors open in</p>
+                  <p className="text-4xl font-black text-[#F5C842] tabular-nums" aria-live="polite">{countdown}</p>
+                  <p className="text-xs text-[#A0A8C0] mt-2">
+                    You can join from {opensLabel}, 10 minutes before the start. Keep this page open: the button unlocks by itself.
+                  </p>
+                </div>
+              )}
+              <button disabled={busy || locked || (!signedIn && !name.trim())}
                 className="w-full sm:w-auto h-12 px-10 rounded-full bg-[#F5C842] text-black font-bold hover:bg-[#FFD966] disabled:opacity-50">
-                {busy ? "Joining…" : meeting.is_host ? "Start meeting" : "Join now"}
+                {busy ? "Joining…" : locked ? `Opens at ${opensLabel}` : meeting.is_host ? "Start meeting" : "Join now"}
               </button>
+              {waiting && meeting.is_host && !startEarly && (
+                <button type="button" onClick={() => setStartEarly(true)}
+                  className="block mx-auto lg:mx-0 mt-3 text-sm text-[#A0A8C0] hover:text-white underline underline-offset-4">
+                  You're the host: start early anyway
+                </button>
+              )}
               {error && <p className="mt-4 text-sm text-[#E05252]">{error}</p>}
             </>
           )}

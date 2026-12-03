@@ -143,3 +143,20 @@ async def test_calendar_file():
         assert "SUMMARY:Mix\\, notes\\; v2" in body and f"/m/{code}" in body and "\r\n" in body
         instant = (await host.post("/api/v1/chat/meetings", json={})).json()["code"]
         assert (await anyone.get(f"/api/v1/chat/meetings/{instant}/calendar.ics")).status_code == 404
+
+
+async def test_scheduled_meeting_waits_for_its_time():
+    from datetime import datetime, timedelta, timezone
+    later = (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
+    soon = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+    async with client(HOST) as host, client(MEMBER) as member, client() as guest:
+        m = (await host.post("/api/v1/chat/meetings", json={"title": "Later", "starts_at": later})).json()
+        assert m["opens_at"] and m["opens_at"] < m["starts_at"]
+        assert (await member.post(f"/api/v1/chat/meetings/{m['code']}/join", json={})).status_code == 425
+        assert (await guest.post(f"/api/v1/chat/meetings/{m['code']}/join", json={"name": "Early"})).status_code == 425
+        assert (await host.post(f"/api/v1/chat/meetings/{m['code']}/join", json={})).status_code == 200   # host may start early
+        s = (await host.post("/api/v1/chat/meetings", json={"title": "Soon", "starts_at": soon})).json()
+        assert (await member.post(f"/api/v1/chat/meetings/{s['code']}/join", json={})).status_code == 200  # doors open
+        i = (await host.post("/api/v1/chat/meetings", json={"title": "Now"})).json()
+        assert i["opens_at"] is None
+        assert (await member.post(f"/api/v1/chat/meetings/{i['code']}/join", json={})).status_code == 200
