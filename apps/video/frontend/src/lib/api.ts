@@ -6,13 +6,27 @@ const BASE = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = typeof window !== "undefined" ? localStorage.getItem("bv_token") : null;
   const res = await fetch(`${BASE}${path}`, {
+    ...init,
+    // After ...init, so a call that sets its own headers still sends the sign-in token
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers ?? {}),
     },
-    ...init,
   });
+  // A saved sign-in the server no longer accepts (expired, or signed with an older key):
+  // clear it and go to sign-in, coming back here after, instead of failing with "Could not validate credentials".
+  if (res.status === 401 && token && !path.startsWith("/auth/") && typeof window !== "undefined") {
+    try {
+      localStorage.removeItem("bv_token");
+      localStorage.removeItem("bazzy-video-store");
+    } catch {}
+    if (!window.location.pathname.startsWith("/auth/")) {
+      const back = window.location.pathname + window.location.search;
+      window.location.href = `/auth/login?expired=1&redirect=${encodeURIComponent(back)}`;
+    }
+    throw new Error("Your sign-in has expired. Please sign in again.");
+  }
   if (!res.ok) {
     const error = await res.json().catch(() => ({ detail: res.statusText }));
     const d = error.detail;

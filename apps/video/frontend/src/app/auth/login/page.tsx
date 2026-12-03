@@ -46,6 +46,11 @@ function LoginForm() {
           <h1 className="text-2xl font-black mb-2">Welcome back</h1>
           <p className="text-[#A0A8C0] text-sm mb-8">Sign in to continue watching.</p>
 
+          {!error && searchParams.get("expired") && (
+            <div className="mb-5 p-3 rounded-lg bg-[#F5C842]/10 border border-[#F5C842]/30 text-[#F5C842] text-sm">
+              Your sign-in expired. Sign in again and you'll go right back to where you were.
+            </div>
+          )}
           {error && (
             <div className="mb-5 p-3 rounded-lg bg-[#E05252]/15 border border-[#E05252]/30 text-[#E05252] text-sm">
               {error}
