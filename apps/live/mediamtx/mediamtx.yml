@@ -1,7 +1,7 @@
 # Bazzy Live — MediaMTX (live ingest from the ATEM switcher)
 #
 #   ATEM ──RTMP :1935──▶ live/<playback_id>           full show, ticket holders only
-#                     └▶ live/<playback_id>_preview   silent 4:3 low-res copy, public
+#                     └▶ live/<playback_id>_preview   silent 16:9 low-res copy, public
 #                                                     (home page "now live" preview)
 #
 # Every publish/read is checked by the API: authHTTPAddress is set from the

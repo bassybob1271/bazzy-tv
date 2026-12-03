@@ -1,6 +1,6 @@
 "use client";
 /**
- * "Now live" box for the home slider: a silent 12×9 (4:3) preview of the show
+ * "Now live" box for the home slider: a silent 16:9 preview of the show
  * that's on air right now, plus a button to join it for 100 credits.
  *
  * The preview is MediaMTX's low-res copy of the stage feed (live/<id>_preview),
@@ -116,9 +116,9 @@ export function NowLivePreview({ show }: { show: Title }) {
   }
 
   return (
-    // 12×9 box with only the LIVE badge on the video; the artist's name and Join sit below it
+    // 16:9 box with only the LIVE badge on the video; the artist's name and Join sit below it
     <div className="w-56 sm:w-64 md:w-80 xl:w-96">
-    <div className="group relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60">
+    <div className="group relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60">
       <button
         type="button"
         onClick={join}

@@ -29,7 +29,7 @@ export function ReelPreview({ onChange }: { onChange?: (up: boolean) => void }) 
   return (
     <div className="w-56 sm:w-64 md:w-80 xl:w-96">
       <div
-        className="group relative block w-full aspect-[4/3] rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60"
+        className="group relative block w-full aspect-video rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60"
         role="region"
         aria-label="Replays from past concerts, playing while no show is on air"
       >

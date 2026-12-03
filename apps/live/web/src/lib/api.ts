@@ -158,7 +158,7 @@ export interface Title {
   performer_name?: string | null; venue?: string | null;
   starts_at?: string | null; ended_at?: string | null;
   live_state?: "scheduled" | "on_air" | "ended" | null;
-  /** Public, silent 4:3 preview — only while on air */
+  /** Public, silent 16:9 preview — only while on air */
   preview_hls_url?: string | null;
   /** Price to join while on air (100) */
   join_credits?: number;

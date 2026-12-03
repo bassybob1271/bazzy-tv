@@ -11,7 +11,7 @@
 #
 # Videos come from the shared Mazzy playlist "LIVE REEL" in BazzyBox (or another, see `playlist`): add, remove
 # or reorder its videos in BazzyBox and the reel follows within a minute. Videos dropped in ~/Bazzy TV/reel/
-# play too. Each is converted once, straight from BazzyBox, to a small silent 4:3 copy of its first
+# play too. Each is converted once, straight from BazzyBox, to a small silent 16:9 copy of its first
 # 15 seconds (REEL_CLIP_SEC) from 30 s in (REEL_START_SEC) of the first 6 videos (REEL_CLIPS) in reel/.ready/; nothing full-size is copied to this Mac. The first clip
 # plays as soon as it's ready and the rest join as they finish. Converting reads each video once from
 # BazzyBox, which counts once against the owner's share allowance, not on every loop.
@@ -127,7 +127,8 @@ else
   PREP_V=(-c:v libx264 -preset veryfast -crf 26 -g 48 -keyint_min 48 -sc_threshold 0)
   LIVE_V=(-c:v libx264 -preset veryfast -tune zerolatency -b:v 500k -maxrate 600k -bufsize 1200k -g 48 -keyint_min 48 -sc_threshold 0)
 fi
-VF="scale=480:360:force_original_aspect_ratio=increase,crop=480:360,fps=24,format=yuv420p"
+VF="scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=24,format=yuv420p"
+SHAPE=169   # in the clip file names, so clips made at the old 4:3 shape are re-made once
 safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-80; }
 
 # Each clip carries its artist's name, lower left, taken from the video's file name
@@ -159,12 +160,12 @@ wanted() {
     while IFS=$'\t' read -r idx kind size name; do
       [ "$kind" = video ] || continue
       n=$((n + 1)); [ "$n" -le "$MAX_CLIPS" ] || break
-      printf '%s\t%s\t%s\n' "$BOX_LOCAL/p/$tok/t/$idx" "$READY/pl-$(safe "${name%.*}")-$size-${START_SEC}+${MAX_SEC}s$LBL.mp4" "$name"
+      printf '%s\t%s\t%s\n' "$BOX_LOCAL/p/$tok/t/$idx" "$READY/pl-$(safe "${name%.*}")-$size-${START_SEC}+${MAX_SEC}s$LBL-$SHAPE.mp4" "$name"
     done <<< "$list"
   fi
   [ "$n" -lt "$MAX_CLIPS" ] || return 0
   find "$DIR" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.m4v' -o -iname '*.mkv' -o -iname '*.webm' \) | sort |
-    head -n "$(( MAX_CLIPS - n ))" | while IFS= read -r f; do printf '%s\t%s\t%s\n' "$f" "$READY/f-$(safe "$(basename "${f%.*}")")-$(stat -f%m "$f")-${START_SEC}+${MAX_SEC}s$LBL.mp4" "$(basename "$f")"; done
+    head -n "$(( MAX_CLIPS - n ))" | while IFS= read -r f; do printf '%s\t%s\t%s\n' "$f" "$READY/f-$(safe "$(basename "${f%.*}")")-$(stat -f%m "$f")-${START_SEC}+${MAX_SEC}s$LBL-$SHAPE.mp4" "$(basename "$f")"; done
 }
 
 # Convert the first video that isn't ready yet. Returns 1 when everything is ready.

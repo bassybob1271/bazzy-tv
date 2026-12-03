@@ -13,7 +13,7 @@ done
 for f in /opt/homebrew/bin/ffmpeg /usr/local/bin/ffmpeg; do [ -x "$f" ] && FF=$f && break; done
 if [ -n "${FF:-}" ]; then
   exec "$FF" -nostdin -loglevel error -i "rtmp://127.0.0.1:1935/${MTX_PATH}?internal=$SECRET" -an \
-    -vf "scale=640:480:force_original_aspect_ratio=increase,crop=640:480,fps=15" \
+    -vf "scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=15" \
     -c:v libx264 -preset veryfast -tune zerolatency -b:v 800k -maxrate 1000k -bufsize 2000k -g 30 \
     -f flv "rtmp://127.0.0.1:1935/${MTX_PATH}_preview?internal=$SECRET"
 fi

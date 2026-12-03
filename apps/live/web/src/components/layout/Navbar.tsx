@@ -60,7 +60,7 @@ export function Navbar() {
         scrolled ? "bg-[#0A0C14]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
       }`}
     >
-      <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-6">
+      <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-2 md:gap-4">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2 flex-shrink-0">
           <span className="text-2xl font-black tracking-tight text-white flex items-center gap-1.5">
@@ -89,14 +89,14 @@ export function Navbar() {
         {/* Spacer */}
         <div className="flex-1" />
 
-        {/* Bazzy TV + BazzyBox + Chat */}
-        <nav aria-label="Bazzy sites" className="hidden lg:flex flex-shrink-0 items-center gap-1">
+        {/* Bazzy TV + BazzyBox (wide screens) + Chat (every screen size) */}
+        <nav aria-label="Bazzy sites" className="flex flex-shrink-0 items-center gap-1">
           {SISTER_SITES.map((s) => (
             <a
               key={s.label}
               href={s.href}
               title={s.hint}
-              className="px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap text-[#A0A8C0] hover:text-white hover:bg-white/5 transition-colors"
+              className={`${s.chat ? "flex" : "hidden lg:flex"} px-2 md:px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap text-[#A0A8C0] hover:text-white hover:bg-white/5 transition-colors`}
             >
               {s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label}
             </a>
@@ -123,9 +123,10 @@ export function Navbar() {
 
         {/* Auth / credits */}
         {isAuthenticated ? (
-          <div className="flex flex-shrink-0 items-center gap-3">
-            {/* Credit balance */}
-            <Link href="/wallet" className={`hidden md:flex items-center gap-1.5 text-sm font-mono ${creditColor}`}>
+          <div className="flex flex-shrink-0 items-center gap-2 md:gap-3">
+            {/* Credit balance: every screen size, right before + Credits */}
+            <Link href="/wallet" title="Your credit balance"
+                  className={`flex items-center gap-1 md:gap-1.5 text-xs md:text-sm font-mono whitespace-nowrap ${creditColor}`}>
               <span>◈</span>
               <span>{wallet ? creditBalance.toLocaleString() : "…"}</span>
             </Link>
@@ -138,35 +139,15 @@ export function Navbar() {
               <span className="w-1.5 h-1.5 rounded-full bg-white" /> Go live
             </Link>
 
-            {/* Filmmaker / Admin links */}
-            {(role === "filmmaker" || role === "admin") && (
-              <Link
-                href={role === "admin" ? "/admin" : "/filmmaker"}
-                className="hidden md:block text-xs px-2.5 py-1 rounded border border-[#4F8EF7]/40 text-[#4F8EF7] hover:bg-[#4F8EF7]/10 transition-colors"
-              >
-                {role === "admin" ? "Admin" : "Dashboard"}
-              </Link>
-            )}
-            <a href={`${SISTER_SITES[0]?.href ?? "https://video.bazzy.tv"}/splits`.replace(/\/\/splits$/, "/splits")}
-              className="hidden md:block text-xs px-2.5 py-1 rounded border border-white/15 text-[#A0A8C0] hover:text-white hover:border-white/30 transition-colors">
-              Splits
-            </a>
-
             {/* Add credits */}
             <Link
               href="/wallet"
-              className="text-xs px-3 py-1.5 rounded-full bg-[#4F8EF7] text-white font-semibold hover:bg-[#6AA0FF] transition-colors"
+              aria-label="Add credits"
+              className="text-xs px-3 py-1.5 rounded-full bg-[#4F8EF7] text-white font-semibold hover:bg-[#6AA0FF] transition-colors whitespace-nowrap"
             >
-              + Credits
+              +<span className="max-sm:hidden"> Credits</span>
             </Link>
 
-            {/* Sign out: its own bubble on wide screens; narrower screens have it in the ☰ menu, so it never crowds the header */}
-            <button
-              onClick={() => { if (window.confirm("Sign out?")) logout(); }}
-              className="hidden xl:inline-flex text-xs px-3 py-1.5 rounded-full border border-white/20 bg-black/40 backdrop-blur text-[#A0A8C0] font-semibold hover:text-white hover:border-white/40 transition-colors whitespace-nowrap"
-            >
-              Sign out
-            </button>
           </div>
         ) : (
           <div className="flex items-center gap-2">
@@ -205,34 +186,37 @@ export function Navbar() {
               className="w-full bg-white/8 border border-white/10 rounded-lg px-4 py-2 text-sm text-white placeholder-[#5A607A] focus:outline-none focus:border-[#4F8EF7]"
             />
           </form>
-          {NAV_LINKS.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              onClick={() => setMenuOpen(false)}
-              className="block py-2.5 text-sm text-[#A0A8C0] hover:text-white border-b border-white/5"
-            >
-              {l.label}
-            </Link>
-          ))}
+          {/* Browse: Home, Discover and the show types as small chips instead of a long list */}
+          <div className="flex flex-wrap gap-2 py-3 border-b border-white/5">
+            {NAV_LINKS.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                onClick={() => setMenuOpen(false)}
+                className="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/5 border border-white/10 text-[#A0A8C0] hover:text-white hover:border-white/30"
+              >
+                {l.label}
+              </Link>
+            ))}
+          </div>
           {isAuthenticated && (
             <>
               <Link href="/filmmaker?golive=1" onClick={() => setMenuOpen(false)}
                 className="block py-2.5 text-sm font-bold text-[#FF5A5A] border-b border-white/5">
-                ● Go live now <span className="font-normal text-[#5A607A]">· start a show from OBS or the ATEM</span>
+                ● Go live now
               </Link>
               <Link href="/filmmaker" onClick={() => setMenuOpen(false)}
                 className="block py-2.5 text-sm text-white border-b border-white/5">
-                Artist dashboard <span className="text-[#5A607A]">· schedule shows, earnings</span>
+                Artist dashboard
               </Link>
               {role === "admin" && (
                 <Link href="/admin" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm text-white border-b border-white/5">
-                  Admin <span className="text-[#5A607A]">· approve shows</span>
+                  Admin
                 </Link>
               )}
               <a href={`${SISTER_SITES[0]?.href ?? "https://video.bazzy.tv"}/splits`.replace(/\/\/splits$/, "/splits")}
                 className="block py-2.5 text-sm text-white border-b border-white/5">
-                Splits <span className="text-[#5A607A]">· who gets paid</span>
+                Splits
               </a>
             </>
           )}
@@ -242,7 +226,7 @@ export function Navbar() {
               href={s.href}
               className="block py-2.5 text-sm text-[#A0A8C0] hover:text-white border-b border-white/5"
             >
-              {s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label} <span className="text-[#5A607A]">· {s.hint}</span>
+              {s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label}
             </a>
           ))}
           {isAuthenticated && wallet && (

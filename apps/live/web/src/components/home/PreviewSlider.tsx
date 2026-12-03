@@ -246,7 +246,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
         );
       })}
 
-      {/* Now live: 12×9 preview of the show on air, upper left above the description */}
+      {/* Now live: 16:9 preview of the show on air, upper left above the description */}
       {/* Off air: silent replays of past shows in the same spot (hidden unless the reel is running) */}
       <div className="absolute inset-x-0 top-20 z-30 pointer-events-none">
         <div className="max-w-[1440px] mx-auto px-6 md:px-16">
