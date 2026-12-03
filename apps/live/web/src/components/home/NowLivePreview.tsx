@@ -5,7 +5,7 @@
  *
  * The preview is MediaMTX's low-res copy of the stage feed (live/<id>_preview), with
  * sound, which anyone may watch. It starts muted (browsers block auto-playing sound);
- * the speaker button turns the sound on. The full-quality show needs a ticket or a join.
+ * the small sound bubble under the box turns it on. The full-quality show needs a ticket or a join.
  */
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -24,18 +24,34 @@ function fullScreen(v: HTMLVideoElement | null) {
   else w.webkitEnterFullscreen?.();
 }
 
-export function PreviewVideo({ src }: { src: string }) {
+/** Small round sound bubble that sits under a preview box. */
+export function SoundBubble({ muted, onToggle }: { muted: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className="flex-none h-7 px-2.5 rounded-full bg-black/55 backdrop-blur border border-white/20 flex items-center gap-1.5
+                 text-[11px] font-semibold text-white hover:bg-black/80 hover:border-white/40 transition-colors"
+      aria-label={muted ? "Turn sound on" : "Mute"}
+      title={muted ? "Turn sound on" : "Mute"}
+    >
+      <span aria-hidden="true">{muted ? "🔇" : "🔊"}</span>
+      <span>{muted ? "Sound off" : "Sound on"}</span>
+    </button>
+  );
+}
+
+export function PreviewVideo({ src, muted = true }: { src: string; muted?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
-  const [muted, setMuted] = useState(true);
 
-  const toggleSound = () => {
+  // The sound bubble under the box sets `muted`; unmuting needs a play() from that tap.
+  useEffect(() => {
     const v = ref.current;
     if (!v) return;
-    v.muted = !v.muted;
-    if (!v.muted) { v.volume = 1; v.play().catch(() => {}); }
-    setMuted(v.muted);
-  };
+    v.muted = muted;
+    if (!muted) { v.volume = 1; v.play().catch(() => {}); }
+  }, [muted]);
 
   useEffect(() => {
     const video = ref.current;
@@ -82,22 +98,7 @@ export function PreviewVideo({ src }: { src: string }) {
         playsInline
         autoPlay
         onPlaying={() => setReady(true)}
-        onVolumeChange={() => setMuted(!!ref.current?.muted)}
       />
-      {/* Sound: starts muted; one tap turns it on (shows a label until then so people find it) */}
-      <span
-        role="button"
-        tabIndex={0}
-        onClick={(e) => { e.stopPropagation(); e.preventDefault(); toggleSound(); }}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); toggleSound(); } }}
-        className="absolute left-2 bottom-2 z-10 h-8 min-w-8 px-2 rounded-full bg-black/60 backdrop-blur border border-white/25
-                   flex items-center justify-center gap-1.5 text-xs font-semibold text-white hover:bg-black/80 cursor-pointer select-none"
-        aria-label={muted ? "Turn sound on" : "Mute"}
-        title={muted ? "Turn sound on" : "Mute"}
-      >
-        <span aria-hidden="true">{muted ? "🔇" : "🔊"}</span>
-        {muted && <span className="hidden sm:inline">Tap for sound</span>}
-      </span>
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); fullScreen(ref.current); }}
@@ -120,6 +121,7 @@ export function NowLivePreview({ show }: { show: Title }) {
   const router = useRouter();
   const { isAuthenticated, fetchWallet } = useStore();
   const [joining, setJoining] = useState(false);
+  const [muted, setMuted] = useState(true);
   const price = show.join_credits ?? 100;
 
   async function join() {
@@ -151,7 +153,7 @@ export function NowLivePreview({ show }: { show: Title }) {
         aria-label={`Join ${show.title} live`}
       >
         {show.preview_hls_url ? (
-          <PreviewVideo src={show.preview_hls_url} />
+          <PreviewVideo src={show.preview_hls_url} muted={muted} />
         ) : show.poster_url ? (
           <img src={show.poster_url} alt="" className="absolute inset-0 w-full h-full object-cover" />
         ) : null}
@@ -179,6 +181,7 @@ export function NowLivePreview({ show }: { show: Title }) {
           >
             {joining ? "Joining…" : show.is_free ? "Join now · free" : <>Join now <span className="font-mono">◈ {price}</span></>}
           </button>
+          {show.preview_hls_url && <SoundBubble muted={muted} onToggle={() => setMuted((m) => !m)} />}
         </div>
       </div>
     </div>
