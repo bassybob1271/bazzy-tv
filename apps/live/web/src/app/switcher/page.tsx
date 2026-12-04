@@ -267,6 +267,9 @@ export default function SwitcherPage() {
   const camOn = (input: number, phone?: number) =>
     phone ? !!hy?.cams?.[String(phone)] : !phones || !!state.cams?.[String(input)];
   const curShow = shows.find((s) => s.id === (state.show?.id ?? state.hybrid?.showId));
+  // the name each phone goes by ("iPhone 5"…), by phone number
+  const phoneNames: Record<number, string> = Object.fromEntries(
+    sources.filter((s) => s.type === "iphone" && (phones || s.phone)).map((s) => [phones ? s.input : s.phone!, s.label]));
 
   // ── not signed in / not allowed ──
   if (hydrated && !isAuthenticated) {
@@ -319,7 +322,12 @@ export default function SwitcherPage() {
           <div className="flex rounded-xl border border-[#2a2f37] overflow-hidden" role="tablist" aria-label="Switcher">
             {stations.map((s) => (
               <button key={s.name} role="tab" aria-selected={s.name === station}
-                onClick={() => { if (s.name === station) return; localStorage.setItem("bb_station", s.name); send({ type: "select", station: s.name }); }}
+                onClick={() => {
+                  if (s.name === station) return;
+                  localStorage.setItem("bb_station", s.name);
+                  setSources([]); setState({}); setEditing(false); setAddingPhones(false); setCamPanel(false);   // the new station sends its own
+                  send({ type: "select", station: s.name });
+                }}
                 className="px-3 py-1.5 text-[11px] sm:text-xs font-black tracking-[.12em]"
                 style={s.name === station ? { background: "#e8eaed", color: "#000" } : { color: C.dim }}>
                 {s.kind === "phones" ? "📱 PHONES" : "ATEM"}
@@ -409,11 +417,11 @@ export default function SwitcherPage() {
                   {showQr ? (
                     <span className="absolute inset-0 grid place-items-center pt-3 pb-5">
                       <span className="h-[60%] aspect-square bg-white rounded p-0.5" aria-label={`Phone ${pn} code`}
-                        dangerouslySetInnerHTML={{ __html: qrSvg(larixLink(curShow!.cameras[pn - 1], pn)) }} />
+                        dangerouslySetInnerHTML={{ __html: qrSvg(larixLink(curShow!.cameras[pn - 1], pn, phoneNames[pn])) }} />
                     </span>
                   ) : s.previewUrl && live
                     ? <Monitor url={s.previewUrl} pass={passFor(s.previewUrl)} onStatus={setStatusFor(s.input)} />
-                    : <span className="absolute inset-0 grid place-items-center text-[#3c434d] text-xl sm:text-3xl font-bold">{pn}</span>}
+                    : <span className="absolute inset-0 grid place-items-center text-[#3c434d] text-xl sm:text-3xl font-bold">{phoneTile ? s.label.match(/\d+$/)?.[0] ?? pn : s.input}</span>}
                   {phoneTile && (
                     <span className="absolute top-1 right-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded"
                       style={camOn(s.input, s.phone) ? { background: "rgba(0,0,0,.6)", color: C.pvw } : { background: "rgba(0,0,0,.6)", color: C.dim }}>
@@ -424,7 +432,7 @@ export default function SwitcherPage() {
                     <span className="absolute bottom-6 right-1 text-[11px]">🔊</span>
                   )}
                   <span className="absolute top-1 left-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/60"
-                    style={{ color: s.type === "iphone" ? C.iphone : "#fff" }}>{s.type === "iphone" ? "📱 iPhone" : "4K CAM"}</span>
+                    style={{ color: s.type === "iphone" ? C.iphone : "#fff" }}>{s.type === "iphone" ? "📱 iPhone" : s.type === "ptz" ? "PTZ" : s.type === "camera" ? "CAM" : "SOURCE"}</span>
                   {!phoneTile && s.previewUrl && fs && (
                     <span className="absolute top-1 right-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded"
                       style={fs === "offline" ? { background: C.pgm, color: "#fff" } : { background: "rgba(0,0,0,.6)", color: fs === "live" ? C.pvw : C.accent }}>
@@ -484,7 +492,7 @@ export default function SwitcherPage() {
         <CameraPanel sources={sources} preview={state.preview ?? null} ccu={state.ccu ?? {}} send={send} onClose={() => setCamPanel(false)} />
       )}
 
-      {bigQr !== null && curShow && <BigQR show={curShow} n={bigQr} onClose={() => setBigQr(null)} />}
+      {bigQr !== null && curShow && <BigQR show={curShow} n={bigQr} name={phoneNames[bigQr]} onClose={() => setBigQr(null)} />}
 
       {peek && (
         /* a live phone, big for a moment (tap to close) */
@@ -497,12 +505,16 @@ export default function SwitcherPage() {
       )}
 
       {addingPhones && (
-        <AddPhones show={curShow} count={Math.max(phones ? sources.length : sources.filter((x) => x.phone).length, 1)} cams={phones ? state.cams ?? {} : hy?.cams ?? {}}
-          onMore={phones ? () => send({ type: "sources", data: { sources: [...sources, { input: sources.length + 1, label: `Phone ${sources.length + 1}`, type: "iphone", previewUrl: "" }] } }) : undefined}
+        <AddPhones show={curShow} names={phoneNames} count={Math.max(phones ? sources.length : sources.filter((x) => x.phone).length, 1)} cams={phones ? state.cams ?? {} : hy?.cams ?? {}}
+          onMore={phones ? () => send({ type: "sources", data: { sources: [...sources, { input: sources.length + 1, label: "", type: "iphone", previewUrl: "" }] } }) : undefined}
           onClose={() => setAddingPhones(false)} />
       )}
 
-      {editing && (
+      {editing && phones && (
+        <PhoneNames sources={sources} onClose={() => setEditing(false)}
+          onSave={(next) => { send({ type: "sources", data: { sources: next } }); setEditing(false); }} />
+      )}
+      {editing && !phones && (
         <SourcesEditor
           sources={sources}
           feeds={feeds}
@@ -592,7 +604,7 @@ function Bus({ name, color, sources, isOn, onPick }: { name: string; color: stri
               style={lit ? { background: color, borderColor: color, color: "#fff" } : { background: C.panel, borderColor: s.type === "iphone" ? "#234567" : C.line }}>
               <span className="line-clamp-2">{s.label}</span>
               <small className="block text-[10px] font-medium" style={{ color: lit ? "rgba(255,255,255,.8)" : C.dim }}>
-                {s.input === 0 ? "AUTO" : <>{s.type === "iphone" ? "📱 " : ""}IN {s.input}</>}
+                {s.input === 0 ? "AUTO" : s.type === "iphone" && !s.phone ? "📱 PHONE" : <>{s.type === "iphone" ? "📱 " : ""}IN {s.input}</>}
               </small>
             </button>
           );
@@ -631,7 +643,8 @@ function BigBtn({ children, onClick, lit, blink, activeColor, className = "" }: 
 function SourcesEditor({ sources, feeds, onClose, onSave }: {
   sources: Source[]; feeds: Feed[]; onClose: () => void; onSave: (s: Source[]) => void;
 }) {
-  const [rows, setRows] = useState<Source[]>(() => sources.map((s) => ({ ...s })));
+  // ATEM tab: its own inputs only (hybrid phone buttons come from the PHONES tab). PHONES tab: just the phones.
+  const [rows, setRows] = useState<Source[]>(() => sources.filter((s) => !s.phone).map((s) => ({ ...s })));
   const set = (i: number, patch: Partial<Source>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const used = useMemo(() => new Set(rows.map((r) => r.previewUrl)), [rows]);
   const newFeeds = feeds.filter((f) => !used.has(f.hls_url));
@@ -841,8 +854,8 @@ function CameraPanel({ sources, preview, ccu, send, onClose }: {
   );
 }
 
-const larixLink = (url: string, n: number) =>
-  `larix://set/v1?conn[][url]=${encodeURIComponent(url)}&conn[][name]=${encodeURIComponent(`Bazzy Phone ${n}`)}&conn[][overwrite]=on`;
+const larixLink = (url: string, n: number, name?: string) =>
+  `larix://set/v1?conn[][url]=${encodeURIComponent(url)}&conn[][name]=${encodeURIComponent(`Bazzy ${name || `Phone ${n}`}`)}&conn[][overwrite]=on`;
 const qrSvg = (text: string) => {
   const q = qrcode(0, "L");
   q.addData(text);
@@ -851,7 +864,7 @@ const qrSvg = (text: string) => {
 };
 
 /* A phone's code, full screen: hold the iPad up and the band member scans it with the phone's Camera app */
-function BigQR({ show, n, onClose }: { show: Show; n: number; onClose: () => void }) {
+function BigQR({ show, n, name, onClose }: { show: Show; n: number; name?: string; onClose: () => void }) {
   const url = show.cameras[n - 1];
   const [copied, setCopied] = useState(false);
   return (
@@ -859,10 +872,10 @@ function BigQR({ show, n, onClose }: { show: Show; n: number; onClose: () => voi
       <div className="flex flex-col items-center gap-4 w-full max-w-[640px]" onClick={(e) => e.stopPropagation()}>
         <div className="text-center">
           <div className="text-[13px] font-black tracking-[.3em] text-[#5a5f6b]">BAZZY BLACK</div>
-          <div className="text-3xl sm:text-4xl font-black mt-1">📱 PHONE {n}</div>
+          <div className="text-3xl sm:text-4xl font-black mt-1">📱 {(name || `Phone ${n}`).toUpperCase()}</div>
           <div className="text-sm text-[#8b929c] mt-1">{show.title}: scan with the phone&apos;s Camera app, open in Larix, tap the red button</div>
         </div>
-        <div className="w-full max-w-[min(80vw,62vh)] aspect-square bg-white rounded-2xl p-3" dangerouslySetInnerHTML={{ __html: qrSvg(larixLink(url, n)) }} />
+        <div className="w-full max-w-[min(80vw,62vh)] aspect-square bg-white rounded-2xl p-3" dangerouslySetInnerHTML={{ __html: qrSvg(larixLink(url, n, name)) }} />
         <div className="flex gap-2">
           <button onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {} }}
             className="px-5 py-3 rounded-xl text-sm font-black text-[#111]" style={{ background: copied ? C.pvw : C.accent }}>
@@ -875,8 +888,8 @@ function BigQR({ show, n, onClose }: { show: Show; n: number; onClose: () => voi
   );
 }
 
-function AddPhones({ show, count, cams, onMore, onClose }: {
-  show?: Show; count: number; cams: Record<string, boolean>; onMore?: () => void; onClose: () => void;
+function AddPhones({ show, names, count, cams, onMore, onClose }: {
+  show?: Show; names: Record<number, string>; count: number; cams: Record<string, boolean>; onMore?: () => void; onClose: () => void;
 }) {
   const [big, setBig] = useState<number | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -909,17 +922,18 @@ function AddPhones({ show, count, cams, onMore, onClose }: {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {Array.from({ length: Math.min(8, count) }, (_, i) => i + 1).map((n) => {
                 const url = show.cameras[n - 1];
-                const link = larix(url, n);
+                const nm = names[n] || `Phone ${n}`;
+                const link = larix(url, n, nm);
                 return (
                   <div key={n} className="rounded-xl border p-2.5 flex flex-col items-center gap-2" style={{ borderColor: cams[String(n)] ? C.pvw : C.line }}>
-                    <div className="text-sm font-bold">Phone {n} {cams[String(n)] ? <span style={{ color: C.pvw }}>● ON</span> : null}</div>
+                    <div className="text-sm font-bold">{nm} {cams[String(n)] ? <span style={{ color: C.pvw }}>● ON</span> : null}</div>
                     <button onClick={() => setBig(n)} title="Show big" className="w-full max-w-[160px] aspect-square bg-white rounded-lg p-1"
                       dangerouslySetInnerHTML={{ __html: qr(link) }} />
                     {/* The address itself: copy it, then Larix → ⚙ → Connections → + → URL → paste */}
                     <button onClick={() => copy(url, `u${n}`)}
                       className="w-full py-2.5 rounded-lg text-[13px] font-black text-[#111] active:scale-[.98]"
                       style={{ background: copied === `u${n}` ? C.pvw : C.accent }}>
-                      {copied === `u${n}` ? "✓ Copied: paste in Larix" : `📋 Copy Phone ${n} link`}
+                      {copied === `u${n}` ? "✓ Copied: paste in Larix" : `📋 Copy ${nm} link`}
                     </button>
                     <button onClick={() => copy(url, `u${n}`)} title="Tap to copy"
                       className="w-full text-left text-[10px] leading-snug font-mono break-all select-all px-2 py-1.5 rounded-lg border text-[#8b929c]"
@@ -930,7 +944,7 @@ function AddPhones({ show, count, cams, onMore, onClose }: {
                       <a href={link} className="flex-1 text-center text-[11px] font-bold py-1.5 rounded-lg text-white" style={{ background: C.pgm }}>Open in Larix</a>
                       <button
                         onClick={async () => {
-                          const text = `Bazzy Live · ${show.title}: you're Phone ${n}. In Larix: ⚙ → Connections → + → paste this URL:\n${url}`;
+                          const text = `Bazzy Live · ${show.title}: you're ${nm}. In Larix: ⚙ → Connections → + → paste this URL:\n${url}`;
                           if ((navigator as any).share) { (navigator as any).share({ title: `Phone ${n}`, text }).catch(() => {}); return; }
                           copy(text, `s${n}`);
                         }}
@@ -942,7 +956,7 @@ function AddPhones({ show, count, cams, onMore, onClose }: {
                 );
               })}
             </div>
-            {big !== null && <BigQR show={show} n={big} onClose={() => setBig(null)} />}
+            {big !== null && <BigQR show={show} n={big} name={names[big]} onClose={() => setBig(null)} />}
             {count < 8 && onMore && (
               <button onClick={onMore} className="mt-3 px-4 py-2.5 rounded-xl border text-sm" style={{ borderColor: C.line }}>+ Another phone</button>
             )}
@@ -952,6 +966,35 @@ function AddPhones({ show, count, cams, onMore, onClose }: {
             </p>
           </>
         )}
+      </div>
+    </div>
+  );
+}
+
+/* PHONES tab → Sources: only the phones' names (iPhone 5, Drums cam…) and how many there are */
+function PhoneNames({ sources, onClose, onSave }: { sources: Source[]; onClose: () => void; onSave: (s: Source[]) => void }) {
+  const [rows, setRows] = useState(() => sources.map((s) => ({ ...s })));
+  return (
+    <div className="fixed inset-0 z-[110] bg-black/70 grid place-items-center p-3" onClick={onClose}>
+      <div className="w-full max-w-[520px] rounded-2xl border p-4 sm:p-5 select-text" style={{ background: C.panel, borderColor: C.line }} onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-lg font-bold">📱 Phones</h2>
+        <p className="text-[13px] text-[#8b929c] mt-1 mb-3">Name each phone (the band sees this name on its code). Cameras are set on the ATEM tab.</p>
+        <div className="flex flex-col gap-2">
+          {rows.map((r, i) => (
+            <div key={r.input} className="flex gap-2 items-center">
+              <span className="w-8 text-center text-xs font-bold text-[#8b929c]">📱{i + 1}</span>
+              <Field className="flex-1" value={r.label} placeholder="iPhone 5"
+                onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} />
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-2 mt-4">
+          {rows.length > 1 && <button onClick={() => setRows((x) => x.slice(0, -1))} className="px-3 py-2.5 rounded-xl border text-sm" style={{ borderColor: C.line }}>− Phone</button>}
+          {rows.length < 8 && <button onClick={() => setRows((x) => [...x, { input: x.length + 1, label: "", type: "iphone", previewUrl: "" }])} className="px-3 py-2.5 rounded-xl border text-sm" style={{ borderColor: C.line }}>+ Phone</button>}
+          <span className="flex-1" />
+          <button onClick={onClose} className="px-4 py-2.5 rounded-xl border text-sm" style={{ borderColor: C.line }}>Cancel</button>
+          <button onClick={() => onSave(rows.map((r) => ({ ...r, type: "iphone" as const, label: r.label.trim() })))} className="px-5 py-2.5 rounded-xl text-sm font-bold text-[#111]" style={{ background: C.accent }}>Save</button>
+        </div>
       </div>
     </div>
   );
