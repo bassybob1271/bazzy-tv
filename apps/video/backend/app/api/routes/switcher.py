@@ -244,6 +244,9 @@ async def station(ws: WebSocket):
             elif t == "sources" and isinstance(msg.get("data"), dict):
                 await b.set(k_sources(name), raw, CACHE_TTL)
                 await b.publish(ch_up(name), raw)
+            elif t == "mv" and isinstance(msg.get("jpg"), str) and len(msg["jpg"]) < 600_000:
+                # multiview frame (the ATEM's webcam output as a JPEG): passed straight to the operators, not kept
+                await b.publish(ch_up(name), raw)
             elif t == "error":
                 await b.publish(ch_up(name), json.dumps({"type": "error", "message": str(msg.get("message", ""))[:300]}))
             await mark_online()  # every message (pings included) keeps it online

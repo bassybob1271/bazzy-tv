@@ -117,6 +117,9 @@ def test_operator_switches_through_the_bridge(tc):
                 assert saved["data"]["sources"][1]["ptz"] == {"host": "192.168.68.50", "port": 52381, "proto": "sony-udp"}
                 assert saved["data"]["sources"][2]["ptz"]["host"] == ""      # PTZ only on the venue network
 
+                # multiview frames flow up to the operator
+                bridge.send_text(json.dumps({"type": "mv", "jpg": "/9j/AAAA"}))
+                assert until(op, "mv")["jpg"] == "/9j/AAAA"
                 # ATEM state flows up to the operator
                 bridge.send_text(json.dumps({"type": "state", "data": {"connected": True, "program": 5, "preview": 1}}))
                 assert until(op, "state")["data"]["program"] == 5

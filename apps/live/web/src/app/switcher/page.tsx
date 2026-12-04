@@ -25,6 +25,7 @@ type SwState = {
   // 📷 camera control values the ATEM reports, per input: { "2": { "0.3": [0.6] } }
   ccu?: Record<string, Record<string, (number | boolean)[]>>;
   // Hybrid: band phones through one ATEM input (live = phone on that input now, next = waiting in preview)
+  multiview?: string;   // the ATEM's webcam multiview on the Mac mini: "on <device>", "no-device", "needs-camera-permission"…
   hybrid?: { input: number; linked: boolean; live: number | null; next: number | null; cams: Record<string, boolean>; show: string | null; display: string | null };
 };
 type Station = { name: string; label: string; kind?: "atem" | "phones"; model?: string | null };
@@ -122,6 +123,16 @@ export default function SwitcherPage() {
   const [shows, setShows] = useState<Show[]>([]);
   const [addingPhones, setAddingPhones] = useState(false);
   const [camPanel, setCamPanel] = useState(false);
+  // Multiview: frames go straight into the <img> (no re-render per frame); mvLive = frames in the last 3 s
+  const mvImg = useRef<HTMLImageElement>(null);
+  const mvLast = useRef(0);
+  const [mvLive, setMvLive] = useState(false);
+  const [mvOn, setMvOn] = useState(true);
+  useEffect(() => { try { setMvOn(localStorage.getItem("bb_mv") !== "off"); } catch {} }, []);
+  useEffect(() => {
+    const t = setInterval(() => setMvLive(Date.now() - mvLast.current < 3000), 1000);
+    return () => clearInterval(t);
+  }, []);
   const reloadLists = useRef<() => void>(() => {});
   const [feedStatus, setFeedStatus] = useState<Record<number, FeedStatus>>({});
   const [editing, setEditing] = useState(false);
@@ -161,6 +172,11 @@ export default function SwitcherPage() {
           case "state": setState(m.data); setOnline(true); break;
           case "sources": setSources(m.data.sources ?? []); break;
           case "error": flash(m.message); break;
+          case "mv":
+            mvLast.current = Date.now();
+            if (mvImg.current) mvImg.current.src = `data:image/jpeg;base64,${m.jpg}`;
+            setMvLive((v) => v || true);
+            break;
         }
       };
       s.onclose = () => {
@@ -321,6 +337,11 @@ export default function SwitcherPage() {
           </select>
         )}
         <span className="flex-1" />
+        {!phones && mvLive && (
+          <Pill on={mvOn} onClick={() => { const v = !mvOn; setMvOn(v); try { localStorage.setItem("bb_mv", v ? "on" : "off"); } catch {} }}>
+            🖥 <span className="max-sm:hidden">MV</span>
+          </Pill>
+        )}
         {!phones && state.mode && (
           <Pill on={camPanel} onClick={() => setCamPanel((v) => !v)}>📷 <span className="max-sm:hidden">Camera</span></Pill>
         )}
@@ -339,6 +360,14 @@ export default function SwitcherPage() {
         </Pill>
       </header>
 
+      {!phones && mvOn && mvLive ? (
+        /* The ATEM's own multiview (preview, program and every input), live from the Mac mini */
+        <section className="relative w-full aspect-video max-h-[62vh] bg-black rounded-xl overflow-hidden border mx-auto" style={{ borderColor: C.line }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img ref={mvImg} alt="ATEM multiview" className="absolute inset-0 w-full h-full object-contain" />
+          <span className="absolute top-2 left-2 text-[10px] font-bold tracking-[.12em] px-1.5 py-0.5 rounded bg-black/60 text-[#8b929c]">MULTIVIEW</span>
+        </section>
+      ) : (<>
       {/* Program / Preview monitors */}
       <section className="grid grid-cols-2 gap-2 sm:gap-3">
         <BigScreen kind="pvw" input={state.preview} label={labelFor(state.preview, "pvw")} source={sourceAt(state.preview, "pvw")} pass={passFor}
@@ -388,6 +417,15 @@ export default function SwitcherPage() {
             })}
           </div>
         </section>
+      )}
+
+      </>)}
+      {!phones && mvOn && !mvLive && state.multiview && /permission|no-device/.test(state.multiview) && (
+        <p className="text-[11px] text-[#8b929c]">
+          🖥 Multiview: {state.multiview === "no-device"
+            ? "connect the ATEM's USB-C (webcam) port to the Mac mini and set its USB output to Multiview."
+            : "allow the camera on the Mac mini: System Settings → Privacy & Security → Camera."}
+        </p>
       )}
 
       <div className="flex-1 min-h-0 max-sm:hidden" />
