@@ -108,6 +108,35 @@ function Monitor({ url, pass, onStatus }: { url: string; pass?: string; onStatus
   return <video ref={ref} muted autoPlay playsInline className="absolute inset-0 w-full h-full object-cover" />;
 }
 
+// The iPad/iPhone Back gesture closes an open code, pop-up or panel instead of leaving the switcher
+// One history step per open overlay; Back closes the top one. Closing by tapping removes its step quietly.
+const overlayStack: (() => void)[] = [];
+let skipPops = 0;
+let popListening = false;
+function onOverlayPop() {
+  if (skipPops > 0) { skipPops--; return; }
+  overlayStack.pop()?.();
+}
+function useBackCloses(open: boolean, close: () => void) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!open) return;
+    if (!popListening) { window.addEventListener("popstate", onOverlayPop); popListening = true; }
+    const entry = () => closeRef.current();
+    overlayStack.push(entry);
+    window.history.pushState({ bbOverlay: true }, "");
+    return () => {
+      const k = overlayStack.lastIndexOf(entry);
+      if (k >= 0) {   // still listed = closed by tapping, not by Back: drop its history step
+        overlayStack.splice(k, 1);
+        skipPops++;
+        window.history.back();
+      }
+    };
+  }, [open]);
+}
+
 // ── page ────────────────────────────────────────────────────────────────────────────────────────
 export default function SwitcherPage() {
   const { token, hydrated, isAuthenticated } = useStore();
@@ -126,6 +155,8 @@ export default function SwitcherPage() {
   // a live phone tapped: its picture pops up big for a few seconds
   const [peek, setPeek] = useState<Source | null>(null);
   useEffect(() => { if (!peek) return; const t = setTimeout(() => setPeek(null), 3500); return () => clearTimeout(t); }, [peek]);
+  useBackCloses(bigQr !== null, () => setBigQr(null));
+  useBackCloses(addingPhones, () => setAddingPhones(false));
   const [camPanel, setCamPanel] = useState(false);
   // Multiview: frames go straight into the <img> (no re-render per frame); mvLive = frames in the last 3 s
   const mvImg = useRef<HTMLImageElement>(null);
@@ -140,6 +171,7 @@ export default function SwitcherPage() {
   const reloadLists = useRef<() => void>(() => {});
   const [feedStatus, setFeedStatus] = useState<Record<number, FeedStatus>>({});
   const [editing, setEditing] = useState(false);
+  useBackCloses(editing, () => setEditing(false));
   const [tiles, setTiles] = useState(true);
   const ws = useRef<WebSocket | null>(null);
 
@@ -892,6 +924,7 @@ function AddPhones({ show, names, count, cams, onMore, onClose }: {
   show?: Show; names: Record<number, string>; count: number; cams: Record<string, boolean>; onMore?: () => void; onClose: () => void;
 }) {
   const [big, setBig] = useState<number | null>(null);
+  useBackCloses(big !== null, () => setBig(null));
   const [copied, setCopied] = useState<string | null>(null);
   const copy = async (text: string, tag: string) => {
     try { await navigator.clipboard.writeText(text); }
