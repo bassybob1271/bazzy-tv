@@ -13,7 +13,7 @@ import Hls from "hls.js";
 import qrcode from "qrcode-generator";
 import { useStore } from "@/store/useStore";
 
-type Source = { input: number; label: string; type: "camera" | "iphone" | "ptz" | "other"; previewUrl: string; phone?: number };
+type Source = { input: number; label: string; type: "camera" | "iphone" | "ptz" | "other"; previewUrl: string; phone?: number; sub?: string };
 const sid = (s: Source) => `${s.input}:${s.phone ?? 0}`;
 type SwState = {
   mode?: string; connected?: boolean; model?: string | null;
@@ -269,7 +269,7 @@ export default function SwitcherPage() {
   const curShow = shows.find((s) => s.id === (state.show?.id ?? state.hybrid?.showId));
   // the name each phone goes by ("iPhone 5"…), by phone number
   const phoneNames: Record<number, string> = Object.fromEntries(
-    sources.filter((s) => s.type === "iphone" && (phones || s.phone)).map((s) => [phones ? s.input : s.phone!, s.label]));
+    sources.filter((s) => s.type === "iphone" && (phones || s.phone)).map((s) => [phones ? s.input : s.phone!, phones ? s.label : s.sub ?? s.label]));
 
   // ── not signed in / not allowed ──
   if (hydrated && !isAuthenticated) {
@@ -604,7 +604,7 @@ function Bus({ name, color, sources, isOn, onPick }: { name: string; color: stri
               style={lit ? { background: color, borderColor: color, color: "#fff" } : { background: C.panel, borderColor: s.type === "iphone" ? "#234567" : C.line }}>
               <span className="line-clamp-2">{s.label}</span>
               <small className="block text-[10px] font-medium" style={{ color: lit ? "rgba(255,255,255,.8)" : C.dim }}>
-                {s.input === 0 ? "AUTO" : s.type === "iphone" && !s.phone ? "📱 PHONE" : <>{s.type === "iphone" ? "📱 " : ""}IN {s.input}</>}
+                {s.input === 0 ? "AUTO" : s.type === "iphone" && !s.phone ? "📱 PHONE" : s.phone ? `📱 ${s.sub ?? `IN ${s.input}`}` : <>IN {s.input}</>}
               </small>
             </button>
           );
