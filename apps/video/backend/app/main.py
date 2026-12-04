@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.db.database import engine, Base
 from app.seed import seed_demo_catalog
 from app.seed_live import seed_live_shows, hide_placeholder_replays
-from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat
+from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher
 import structlog, os
 
 logger = structlog.get_logger()
@@ -94,6 +94,7 @@ app.include_router(app_wallet.router, prefix="/api/v1")
 app.include_router(splits.router,     prefix="/api/v1")
 app.include_router(live.router,       prefix="/api/v1")
 app.include_router(chat.router,       prefix="/api/v1")
+app.include_router(switcher.router,   prefix="/api/v1")
 app.include_router(filmmaker.router,  prefix="/api/v1")
 app.include_router(admin.router,      prefix="/api/v1")
 app.include_router(stream.router,     prefix="/api/v1")

@@ -1,0 +1,2 @@
+{ "name": "Bazzy Black Switcher", "short_name": "Bazzy Black", "start_url": "/", "display": "standalone",
+  "orientation": "landscape", "background_color": "#0d0f12", "theme_color": "#0d0f12" }

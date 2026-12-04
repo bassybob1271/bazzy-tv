@@ -9,6 +9,7 @@ in the film catalog, and films never appear here.
 | Folder | What |
 |---|---|
 | `web/` | The Bazzy Live website (Next.js): poster slider, on-air previews, player, artist dashboard |
+| `switcher/` | Bazzy Black Switcher bridge: switch the ATEM from switcher.bazzy.tv on an iPad or iPhone |
 | `mediamtx/` | MediaMTX config + hooks: the ATEM's RTMP feed in, HLS out, every publish/read checked by the API |
 
 Both run from `apps/video/docker-compose.yml` (services `live-web` on :3001 and `mediamtx` on :1935/:8888).

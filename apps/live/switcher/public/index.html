@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bazzy Black">
+<link rel="manifest" href="manifest.json">
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
+<title>Bazzy Black Switcher</title>
+<style>
+  :root {
+    --bg: #0d0f12; --panel: #171a1f; --line: #2a2f37; --text: #e8eaed; --dim: #8b929c;
+    --pgm: #e5373a; --pvw: #2bb24c; --accent: #f2a516; --iphone: #5aa9ff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 15px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  body { padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+  button { font: inherit; color: inherit; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; cursor: pointer; touch-action: manipulation; }
+  button:active { transform: scale(.97); }
+
+  header { display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .02em; }
+  .conn { font-size: 13px; color: var(--dim); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
+  .conn.ok .dot { background: var(--pvw); } .conn.bad .dot { background: var(--pgm); }
+  header .spacer { flex: 1; }
+  .pill { padding: 9px 16px; font-weight: 600; font-size: 14px; }
+  .pill.live { background: var(--pgm); border-color: var(--pgm); color: #fff; }
+  .pill.busy { background: var(--accent); border-color: var(--accent); color: #111; }
+
+  /* multiview */
+  .mv { flex: 1; min-height: 0; display: grid; grid-template-columns: 2fr 2fr; grid-template-rows: auto 1fr; gap: 10px; }
+  .big { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  .big .tag { font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+  .screen { position: relative; aspect-ratio: 16/9; background: #000; border-radius: 10px; overflow: hidden; border: 3px solid var(--line); }
+  .pgm .screen { border-color: var(--pgm); } .pgm .tag { color: var(--pgm); }
+  .pvw .screen { border-color: var(--pvw); } .pvw .tag { color: var(--pvw); }
+  .screen video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .screen .name { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 10px; font-size: 13px; font-weight: 600;
+    background: linear-gradient(transparent, rgba(0,0,0,.75)); }
+  .screen .ph { position: absolute; inset: 0; display: grid; place-items: center; color: #3c434d; font-size: 28px; font-weight: 700; }
+  .ftb-veil { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .3s; display: grid; place-items: center; color: var(--pgm); font-weight: 700; }
+  .ftb-on .ftb-veil { opacity: .85; }
+
+  .thumbs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-content: start; overflow: auto; }
+  .thumb .screen { border-width: 2px; }
+  .thumb.on-pgm .screen { border-color: var(--pgm); } .thumb.on-pvw .screen { border-color: var(--pvw); }
+  .thumb .badge { position: absolute; top: 6px; left: 6px; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: rgba(0,0,0,.6); }
+  .thumb .badge.iphone { color: var(--iphone); }
+  .live-badge { position: absolute; top: 6px; right: 6px; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: rgba(0,0,0,.6); }
+  .live-badge[data-status="live"] { color: var(--pvw); }
+  .live-badge[data-status="buffering"] { color: var(--accent); }
+  .live-badge[data-status="offline"] { color: #fff; background: var(--pgm); }
+
+  /* bus rows + transition */
+  .control { display: grid; grid-template-columns: 1fr auto; gap: 12px; }
+  .buses { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .bus { display: flex; align-items: center; gap: 8px; }
+  .bus .lbl { width: 70px; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--dim); }
+  .bus .row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(84px, 1fr); gap: 8px; overflow-x: auto; flex: 1; }
+  .src { height: 58px; padding: 4px 6px; font-size: 13px; font-weight: 600; line-height: 1.15; }
+  .src small { display: block; font-size: 10px; color: var(--dim); font-weight: 500; }
+  .src.iphone { border-color: #234567; }
+  .bus.p .src.on { background: var(--pgm); border-color: var(--pgm); color: #fff; }
+  .bus.v .src.on { background: var(--pvw); border-color: var(--pvw); color: #fff; }
+  .src.on small { color: rgba(255,255,255,.8); }
+
+  .trans { display: grid; grid-template-columns: repeat(2, 110px); grid-auto-rows: 58px; gap: 8px; }
+  .trans .big-btn { font-size: 17px; font-weight: 750; letter-spacing: .06em; }
+  .trans .cut:active, .trans .auto.running { background: var(--pgm); border-color: var(--pgm); color: #fff; }
+  .trans .ftb.on { background: var(--pgm); border-color: var(--pgm); color: #fff; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .55; } }
+  .styles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .styles button { padding: 0; font-size: 11px; font-weight: 650; min-width: 0; }
+  .styles button.on { background: var(--accent); border-color: var(--accent); color: #111; }
+
+  /* settings */
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; width: min(860px, 94vw); padding: 18px; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h2 { margin: 0 0 4px; font-size: 18px; }
+  dialog p { color: var(--dim); margin: 0 0 12px; font-size: 13px; }
+  .srcrow { display: grid; grid-template-columns: 70px 1fr 110px 2fr 36px; gap: 8px; margin-bottom: 8px; }
+  input, select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-width: 0; user-select: text; -webkit-user-select: text; }
+  .dlg-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+  .dlg-actions button { padding: 10px 16px; }
+  .primary { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 650; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--pgm); color: #fff; padding: 10px 16px; border-radius: 10px; display: none; }
+
+  @media (max-width: 900px) {
+    .control { grid-template-columns: 1fr; }
+    .trans { grid-template-columns: repeat(4, 1fr); }
+    .styles { grid-column: auto / span 4; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>BAZZY BLACK</h1>
+    <span class="conn" id="conn"><span class="dot"></span><span id="connText">Connecting…</span></span>
+    <span class="spacer"></span>
+    <button class="pill" id="recBtn">REC</button>
+    <button class="pill" id="streamBtn">STREAM</button>
+    <button class="pill" id="setupBtn">Sources</button>
+  </header>
+
+  <section class="mv">
+    <div class="big pvw"><span class="tag">PREVIEW</span><div class="screen" id="pvwScreen"></div></div>
+    <div class="big pgm"><span class="tag">PROGRAM</span><div class="screen" id="pgmScreen"><div class="ftb-veil">FADE TO BLACK</div></div></div>
+    <div class="thumbs" id="thumbs"></div>
+  </section>
+
+  <section class="control">
+    <div class="buses">
+      <div class="bus p"><span class="lbl">PROGRAM</span><div class="row" id="pgmRow"></div></div>
+      <div class="bus v"><span class="lbl">PREVIEW</span><div class="row" id="pvwRow"></div></div>
+    </div>
+    <div class="trans">
+      <button class="big-btn cut" id="cutBtn">CUT</button>
+      <button class="big-btn auto" id="autoBtn">AUTO</button>
+      <div class="styles" id="styles"></div>
+      <button class="big-btn ftb" id="ftbBtn" style="grid-column: 1 / -1">FTB</button>
+    </div>
+  </section>
+
+  <dialog id="setup">
+    <h2>Sources</h2>
+    <p>Map each ATEM input to a label. For iPhone shooters, paste the HLS (.m3u8) playback URL of their stream so you can monitor it here; the same feed must also reach the ATEM input via a streaming decoder for it to go to air.</p>
+    <div id="srcList"></div>
+    <div class="dlg-actions">
+      <button id="addSrc">+ Add source</button>
+      <span style="flex:1"></span>
+      <button id="cancelSetup">Cancel</button>
+      <button class="primary" id="saveSetup">Save</button>
+    </div>
+  </dialog>
+  <div class="toast" id="toast"></div>
+
+<script>
+const STYLES = [['MIX', 0], ['DIP', 1], ['WIPE', 2], ['DVE', 3], ['STING', 4]];
+let state = {}, sources = [], ws;
+const $ = (id) => document.getElementById(id);
+const send = (cmd) => ws && ws.readyState === 1 && ws.send(JSON.stringify(cmd));
+
+function connect() {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'state') { state = m.data; render(); }
+    else if (m.type === 'sources') { sources = m.data.sources; buildSources(); render(); }
+    else if (m.type === 'error') toast(m.message);
+  };
+  ws.onclose = () => { state.connected = false; setConn(); setTimeout(connect, 1500); };
+}
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 3000); }
+
+const labelFor = (input) => sources.find((s) => s.input === input)?.label
+  || state.inputs?.[input]?.longName || (input != null ? `Input ${input}` : '—');
+
+// ---- HLS players ----
+// iPad Safari plays HLS natively; other browsers fall back to hls.js.
+// Each screen gets its own player and reports live/buffering/offline back to its tile.
+// Use native playback only on Apple Safari (lowest power on iPad); some Chromium builds claim HLS support but fail.
+const isAppleSafari = /iPad|iPhone|Macintosh/.test(navigator.userAgent) && /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Electron|Edg/.test(navigator.userAgent);
+const nativeHls = isAppleSafari && document.createElement('video').canPlayType('application/vnd.apple.mpegurl') !== '';
+const streamStatus = {}; // input -> 'live' | 'buffering' | 'offline'
+
+function setStatus(input, status) {
+  if (streamStatus[input] === status) return;
+  streamStatus[input] = status;
+  document.querySelectorAll(`.live-badge[data-input="${input}"]`).forEach((b) => {
+    b.dataset.status = status; b.textContent = { live: '● LIVE', buffering: '◌ BUFFERING', offline: '✕ OFFLINE' }[status];
+  });
+}
+
+function makePlayer(src, report) {
+  const v = document.createElement('video');
+  Object.assign(v, { muted: true, autoplay: true, playsInline: true });
+  v.setAttribute('playsinline', '');
+  let hls, retry;
+  const say = (s) => report && setStatus(src.input, s);
+  const start = () => {
+    clearTimeout(retry);
+    if (nativeHls) { v.src = src.previewUrl; v.load(); v.play().catch(() => {}); }
+    else if (window.Hls?.isSupported()) {
+      hls?.destroy();
+      hls = new Hls({ lowLatencyMode: true, liveSyncDurationCount: 2 });
+      hls.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) { say('offline'); retry = setTimeout(start, 5000); } });
+      hls.loadSource(src.previewUrl); hls.attachMedia(v); v.play().catch(() => {});
+    } else { say('offline'); return; }
+  };
+  v.addEventListener('playing', () => say('live'));
+  v.addEventListener('waiting', () => say('buffering'));
+  v.addEventListener('stalled', () => say('buffering'));
+  v.addEventListener('error', () => { say('offline'); retry = setTimeout(start, 5000); });
+  v.destroy = () => { clearTimeout(retry); hls?.destroy(); v.removeAttribute('src'); v.load(); };
+  say('buffering'); start();
+  return v;
+}
+
+const destroyVideos = (el) => el.querySelectorAll('video').forEach((v) => v.destroy?.());
+
+function fillScreen(el, input) {
+  const src = sources.find((s) => s.input === input);
+  const veil = el.querySelector('.ftb-veil');
+  destroyVideos(el); el.replaceChildren();
+  if (src?.previewUrl) el.append(makePlayer(src, false));
+  else el.insertAdjacentHTML('beforeend', `<div class="ph">${input ?? '—'}</div>`);
+  el.insertAdjacentHTML('beforeend', `<div class="name">${esc(labelFor(input))}</div>`);
+  if (veil) el.append(veil);
+}
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function buildSources() {
+  const btn = (s, bus) => `<button class="src ${s.type}" data-input="${s.input}" data-bus="${bus}">${esc(s.label)}<small>${s.type === 'iphone' ? '📱 ' : ''}IN ${s.input}</small></button>`;
+  $('pgmRow').innerHTML = sources.map((s) => btn(s, 'program')).join('');
+  $('pvwRow').innerHTML = sources.map((s) => btn(s, 'preview')).join('');
+  destroyVideos($('thumbs'));
+  for (const k of Object.keys(streamStatus)) delete streamStatus[k];
+  $('thumbs').innerHTML = sources.filter((s) => s.type !== 'other').map((s) => `
+    <div class="thumb" data-input="${s.input}"><div class="screen">
+      ${s.previewUrl ? '' : `<div class="ph">${s.input}</div>`}
+      ${s.type === 'iphone' ? '<span class="badge iphone">📱 iPhone</span>' : '<span class="badge">4K CAM</span>'}
+      ${s.previewUrl ? `<span class="live-badge" data-input="${s.input}"></span>` : ''}
+      <div class="name">${esc(s.label)}</div></div></div>`).join('');
+  document.querySelectorAll('.thumb').forEach((t) => {
+    const src = sources.find((s) => s.input === +t.dataset.input);
+    if (src?.previewUrl) t.querySelector('.screen').prepend(makePlayer(src, true));
+  });
+  for (const s of sources) if (s.previewUrl) { const st = streamStatus[s.input]; streamStatus[s.input] = null; setStatus(s.input, st || 'buffering'); }
+  $('styles').innerHTML = STYLES.map(([n, v]) => `<button data-style="${v}">${n}</button>`).join('');
+  lastPgm = lastPvw = undefined;
+}
+
+function setConn() {
+  const ok = state.connected;
+  $('conn').className = 'conn ' + (ok ? 'ok' : 'bad');
+  $('connText').textContent = ok ? (state.model || 'Connected') + (state.mode === 'mock' ? '' : '') : 'Switcher offline';
+}
+
+let lastPgm, lastPvw;
+function render() {
+  setConn();
+  document.querySelectorAll('.bus.p .src').forEach((b) => b.classList.toggle('on', +b.dataset.input === state.program));
+  document.querySelectorAll('.bus.v .src').forEach((b) => b.classList.toggle('on', +b.dataset.input === state.preview));
+  document.querySelectorAll('.thumb').forEach((t) => {
+    t.classList.toggle('on-pgm', +t.dataset.input === state.program);
+    t.classList.toggle('on-pvw', +t.dataset.input === state.preview && +t.dataset.input !== state.program);
+  });
+  if (state.program !== lastPgm) { fillScreen($('pgmScreen'), state.program); lastPgm = state.program; }
+  if (state.preview !== lastPvw) { fillScreen($('pvwScreen'), state.preview); lastPvw = state.preview; }
+  $('pgmScreen').parentElement.classList.toggle('ftb-on', !!state.ftb);
+  $('autoBtn').classList.toggle('running', !!state.inTransition);
+  $('ftbBtn').classList.toggle('on', !!state.ftb || !!state.ftbInTransition);
+  document.querySelectorAll('#styles button').forEach((b) => b.classList.toggle('on', +b.dataset.style === state.transitionStyle));
+
+  const streaming = state.streaming === 4, connecting = state.streaming === 2 || state.streaming === 32;
+  $('streamBtn').className = 'pill' + (streaming ? ' live' : connecting ? ' busy' : '');
+  $('streamBtn').textContent = streaming ? '● ON AIR' : connecting ? 'STREAM…' : 'STREAM';
+  const rec = state.recording === 1;
+  $('recBtn').className = 'pill' + (rec ? ' live' : '');
+  $('recBtn').textContent = rec ? '● REC' : 'REC';
+}
+
+// ---- input ----
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.bus) return send({ type: b.dataset.bus, input: +b.dataset.input });
+  if (b.dataset.style) return send({ type: 'style', style: +b.dataset.style });
+});
+document.addEventListener('click', (e) => { // tap a multiview tile to put it in preview
+  const t = e.target.closest('.thumb'); if (t) send({ type: 'preview', input: +t.dataset.input });
+});
+$('cutBtn').onclick = () => send({ type: 'cut' });
+$('autoBtn').onclick = () => send({ type: 'auto' });
+$('ftbBtn').onclick = () => send({ type: 'ftb' });
+$('streamBtn').onclick = () => {
+  const live = state.streaming === 4;
+  if (live && !confirm('Stop the live stream?')) return;
+  send({ type: 'stream', on: !live });
+};
+$('recBtn').onclick = () => send({ type: 'record', on: state.recording !== 1 });
+
+// keyboard (iPad Magic Keyboard): 1-9 preview, space = cut, enter = auto
+document.addEventListener('keydown', (e) => {
+  if ($('setup').open) return;
+  if (e.key >= '1' && e.key <= '9' && sources[+e.key - 1]) send({ type: 'preview', input: sources[+e.key - 1].input });
+  else if (e.key === ' ') { e.preventDefault(); send({ type: 'cut' }); }
+  else if (e.key === 'Enter') send({ type: 'auto' });
+});
+
+// ---- source setup ----
+function srcRow(s = { input: '', label: '', type: 'camera', previewUrl: '' }) {
+  const d = document.createElement('div'); d.className = 'srcrow';
+  d.innerHTML = `<input type="number" placeholder="Input" value="${s.input}">
+    <input placeholder="Label" value="${esc(s.label)}">
+    <select>${['camera', 'iphone', 'other'].map((t) => `<option ${t === s.type ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <input placeholder="Preview URL (https://…/stream.m3u8)" value="${esc(s.previewUrl || '')}">
+    <button title="Remove">✕</button>`;
+  d.querySelector('button').onclick = () => d.remove();
+  return d;
+}
+$('setupBtn').onclick = () => { $('srcList').replaceChildren(...sources.map(srcRow)); $('setup').showModal(); };
+$('addSrc').onclick = () => $('srcList').append(srcRow());
+$('cancelSetup').onclick = () => $('setup').close();
+$('saveSetup').onclick = async () => {
+  const next = [...$('srcList').children].map((r) => {
+    const [i, l, t, u] = r.querySelectorAll('input, select');
+    return { input: +i.value, label: l.value.trim() || `Input ${i.value}`, type: t.value, previewUrl: u.value.trim() };
+  }).filter((s) => s.input > 0);
+  const res = await fetch('api/sources', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sources: next }) });
+  if (!res.ok) return toast('Could not save sources');
+  $('setup').close();
+};
+
+connect();
+</script>
+</body>
+</html>

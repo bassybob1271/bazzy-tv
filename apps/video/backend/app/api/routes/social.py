@@ -88,6 +88,8 @@ def site_url(site: str | None) -> str:
         return settings.LIVE_SITE_URL.rstrip("/")
     if site == "chat":
         return settings.CHAT_SITE_URL.rstrip("/")
+    if site == "switcher":
+        return (settings.SWITCHER_SITE_URL or settings.LIVE_SITE_URL).rstrip("/")
     return public_url()
 
 
@@ -256,7 +258,7 @@ async def start(provider: str, next: str | None = None, site: str | None = None)
 
     cookie = jwt.encode(
         {"p": provider, "s": state, "n": nonce, "v": verifier, "next": safe_next(next),
-         "site": site if site in ("live", "chat") else "tv", "exp": int(time.time()) + STATE_TTL},
+         "site": site if site in ("live", "chat", "switcher") else "tv", "exp": int(time.time()) + STATE_TTL},
         settings.SECRET_KEY,
         algorithm=settings.ALGORITHM,
     )

@@ -124,6 +124,12 @@ check() {
   grep -q '^apps/chat/web/' <<<"$changed" && services+=(chat-web)
   grep -q '^apps/hub/' <<<"$changed" && services+=(hub)
   grep -q '^apps/live/mediamtx/' <<<"$changed" && log "note: streaming server (MediaMTX) files changed; restart it yourself between shows: bash apps/live/mediamtx/native/start.sh"
+  # Bazzy Black Switcher bridge (runs outside Docker): reinstall its packages and restart it, if installed
+  if grep -q '^apps/live/switcher/' <<<"$changed" && [ -f "$HOME/Library/LaunchAgents/tv.bazzy.switcher.plist" ]; then
+    (cd "$ROOT/apps/live/switcher" && npm ci --omit=dev --no-audit --no-fund >>"$LOG" 2>&1) \
+      && launchctl kickstart -k "gui/$(id -u)/tv.bazzy.switcher" && log "switcher bridge updated and restarted" \
+      || log "switcher bridge update FAILED: bash apps/live/deploy/switcher-bridge.sh"
+  fi
 
   if [ "$all" = 0 ] && [ ${#services[@]} -eq 0 ]; then
     log "nothing to rebuild (no site code changed)"; echo "$here" > "$DEPLOYED"; exit 0
