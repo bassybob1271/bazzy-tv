@@ -400,7 +400,6 @@ function hybridSwitcher(base, onChange) {
     link = ws;
     ws.on('open', () => {
       linked = true; console.log(`[hybrid] phones linked: input ${BUS} shows the phones`);
-      tell({ type: 'names', base: BUS - 1 });   // cameras 1…4, then iPhone 5, 6…
       tell({ type: 'display', on: true }); onChange();
     });
     ws.on('message', (raw) => {
@@ -416,7 +415,12 @@ function hybridSwitcher(base, onChange) {
     ...b,
     sources: [   // cameras before the phones input, then the phones, then the rest (media, bars…)
       ...b.sources.filter((x) => x.input < BUS),
-      ...ph.sources.map((p) => ({ input: BUS, phone: p.input, type: 'iphone', label: p.label || `Phone ${p.input}`, previewUrl: p.previewUrl || '' })),
+      // on the ATEM tab the phones count on from the cameras (iPhone 5, 6…), with their PHONES-tab name below
+      ...ph.sources.map((p) => {
+        const name = p.label || `Phone ${p.input}`;
+        const plain = /^(i?Phone|Input) \d+$/.test(name);
+        return { input: BUS, phone: p.input, type: 'iphone', label: plain ? `iPhone ${BUS - 1 + p.input}` : name, sub: name, previewUrl: p.previewUrl || '' };
+      }),
       ...b.sources.filter((x) => x.input > BUS),
     ],
   });
