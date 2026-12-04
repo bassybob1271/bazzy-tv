@@ -39,6 +39,7 @@ CACHE_TTL = 6 * 3600
 HELLO_TIMEOUT = 10
 COMMANDS = {"preview", "program", "cut", "auto", "ftb", "style", "stream", "record"}
 SOURCE_TYPES = {"camera", "iphone", "other"}
+CAMERA_KINDS = {"void", "bool", "int8", "int16", "int32", "float"}
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 
 
@@ -303,6 +304,21 @@ def _clean_command(msg: dict) -> Optional[dict]:
         except (TypeError, ValueError):
             return None
         return {"type": t, "input": inp} if 0 <= inp < 65536 else None
+    if t == "camera":   # 📷 camera control through the ATEM (Blackmagic camera control protocol)
+        try:
+            inp, cat, param = int(msg.get("input")), int(msg.get("cat")), int(msg.get("param"))
+            values = [float(v) for v in (msg.get("values") or [])][:4]
+        except (TypeError, ValueError):
+            return None
+        kind = msg.get("kind")
+        if not (1 <= inp <= 64 and 0 <= cat <= 15 and 0 <= param <= 31) or kind not in CAMERA_KINDS:
+            return None
+        if any(abs(v) > 10_000_000 for v in values):
+            return None
+        if kind in ("int8", "int16", "int32"):
+            values = [int(v) for v in values]
+        return {"type": t, "input": inp, "cat": cat, "param": param, "kind": kind, "values": values,
+                "relative": bool(msg.get("relative"))}
     if t == "audio":   # Phones: which phone carries the sound (0 = follows the picture)
         try:
             inp = int(msg.get("input"))
