@@ -26,7 +26,8 @@ import re
 import secrets
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse
 from jose import jwt, JWTError
 from pydantic import BaseModel
 from sqlalchemy import select, desc
@@ -41,6 +42,7 @@ from app.models.models import (
 from app.api.routes.titles import TitleOut
 from app.services.discovery_service import DiscoveryService
 from app.services.credit_service import CreditService
+from app.services import replay_service
 
 router = APIRouter(prefix="/live", tags=["live"])
 credits_svc = CreditService()
@@ -271,12 +273,73 @@ async def end_livestream(
     current_user: User = Depends(get_creator_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Mark the show finished (moves it to Previous Livestreams)."""
+    """Mark the show finished: it moves to Previous Livestreams, and its recording becomes the
+    replay on the show's page as soon as the feed stops (replay_service)."""
     t = _owned_show((await db.execute(select(Title).where(Title.id == title_id))).scalar_one_or_none(), current_user)
+    already = t.live_state == LiveState.ENDED
     t.live_state = LiveState.ENDED
-    t.ended_at = datetime.now(timezone.utc)
+    if not already:
+        t.ended_at = datetime.now(timezone.utc)
+    if not t.hls_manifest_url:
+        t.replay_state = "waiting"
     await db.commit()
-    return {"live_state": t.live_state}
+    if not t.hls_manifest_url:
+        replay_service.start(t.id)
+    return {"live_state": t.live_state, "replay_state": t.replay_state}
+
+
+@router.post("/{title_id}/replay")
+async def rebuild_replay(
+    title_id: str,
+    current_user: User = Depends(get_creator_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Make (or remake) an ended show's replay from its recording."""
+    t = _owned_show((await db.execute(select(Title).where(Title.id == title_id))).scalar_one_or_none(), current_user)
+    if t.live_state != LiveState.ENDED:
+        raise HTTPException(409, "End the show first")
+    t.replay_state = "waiting"
+    await db.commit()
+    replay_service.start(t.id)
+    return {"replay_state": t.replay_state}
+
+
+def _replay_url(t: Title, user: User) -> Optional[str]:
+    """Where the player fetches an ended show's replay (relative to the API's /api/v1 when local)."""
+    url = t.hls_manifest_url
+    if not url:
+        return None
+    if url.startswith(("http://", "https://")):
+        return url
+    from app.api.routes.stream import _stream_token
+    tok = _stream_token(t.id, user.id)
+    if replay_service.is_local(url):
+        return f"/api/v1/live/{t.id}/replay/master.m3u8?t={tok}"
+    return f"/api/v1/stream/{t.id}/master.m3u8?t={tok}"
+
+
+_REPLAY_FILE = re.compile(r"^(master\.m3u8|seg\d{5}\.ts)$")
+
+
+@router.get("/{title_id}/replay/{name}", include_in_schema=False)
+async def replay_file(title_id: str, name: str, t: str = Query(...)):
+    """A replay built on this Mac: the playlist (segment lines carry the same stream token) and its segments."""
+    try:
+        claims = jwt.decode(t, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+    except JWTError:
+        raise HTTPException(401, "Playback link expired — press play again")
+    if claims.get("typ") != "stream" or claims.get("tid") != title_id:
+        raise HTTPException(403, "Invalid playback link")
+    if not _REPLAY_FILE.match(name) or not re.fullmatch(r"[A-Za-z0-9-]{1,64}", title_id):
+        raise HTTPException(404, "Not found")
+    f = replay_service.replay_dir(title_id) / name
+    if not f.is_file():
+        raise HTTPException(404, "Replay not found")
+    if name.endswith(".m3u8"):
+        lines = [(ln if not ln.strip() or ln.startswith("#") else f"{ln.strip()}?t={t}") for ln in f.read_text().splitlines()]
+        return Response("\n".join(lines) + "\n", media_type="application/vnd.apple.mpegurl",
+                        headers={"Cache-Control": "private, no-store"})
+    return FileResponse(f, media_type="video/mp2t", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.post("/{title_id}/remove")
@@ -408,7 +471,8 @@ async def playback(
         raise HTTPException(402, f"Ticket required ({t.rent_credits} credits)")
 
     if t.live_state == LiveState.ENDED:
-        return {"live_state": "ended", "hls_url": t.hls_manifest_url, "token": None}
+        return {"live_state": "ended", "hls_url": _replay_url(t, current_user), "token": None,
+                "replay_state": t.replay_state}
     if t.live_state == LiveState.SCHEDULED:
         return {"live_state": "scheduled", "starts_at": t.starts_at, "hls_url": None, "token": None}
 

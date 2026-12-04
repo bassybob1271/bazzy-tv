@@ -1,15 +1,37 @@
 "use client";
 import Link from "next/link";
-import { Title } from "@/lib/api";
-import { CAT_COLORS, LIVE_RED, categoryLabel, isOnAir, isUpcoming, shortDate } from "@/lib/live";
+import { useState } from "react";
+import { api, Title } from "@/lib/api";
+import { useStore } from "@/store/useStore";
+import { CAT_COLORS, LIVE_RED, categoryLabel, isOnAir, isReplay, isUpcoming, shortDate } from "@/lib/live";
 
 interface TitleCardProps {
   title: Title;
   size?: "sm" | "md" | "lg";
+  /** Admins get a 🗑 on finished shows; called once it's taken off the site */
+  onRemoved?: (id: string) => void;
 }
 
-export function TitleCard({ title, size = "md" }: TitleCardProps) {
+export function TitleCard({ title, size = "md", onRemoved }: TitleCardProps) {
   const accent = CAT_COLORS[title.category] ?? "#4F8EF7";
+  const role = useStore((s) => s.role);
+  const [removing, setRemoving] = useState(false);
+  const canRemove = role === "admin" && isReplay(title);
+
+  async function remove(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!window.confirm(`Remove "${title.title}" from Previous Shows? Ticket holders keep their access; you can restore it from the artist's livestreams page.`)) return;
+    setRemoving(true);
+    try {
+      await api.live.remove(title.id);
+      onRemoved?.(title.id);
+    } catch (err: any) {
+      alert(err.message ?? "Couldn't remove it");
+    } finally {
+      setRemoving(false);
+    }
+  }
   const w = size === "sm" ? "w-36" : size === "lg" ? "w-56" : "w-44";
 
   return (
@@ -51,6 +73,14 @@ export function TitleCard({ title, size = "md" }: TitleCardProps) {
             <span className="absolute top-2 right-2 text-[9px] font-bold bg-[#3DCC7E] text-black px-1.5 py-0.5 rounded">
               FREE
             </span>
+          )}
+          {/* Admin: take a finished show off the site */}
+          {canRemove && (
+            <button onClick={remove} disabled={removing} aria-label="Remove from Previous Shows" title="Remove from Previous Shows"
+              className="absolute bottom-2 right-2 z-10 w-8 h-8 rounded-full bg-black/75 border border-white/20 text-sm
+                         flex items-center justify-center hover:bg-[#E33B3B] transition-colors disabled:opacity-50">
+              {removing ? "…" : "🗑"}
+            </button>
           )}
           {/* Hover overlay */}
           <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity

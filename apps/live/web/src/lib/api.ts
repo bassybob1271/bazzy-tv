@@ -3,6 +3,10 @@
  */
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 
+/** A path the API hands back ("/api/v1/…") as a URL the browser can fetch. */
+export const apiUrl = (path: string) =>
+  /^https?:\/\//.test(path) ? path : BASE.replace(/\/api\/v1\/?$/, "") + path;
+
 /** Bazzy TV: one account and one wallet across films, Bazzy Live and BazzyBox. */
 export const BAZZY_TV_URL = (process.env.NEXT_PUBLIC_BAZZY_TV_URL || "http://localhost:3000").replace(/\/$/, "");
 
@@ -103,7 +107,9 @@ export const api = {
         method: "POST", body: JSON.stringify(data),
       }),
     rotateKey: (id: string) => request<{ ingest: IngestInfo }>(`/live/${id}/rotate-key`, { method: "POST" }),
-    end: (id: string) => request<{ live_state: string }>(`/live/${id}/end`, { method: "POST" }),
+    end: (id: string) => request<{ live_state: string; replay_state?: string }>(`/live/${id}/end`, { method: "POST" }),
+    /** Make (or remake) an ended show's replay from its recording */
+    makeReplay: (id: string) => request<{ replay_state: string }>(`/live/${id}/replay`, { method: "POST" }),
     /** Take a show off the site (hidden, not deleted) / put it back */
     remove: (id: string) => request<{ status: string }>(`/live/${id}/remove`, { method: "POST" }),
     restore: (id: string) => request<{ status: string }>(`/live/${id}/restore`, { method: "POST" }),
@@ -182,11 +188,13 @@ export interface Title {
   preview_hls_url?: string | null;
   /** Price to join while on air (100) */
   join_credits?: number;
+  /** After the show: its replay being made from the recording */
+  replay_state?: "waiting" | "building" | "ready" | "failed" | "none" | null;
 }
 export interface HomeRails { upcoming: Title[]; previous: Title[];
   concerts: Title[]; album_releases: Title[]; listening: Title[];
   screenings: Title[]; sound_baths: Title[]; }
-export interface Playback { live_state: "scheduled" | "on_air" | "ended"; hls_url: string | null; token: string | null; starts_at?: string; }
+export interface Playback { live_state: "scheduled" | "on_air" | "ended"; hls_url: string | null; token: string | null; starts_at?: string; replay_state?: string | null; }
 export interface IngestInfo { server_url: string; other_servers?: string[]; public_server?: string | null; stream_key: string; playback_id: string; }
 export interface MyLivestream { id: string; slug: string; title: string; status: string;
   live_state: "scheduled" | "on_air" | "ended"; starts_at: string | null;

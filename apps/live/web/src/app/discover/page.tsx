@@ -160,7 +160,7 @@ function DiscoverContent() {
           <p className="text-sm text-[#5A607A] mb-6">{results.length} titles found</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
             {results.map((t) => (
-              <TitleCard key={t.id} title={t} size="md" />
+              <TitleCard key={t.id} title={t} size="md" onRemoved={(id) => setResults((r) => r.filter((x) => x.id !== id))} />
             ))}
           </div>
         </>

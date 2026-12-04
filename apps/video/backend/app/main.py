@@ -47,6 +47,7 @@ async def lifespan(app: FastAPI):
                     ALTER TABLE titles ADD COLUMN IF NOT EXISTS playback_id VARCHAR(32);
                     ALTER TABLE titles ADD COLUMN IF NOT EXISTS stream_key VARCHAR(64);
                     ALTER TABLE titles ADD COLUMN IF NOT EXISTS on_slider BOOLEAN NOT NULL DEFAULT false;
+                    ALTER TABLE titles ADD COLUMN IF NOT EXISTS replay_state VARCHAR(16);
                     CREATE UNIQUE INDEX IF NOT EXISTS ix_titles_playback_id ON titles (playback_id);
                     CREATE INDEX IF NOT EXISTS ix_titles_starts_at ON titles (starts_at);
                     CREATE INDEX IF NOT EXISTS ix_titles_live_state ON titles (live_state);
@@ -61,6 +62,8 @@ async def lifespan(app: FastAPI):
     await seed_demo_catalog()
     await seed_live_shows()
     await hide_placeholder_replays()
+    from app.services.replay_service import resume_replays
+    await resume_replays()
     logger.info("bazzy_video.startup", version=settings.APP_VERSION)
     yield
     await engine.dispose()

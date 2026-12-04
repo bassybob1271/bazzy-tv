@@ -219,6 +219,8 @@ class Title(Base):
     venue          = Column(String(300))
     starts_at      = Column(DateTime(timezone=True), index=True)
     ended_at       = Column(DateTime(timezone=True))
+    # Replay built from the recording when the show ends: waiting|building|ready|failed|none
+    replay_state   = Column(String(16))
     live_state     = Column(Enum(LiveState), nullable=True, index=True)
     playback_id    = Column(String(32), unique=True, index=True)  # public: /hls/live/<playback_id>/
     stream_key     = Column(String(64))                  # secret: only the artist's ATEM knows it

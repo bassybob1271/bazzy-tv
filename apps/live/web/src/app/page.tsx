@@ -5,7 +5,7 @@ import { api, Title, HomeRails } from "@/lib/api";
 import { TitleCard } from "@/components/ui/TitleCard";
 import { PreviewSlider, Slide } from "@/components/home/PreviewSlider";
 
-function Rail({ label, titles, size = "md", id }: { label: string; titles: Title[]; size?: "sm" | "md" | "lg"; id?: string }) {
+function Rail({ label, titles, size = "md", id, onRemoved }: { label: string; titles: Title[]; size?: "sm" | "md" | "lg"; id?: string; onRemoved?: (id: string) => void }) {
   if (!titles || titles.length === 0) return null;
   return (
     <section id={id} className="mb-10 scroll-mt-24">
@@ -17,7 +17,7 @@ function Rail({ label, titles, size = "md", id }: { label: string; titles: Title
       </div>
       <div className="scroll-x flex gap-4 px-6 md:px-16 pb-2">
         {titles.map((t) => (
-          <TitleCard key={t.id} title={t} size={size} />
+          <TitleCard key={t.id} title={t} size={size} onRemoved={onRemoved} />
         ))}
       </div>
     </section>
@@ -58,6 +58,11 @@ export default function HomePage() {
     return () => clearInterval(t);
   }, []);
 
+  // Admin removed a show from a rail: drop it everywhere it appears
+  const dropShow = (id: string) => setRails((r) => r && (Object.fromEntries(
+    Object.entries(r).map(([k, v]) => [k, (v as Title[]).filter((t) => t.id !== id)])
+  ) as unknown as HomeRails));
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -78,7 +83,7 @@ export default function HomePage() {
       {rails && (
         <div className="mt-8">
           {RAILS.map(({ key, label, size }) => (
-            <Rail key={key} id={key} label={label} titles={rails[key] ?? []} size={size} />
+            <Rail key={key} id={key} label={label} titles={rails[key] ?? []} size={size} onRemoved={dropShow} />
           ))}
         </div>
       )}
