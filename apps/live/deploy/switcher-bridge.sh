@@ -7,6 +7,9 @@
 #   bash …/switcher-bridge.sh status | logs | stop
 #   bash …/switcher-bridge.sh phones [status|logs|stop]  Bazzy Black · Phones: band phones (Larix) mixed on
 #                                                         this Mac, no ATEM (installs GStreamer + ffmpeg with brew)
+#   PHONES_BUS_INPUT=5 bash …/switcher-bridge.sh          Hybrid: the phones become buttons on the ATEM switcher,
+#                                                         through this Mac's second screen cabled into ATEM input 5
+#                                                         (needs the phones bridge too). PHONES_BUS_INPUT=0 turns it off.
 #
 #   iPad / iPhone ─▶ live.bazzy.tv/switcher ─▶ API (this Mac, :8000) ◀── bridge ──UDP 9910──▶ ATEM
 #
@@ -66,7 +69,12 @@ if [ -n "$PHONES" ]; then
   [ -n "$ENC" ] && ok "video encoder: $ENC" || { echo "✗ No H.264 encoder in GStreamer"; exit 1; }
 fi
 SAVED="$DATA/atem-ip"
+HYB=""
 if [ -z "$PHONES" ]; then
+  HYB="${PHONES_BUS_INPUT-$(cat "$DATA/phones-bus-input" 2>/dev/null)}"
+  [ "$HYB" = 0 ] && HYB=""
+  echo "${HYB:-0}" > "$DATA/phones-bus-input"
+  [ -n "$HYB" ] && ok "hybrid: phones show on ATEM input $HYB (this Mac's second screen → that input)"
 IP="${ATEM_IP:-$(cat "$SAVED" 2>/dev/null)}"
 if [ -z "$IP" ]; then
   echo "  The ATEM's IP address: ATEM Setup (USB) → Network, or the ATEM's LCD menu → Settings → Network."
@@ -159,6 +167,7 @@ cat > "$PLIST" <<PL
     <key>STATION_LABEL</key><string>$(xml "${STATION_LABEL:-$([ -n "$PHONES" ] && echo "Phones · Bazzy Black" || echo "Mac mini · ATEM")}")</string>
     <key>SOURCES_FILE</key><string>$(xml "$DATA/$([ -n "$PHONES" ] && echo phones-sources.json || echo sources.json)")</string>
     <key>MODE</key><string>$([ -n "$PHONES" ] && echo phones || echo atem)</string>
+    <key>PHONES_BUS_INPUT</key><string>${HYB:-0}</string>
     <key>PYTHON</key><string>$(xml "${PY:-python3}")</string>
     <key>MEDIAMTX_HOOK_SECRET</key><string>$(xml "${HOOK:-}")</string>
     <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>

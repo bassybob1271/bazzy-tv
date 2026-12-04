@@ -42,6 +42,12 @@ const STATION_NAME = (process.env.STATION_NAME || os.hostname().split('.')[0]).t
 const STATION_LABEL = process.env.STATION_LABEL || STATION_NAME;
 const LOCAL_UI = (process.env.LOCAL_UI || 'on') !== 'off';
 const MODE = process.env.MODE === 'phones' ? 'phones' : 'atem';
+// Hybrid (ATEM mode): band phones as extra buttons. The phones bridge on this Mac shows the phone you pick
+// full screen on its second screen, cabled into this ATEM input.
+const PHONES_BUS_INPUT = MODE === 'atem' ? Number(process.env.PHONES_BUS_INPUT || 0) : 0;
+const PHONES_LOCAL_WS = process.env.PHONES_LOCAL_WS || 'ws://127.0.0.1:8086/ws';
+let mergeSources = null;   // set by the hybrid layer
+const publicSources = () => (mergeSources ? mergeSources(loadSources()) : loadSources());
 
 if (!fs.existsSync(SOURCES_FILE)) {
   fs.mkdirSync(path.dirname(SOURCES_FILE), { recursive: true });
@@ -50,8 +56,10 @@ if (!fs.existsSync(SOURCES_FILE)) {
 }
 const loadSources = () => JSON.parse(fs.readFileSync(SOURCES_FILE, 'utf8'));
 function saveSources(data) {
-  fs.writeFileSync(SOURCES_FILE, JSON.stringify(data, null, 2));
-  broadcast({ type: 'sources', data });
+  // hybrid phone buttons come from the phones bridge, so they aren't saved here
+  const keep = PHONES_BUS_INPUT ? { ...data, sources: data.sources.filter((x) => !(x.input === PHONES_BUS_INPUT && x.phone)) } : data;
+  fs.writeFileSync(SOURCES_FILE, JSON.stringify(keep, null, 2));
+  broadcast({ type: 'sources', data: publicSources() });
 }
 
 // ---------- camera control (CCU) ----------
@@ -212,7 +220,8 @@ function phonesSwitcher(onChange) {
     const next = [];
     for (let i = 1; i <= Math.min(MAX, n); i++) {
       const was = cur.find((s) => s.input === i);
-      next.push({ input: i, label: was?.label || `Phone ${i}`, type: 'iphone', previewUrl: `/hls/live/${show.pid}_cam${i}/index.m3u8` });
+      const label = was?.label && !/^Input \d+$/.test(was.label) ? was.label : `Phone ${i}`;   // keep names the operator gave
+      next.push({ input: i, label, type: 'iphone', previewUrl: `/hls/live/${show.pid}_cam${i}/index.m3u8` });
     }
     const a = JSON.stringify(cur), b = JSON.stringify(next);
     if (a !== b) saveSources({ sources: next });
@@ -225,7 +234,7 @@ function phonesSwitcher(onChange) {
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i); buf = buf.slice(i + 1);
         let m; try { m = JSON.parse(line); } catch { continue; }
-        if (m.type === 'ready') { st.connected = true; st.encoder = m.encoder; backoff = 1000; console.log(`[phones] mixer ready (${m.encoder})`); configure(); if (st.output !== 'off' && show) toMixer({ type: 'output', url: outUrl() }); }
+        if (m.type === 'ready') { st.connected = true; st.encoder = m.encoder; backoff = 1000; console.log(`[phones] mixer ready (${m.encoder})`); configure(); if (st.output !== 'off' && show) toMixer({ type: 'output', url: outUrl() }); if (wantDisplay) toMixer({ type: 'bus', url: BUS_URL }); }
         else if (m.type === 'cam') st.cams[m.input] = m.online;
         else if (m.type === 'output') { st.output = m.state; if (m.error) console.log('[phones]', m.error); }
         else if (m.type === 'take') st.inTransition = false;
@@ -242,6 +251,50 @@ function phonesSwitcher(onChange) {
     });
   };
   const outUrl = () => `${RTMP}/live/${show.pid}?key=${encodeURIComponent(show.key)}`;
+
+  // Hybrid: show the mix full screen on the display that's cabled into an ATEM input
+  // (macOS: Settings → Displays → that screen "Extended"). The mixer sends a low-delay picture over local
+  // UDP and ffplay shows it borderless over the whole screen. BUS_DISPLAY picks the screen by name or
+  // number; by default a screen called ATEM, else the last one that isn't the main screen.
+  const BUS_URL = 'udp://127.0.0.1:5600';
+  let player = null, wantDisplay = false;
+  const screens = () => {
+    if (process.platform !== 'darwin') return [];
+    try {
+      const js = 'ObjC.import("AppKit");const s=$.NSScreen.screens;const o=[];for(let i=0;i<s.count;i++){const c=s.objectAtIndex(i);const f=c.frame;o.push({name:ObjC.unwrap(c.localizedName),x:f.origin.x,y:f.origin.y,w:f.size.width,h:f.size.height})};JSON.stringify(o)';
+      return JSON.parse(require('child_process').execFileSync('osascript', ['-l', 'JavaScript', '-e', js], { timeout: 5000 }).toString());
+    } catch (e) { console.error('[phones] screens:', e.message); return []; }
+  };
+  const pickScreen = () => {
+    const all = screens();
+    if (all.length < 2) return null;
+    const want = process.env.BUS_DISPLAY || '';
+    const main = all[0];
+    let s = /^\d+$/.test(want) ? all[Number(want)] : want ? all.find((x) => x.name.toLowerCase().includes(want.toLowerCase())) : null;
+    s = s || all.find((x, i) => i > 0 && /atem|blackmagic/i.test(x.name)) || all[all.length - 1];
+    // macOS measures from the bottom-left of the main screen; the player wants top-left
+    return { ...s, top: Math.round(main.h - (s.y + s.h)), left: Math.round(s.x) };
+  };
+  const startPlayer = () => {
+    if (!wantDisplay || player) return;
+    const scr = pickScreen();
+    if (!scr) { st.display = 'no-screen'; console.error('[phones] display: no second screen (plug the ATEM into this Mac, Settings → Displays → Extended)'); onChange(); setTimeout(startPlayer, 10000); return; }
+    const FFPLAY = process.env.FFPLAY || (fs.existsSync('/opt/homebrew/bin/ffplay') ? '/opt/homebrew/bin/ffplay' : 'ffplay');
+    player = spawn(FFPLAY, ['-hide_banner', '-loglevel', 'error', '-fflags', 'nobuffer', '-flags', 'low_delay', '-framedrop', '-an',
+      '-noborder', '-alwaysontop', '-left', String(scr.left), '-top', String(scr.top), '-x', String(Math.round(scr.w)), '-y', String(Math.round(scr.h)),
+      '-window_title', 'Bazzy Black Phones', `${BUS_URL}?fifo_size=1000000&overrun_nonfatal=1`], { stdio: ['ignore', 'ignore', 'inherit'] });
+    st.display = `on ${scr.name}`;
+    console.log(`[phones] display: full screen on "${scr.name}"`);
+    onChange();
+    player.on('exit', () => { player = null; if (wantDisplay) setTimeout(startPlayer, 2000); else { st.display = 'off'; onChange(); } });
+  };
+  const setDisplay = (on) => {
+    wantDisplay = on;
+    toMixer({ type: 'bus', url: on ? BUS_URL : null });
+    if (on) startPlayer();
+    else if (player) player.kill();
+    st.display = on ? st.display || 'starting' : 'off';
+  };
   setImmediate(() => { syncSources(); start(); });   // after the rest of this file has loaded
 
   return {
@@ -281,6 +334,7 @@ function phonesSwitcher(onChange) {
           st.output = cmd.on ? 'connecting' : 'off';
           toMixer({ type: 'output', url: cmd.on ? outUrl() : null }); break;
         case 'record': throw new Error('Phones: every show is recorded on Bazzy Live automatically');
+        case 'display': setDisplay(!!cmd.on); break;   // hybrid: the mix on the screen cabled into the ATEM
         default: throw new Error('unknown command ' + cmd.type);
       }
       onChange();
@@ -319,7 +373,84 @@ const pushState = () => { // coalesce bursts of ATEM state updates
   pending = setTimeout(() => { pending = null; broadcast({ type: 'state', data: switcher.snapshot() }); }, 15);
 };
 
-const switcher = MODE === 'phones' ? phonesSwitcher(pushState) : ATEM_IP ? realSwitcher(pushState) : mockSwitcher(pushState);
+const baseSwitcher = MODE === 'phones' ? phonesSwitcher(pushState) : ATEM_IP ? realSwitcher(pushState) : mockSwitcher(pushState);
+const switcher = PHONES_BUS_INPUT ? hybridSwitcher(baseSwitcher, pushState) : baseSwitcher;
+
+// Hybrid: cameras on the ATEM plus band phones through one ATEM input (PHONES_BUS_INPUT).
+//  · Phone in preview while the phones input is off air: the phones mixer shows that phone now, ATEM preview = that input.
+//  · Phone in preview while the phones input is ON air: it waits; CUT / AUTO then switch phone to phone inside the mixer.
+//  · Camera ⇄ phone cuts and transitions are the ATEM's own.
+function hybridSwitcher(base, onChange) {
+  const BUS = PHONES_BUS_INPUT;
+  let ph = { state: {}, sources: [] }, link = null, linked = false, pending = null;
+  const tell = (m) => { if (link && link.readyState === WebSocket.OPEN) link.send(JSON.stringify(m)); };
+  const connect = () => {
+    const ws = new WebSocket(PHONES_LOCAL_WS);
+    link = ws;
+    ws.on('open', () => { linked = true; console.log(`[hybrid] phones linked: input ${BUS} shows the phones`); tell({ type: 'display', on: true }); onChange(); });
+    ws.on('message', (raw) => {
+      let m; try { m = JSON.parse(raw); } catch { return; }
+      if (m.type === 'state') { ph.state = m.data || {}; onChange(); }
+      else if (m.type === 'sources') { ph.sources = m.data?.sources || []; broadcast({ type: 'sources', data: publicSources() }); }
+    });
+    ws.on('close', () => { if (linked) console.log('[hybrid] phones bridge gone, retrying'); linked = false; onChange(); setTimeout(connect, 3000); });
+    ws.on('error', () => {});
+  };
+  setImmediate(connect);
+  mergeSources = (b) => ({
+    ...b,
+    sources: [
+      ...b.sources.filter((x) => x.input !== BUS),
+      ...ph.sources.map((p) => ({ input: BUS, phone: p.input, type: 'iphone', label: p.label || `Phone ${p.input}`, previewUrl: p.previewUrl || '' })),
+    ],
+  });
+  return {
+    ...base,
+    snapshot() {
+      return {
+        ...base.snapshot(),
+        hybrid: {
+          input: BUS, linked, live: ph.state.program ?? null, next: pending, cams: ph.state.cams || {},
+          show: ph.state.show?.title || null, display: ph.state.display || null,
+        },
+      };
+    },
+    async exec(cmd) {
+      const s = base.snapshot();
+      const onAir = s.program === BUS;
+      const phone = cmd.input === BUS ? Number(cmd.phone) || 0 : 0;
+      switch (cmd.type) {
+        case 'preview':
+          if (phone) {
+            if (onAir && phone !== ph.state.program) pending = phone;
+            else { pending = null; tell({ type: 'program', input: phone }); }
+            return base.exec({ type: 'preview', input: BUS });
+          }
+          pending = null;
+          return base.exec(cmd);
+        case 'program':
+          pending = null;
+          if (phone) { tell({ type: 'program', input: phone }); if (!onAir) return base.exec({ type: 'program', input: BUS }); onChange(); return; }
+          return base.exec(cmd);
+        case 'cut':
+        case 'auto':
+          if (onAir && s.preview === BUS && pending) {   // phone to phone, inside the phones mixer
+            const to = pending; pending = null;
+            if (cmd.type === 'cut') tell({ type: 'program', input: to });
+            else { tell({ type: 'preview', input: to }); tell({ type: 'auto' }); }
+            onChange();
+            return;
+          }
+          return base.exec(cmd);
+        case 'style':
+          tell({ type: 'style', style: cmd.style === 1 ? 1 : 0 });
+          return base.exec(cmd);
+        default:
+          return base.exec(cmd);
+      }
+    },
+  };
+}
 
 async function run(cmd, reply) {
   try {
@@ -339,7 +470,7 @@ async function run(cmd, reply) {
 if (wss) {
   wss.on('connection', (ws) => {
     ws.send(JSON.stringify({ type: 'state', data: switcher.snapshot() }));
-    ws.send(JSON.stringify({ type: 'sources', data: loadSources() }));
+    ws.send(JSON.stringify({ type: 'sources', data: publicSources() }));
     ws.on('message', (raw) => {
       let cmd;
       try { cmd = JSON.parse(raw); } catch { return; }
@@ -361,7 +492,7 @@ function connectUplink() {
     uplinkUp = true; backoff = 1000;
     console.log(`[bazzy] connected as "${STATION_NAME}"`);
     ws.send(JSON.stringify({ type: 'hello', key: STATION_KEY, name: STATION_NAME, label: STATION_LABEL, kind: MODE }));
-    ws.send(JSON.stringify({ type: 'sources', data: loadSources() }));
+    ws.send(JSON.stringify({ type: 'sources', data: publicSources() }));
     ws.send(JSON.stringify({ type: 'state', data: switcher.snapshot() }));
     ping = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('{"type":"ping"}'), 10000);
   });
