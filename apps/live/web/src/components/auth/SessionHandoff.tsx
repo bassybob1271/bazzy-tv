@@ -32,7 +32,11 @@ export function SessionHandoff() {
       if (!marker) return;
       sessionStorage.setItem(TRIED, "1");
       const next = url.pathname + url.search;
-      window.location.replace(`${BAZZY_TV_URL}/auth/handoff?to=${self()}&next=${encodeURIComponent(next)}`);
+      // signed in on the twin address (live.bazzy.tv ⇄ switcher.bazzy.tv)? ask it; otherwise ask Bazzy TV
+      const host = window.location.hostname;
+      const twin = host.startsWith("switcher.") ? host.replace(/^switcher\./, "live.") : host.startsWith("live.") ? host.replace(/^live\./, "switcher.") : null;
+      const from = marker === "live" && twin ? `https://${twin}` : BAZZY_TV_URL;
+      window.location.replace(`${from}/auth/handoff?to=${self()}&next=${encodeURIComponent(next)}`);
     } catch {
       /* storage blocked: stay signed out */
     }
