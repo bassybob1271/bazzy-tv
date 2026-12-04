@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Hls from "hls.js";
+import qrcode from "qrcode-generator";
 import { useStore } from "@/store/useStore";
 
 type Source = { input: number; label: string; type: "camera" | "iphone" | "other"; previewUrl: string };
@@ -18,12 +19,16 @@ type SwState = {
   program?: number | null; preview?: number | null; inTransition?: boolean; transitionStyle?: number;
   ftb?: boolean; ftbInTransition?: boolean; streaming?: number | null; recording?: number | null;
   inputs?: Record<string, { longName?: string; shortName?: string }>;
+  // Bazzy Black · Phones
+  cams?: Record<string, boolean>; audio?: number; output?: string; show?: { id: string; title: string; pid: string } | null;
 };
-type Station = { name: string; label: string; model?: string | null };
+type Station = { name: string; label: string; kind?: "atem" | "phones"; model?: string | null };
+type Show = { id: string; title: string; performer?: string | null; live_state: string; playback_id: string; token: string; cameras: string[] };
 type Feed = { id: string; title: string; performer?: string | null; playback_id: string; hls_url: string; token: string };
 type FeedStatus = "live" | "buffering" | "offline";
 
 const STYLES: [string, number][] = [["MIX", 0], ["DIP", 1], ["WIPE", 2], ["DVE", 3], ["STING", 4]];
+const PHONE_STYLES = STYLES.slice(0, 2);   // the phones mixer does MIX and DIP
 const C = { pgm: "#e5373a", pvw: "#2bb24c", accent: "#f2a516", iphone: "#5aa9ff", panel: "#14161b", line: "#2a2f37", dim: "#8b929c" };
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
@@ -109,6 +114,8 @@ export default function SwitcherPage() {
   const [denied, setDenied] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [feeds, setFeeds] = useState<Feed[]>([]);
+  const [shows, setShows] = useState<Show[]>([]);
+  const [addingPhones, setAddingPhones] = useState(false);
   const [feedStatus, setFeedStatus] = useState<Record<number, FeedStatus>>({});
   const [editing, setEditing] = useState(false);
   const [tiles, setTiles] = useState(true);
@@ -165,11 +172,9 @@ export default function SwitcherPage() {
   useEffect(() => {
     if (!token || denied) return;
     let dead = false;
-    const load = () =>
-      fetch(`${API_BASE}/switcher/feeds`, { headers: { Authorization: `Bearer ${token}` } })
-        .then((r) => (r.ok ? r.json() : []))
-        .then((f) => { if (!dead) setFeeds(f); })
-        .catch(() => {});
+    const get = (p: string) => fetch(`${API_BASE}/switcher/${p}`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    const load = () => Promise.all([get("feeds"), get("shows")]).then(([f, sh]) => { if (!dead) { setFeeds(f); setShows(sh); } });
     load();
     const t = setInterval(load, 60000);
     return () => { dead = true; clearInterval(t); };
@@ -186,9 +191,10 @@ export default function SwitcherPage() {
   }, []);
 
   const passFor = useCallback((url: string) => {
-    const m = url.match(/\/hls\/live\/([^/]+)\//);
-    return m ? feeds.find((f) => f.playback_id === m[1])?.token : undefined;
-  }, [feeds]);
+    const m = url.match(/\/hls\/live\/([a-f0-9]+)(?:_cam\d)?\//);
+    if (!m) return undefined;
+    return feeds.find((f) => f.playback_id === m[1])?.token ?? shows.find((s) => s.playback_id === m[1])?.token;
+  }, [feeds, shows]);
 
   const labelFor = useCallback((input?: number | null) =>
     input == null ? "—" : sources.find((s) => s.input === input)?.label || state.inputs?.[input]?.longName || `Input ${input}`,
@@ -215,6 +221,9 @@ export default function SwitcherPage() {
   const ready = link === "up" && online && state.connected;
   const current = stations.find((s) => s.name === station);
   const monitors = sources.filter((s) => s.type !== "other");
+  const phones = state.mode === "phones";
+  const camOn = (input: number) => !phones || !!state.cams?.[String(input)];
+  const curShow = shows.find((s) => s.id === state.show?.id);
 
   // ── not signed in / not allowed ──
   if (hydrated && !isAuthenticated) {
@@ -242,7 +251,7 @@ export default function SwitcherPage() {
   const status = link !== "up" ? (link === "connecting" ? "Connecting…" : "Reconnecting to Bazzy…")
     : !station ? "No switcher online"
     : !online ? `${current?.label ?? station}: bridge offline`
-    : !state.connected ? "ATEM not answering"
+    : !state.connected ? (phones ? "Phones mixer starting…" : "ATEM not answering")
     : state.model || "Connected";
 
   return (
@@ -266,12 +275,27 @@ export default function SwitcherPage() {
             {stations.map((s) => <option key={s.name} value={s.name}>{s.label}</option>)}
           </select>
         )}
+        {phones && (
+          <select
+            value={state.show?.id ?? ""}
+            onChange={(e) => e.target.value && send({ type: "show", id: e.target.value })}
+            className="bg-black border border-[#2a2f37] rounded-lg text-xs px-2 py-1.5 max-w-[46vw]"
+            aria-label="Show"
+          >
+            <option value="">{shows.length ? "Pick the show…" : "No open shows: make one in Go Live"}</option>
+            {shows.map((s) => <option key={s.id} value={s.id}>{s.live_state === "on_air" ? "● " : ""}{s.title}</option>)}
+          </select>
+        )}
         <span className="flex-1" />
-        <Pill on={recording} onClick={() => { if (recording && !confirm("Stop recording?")) return; send({ type: "record", on: !recording }); }}>
-          {recording ? "● REC" : "REC"}
-        </Pill>
+        {phones ? (
+          <Pill onClick={() => setAddingPhones(true)}>📱 <span className="max-sm:hidden">Phones</span></Pill>
+        ) : (
+          <Pill on={recording} onClick={() => { if (recording && !confirm("Stop recording?")) return; send({ type: "record", on: !recording }); }}>
+            {recording ? "● REC" : "REC"}
+          </Pill>
+        )}
         <Pill on={streaming} busy={streamBusy} onClick={() => { if (streaming && !confirm("Stop the live stream?")) return; send({ type: "stream", on: !streaming }); }}>
-          {streaming ? "● ON AIR" : streamBusy ? "STREAM…" : "STREAM"}
+          {streaming ? "● ON AIR" : streamBusy ? (phones ? "GOING LIVE…" : "STREAM…") : phones ? "GO LIVE" : "STREAM"}
         </Pill>
         <Pill onClick={() => setEditing(true)} aria-label="Sources">
           <span className="max-sm:hidden">Sources</span><span className="sm:hidden">⚙︎</span>
@@ -280,9 +304,10 @@ export default function SwitcherPage() {
 
       {/* Program / Preview monitors */}
       <section className="grid grid-cols-2 gap-2 sm:gap-3">
-        <BigScreen kind="pvw" input={state.preview} label={labelFor(state.preview)} source={sources.find((s) => s.input === state.preview)} pass={passFor} />
+        <BigScreen kind="pvw" input={state.preview} label={labelFor(state.preview)} source={sources.find((s) => s.input === state.preview)} pass={passFor}
+          online={state.preview == null || camOn(state.preview)} />
         <BigScreen kind="pgm" input={state.program} label={labelFor(state.program)} source={sources.find((s) => s.input === state.program)} pass={passFor}
-          ftb={!!state.ftb} />
+          ftb={!!state.ftb} online={state.program == null || camOn(state.program)} />
       </section>
 
       {/* Multiview tiles (tap = preview). On phones they can be hidden to save data. */}
@@ -299,12 +324,21 @@ export default function SwitcherPage() {
                 <button key={s.input} onClick={() => send({ type: "preview", input: s.input })}
                   className="relative aspect-video bg-black rounded-lg overflow-hidden text-left active:scale-[.97] transition-transform"
                   style={{ border: `2px solid ${onPgm ? C.pgm : onPvw ? C.pvw : C.line}` }}>
-                  {s.previewUrl
+                  {s.previewUrl && camOn(s.input)
                     ? <Monitor url={s.previewUrl} pass={passFor(s.previewUrl)} onStatus={setStatusFor(s.input)} />
                     : <span className="absolute inset-0 grid place-items-center text-[#3c434d] text-xl sm:text-3xl font-bold">{s.input}</span>}
+                  {phones && (
+                    <span className="absolute top-1 right-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded"
+                      style={camOn(s.input) ? { background: "rgba(0,0,0,.6)", color: C.pvw } : { background: "rgba(0,0,0,.6)", color: C.dim }}>
+                      {camOn(s.input) ? "● ON" : "WAITING"}
+                    </span>
+                  )}
+                  {phones && (state.audio ? state.audio === s.input : state.program === s.input) && (
+                    <span className="absolute bottom-6 right-1 text-[11px]">🔊</span>
+                  )}
                   <span className="absolute top-1 left-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/60"
                     style={{ color: s.type === "iphone" ? C.iphone : "#fff" }}>{s.type === "iphone" ? "📱 iPhone" : "4K CAM"}</span>
-                  {s.previewUrl && fs && (
+                  {!phones && s.previewUrl && fs && (
                     <span className="absolute top-1 right-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded"
                       style={fs === "offline" ? { background: C.pgm, color: "#fff" } : { background: "rgba(0,0,0,.6)", color: fs === "live" ? C.pvw : C.accent }}>
                       {fs === "live" ? "● LIVE" : fs === "buffering" ? "◌ BUFFERING" : "✕ OFFLINE"}
@@ -325,12 +359,16 @@ export default function SwitcherPage() {
         <div className="flex flex-col gap-2 min-w-0">
           <Bus name="PROGRAM" color={C.pgm} sources={sources} on={state.program} onPick={(input) => send({ type: "program", input })} />
           <Bus name="PREVIEW" color={C.pvw} sources={sources} on={state.preview} onPick={(input) => send({ type: "preview", input })} />
+          {phones && (
+            <Bus name="🔊 SOUND" color={C.accent} on={state.audio ?? 0} onPick={(input) => send({ type: "audio", input })}
+              sources={[{ input: 0, label: "Follows picture", type: "other", previewUrl: "" }, ...sources]} />
+          )}
         </div>
         {/* iPad / desktop */}
         <div className="max-sm:hidden grid grid-cols-2 lg:grid-cols-[110px_110px] gap-2">
           <BigBtn onClick={() => send({ type: "cut" })} activeColor={C.pgm}>CUT</BigBtn>
           <BigBtn onClick={() => send({ type: "auto" })} lit={!!state.inTransition} activeColor={C.pgm}>AUTO</BigBtn>
-          <Styles className="col-span-2" on={state.transitionStyle} pick={(style) => send({ type: "style", style })} />
+          <Styles className="col-span-2" list={phones ? PHONE_STYLES : STYLES} on={state.transitionStyle} pick={(style) => send({ type: "style", style })} />
           <BigBtn onClick={() => send({ type: "ftb" })} lit={!!state.ftb || !!state.ftbInTransition} blink activeColor={C.pgm} className="col-span-2 h-12">FTB</BigBtn>
         </div>
       </section>
@@ -338,13 +376,19 @@ export default function SwitcherPage() {
       {/* iPhone: transition controls stay under your thumbs while the buses scroll */}
       <div className="sm:hidden sticky bottom-0 -mx-3 px-3 pt-2 bg-black/95 backdrop-blur border-t border-[#1d2027] flex flex-col gap-1.5"
         style={{ paddingBottom: "max(10px, env(safe-area-inset-bottom))", marginBottom: "calc(-1 * max(12px, env(safe-area-inset-bottom)))" }}>
-        <Styles on={state.transitionStyle} pick={(style) => send({ type: "style", style })} />
+        <Styles list={phones ? PHONE_STYLES : STYLES} on={state.transitionStyle} pick={(style) => send({ type: "style", style })} />
         <div className="grid grid-cols-[1fr_1fr_.7fr] gap-1.5">
           <BigBtn onClick={() => send({ type: "cut" })} activeColor={C.pgm}>CUT</BigBtn>
           <BigBtn onClick={() => send({ type: "auto" })} lit={!!state.inTransition} activeColor={C.pgm}>AUTO</BigBtn>
           <BigBtn onClick={() => send({ type: "ftb" })} lit={!!state.ftb || !!state.ftbInTransition} blink activeColor={C.pgm}>FTB</BigBtn>
         </div>
       </div>
+
+      {addingPhones && (
+        <AddPhones show={curShow} count={Math.max(sources.length, 1)} cams={state.cams ?? {}}
+          onMore={() => send({ type: "sources", data: { sources: [...sources, { input: sources.length + 1, label: `Phone ${sources.length + 1}`, type: "iphone", previewUrl: "" }] } })}
+          onClose={() => setAddingPhones(false)} />
+      )}
 
       {editing && (
         <SourcesEditor
@@ -400,15 +444,15 @@ function Pill({ on, busy, children, ...rest }: React.ButtonHTMLAttributes<HTMLBu
   );
 }
 
-function BigScreen({ kind, input, label, source, pass, ftb }: {
-  kind: "pgm" | "pvw"; input?: number | null; label: string; source?: Source; pass: (u: string) => string | undefined; ftb?: boolean;
+function BigScreen({ kind, input, label, source, pass, ftb, online = true }: {
+  kind: "pgm" | "pvw"; input?: number | null; label: string; source?: Source; pass: (u: string) => string | undefined; ftb?: boolean; online?: boolean;
 }) {
   const color = kind === "pgm" ? C.pgm : C.pvw;
   return (
     <div className="flex flex-col gap-1 min-w-0">
       <span className="text-[10px] sm:text-xs font-bold tracking-[.12em]" style={{ color }}>{kind === "pgm" ? "PROGRAM" : "PREVIEW"}</span>
       <div className="relative aspect-video bg-black rounded-lg sm:rounded-xl overflow-hidden" style={{ border: `3px solid ${color}` }}>
-        {source?.previewUrl
+        {source?.previewUrl && online
           ? <Monitor key={source.previewUrl} url={source.previewUrl} pass={pass(source.previewUrl)} />
           : <span className="absolute inset-0 grid place-items-center text-[#3c434d] text-2xl sm:text-4xl font-bold">{input ?? "—"}</span>}
         <span className="absolute inset-x-0 bottom-0 px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-[13px] font-semibold truncate bg-gradient-to-t from-black/80 to-transparent">{label}</span>
@@ -436,7 +480,7 @@ function Bus({ name, color, sources, on, onPick }: { name: string; color: string
               style={lit ? { background: color, borderColor: color, color: "#fff" } : { background: C.panel, borderColor: s.type === "iphone" ? "#234567" : C.line }}>
               <span className="line-clamp-2">{s.label}</span>
               <small className="block text-[10px] font-medium" style={{ color: lit ? "rgba(255,255,255,.8)" : C.dim }}>
-                {s.type === "iphone" ? "📱 " : ""}IN {s.input}
+                {s.input === 0 ? "AUTO" : <>{s.type === "iphone" ? "📱 " : ""}IN {s.input}</>}
               </small>
             </button>
           );
@@ -446,10 +490,10 @@ function Bus({ name, color, sources, on, onPick }: { name: string; color: string
   );
 }
 
-function Styles({ on, pick, className = "" }: { on?: number; pick: (v: number) => void; className?: string }) {
+function Styles({ on, pick, list = STYLES, className = "" }: { on?: number; pick: (v: number) => void; list?: [string, number][]; className?: string }) {
   return (
-    <div className={`grid grid-cols-5 gap-1 ${className}`}>
-      {STYLES.map(([n, v]) => (
+    <div className={`grid gap-1 ${className}`} style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>
+      {list.map(([n, v]) => (
         <button key={v} onClick={() => pick(v)}
           className="h-9 rounded-lg border text-[11px] font-bold active:scale-[.97]"
           style={on === v ? { background: C.accent, borderColor: C.accent, color: "#111" } : { background: C.panel, borderColor: C.line }}>
@@ -542,6 +586,72 @@ function SourcesEditor({ sources, feeds, onClose, onSave }: {
             onClick={() => onSave(rows.filter((r) => r.input > 0).map((r) => ({ ...r, label: r.label.trim() || `Input ${r.input}`, previewUrl: r.previewUrl.trim() })))}
             className="px-5 py-2.5 rounded-xl text-sm font-bold text-[#111]" style={{ background: C.accent }}>Save</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function AddPhones({ show, count, cams, onMore, onClose }: {
+  show?: Show; count: number; cams: Record<string, boolean>; onMore: () => void; onClose: () => void;
+}) {
+  const [copied, setCopied] = useState<number | null>(null);
+  const larix = (url: string, n: number) =>
+    `larix://set/v1?conn[][url]=${encodeURIComponent(url)}&conn[][name]=${encodeURIComponent(`Bazzy Phone ${n}`)}&conn[][overwrite]=on`;
+  const qr = (text: string) => {
+    const q = qrcode(0, "L");
+    q.addData(text);
+    q.make();
+    return q.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
+  };
+  return (
+    <div className="fixed inset-0 z-[110] bg-black/75 grid place-items-center p-3" onClick={onClose}>
+      <div className="w-full max-w-[900px] max-h-[92dvh] overflow-y-auto rounded-2xl border p-4 sm:p-5 select-text" style={{ background: C.panel, borderColor: C.line }} onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-3">
+          <h2 className="text-lg font-bold flex-1">📱 Add the band&apos;s phones</h2>
+          <button onClick={onClose} className="px-3 py-1.5 rounded-lg border text-sm" style={{ borderColor: C.line }}>Done</button>
+        </div>
+        {!show ? (
+          <p className="text-sm text-[#8b929c] mt-3">Pick the show first (top of the switcher). Each phone becomes a camera of that show.</p>
+        ) : (
+          <>
+            <ol className="text-[13px] text-[#8b929c] mt-2 mb-4 space-y-1 list-decimal list-inside">
+              <li>On each phone, install <b className="text-white">Larix Broadcaster</b> (free, App Store / Google Play).</li>
+              <li>Point the phone&apos;s Camera app at its code below and tap the link. Larix opens with the camera set up.</li>
+              <li>Turn the phone sideways and tap Larix&apos;s red button. Its tile here turns <b style={{ color: C.pvw }}>● ON</b>.</li>
+            </ol>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {Array.from({ length: Math.min(8, count) }, (_, i) => i + 1).map((n) => {
+                const url = show.cameras[n - 1];
+                const link = larix(url, n);
+                return (
+                  <div key={n} className="rounded-xl border p-2.5 flex flex-col items-center gap-2" style={{ borderColor: cams[String(n)] ? C.pvw : C.line }}>
+                    <div className="text-sm font-bold">Phone {n} {cams[String(n)] ? <span style={{ color: C.pvw }}>● ON</span> : null}</div>
+                    <div className="w-full max-w-[160px] aspect-square bg-white rounded-lg p-1" dangerouslySetInnerHTML={{ __html: qr(link) }} />
+                    <div className="flex gap-1.5 w-full">
+                      <a href={link} className="flex-1 text-center text-[11px] font-bold py-1.5 rounded-lg text-white" style={{ background: C.pgm }}>Open in Larix</a>
+                      <button
+                        onClick={async () => {
+                          const text = `Bazzy Live · ${show.title}: you're Phone ${n}. Install Larix Broadcaster, then open: ${link}`;
+                          if ((navigator as any).share) { (navigator as any).share({ title: `Phone ${n}`, text }).catch(() => {}); return; }
+                          await navigator.clipboard?.writeText(link); setCopied(n); setTimeout(() => setCopied(null), 1500);
+                        }}
+                        className="flex-1 text-[11px] font-bold py-1.5 rounded-lg border" style={{ borderColor: C.line }}>
+                        {copied === n ? "Copied" : "Send"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {count < 8 && (
+              <button onClick={onMore} className="mt-3 px-4 py-2.5 rounded-xl border text-sm" style={{ borderColor: C.line }}>+ Another phone</button>
+            )}
+            <p className="text-[11px] text-[#5a5f6b] mt-3">
+              Phones connect to {show.cameras[0]?.split("/").slice(0, 3).join("/")}: they need to be on that network
+              (for cellular, Bazzy needs a public stream address). The codes carry the show&apos;s stream key: share them only with the band.
+            </p>
+          </>
+        )}
       </div>
     </div>
   );

@@ -30,9 +30,30 @@ when this folder changes on main.
 npm install && npm start      # practice mode: a pretend ATEM, page on http://localhost:8080
 ```
 
-## Phones as inputs
+## Bazzy Black · Phones (no ATEM)
 
-An ATEM only switches its HDMI/SDI inputs. Larix phones streaming to Bazzy Live show up under
-Sources → "On air on Bazzy Live now", so their tiles play here, but to put a phone *on air* its picture
-also has to reach an ATEM input (a streaming decoder, or the Mac mini's HDMI out). Next: a phones-only
-mode for bands without an ATEM, mixing the Larix streams on the Mac mini.
+For bands without a $20k Blackmagic setup: 2–8 phones and someone cutting the show from an iPhone.
+
+```
+band phones (Larix) ─▶ MediaMTX live/<show>_cam1…8 ─▶ phones/mixer.py (GStreamer, Apple's video encoder) ─▶ live/<show>
+                                                       cut · mix · dip · fade to black · sound pinned to one phone
+```
+
+```bash
+bash ~/"Bazzy TV/bazzy-tv/apps/live/deploy/switcher-bridge.sh" phones     # once: brew installs GStreamer + ffmpeg
+```
+
+On switcher.bazzy.tv pick **Phones · Bazzy Black**, pick the show, then **📱 Phones** shows a code per
+phone: scan it with the phone's Camera, Larix opens set up, press its red button. **GO LIVE** sends the
+mix to the show. The 🔊 SOUND row picks which phone carries the sound (plug one into the board or put it
+by the PA); "Follows picture" switches the sound with the cut. If a phone drops, the show holds its last
+picture for a moment, then a "back in a moment" slate, and comes back by itself when the phone does.
+
+Phones reach this Mac at `PHONE_RTMP_URL` (the setup fills in the Mac's Wi-Fi address). For phones on
+cellular, forward port 1935 on the router to the Mac mini and set a public address there.
+
+## ATEM inputs and phones
+
+An ATEM only switches its HDMI/SDI inputs. Larix phones streaming to Bazzy Live show up under the ATEM
+switcher's Sources → "On air on Bazzy Live now" so their tiles play, but to put a phone on air through the
+ATEM its picture has to reach an ATEM input (a streaming decoder, or a Mac's HDMI out).

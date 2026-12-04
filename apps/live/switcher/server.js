@@ -20,6 +20,9 @@
 //   STATION_NAME          short id, e.g. mac-mini;  STATION_LABEL  shown to operators, e.g. "Mac mini · ATEM"
 //   SOURCES_FILE          where the input labels are saved (default ./sources.json)
 //   PORT (8080), LOCAL_UI (on|off)
+//   MODE                  atem (default) or phones: Bazzy Black · Phones mixes band phones (Larix) on this Mac
+//                         instead of driving an ATEM (needs GStreamer + ffmpeg, see phones/mixer.py)
+//   PYTHON, MEDIAMTX_HOOK_SECRET, RTMP_LOCAL (rtmp://127.0.0.1:1935), CAM_COUNT (4)   phones mode
 
 const fs = require('fs');
 const os = require('os');
@@ -38,10 +41,12 @@ const STATION_KEY = process.env.SWITCHER_STATION_KEY || '';
 const STATION_NAME = (process.env.STATION_NAME || os.hostname().split('.')[0]).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'studio';
 const STATION_LABEL = process.env.STATION_LABEL || STATION_NAME;
 const LOCAL_UI = (process.env.LOCAL_UI || 'on') !== 'off';
+const MODE = process.env.MODE === 'phones' ? 'phones' : 'atem';
 
 if (!fs.existsSync(SOURCES_FILE)) {
   fs.mkdirSync(path.dirname(SOURCES_FILE), { recursive: true });
-  fs.copyFileSync(path.join(__dirname, 'sources.example.json'), SOURCES_FILE);
+  if (MODE === 'phones') fs.writeFileSync(SOURCES_FILE, JSON.stringify({ sources: [] }));   // one per phone, made per show
+  else fs.copyFileSync(path.join(__dirname, 'sources.example.json'), SOURCES_FILE);
 }
 const loadSources = () => JSON.parse(fs.readFileSync(SOURCES_FILE, 'utf8'));
 function saveSources(data) {
@@ -126,6 +131,119 @@ function mockSwitcher(onChange) {
   };
 }
 
+// Bazzy Black · Phones: no ATEM. Band phones stream to Bazzy Live with Larix (live/<show>_cam1…8) and
+// phones/mixer.py mixes them into the show on this Mac. Same commands as the ATEM, plus "show" (which show
+// to mix, sent by the API with its stream key) and "audio" (which phone carries the sound; 0 = follows the picture).
+function phonesSwitcher(onChange) {
+  const { spawn } = require('child_process');
+  const PY = process.env.PYTHON || 'python3';
+  const RTMP = (process.env.RTMP_LOCAL || 'rtmp://127.0.0.1:1935').replace(/\/+$/, '');
+  const SECRET = process.env.MEDIAMTX_HOOK_SECRET || '';
+  const SHOW_FILE = path.join(path.dirname(SOURCES_FILE), 'phones-show.json');
+  const MAX = 8;
+  let show = null;
+  try { show = JSON.parse(fs.readFileSync(SHOW_FILE, 'utf8')); } catch {}
+  const st = {
+    mode: 'phones', connected: false, program: 1, preview: 2, inTransition: false, transitionStyle: 0,
+    ftb: false, ftbInTransition: false, output: 'off', audio: 0, cams: {}, error: null,
+  };
+  let mixer = null, buf = '', backoff = 1000;
+  const toMixer = (m) => { if (mixer && mixer.stdin.writable) mixer.stdin.write(JSON.stringify(m) + '\n'); };
+  const camCount = () => {
+    try { return Math.min(MAX, Math.max(1, ...loadSources().sources.map((s) => s.input).filter((n) => n <= MAX))); } catch { return Number(process.env.CAM_COUNT || 4); }
+  };
+  const configure = () => {
+    if (!show) return toMixer({ type: 'cams', base: null, count: 0 });
+    toMixer({ type: 'cams', base: `${RTMP}/live/${show.pid}_cam`, query: SECRET ? `?internal=${SECRET}` : '', count: camCount() });
+    toMixer({ type: 'take', input: st.program, style: 'cut' });
+    toMixer({ type: 'audio', input: st.audio });
+  };
+  // Phones: one source per camera slot, with its preview on Bazzy Live. Names the operator gave are kept.
+  const syncSources = () => {
+    if (!show) return;
+    let cur = [];
+    try { cur = loadSources().sources || []; } catch {}
+    const n = Math.max(Number(process.env.CAM_COUNT || 4), ...cur.map((s) => s.input).filter((i) => i <= MAX));
+    const next = [];
+    for (let i = 1; i <= Math.min(MAX, n); i++) {
+      const was = cur.find((s) => s.input === i);
+      next.push({ input: i, label: was?.label || `Phone ${i}`, type: 'iphone', previewUrl: `/hls/live/${show.pid}_cam${i}/index.m3u8` });
+    }
+    const a = JSON.stringify(cur), b = JSON.stringify(next);
+    if (a !== b) saveSources({ sources: next });
+  };
+  const start = () => {
+    mixer = spawn(PY, [path.join(__dirname, 'phones', 'mixer.py')], { stdio: ['pipe', 'pipe', 'inherit'] });
+    mixer.stdout.on('data', (d) => {
+      buf += d;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        let m; try { m = JSON.parse(line); } catch { continue; }
+        if (m.type === 'ready') { st.connected = true; st.encoder = m.encoder; backoff = 1000; console.log(`[phones] mixer ready (${m.encoder})`); configure(); if (st.output !== 'off' && show) toMixer({ type: 'output', url: outUrl() }); }
+        else if (m.type === 'cam') st.cams[m.input] = m.online;
+        else if (m.type === 'output') { st.output = m.state; if (m.error) console.log('[phones]', m.error); }
+        else if (m.type === 'take') st.inTransition = false;
+        else if (m.type === 'ftb') { st.ftb = m.on; st.ftbInTransition = false; }
+        else if (m.type === 'log') console.log('[phones]', m.message);
+        else if (m.type === 'fatal') console.error('[phones] mixer failed:', m.message);
+        onChange();
+      }
+    });
+    mixer.on('exit', (code) => {
+      console.error(`[phones] mixer stopped (${code}), restarting`);
+      st.connected = false; st.cams = {}; mixer = null; onChange();
+      setTimeout(start, backoff); backoff = Math.min(backoff * 2, 30000);
+    });
+  };
+  const outUrl = () => `${RTMP}/live/${show.pid}?key=${encodeURIComponent(show.key)}`;
+  setImmediate(() => { syncSources(); start(); });   // after the rest of this file has loaded
+
+  return {
+    kind: 'phones',
+    snapshot() {
+      return {
+        ...st,
+        model: show ? `Phones · ${show.title}` : 'Phones · pick a show',
+        streaming: st.output === 'live' ? 4 : st.output === 'connecting' ? 2 : 1,
+        recording: null,
+        show: show ? { id: show.id, title: show.title, pid: show.pid } : null,   // never the key
+        inputs: {},
+      };
+    },
+    async exec(cmd) {
+      const style = st.transitionStyle === 1 ? 'dip' : 'mix';
+      switch (cmd.type) {
+        case 'show': {
+          if (st.output !== 'off') throw new Error('Stop the stream before switching shows');
+          const s = cmd.show || {};
+          if (!s.pid || !s.key) throw new Error('No show');
+          show = { id: s.id, title: s.title, pid: s.pid, key: s.key };
+          fs.writeFileSync(SHOW_FILE, JSON.stringify(show), { mode: 0o600 });
+          syncSources(); configure(); break;
+        }
+        case 'preview': st.preview = cmd.input; break;
+        case 'program': st.program = cmd.input; toMixer({ type: 'take', input: cmd.input, style: 'cut' }); break;
+        case 'cut': [st.program, st.preview] = [st.preview, st.program]; toMixer({ type: 'take', input: st.program, style: 'cut' }); break;
+        case 'auto':
+          [st.program, st.preview] = [st.preview, st.program];
+          st.inTransition = true; toMixer({ type: 'take', input: st.program, style, ms: 1000 }); break;
+        case 'ftb': st.ftbInTransition = true; toMixer({ type: 'ftb', on: !st.ftb, ms: 1000 }); break;
+        case 'style': st.transitionStyle = cmd.style === 1 ? 1 : 0; break;   // phones do MIX and DIP
+        case 'audio': st.audio = Math.max(0, Math.min(MAX, Number(cmd.input) || 0)); toMixer({ type: 'audio', input: st.audio }); break;
+        case 'stream':
+          if (cmd.on && !show) throw new Error('Pick the show to stream first');
+          st.output = cmd.on ? 'connecting' : 'off';
+          toMixer({ type: 'output', url: cmd.on ? outUrl() : null }); break;
+        case 'record': throw new Error('Phones: every show is recorded on Bazzy Live automatically');
+        default: throw new Error('unknown command ' + cmd.type);
+      }
+      onChange();
+    },
+    sourcesChanged() { syncSources(); configure(); },
+  };
+}
+
 // ---------- local page (LAN fallback) ----------
 
 const app = express();
@@ -139,7 +257,7 @@ if (LOCAL_UI) {
     res.json({ ok: true });
   });
 }
-app.get('/health', (_req, res) => res.json({ ok: true, station: STATION_NAME, uplink: uplinkUp, atem: switcher.snapshot().connected }));
+app.get('/health', (_req, res) => { const s = switcher.snapshot(); res.json({ ok: true, station: STATION_NAME, mode: MODE, uplink: uplinkUp, atem: s.connected, ...(MODE === 'phones' ? { show: s.show?.title || null, cams: s.cams, output: s.output } : {}) }); });
 
 const server = http.createServer(app);
 const wss = LOCAL_UI ? new WebSocketServer({ server, path: '/ws' }) : null;
@@ -156,13 +274,14 @@ const pushState = () => { // coalesce bursts of ATEM state updates
   pending = setTimeout(() => { pending = null; broadcast({ type: 'state', data: switcher.snapshot() }); }, 15);
 };
 
-const switcher = ATEM_IP ? realSwitcher(pushState) : mockSwitcher(pushState);
+const switcher = MODE === 'phones' ? phonesSwitcher(pushState) : ATEM_IP ? realSwitcher(pushState) : mockSwitcher(pushState);
 
 async function run(cmd, reply) {
   try {
     if (cmd.type === 'sources') {
       if (!Array.isArray(cmd.data?.sources)) throw new Error('sources[] required');
       saveSources(cmd.data);
+      switcher.sourcesChanged?.();
       return;
     }
     if (cmd.by && ['stream', 'record', 'ftb'].includes(cmd.type)) console.log(`[cmd] ${cmd.type}${cmd.on === undefined ? '' : cmd.on ? ' on' : ' off'} by ${cmd.by}`);
@@ -196,7 +315,7 @@ function connectUplink() {
   ws.on('open', () => {
     uplinkUp = true; backoff = 1000;
     console.log(`[bazzy] connected as "${STATION_NAME}"`);
-    ws.send(JSON.stringify({ type: 'hello', key: STATION_KEY, name: STATION_NAME, label: STATION_LABEL }));
+    ws.send(JSON.stringify({ type: 'hello', key: STATION_KEY, name: STATION_NAME, label: STATION_LABEL, kind: MODE }));
     ws.send(JSON.stringify({ type: 'sources', data: loadSources() }));
     ws.send(JSON.stringify({ type: 'state', data: switcher.snapshot() }));
     ping = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('{"type":"ping"}'), 10000);
@@ -218,7 +337,7 @@ function connectUplink() {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Bazzy Black bridge "${STATION_NAME}" (${ATEM_IP ? 'ATEM ' + ATEM_IP : 'MOCK mode'})`);
+  console.log(`Bazzy Black bridge "${STATION_NAME}" (${MODE === 'phones' ? 'PHONES mixer' : ATEM_IP ? 'ATEM ' + ATEM_IP : 'MOCK mode'})`);
   if (LOCAL_UI) console.log(`  LAN page: http://0.0.0.0:${PORT}`);
   console.log(`  Bazzy: ${UPLINK || 'off (set BAZZY_SWITCHER_URL)'}`);
   connectUplink();
