@@ -23,8 +23,13 @@ function Handoff() {
   const { hydrated, isAuthenticated, token, userId, role } = useStore();
   useEffect(() => {
     if (!hydrated) return;
-    const peer = (BAZZY_TV_URL).replace(/\/$/, "");
-    if (params.get("to") !== "video") { window.location.replace("/"); return; }
+    // only ever to a fixed peer: Bazzy TV, or this site's twin address (live.bazzy.tv ⇄ switcher.bazzy.tv)
+    const to = params.get("to");
+    const host = window.location.hostname;
+    const twin = to === "switcher" && host.startsWith("live.") ? host.replace(/^live\./, "switcher.")
+      : to === "live" && host.startsWith("switcher.") ? host.replace(/^switcher\./, "live.") : null;
+    if (to !== "video" && !twin) { window.location.replace("/"); return; }
+    const peer = twin ? `https://${twin}` : BAZZY_TV_URL.replace(/\/$/, "");
     const raw = params.get("next") ?? "/";
     const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
     if (isAuthenticated && token && userId && role && stillValid(token)) {
