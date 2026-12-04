@@ -22,6 +22,8 @@
 //   PORT (8080), LOCAL_UI (on|off)
 //   MODE                  atem (default) or phones: Bazzy Black · Phones mixes band phones (Larix) on this Mac
 //                         instead of driving an ATEM (needs GStreamer + ffmpeg, see phones/mixer.py)
+//   MULTIVIEW             ATEM mode: auto (default) | off | a camera device name or number. The ATEM's USB webcam
+//                         output (set to Multiview) shown live on the iPad/iPhone switcher, ~5 frames a second
 //   PYTHON, MEDIAMTX_HOOK_SECRET, RTMP_LOCAL (rtmp://127.0.0.1:1935), CAM_COUNT (4)   phones mode
 
 const fs = require('fs');
@@ -216,7 +218,9 @@ function phonesSwitcher(onChange) {
     if (!show) return;
     let cur = [];
     try { cur = loadSources().sources || []; } catch {}
-    const n = Math.max(Number(process.env.CAM_COUNT || 4), ...cur.map((s) => s.input).filter((i) => i <= MAX));
+    // as many phones as the operator kept (Sources / + Another phone); CAM_COUNT (default 4) for a fresh setup
+    const kept = cur.map((s) => s.input).filter((i) => i >= 1 && i <= MAX);
+    const n = kept.length ? Math.max(...kept) : Number(process.env.CAM_COUNT || 4);
     const next = [];
     for (let i = 1; i <= Math.min(MAX, n); i++) {
       const was = cur.find((s) => s.input === i);
@@ -370,7 +374,7 @@ function broadcast(msg) {
 let pending = null;
 const pushState = () => { // coalesce bursts of ATEM state updates
   if (pending) return;
-  pending = setTimeout(() => { pending = null; broadcast({ type: 'state', data: switcher.snapshot() }); }, 15);
+  pending = setTimeout(() => { pending = null; broadcast({ type: 'state', data: { ...switcher.snapshot(), multiview: mvState } }); }, 15);
 };
 
 const baseSwitcher = MODE === 'phones' ? phonesSwitcher(pushState) : ATEM_IP ? realSwitcher(pushState) : mockSwitcher(pushState);
@@ -411,7 +415,7 @@ function hybridSwitcher(base, onChange) {
         ...base.snapshot(),
         hybrid: {
           input: BUS, linked, live: ph.state.program ?? null, next: pending, cams: ph.state.cams || {},
-          show: ph.state.show?.title || null, display: ph.state.display || null,
+          show: ph.state.show?.title || null, showId: ph.state.show?.id || null, display: ph.state.display || null,
         },
       };
     },
@@ -478,6 +482,59 @@ if (wss) {
     });
   });
 }
+
+// ---------- multiview on the iPad ----------
+// The ATEM's USB-C webcam output (ATEM Software Control → Output → set to Multiview) is a camera to this Mac.
+// ffmpeg grabs it and the bridge sends small JPEG frames (~5 a second, a quarter second behind) to the
+// switcher pages, so the cameras' pictures are on the iPad, not only on the ATEM's monitor.
+const MV = MODE === 'atem' ? (process.env.MULTIVIEW || 'auto') : 'off';
+const MV_FPS = Math.max(1, Math.min(10, Number(process.env.MULTIVIEW_FPS || 5)));
+let mvState = MV === 'off' ? 'off' : 'starting';
+function startMultiview() {
+  if (MV === 'off' || process.platform !== 'darwin') { mvState = MV === 'off' ? 'off' : 'not on a Mac'; return; }
+  const { spawn, execFile } = require('child_process');
+  const FF = process.env.FFMPEG || (fs.existsSync('/opt/homebrew/bin/ffmpeg') ? '/opt/homebrew/bin/ffmpeg' : 'ffmpeg');
+  const findDevice = (cb) => {
+    if (MV !== 'auto') return cb(MV);
+    // ffmpeg lists the cameras on stderr: "[AVFoundation …] [0] Blackmagic Design"
+    execFile(FF, ['-hide_banner', '-f', 'avfoundation', '-list_devices', 'true', '-i', ''], (_e, _o, err) => {
+      const video = String(err).split(/audio devices/i)[0];
+      const m = video.split('\n').map((l) => l.match(/\[(\d+)\] (.+)$/)).filter(Boolean)
+        .find((x) => /blackmagic|atem/i.test(x[2]));
+      cb(m ? m[2].trim() : null);
+    });
+  };
+  const RATES = ['30', '29.97', '25', '60', '59.94', '50', '24', '23.976'];
+  let rateIdx = 0;
+  const run = () => findDevice((dev) => {
+    if (!dev) { if (mvState !== 'no-device') console.log('[multiview] no ATEM webcam found (USB-C from the ATEM to this Mac?); checking again in 30 s'); mvState = 'no-device'; pushState(); return setTimeout(run, 30000); }
+    // the webcam runs at the ATEM's video standard; try the usual rates until one is accepted
+    const rate = RATES[rateIdx % RATES.length];
+    const ff = spawn(FF, ['-hide_banner', '-loglevel', 'error', '-f', 'avfoundation', '-framerate', rate,
+      '-i', `${dev}:none`, '-vf', `fps=${MV_FPS},scale=960:-2`, '-q:v', '7', '-f', 'image2pipe', '-vcodec', 'mjpeg', 'pipe:1'],
+      { stdio: ['ignore', 'pipe', 'pipe'] });
+    let buf = Buffer.alloc(0), errText = '';
+    mvState = `on ${dev}`; console.log(`[multiview] showing "${dev}" on the switcher`); pushState();
+    ff.stdout.on('data', (d) => {
+      buf = Buffer.concat([buf, d]);
+      for (;;) {   // one JPEG = FFD8 … FFD9
+        const a = buf.indexOf(Buffer.from([0xff, 0xd8])); if (a < 0) { buf = Buffer.alloc(0); break; }
+        const z = buf.indexOf(Buffer.from([0xff, 0xd9]), a + 2); if (z < 0) { buf = buf.subarray(a); break; }
+        const jpg = buf.subarray(a, z + 2); buf = buf.subarray(z + 2);
+        if (jpg.length < 400000) broadcast({ type: 'mv', jpg: jpg.toString('base64') });
+      }
+    });
+    ff.stderr.on('data', (d) => { errText = (errText + d).slice(-400); });
+    ff.on('exit', () => {
+      if (/not authorized|permission|denied/i.test(errText)) { mvState = 'needs-camera-permission'; console.error('[multiview] macOS blocked the camera: System Settings → Privacy & Security → Camera → allow node/ffmpeg (or Terminal)'); }
+      else if (/framerate|frame rate/i.test(errText)) { rateIdx += 1; mvState = 'restarting'; pushState(); return setTimeout(run, 300); }
+      else { mvState = 'restarting'; if (errText) console.error('[multiview]', errText.trim().split('\n').pop()); }
+      pushState(); setTimeout(run, 5000);
+    });
+  });
+  run();
+}
+setImmediate(startMultiview);
 
 // ---------- uplink to Bazzy (live.bazzy.tv/switcher) ----------
 

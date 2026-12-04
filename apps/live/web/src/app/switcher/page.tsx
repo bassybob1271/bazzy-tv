@@ -25,7 +25,8 @@ type SwState = {
   // 📷 camera control values the ATEM reports, per input: { "2": { "0.3": [0.6] } }
   ccu?: Record<string, Record<string, (number | boolean)[]>>;
   // Hybrid: band phones through one ATEM input (live = phone on that input now, next = waiting in preview)
-  hybrid?: { input: number; linked: boolean; live: number | null; next: number | null; cams: Record<string, boolean>; show: string | null; display: string | null };
+  multiview?: string;   // the ATEM's webcam multiview on the Mac mini: "on <device>", "no-device", "needs-camera-permission"…
+  hybrid?: { input: number; linked: boolean; live: number | null; next: number | null; cams: Record<string, boolean>; show: string | null; showId?: string | null; display: string | null };
 };
 type Station = { name: string; label: string; kind?: "atem" | "phones"; model?: string | null };
 type Show = { id: string; title: string; performer?: string | null; live_state: string; playback_id: string; token: string; cameras: string[] };
@@ -121,7 +122,21 @@ export default function SwitcherPage() {
   const [feeds, setFeeds] = useState<Feed[]>([]);
   const [shows, setShows] = useState<Show[]>([]);
   const [addingPhones, setAddingPhones] = useState(false);
+  const [bigQr, setBigQr] = useState<number | null>(null);
+  // a live phone tapped: its picture pops up big for a few seconds
+  const [peek, setPeek] = useState<Source | null>(null);
+  useEffect(() => { if (!peek) return; const t = setTimeout(() => setPeek(null), 3500); return () => clearTimeout(t); }, [peek]);
   const [camPanel, setCamPanel] = useState(false);
+  // Multiview: frames go straight into the <img> (no re-render per frame); mvLive = frames in the last 3 s
+  const mvImg = useRef<HTMLImageElement>(null);
+  const mvLast = useRef(0);
+  const [mvLive, setMvLive] = useState(false);
+  const [mvOn, setMvOn] = useState(true);
+  useEffect(() => { try { setMvOn(localStorage.getItem("bb_mv") !== "off"); } catch {} }, []);
+  useEffect(() => {
+    const t = setInterval(() => setMvLive(Date.now() - mvLast.current < 3000), 1000);
+    return () => clearInterval(t);
+  }, []);
   const reloadLists = useRef<() => void>(() => {});
   const [feedStatus, setFeedStatus] = useState<Record<number, FeedStatus>>({});
   const [editing, setEditing] = useState(false);
@@ -161,6 +176,11 @@ export default function SwitcherPage() {
           case "state": setState(m.data); setOnline(true); break;
           case "sources": setSources(m.data.sources ?? []); break;
           case "error": flash(m.message); break;
+          case "mv":
+            mvLast.current = Date.now();
+            if (mvImg.current) mvImg.current.src = `data:image/jpeg;base64,${m.jpg}`;
+            setMvLive((v) => v || true);
+            break;
         }
       };
       s.onclose = () => {
@@ -246,7 +266,7 @@ export default function SwitcherPage() {
   const phones = state.mode === "phones";
   const camOn = (input: number, phone?: number) =>
     phone ? !!hy?.cams?.[String(phone)] : !phones || !!state.cams?.[String(input)];
-  const curShow = shows.find((s) => s.id === state.show?.id);
+  const curShow = shows.find((s) => s.id === (state.show?.id ?? state.hybrid?.showId));
 
   // ── not signed in / not allowed ──
   if (hydrated && !isAuthenticated) {
@@ -321,8 +341,16 @@ export default function SwitcherPage() {
           </select>
         )}
         <span className="flex-1" />
+        {!phones && mvLive && (
+          <Pill on={mvOn} onClick={() => { const v = !mvOn; setMvOn(v); try { localStorage.setItem("bb_mv", v ? "on" : "off"); } catch {} }}>
+            🖥 <span className="max-sm:hidden">MV</span>
+          </Pill>
+        )}
         {!phones && state.mode && (
           <Pill on={camPanel} onClick={() => setCamPanel((v) => !v)}>📷 <span className="max-sm:hidden">Camera</span></Pill>
+        )}
+        {!phones && hy?.linked && (
+          <Pill onClick={() => setAddingPhones(true)}>📱 <span className="max-sm:hidden">Phones</span></Pill>
         )}
         {phones ? (
           <Pill onClick={() => setAddingPhones(true)}>📱 <span className="max-sm:hidden">Phones</span></Pill>
@@ -339,6 +367,14 @@ export default function SwitcherPage() {
         </Pill>
       </header>
 
+      {!phones && mvOn && mvLive ? (
+        /* The ATEM's own multiview (preview, program and every input), live from the Mac mini */
+        <section className="relative w-full aspect-video max-h-[62vh] bg-black rounded-xl overflow-hidden border mx-auto" style={{ borderColor: C.line }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img ref={mvImg} alt="ATEM multiview" className="absolute inset-0 w-full h-full object-contain" />
+          <span className="absolute top-2 left-2 text-[10px] font-bold tracking-[.12em] px-1.5 py-0.5 rounded bg-black/60 text-[#8b929c]">MULTIVIEW</span>
+        </section>
+      ) : (<>
       {/* Program / Preview monitors */}
       <section className="grid grid-cols-2 gap-2 sm:gap-3">
         <BigScreen kind="pvw" input={state.preview} label={labelFor(state.preview, "pvw")} source={sourceAt(state.preview, "pvw")} pass={passFor}
@@ -358,17 +394,30 @@ export default function SwitcherPage() {
               const onPgm = isPgm(s), onPvw = isPvw(s) && !onPgm;
               const fs = feedStatus[s.input];
               const phoneTile = phones || !!s.phone;
+              const pn = s.phone ?? s.input;
+              const live = camOn(s.input, s.phone);
+              const showQr = phoneTile && !!curShow && !live;   // not connected yet: its code is the tile
               return (
-                <button key={sid(s)} onClick={() => pick("preview", s)}
+                <button key={sid(s)}
+                  onClick={() => {
+                    if (showQr) { setBigQr(pn); return; }
+                    pick("preview", s);
+                    if (phoneTile && s.previewUrl) setPeek(s);
+                  }}
                   className="relative aspect-video bg-black rounded-lg overflow-hidden text-left active:scale-[.97] transition-transform"
                   style={{ border: `2px solid ${onPgm ? C.pgm : onPvw ? C.pvw : C.line}` }}>
-                  {s.previewUrl && camOn(s.input, s.phone)
+                  {showQr ? (
+                    <span className="absolute inset-0 grid place-items-center pt-3 pb-5">
+                      <span className="h-[60%] aspect-square bg-white rounded p-0.5" aria-label={`Phone ${pn} code`}
+                        dangerouslySetInnerHTML={{ __html: qrSvg(larixLink(curShow!.cameras[pn - 1], pn)) }} />
+                    </span>
+                  ) : s.previewUrl && live
                     ? <Monitor url={s.previewUrl} pass={passFor(s.previewUrl)} onStatus={setStatusFor(s.input)} />
-                    : <span className="absolute inset-0 grid place-items-center text-[#3c434d] text-xl sm:text-3xl font-bold">{s.phone ?? s.input}</span>}
+                    : <span className="absolute inset-0 grid place-items-center text-[#3c434d] text-xl sm:text-3xl font-bold">{pn}</span>}
                   {phoneTile && (
                     <span className="absolute top-1 right-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded"
                       style={camOn(s.input, s.phone) ? { background: "rgba(0,0,0,.6)", color: C.pvw } : { background: "rgba(0,0,0,.6)", color: C.dim }}>
-                      {camOn(s.input, s.phone) ? "● ON" : "WAITING"}
+                      {live ? "● ON" : showQr ? "SCAN ▸" : "WAITING"}
                     </span>
                   )}
                   {phones && (state.audio ? state.audio === s.input : state.program === s.input) && (
@@ -388,6 +437,15 @@ export default function SwitcherPage() {
             })}
           </div>
         </section>
+      )}
+
+      </>)}
+      {!phones && mvOn && !mvLive && state.multiview && /permission|no-device/.test(state.multiview) && (
+        <p className="text-[11px] text-[#8b929c]">
+          🖥 Multiview: {state.multiview === "no-device"
+            ? "connect the ATEM's USB-C (webcam) port to the Mac mini and set its USB output to Multiview."
+            : "allow the camera on the Mac mini: System Settings → Privacy & Security → Camera."}
+        </p>
       )}
 
       <div className="flex-1 min-h-0 max-sm:hidden" />
@@ -426,9 +484,21 @@ export default function SwitcherPage() {
         <CameraPanel sources={sources} preview={state.preview ?? null} ccu={state.ccu ?? {}} send={send} onClose={() => setCamPanel(false)} />
       )}
 
+      {bigQr !== null && curShow && <BigQR show={curShow} n={bigQr} onClose={() => setBigQr(null)} />}
+
+      {peek && (
+        /* a live phone, big for a moment (tap to close) */
+        <div className="fixed inset-0 z-[125] grid place-items-center bg-black/70 p-4" onClick={() => setPeek(null)}>
+          <div className="relative w-full max-w-[900px] aspect-video bg-black rounded-2xl overflow-hidden border-2" style={{ borderColor: C.pvw }}>
+            <Monitor url={peek.previewUrl} pass={passFor(peek.previewUrl)} />
+            <span className="absolute top-3 left-3 text-sm font-black px-2 py-1 rounded bg-black/60" style={{ color: C.pvw }}>PREVIEW · {peek.label}</span>
+          </div>
+        </div>
+      )}
+
       {addingPhones && (
-        <AddPhones show={curShow} count={Math.max(sources.length, 1)} cams={state.cams ?? {}}
-          onMore={() => send({ type: "sources", data: { sources: [...sources, { input: sources.length + 1, label: `Phone ${sources.length + 1}`, type: "iphone", previewUrl: "" }] } })}
+        <AddPhones show={curShow} count={Math.max(phones ? sources.length : sources.filter((x) => x.phone).length, 1)} cams={phones ? state.cams ?? {} : hy?.cams ?? {}}
+          onMore={phones ? () => send({ type: "sources", data: { sources: [...sources, { input: sources.length + 1, label: `Phone ${sources.length + 1}`, type: "iphone", previewUrl: "" }] } }) : undefined}
           onClose={() => setAddingPhones(false)} />
       )}
 
@@ -771,18 +841,55 @@ function CameraPanel({ sources, preview, ccu, send, onClose }: {
   );
 }
 
+const larixLink = (url: string, n: number) =>
+  `larix://set/v1?conn[][url]=${encodeURIComponent(url)}&conn[][name]=${encodeURIComponent(`Bazzy Phone ${n}`)}&conn[][overwrite]=on`;
+const qrSvg = (text: string) => {
+  const q = qrcode(0, "L");
+  q.addData(text);
+  q.make();
+  return q.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
+};
+
+/* A phone's code, full screen: hold the iPad up and the band member scans it with the phone's Camera app */
+function BigQR({ show, n, onClose }: { show: Show; n: number; onClose: () => void }) {
+  const url = show.cameras[n - 1];
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="fixed inset-0 z-[130] bg-black grid place-items-center p-4" onClick={onClose}>
+      <div className="flex flex-col items-center gap-4 w-full max-w-[640px]" onClick={(e) => e.stopPropagation()}>
+        <div className="text-center">
+          <div className="text-[13px] font-black tracking-[.3em] text-[#5a5f6b]">BAZZY BLACK</div>
+          <div className="text-3xl sm:text-4xl font-black mt-1">📱 PHONE {n}</div>
+          <div className="text-sm text-[#8b929c] mt-1">{show.title}: scan with the phone&apos;s Camera app, open in Larix, tap the red button</div>
+        </div>
+        <div className="w-full max-w-[min(80vw,62vh)] aspect-square bg-white rounded-2xl p-3" dangerouslySetInnerHTML={{ __html: qrSvg(larixLink(url, n)) }} />
+        <div className="flex gap-2">
+          <button onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {} }}
+            className="px-5 py-3 rounded-xl text-sm font-black text-[#111]" style={{ background: copied ? C.pvw : C.accent }}>
+            {copied ? "✓ Copied" : "📋 Copy link"}
+          </button>
+          <button onClick={onClose} className="px-5 py-3 rounded-xl border text-sm font-bold" style={{ borderColor: C.line }}>Done</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AddPhones({ show, count, cams, onMore, onClose }: {
-  show?: Show; count: number; cams: Record<string, boolean>; onMore: () => void; onClose: () => void;
+  show?: Show; count: number; cams: Record<string, boolean>; onMore?: () => void; onClose: () => void;
 }) {
-  const [copied, setCopied] = useState<number | null>(null);
-  const larix = (url: string, n: number) =>
-    `larix://set/v1?conn[][url]=${encodeURIComponent(url)}&conn[][name]=${encodeURIComponent(`Bazzy Phone ${n}`)}&conn[][overwrite]=on`;
-  const qr = (text: string) => {
-    const q = qrcode(0, "L");
-    q.addData(text);
-    q.make();
-    return q.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
+  const [big, setBig] = useState<number | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = async (text: string, tag: string) => {
+    try { await navigator.clipboard.writeText(text); }
+    catch {   // older iOS: select a hidden field and copy
+      const t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+    }
+    setCopied(tag); setTimeout(() => setCopied((c) => (c === tag ? null : c)), 2000);
   };
+  const larix = larixLink;
+  const qr = qrSvg;
   return (
     <div className="fixed inset-0 z-[110] bg-black/75 grid place-items-center p-3" onClick={onClose}>
       <div className="w-full max-w-[900px] max-h-[92dvh] overflow-y-auto rounded-2xl border p-4 sm:p-5 select-text" style={{ background: C.panel, borderColor: C.line }} onClick={(e) => e.stopPropagation()}>
@@ -791,12 +898,12 @@ function AddPhones({ show, count, cams, onMore, onClose }: {
           <button onClick={onClose} className="px-3 py-1.5 rounded-lg border text-sm" style={{ borderColor: C.line }}>Done</button>
         </div>
         {!show ? (
-          <p className="text-sm text-[#8b929c] mt-3">Pick the show first (top of the switcher). Each phone becomes a camera of that show.</p>
+          <p className="text-sm text-[#8b929c] mt-3">Pick the show first (PHONES tab, top of the switcher). Each phone becomes a camera of that show.</p>
         ) : (
           <>
             <ol className="text-[13px] text-[#8b929c] mt-2 mb-4 space-y-1 list-decimal list-inside">
               <li>On each phone, install <b className="text-white">Larix Broadcaster</b> (free, App Store / Google Play).</li>
-              <li>Point the phone&apos;s Camera app at its code below and tap the link. Larix opens with the camera set up.</li>
+              <li>Point the phone&apos;s Camera app at its code below and tap the link, and Larix opens set up. Or tap <b className="text-white">📋 Copy</b>, then in Larix: ⚙ → Connections → + → paste into URL.</li>
               <li>Turn the phone sideways and tap Larix&apos;s red button. Its tile here turns <b style={{ color: C.pvw }}>● ON</b>.</li>
             </ol>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -806,24 +913,37 @@ function AddPhones({ show, count, cams, onMore, onClose }: {
                 return (
                   <div key={n} className="rounded-xl border p-2.5 flex flex-col items-center gap-2" style={{ borderColor: cams[String(n)] ? C.pvw : C.line }}>
                     <div className="text-sm font-bold">Phone {n} {cams[String(n)] ? <span style={{ color: C.pvw }}>● ON</span> : null}</div>
-                    <div className="w-full max-w-[160px] aspect-square bg-white rounded-lg p-1" dangerouslySetInnerHTML={{ __html: qr(link) }} />
+                    <button onClick={() => setBig(n)} title="Show big" className="w-full max-w-[160px] aspect-square bg-white rounded-lg p-1"
+                      dangerouslySetInnerHTML={{ __html: qr(link) }} />
+                    {/* The address itself: copy it, then Larix → ⚙ → Connections → + → URL → paste */}
+                    <button onClick={() => copy(url, `u${n}`)}
+                      className="w-full py-2.5 rounded-lg text-[13px] font-black text-[#111] active:scale-[.98]"
+                      style={{ background: copied === `u${n}` ? C.pvw : C.accent }}>
+                      {copied === `u${n}` ? "✓ Copied: paste in Larix" : `📋 Copy Phone ${n} link`}
+                    </button>
+                    <button onClick={() => copy(url, `u${n}`)} title="Tap to copy"
+                      className="w-full text-left text-[10px] leading-snug font-mono break-all select-all px-2 py-1.5 rounded-lg border text-[#8b929c]"
+                      style={{ borderColor: C.line, background: "#0b0c0f" }}>
+                      {url}
+                    </button>
                     <div className="flex gap-1.5 w-full">
                       <a href={link} className="flex-1 text-center text-[11px] font-bold py-1.5 rounded-lg text-white" style={{ background: C.pgm }}>Open in Larix</a>
                       <button
                         onClick={async () => {
-                          const text = `Bazzy Live · ${show.title}: you're Phone ${n}. Install Larix Broadcaster, then open: ${link}`;
+                          const text = `Bazzy Live · ${show.title}: you're Phone ${n}. In Larix: ⚙ → Connections → + → paste this URL:\n${url}`;
                           if ((navigator as any).share) { (navigator as any).share({ title: `Phone ${n}`, text }).catch(() => {}); return; }
-                          await navigator.clipboard?.writeText(link); setCopied(n); setTimeout(() => setCopied(null), 1500);
+                          copy(text, `s${n}`);
                         }}
                         className="flex-1 text-[11px] font-bold py-1.5 rounded-lg border" style={{ borderColor: C.line }}>
-                        {copied === n ? "Copied" : "Send"}
+                        {copied === `s${n}` ? "Copied" : "Send"}
                       </button>
                     </div>
                   </div>
                 );
               })}
             </div>
-            {count < 8 && (
+            {big !== null && <BigQR show={show} n={big} onClose={() => setBig(null)} />}
+            {count < 8 && onMore && (
               <button onClick={onMore} className="mt-3 px-4 py-2.5 rounded-xl border text-sm" style={{ borderColor: C.line }}>+ Another phone</button>
             )}
             <p className="text-[11px] text-[#5a5f6b] mt-3">
