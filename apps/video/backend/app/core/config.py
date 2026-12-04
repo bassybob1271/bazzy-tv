@@ -68,6 +68,8 @@ class Settings(BaseSettings):
     LIVE_SITE_URL: str = "http://localhost:3001"
     # The Bazzy Chat website (video meetings): sign-ins started there return there.
     CHAT_SITE_URL: str = "http://localhost:3002"
+    # Bazzy Black Switcher's own address (the Bazzy Live site under another name); empty = LIVE_SITE_URL.
+    SWITCHER_SITE_URL: str = "https://switcher.bazzy.tv"
 
     # Bazzy Chat meetings run on LiveKit (WebRTC SFU). LIVEKIT_URL is what browsers connect to
     # (wss://…); LIVEKIT_API_URL is how this API reaches it (empty = LIVEKIT_URL with http/https).
@@ -93,6 +95,12 @@ class Settings(BaseSettings):
     PLAYBACK_TOKEN_HOURS: int = 8         # how long a viewer's stream pass lasts
     CREDITS_TICKET_DEFAULT: int = 200     # a show ticket (includes 30 days of replay)
     CREDITS_JOIN_LIVE: int = 100          # join a show already on air (includes replay)
+
+    # Bazzy Black Switcher: the ATEM bridge at a venue (apps/live/switcher) dials in with this key, and
+    # operators switch from live.bazzy.tv/switcher on an iPad or iPhone. Empty = the switcher relay is off.
+    SWITCHER_STATION_KEY: str = ""
+    # Who may switch besides admins: comma-separated Bazzy account emails (e.g. the venue's director).
+    SWITCHER_OPERATORS: str = ""
 
     # Outgoing mail (verification links, split invites). Google Workspace: smtp.gmail.com:587 with an
     # app password. Empty SMTP_HOST logs messages instead of sending them.
@@ -130,6 +138,7 @@ class Settings(BaseSettings):
         "https://live.bazzy.tv",
         "https://box.bazzy.tv",
         "https://chat.bazzy.tv",
+        "https://switcher.bazzy.tv",
         "https://bazzy.tv",
         "https://www.bazzyvideo.com",
     ]

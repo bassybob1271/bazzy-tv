@@ -10,7 +10,8 @@ import { usePathname } from "next/navigation";
 import { useStore } from "@/store/useStore";
 import { BAZZY_TV_URL } from "@/lib/api";
 
-const SELF = "live";
+// switcher.bazzy.tv is this same site under the Bazzy Black Switcher's own address
+const self = () => (window.location.hostname.startsWith("switcher.") ? "switcher" : "live");
 const TRIED = "bz_sso_tried";
 
 export function SessionHandoff() {
@@ -31,7 +32,7 @@ export function SessionHandoff() {
       if (!marker) return;
       sessionStorage.setItem(TRIED, "1");
       const next = url.pathname + url.search;
-      window.location.replace(`${BAZZY_TV_URL}/auth/handoff?to=${SELF}&next=${encodeURIComponent(next)}`);
+      window.location.replace(`${BAZZY_TV_URL}/auth/handoff?to=${self()}&next=${encodeURIComponent(next)}`);
     } catch {
       /* storage blocked: stay signed out */
     }

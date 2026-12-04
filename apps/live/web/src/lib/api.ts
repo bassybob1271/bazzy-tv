@@ -56,7 +56,7 @@ export const api = {
     providers: () => request<{ google: boolean; apple: boolean }>("/auth/providers"),
     /** Google/Apple sign-in runs on Bazzy TV (the address registered with them) and comes back here. */
     socialStartUrl: (provider: "google" | "apple", next = "/") =>
-      `${BAZZY_TV_URL}/api/v1/auth/oauth/${provider}/start?${new URLSearchParams({ next, site: "live" })}`,
+      `${BAZZY_TV_URL}/api/v1/auth/oauth/${provider}/start?${new URLSearchParams({ next, site: typeof window !== "undefined" && window.location.hostname.startsWith("switcher.") ? "switcher" : "live" })}`,
   },
 
   // ── Titles ────────────────────────────────────────────────────────────────

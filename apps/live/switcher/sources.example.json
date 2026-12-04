@@ -1,0 +1,52 @@
+{
+  "sources": [
+    {
+      "input": 1,
+      "label": "CAM 1 · Wide",
+      "type": "camera",
+      "previewUrl": ""
+    },
+    {
+      "input": 2,
+      "label": "CAM 2 · Stage",
+      "type": "camera",
+      "previewUrl": ""
+    },
+    {
+      "input": 3,
+      "label": "CAM 3 · Close",
+      "type": "camera",
+      "previewUrl": ""
+    },
+    {
+      "input": 4,
+      "label": "CAM 4 · Crowd",
+      "type": "camera",
+      "previewUrl": ""
+    },
+    {
+      "input": 5,
+      "label": "iPhone · Alex",
+      "type": "iphone",
+      "previewUrl": ""
+    },
+    {
+      "input": 6,
+      "label": "iPhone · Sam",
+      "type": "iphone",
+      "previewUrl": ""
+    },
+    {
+      "input": 3010,
+      "label": "Media 1",
+      "type": "other",
+      "previewUrl": ""
+    },
+    {
+      "input": 1000,
+      "label": "Bars",
+      "type": "other",
+      "previewUrl": ""
+    }
+  ]
+}

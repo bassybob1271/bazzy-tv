@@ -210,9 +210,14 @@ export function Navbar() {
                 Artist dashboard
               </Link>
               {role === "admin" && (
-                <Link href="/admin" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm text-white border-b border-white/5">
-                  Admin
-                </Link>
+                <>
+                  <Link href="/switcher" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-bold tracking-[.12em] text-white border-b border-white/5">
+                    ◼ BAZZY BLACK <span className="font-normal tracking-normal text-[#A0A8C0]">· Switcher</span>
+                  </Link>
+                  <Link href="/admin" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm text-white border-b border-white/5">
+                    Admin
+                  </Link>
+                </>
               )}
               <a href={`${SISTER_SITES[0]?.href ?? "https://video.bazzy.tv"}/splits`.replace(/\/\/splits$/, "/splits")}
                 className="block py-2.5 text-sm text-white border-b border-white/5">
