@@ -22,7 +22,7 @@
 //   PORT (8080), LOCAL_UI (on|off)
 //   MODE                  atem (default) or phones: Bazzy Black · Phones mixes band phones (Larix) on this Mac
 //                         instead of driving an ATEM (needs GStreamer + ffmpeg, see phones/mixer.py)
-//   PYTHON, MEDIAMTX_HOOK_SECRET, RTMP_LOCAL (rtmp://127.0.0.1:1935), CAM_COUNT (2)   phones mode
+//   PYTHON, MEDIAMTX_HOOK_SECRET, RTMP_LOCAL (rtmp://127.0.0.1:1935), CAM_COUNT (4)   phones mode
 
 const fs = require('fs');
 const os = require('os');
@@ -203,7 +203,7 @@ function phonesSwitcher(onChange) {
   let mixer = null, buf = '', backoff = 1000;
   const toMixer = (m) => { if (mixer && mixer.stdin.writable) mixer.stdin.write(JSON.stringify(m) + '\n'); };
   const camCount = () => {
-    try { return Math.min(MAX, Math.max(1, ...loadSources().sources.map((s) => s.input).filter((n) => n <= MAX))); } catch { return Number(process.env.CAM_COUNT || 2); }
+    try { return Math.min(MAX, Math.max(1, ...loadSources().sources.map((s) => s.input).filter((n) => n <= MAX))); } catch { return Number(process.env.CAM_COUNT || 4); }
   };
   const configure = () => {
     if (!show) return toMixer({ type: 'cams', base: null, count: 0 });
@@ -216,9 +216,9 @@ function phonesSwitcher(onChange) {
     if (!show) return;
     let cur = [];
     try { cur = loadSources().sources || []; } catch {}
-    // as many phones as the operator kept (Sources / + Another phone); CAM_COUNT (default 2) for a fresh setup
+    // as many phones as the operator kept (Sources / + Another phone); CAM_COUNT (default 4) for a fresh setup
     const kept = cur.map((s) => s.input).filter((i) => i >= 1 && i <= MAX);
-    const n = kept.length ? Math.max(...kept) : Number(process.env.CAM_COUNT || 2);
+    const n = kept.length ? Math.max(...kept) : Number(process.env.CAM_COUNT || 4);
     const next = [];
     for (let i = 1; i <= Math.min(MAX, n); i++) {
       const was = cur.find((s) => s.input === i);
