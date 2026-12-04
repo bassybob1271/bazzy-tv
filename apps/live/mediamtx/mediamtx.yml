@@ -40,6 +40,13 @@ paths:
     runOnReady: ""
     runOnReadyRestart: no
     runOnNotReady: ""
+  # Bazzy Black · Phones: band phones (Larix) feeding the mixer on this Mac. The show itself is the mix,
+  # so the cameras aren't recorded and don't take the show on air.
+  "~^live/[a-f0-9]+_cam[1-8]$":
+    record: no
+    runOnReady: ""
+    runOnReadyRestart: no
+    runOnNotReady: ""
   # Off-air replay channel: past-show clips looped by reel.sh from this Mac. Not recorded, no on-air hooks.
   reel:
     record: no

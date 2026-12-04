@@ -90,6 +90,9 @@ class Settings(BaseSettings):
     # A public address phones can reach from anywhere (cellular or any Wi-Fi), e.g. rtmp://stream.bazzy.tv/live:
     # a DNS-only record to the router, with port 1935 forwarded to the Mac mini. Empty = phones on the studio Wi-Fi only.
     INGEST_RTMP_PUBLIC_URL: str = ""
+    # Where band phones send their cameras for Bazzy Black · Phones (Larix), e.g. rtmp://192.168.1.7/live on
+    # the home/studio Wi-Fi. Empty = INGEST_RTMP_PUBLIC_URL, then the first INGEST_RTMP_ALT_URLS, then INGEST_RTMP_URL.
+    PHONE_RTMP_URL: str = ""
     LIVE_HLS_BASE: str = "/hls"           # browser path to MediaMTX's HLS server
     MEDIAMTX_HOOK_SECRET: str = ""        # shared secret for MediaMTX → API callbacks
     PLAYBACK_TOKEN_HOURS: int = 8         # how long a viewer's stream pass lasts

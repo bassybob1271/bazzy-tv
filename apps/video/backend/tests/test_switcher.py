@@ -12,6 +12,8 @@ os.environ.update({
     "REDIS_URL": "redis://127.0.0.1:1/0",   # nothing there: the in-process bus is used
     "SWITCHER_STATION_KEY": "station-key-123",
     "SWITCHER_OPERATORS": "director@greenhouse.bk",
+    "MEDIAMTX_HOOK_SECRET": "hook-secret",
+    "PHONE_RTMP_URL": "rtmp://192.168.1.7/live",
 })
 
 import asyncio  # noqa: E402
@@ -131,3 +133,65 @@ def test_feeds_lists_on_air_streams_for_operators_only(tc):
     assert r.status_code == 200, r.text
     for f in r.json():
         assert f["hls_url"] == f"/hls/live/{f['playback_id']}/index.m3u8" and f["token"]
+
+
+def _band_show():
+    """An open show for a band with phones (ticketed, not on air yet)."""
+    from app.models.models import Title, LiveState, ContentStatus, ContentCategory
+    tid = str(uuid.uuid4())
+
+    async def add():
+        async with AsyncSessionLocal() as db:
+            db.add(Title(id=tid, title="The Phones Band", filmmaker_id=None, category=ContentCategory.CONCERTS,
+                         status=ContentStatus.LIVE, live_state=LiveState.SCHEDULED, playback_id="bead0b0a01",
+                         stream_key="band-secret-key"))
+            await db.commit()
+    return tid, add
+
+
+def test_phones_station_gets_the_show_and_sound_pin(tc):
+    tid, add = _band_show()
+    tc.portal.call(add)
+    # operators see the show with Larix camera links on the phone address
+    r = tc.get("/api/v1/switcher/shows", headers={"Authorization": f"Bearer {token(ADMIN)}"})
+    assert r.status_code == 200
+    band = next(x for x in r.json() if x["id"] == tid)
+    assert band["cameras"][0] == "rtmp://192.168.1.7/live/bead0b0a01_cam1?key=band-secret-key"
+    assert len(band["cameras"]) == 8 and band["token"]
+    assert tc.get("/api/v1/switcher/shows", headers={"Authorization": f"Bearer {token(FAN)}"}).status_code == 403
+
+    with tc.websocket_connect("/api/v1/switcher/station") as bridge:
+        bridge.send_text(json.dumps({"type": "hello", "key": "station-key-123", "name": "phones", "label": "Phones", "kind": "phones"}))
+        bridge.send_text(json.dumps({"type": "state", "data": {"mode": "phones", "connected": True}}))
+        bridge.send_text(json.dumps({"type": "ping"}))
+        with tc.websocket_connect("/api/v1/switcher/control") as op:
+            op.send_text(json.dumps({"type": "auth", "token": token(ADMIN), "station": "phones"}))
+            st = until(op, "stations")
+            assert st["current"] == "phones"
+            assert next(s for s in st["stations"] if s["name"] == "phones")["kind"] == "phones"
+            op.send_text(json.dumps({"type": "show", "id": tid}))
+            cmd = json.loads(bridge.receive_text())
+            assert cmd["type"] == "show" and cmd["show"]["pid"] == "bead0b0a01" and cmd["show"]["key"] == "band-secret-key"
+            op.send_text(json.dumps({"type": "audio", "input": 2}))
+            assert json.loads(bridge.receive_text())["input"] == 2
+            op.send_text(json.dumps({"type": "show", "id": "nope"}))
+            assert "isn't open" in until(op, "error")["message"]
+
+
+def test_phone_cameras_publish_with_the_show_key_and_dont_put_it_on_air(tc):
+    # the band's show was opened by the test above
+    def auth(path, action, query="", ip="203.0.113.9", protocol="rtmp"):
+        r = tc.post("/api/v1/live/ingest/auth?secret=hook-secret",
+                    json={"path": path, "action": action, "query": query, "ip": ip, "protocol": protocol})
+        return r.status_code, r.text
+    assert auth("live/bead0b0a01_cam2", "publish", "key=band-secret-key")[0] == 200
+    assert auth("live/bead0b0a01_cam2", "publish", "key=wrong")[0] == 401
+    assert auth("live/bead0b0a01_cam9", "publish", "key=band-secret-key")[0] == 401        # cam 1..8 only
+    assert auth("live/bead0b0a01_cam2", "read", "internal=hook-secret", ip="127.0.0.1")[0] == 200   # the mixer
+    assert auth("live/bead0b0a01_cam2", "read")[0] == 401                                  # a stranger
+    passes = tc.get("/api/v1/switcher/shows", headers={"Authorization": f"Bearer {token(ADMIN)}"}).json()
+    band_pass = next(x for x in passes if x["playback_id"] == "bead0b0a01")["token"]
+    assert auth("live/bead0b0a01_cam2", "read", f"jwt={band_pass}")[0] == 200              # an operator's tile
+    # a phone connecting doesn't take the show on air
+    h = tc.post("/api/v1/live/ingest/hook?secret=hook-secret&event=ready&path=live/bead0b0a01_cam1")
+    assert h.status_code == 200 and h.json() == {"camera": True}

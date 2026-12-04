@@ -130,6 +130,10 @@ check() {
       && launchctl kickstart -k "gui/$(id -u)/tv.bazzy.switcher" && log "switcher bridge updated and restarted" \
       || log "switcher bridge update FAILED: bash apps/live/deploy/switcher-bridge.sh"
   fi
+  if grep -q '^apps/live/switcher/' <<<"$changed" && [ -f "$HOME/Library/LaunchAgents/tv.bazzy.switcher.phones.plist" ]; then
+    launchctl kickstart -k "gui/$(id -u)/tv.bazzy.switcher.phones" && log "phones mixer restarted" \
+      || log "phones mixer restart FAILED: bash apps/live/deploy/switcher-bridge.sh phones"
+  fi
 
   if [ "$all" = 0 ] && [ ${#services[@]} -eq 0 ]; then
     log "nothing to rebuild (no site code changed)"; echo "$here" > "$DEPLOYED"; exit 0

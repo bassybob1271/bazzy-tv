@@ -200,7 +200,8 @@ async def station(ws: WebSocket):
     if not NAME_RE.match(name):
         await ws.close(code=4400, reason="station name: lowercase letters, digits and dashes")
         return
-    info = {"name": name, "label": str(hello.get("label") or name)[:60], "model": None, "since": int(time.time())}
+    kind = "phones" if hello.get("kind") == "phones" else "atem"
+    info = {"name": name, "label": str(hello.get("label") or name)[:60], "kind": kind, "model": None, "since": int(time.time())}
 
     b = await bus()
     sub = b.subscribe(ch_down(name))
@@ -302,6 +303,12 @@ def _clean_command(msg: dict) -> Optional[dict]:
         except (TypeError, ValueError):
             return None
         return {"type": t, "input": inp} if 0 <= inp < 65536 else None
+    if t == "audio":   # Phones: which phone carries the sound (0 = follows the picture)
+        try:
+            inp = int(msg.get("input"))
+        except (TypeError, ValueError):
+            return None
+        return {"type": t, "input": inp} if 0 <= inp <= 8 else None
     if t == "style":
         try:
             st = int(msg.get("style"))
@@ -416,11 +423,18 @@ async def control(ws: WebSocket):
                     await send({"type": "error", "message": "Those sources couldn't be saved."})
                     continue
                 cmd = {"type": "sources", "data": clean}
+            elif t == "show":
+                # Phones: mix this show. The bridge gets the stream key it needs to publish the program.
+                show = await _open_show(str(msg.get("id") or ""))
+                if not show:
+                    await send({"type": "error", "message": "That show isn't open any more."})
+                    continue
+                cmd = {"type": "show", "show": {"id": show.id, "title": show.title, "pid": show.playback_id, "key": show.stream_key}}
             else:
                 cmd = _clean_command(msg)
                 if cmd is None:
                     continue
-            if cmd["type"] in ("stream", "record", "ftb", "sources"):
+            if cmd["type"] in ("stream", "record", "ftb", "sources", "show"):
                 log.info("switcher.command", station=current, by=user.email, cmd=cmd["type"], on=cmd.get("on"))
             cmd["by"] = who
             await b.publish(ch_down(current), json.dumps(cmd))
@@ -467,3 +481,50 @@ async def feeds(current_user: User = Depends(get_current_user)):
         }
         for t in rows if t.playback_id
     ]
+
+
+async def _open_show(title_id: str) -> Optional[Title]:
+    if not title_id:
+        return None
+    async with AsyncSessionLocal() as db:
+        t = (await db.execute(select(Title).where(Title.id == title_id))).scalar_one_or_none()
+    if not t or not t.playback_id or not t.stream_key or t.status != ContentStatus.LIVE or t.live_state == LiveState.ENDED:
+        return None
+    return t
+
+
+def phone_rtmp_url() -> str:
+    alts = [u.strip() for u in settings.INGEST_RTMP_ALT_URLS.split(",") if u.strip()]
+    for u in (settings.PHONE_RTMP_URL, settings.INGEST_RTMP_PUBLIC_URL, *alts, settings.INGEST_RTMP_URL):
+        if u and "127.0.0.1" not in u and "localhost" not in u:
+            return u.rstrip("/")
+    return settings.INGEST_RTMP_URL.rstrip("/")
+
+
+@router.get("/shows")
+async def shows(current_user: User = Depends(get_current_user)):
+    """Bazzy Black · Phones: open shows to mix, each with a watch pass (for the phone tiles) and the
+    Larix links that make a phone camera 1, 2, 3… of that show."""
+    role = getattr(current_user.role, "value", current_user.role)
+    if role != "admin" and (current_user.email or "").lower() not in _operator_emails():
+        raise HTTPException(403, "Switcher operators only")
+    async with AsyncSessionLocal() as db:
+        rows = (await db.execute(
+            select(Title).where(Title.status == ContentStatus.LIVE, Title.live_state != LiveState.ENDED,
+                                Title.playback_id.isnot(None), Title.stream_key.isnot(None))
+        )).scalars().all()
+    exp = datetime.utcnow() + timedelta(hours=settings.PLAYBACK_TOKEN_HOURS)
+    server = phone_rtmp_url()
+    out = []
+    for t in sorted(rows, key=lambda r: (getattr(r.live_state, "value", r.live_state) != "on_air", r.title or "")):
+        out.append({
+            "id": t.id,
+            "title": t.title,
+            "performer": t.performer_name,
+            "live_state": getattr(t.live_state, "value", t.live_state),
+            "playback_id": t.playback_id,
+            "token": jwt.encode({"typ": PASS_TYPE, "uid": current_user.id, "pid": t.playback_id, "exp": exp},
+                                settings.SECRET_KEY, algorithm=settings.ALGORITHM),
+            "cameras": [f"{server}/{t.playback_id}_cam{n}?key={t.stream_key}" for n in range(1, 9)],
+        })
+    return out

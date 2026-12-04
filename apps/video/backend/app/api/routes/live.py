@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from urllib.parse import parse_qs
 from xml.sax.saxutils import escape
+import re
 import secrets
 import uuid
 
@@ -458,6 +459,16 @@ def _playback_id_from_path(path: str) -> Optional[str]:
     return None if is_preview else pid
 
 
+CAM_RE = re.compile(r"^([a-f0-9]+)_cam([1-8])$")
+
+
+def _parse_cam(path: str) -> tuple[Optional[str], Optional[int]]:
+    """live/<playback_id>_cam3 → (id, 3): a band phone feeding Bazzy Black · Phones (not the show itself)."""
+    parts = (path or "").strip("/").split("/")
+    m = CAM_RE.match(parts[1]) if len(parts) == 2 and parts[0] == "live" else None
+    return (m.group(1), int(m.group(2))) if m else (None, None)
+
+
 @router.post("/ingest/auth", include_in_schema=False)
 async def mediamtx_auth(request: Request, db: AsyncSession = Depends(get_db)):
     """MediaMTX external auth (authMethod: http). 2xx = allow, anything else = deny."""
@@ -477,6 +488,29 @@ async def mediamtx_auth(request: Request, db: AsyncSession = Depends(get_db)):
         # Off-air replay reel (silent clips of past shows): published by reel.sh on this Mac, watchable by anyone.
         if (action == "publish" and from_this_mac) or action == "read":
             return {"ok": True}
+        raise HTTPException(401, "Not allowed")
+    cam_pid, cam_n = _parse_cam(body.get("path", ""))
+    if cam_pid:
+        # A phone camera for Bazzy Black · Phones: it publishes with the show's own key; the mixer on
+        # this Mac and the switcher's operators (with a watch pass for the show) may read it.
+        t = (await db.execute(select(Title).where(Title.playback_id == cam_pid))).scalar_one_or_none()
+        if not t or t.status != ContentStatus.LIVE or t.live_state == LiveState.ENDED:
+            raise HTTPException(401, "Show not open")
+        if action == "publish":
+            key = (query.get("key") or [""])[0] or body.get("password") or ""
+            if t.stream_key and secrets.compare_digest(key, t.stream_key):
+                return {"ok": True}
+            raise HTTPException(401, "Bad stream key")
+        if action == "read":
+            if from_this_mac:
+                return {"ok": True}
+            token = body.get("token") or (query.get("t") or query.get("jwt") or [""])[0]
+            try:
+                claims = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+            except JWTError:
+                raise HTTPException(401, "Bad pass")
+            if claims.get("typ") == PASS_TYPE and claims.get("pid") == cam_pid:
+                return {"ok": True}
         raise HTTPException(401, "Not allowed")
     pid, is_preview = _parse_path(body.get("path", ""))
     if not pid:
@@ -523,6 +557,8 @@ async def mediamtx_auth(request: Request, db: AsyncSession = Depends(get_db)):
 async def mediamtx_hook(request: Request, event: str, path: str, db: AsyncSession = Depends(get_db)):
     """runOnReady / runOnNotReady: the ATEM feed started or stopped."""
     _check_hook_secret(request)
+    if _parse_cam(path)[0]:
+        return {"camera": True}   # a band phone coming and going doesn't change the show
     pid = _playback_id_from_path(path)
     t = (await db.execute(select(Title).where(Title.playback_id == pid))).scalar_one_or_none() if pid else None
     if not t:
