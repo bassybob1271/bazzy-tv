@@ -449,7 +449,7 @@ export default function SwitcherPage() {
                   {showQr ? (
                     <span className="absolute inset-0 grid place-items-center pt-3 pb-5">
                       <span className="h-[60%] aspect-square bg-white rounded p-0.5" aria-label={`Phone ${pn} code`}
-                        dangerouslySetInnerHTML={{ __html: qrSvg(larixLink(curShow!.cameras[pn - 1], pn, phoneNames[pn])) }} />
+                        dangerouslySetInnerHTML={{ __html: qrSvg(phonePageLink(curShow!.cameras[pn - 1], pn, phoneNames[pn], curShow!.title)) }} />
                     </span>
                   ) : s.previewUrl && live
                     ? <Monitor url={s.previewUrl} pass={passFor(s.previewUrl)} onStatus={setStatusFor(s.input)} />
@@ -888,6 +888,9 @@ function CameraPanel({ sources, preview, ccu, send, onClose }: {
 
 const larixLink = (url: string, n: number, name?: string) =>
   `larix://set/v1?conn[][url]=${encodeURIComponent(url)}&conn[][name]=${encodeURIComponent(`Bazzy ${name || `Phone ${n}`}`)}&conn[][overwrite]=on`;
+// What a phone's code opens: Bazzy's phone page (copy address / open in Larix); the address rides in the #fragment
+const phonePageLink = (url: string, n: number, name?: string, show?: string) =>
+  `${typeof window !== "undefined" ? window.location.origin : ""}/phone#${new URLSearchParams({ u: url, n: name || `Phone ${n}`, ...(show ? { s: show } : {}) })}`;
 const qrSvg = (text: string) => {
   const q = qrcode(0, "L");
   q.addData(text);
@@ -905,9 +908,9 @@ function BigQR({ show, n, name, onClose }: { show: Show; n: number; name?: strin
         <div className="text-center">
           <div className="text-[13px] font-black tracking-[.3em] text-[#5a5f6b]">BAZZY BLACK</div>
           <div className="text-3xl sm:text-4xl font-black mt-1">📱 {(name || `Phone ${n}`).toUpperCase()}</div>
-          <div className="text-sm text-[#8b929c] mt-1">{show.title}: scan with the phone&apos;s Camera app, open in Larix, tap the red button</div>
+          <div className="text-sm text-[#8b929c] mt-1">{show.title}: scan with the phone&apos;s Camera app and follow the steps on the phone</div>
         </div>
-        <div className="w-full max-w-[min(80vw,62vh)] aspect-square bg-white rounded-2xl p-3" dangerouslySetInnerHTML={{ __html: qrSvg(larixLink(url, n, name)) }} />
+        <div className="w-full max-w-[min(80vw,62vh)] aspect-square bg-white rounded-2xl p-3" dangerouslySetInnerHTML={{ __html: qrSvg(phonePageLink(url, n, name, show.title)) }} />
         <div className="flex gap-2">
           <button onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {} }}
             className="px-5 py-3 rounded-xl text-sm font-black text-[#111]" style={{ background: copied ? C.pvw : C.accent }}>
@@ -949,7 +952,7 @@ function AddPhones({ show, names, count, cams, onMore, onClose }: {
           <>
             <ol className="text-[13px] text-[#8b929c] mt-2 mb-4 space-y-1 list-decimal list-inside">
               <li>On each phone, install <b className="text-white">Larix Broadcaster</b> (free, App Store / Google Play).</li>
-              <li>Point the phone&apos;s Camera app at its code below and tap the link, and Larix opens set up. Or tap <b className="text-white">📋 Copy</b>, then in Larix: ⚙ → Connections → + → paste into URL.</li>
+              <li>Point the phone&apos;s Camera app at its code and open the link: the phone shows a <b className="text-white">📋 Copy address</b> button and the steps for Larix (⚙ → Connections → + → paste into URL).</li>
               <li>Turn the phone sideways and tap Larix&apos;s red button. Its tile here turns <b style={{ color: C.pvw }}>● ON</b>.</li>
             </ol>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -961,7 +964,7 @@ function AddPhones({ show, names, count, cams, onMore, onClose }: {
                   <div key={n} className="rounded-xl border p-2.5 flex flex-col items-center gap-2" style={{ borderColor: cams[String(n)] ? C.pvw : C.line }}>
                     <div className="text-sm font-bold">{nm} {cams[String(n)] ? <span style={{ color: C.pvw }}>● ON</span> : null}</div>
                     <button onClick={() => setBig(n)} title="Show big" className="w-full max-w-[160px] aspect-square bg-white rounded-lg p-1"
-                      dangerouslySetInnerHTML={{ __html: qr(link) }} />
+                      dangerouslySetInnerHTML={{ __html: qr(phonePageLink(url, n, nm, show.title)) }} />
                     {/* The address itself: copy it, then Larix → ⚙ → Connections → + → URL → paste */}
                     <button onClick={() => copy(url, `u${n}`)}
                       className="w-full py-2.5 rounded-lg text-[13px] font-black text-[#111] active:scale-[.98]"
