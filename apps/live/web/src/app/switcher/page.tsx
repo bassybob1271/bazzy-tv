@@ -116,6 +116,7 @@ export default function SwitcherPage() {
   const [feeds, setFeeds] = useState<Feed[]>([]);
   const [shows, setShows] = useState<Show[]>([]);
   const [addingPhones, setAddingPhones] = useState(false);
+  const reloadLists = useRef<() => void>(() => {});
   const [feedStatus, setFeedStatus] = useState<Record<number, FeedStatus>>({});
   const [editing, setEditing] = useState(false);
   const [tiles, setTiles] = useState(true);
@@ -176,7 +177,8 @@ export default function SwitcherPage() {
       .then((r) => (r.ok ? r.json() : [])).catch(() => []);
     const load = () => Promise.all([get("feeds"), get("shows")]).then(([f, sh]) => { if (!dead) { setFeeds(f); setShows(sh); } });
     load();
-    const t = setInterval(load, 60000);
+    reloadLists.current = load;
+    const t = setInterval(load, 15000);
     return () => { dead = true; clearInterval(t); };
   }, [token, denied]);
 
@@ -266,19 +268,23 @@ export default function SwitcherPage() {
           <span className="truncate max-w-[42vw] sm:max-w-none">{status}</span>
         </span>
         {stations.length > 1 && (
-          <select
-            value={station ?? ""}
-            onChange={(e) => { localStorage.setItem("bb_station", e.target.value); send({ type: "select", station: e.target.value }); }}
-            className="bg-black border border-[#2a2f37] rounded-lg text-xs px-2 py-1.5"
-            aria-label="Switcher"
-          >
-            {stations.map((s) => <option key={s.name} value={s.name}>{s.label}</option>)}
-          </select>
+          <div className="flex rounded-xl border border-[#2a2f37] overflow-hidden" role="tablist" aria-label="Switcher">
+            {stations.map((s) => (
+              <button key={s.name} role="tab" aria-selected={s.name === station}
+                onClick={() => { if (s.name === station) return; localStorage.setItem("bb_station", s.name); send({ type: "select", station: s.name }); }}
+                className="px-3 py-1.5 text-[11px] sm:text-xs font-black tracking-[.12em]"
+                style={s.name === station ? { background: "#e8eaed", color: "#000" } : { color: C.dim }}>
+                {s.kind === "phones" ? "📱 PHONES" : "ATEM"}
+              </button>
+            ))}
+          </div>
         )}
         {phones && (
           <select
             value={state.show?.id ?? ""}
             onChange={(e) => e.target.value && send({ type: "show", id: e.target.value })}
+            onFocus={() => reloadLists.current()}
+            onPointerDown={() => reloadLists.current()}
             className="bg-black border border-[#2a2f37] rounded-lg text-xs px-2 py-1.5 max-w-[46vw]"
             aria-label="Show"
           >
