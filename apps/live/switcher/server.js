@@ -203,6 +203,12 @@ function phonesSwitcher(onChange) {
     ftb: false, ftbInTransition: false, output: 'off', audio: 0, cams: {}, error: null,
   };
   let mixer = null, buf = '', backoff = 1000;
+  // Phone names: "Phone 1…" on their own; numbered after the ATEM's cameras in hybrid ("iPhone 5…" when the
+  // phones come in on input 5), set by the ATEM bridge when it links. Names the operator typed are kept.
+  let nameBase = Number(process.env.PHONE_NUMBER_BASE || 0);
+  const defaultName = (i) => (nameBase ? `iPhone ${nameBase + i}` : `Phone ${i}`);
+  // camera / ATEM names don't belong on a phone (they come from saving the ATEM's list here by mistake)
+  const isDefaultName = (l) => !l || /^(i?Phone|Input) \d+$/.test(l) || /^(CAM|PTZ|OBS|Media|Bars|Black|Color)\b/i.test(l);
   const toMixer = (m) => { if (mixer && mixer.stdin.writable) mixer.stdin.write(JSON.stringify(m) + '\n'); };
   const camCount = () => {
     try { return Math.min(MAX, Math.max(1, ...loadSources().sources.map((s) => s.input).filter((n) => n <= MAX))); } catch { return Number(process.env.CAM_COUNT || 4); }
@@ -224,7 +230,7 @@ function phonesSwitcher(onChange) {
     const next = [];
     for (let i = 1; i <= Math.min(MAX, n); i++) {
       const was = cur.find((s) => s.input === i);
-      const label = was?.label && !/^Input \d+$/.test(was.label) ? was.label : `Phone ${i}`;   // keep names the operator gave
+      const label = isDefaultName(was?.label) ? defaultName(i) : was.label;   // keep names the operator gave
       next.push({ input: i, label, type: 'iphone', previewUrl: `/hls/live/${show.pid}_cam${i}/index.m3u8` });
     }
     const a = JSON.stringify(cur), b = JSON.stringify(next);
@@ -339,6 +345,7 @@ function phonesSwitcher(onChange) {
           toMixer({ type: 'output', url: cmd.on ? outUrl() : null }); break;
         case 'record': throw new Error('Phones: every show is recorded on Bazzy Live automatically');
         case 'display': setDisplay(!!cmd.on); break;   // hybrid: the mix on the screen cabled into the ATEM
+        case 'names': nameBase = Math.max(0, Math.min(60, Number(cmd.base) || 0)); syncSources(); break;
         default: throw new Error('unknown command ' + cmd.type);
       }
       onChange();
@@ -391,7 +398,11 @@ function hybridSwitcher(base, onChange) {
   const connect = () => {
     const ws = new WebSocket(PHONES_LOCAL_WS);
     link = ws;
-    ws.on('open', () => { linked = true; console.log(`[hybrid] phones linked: input ${BUS} shows the phones`); tell({ type: 'display', on: true }); onChange(); });
+    ws.on('open', () => {
+      linked = true; console.log(`[hybrid] phones linked: input ${BUS} shows the phones`);
+      tell({ type: 'names', base: BUS - 1 });   // cameras 1…4, then iPhone 5, 6…
+      tell({ type: 'display', on: true }); onChange();
+    });
     ws.on('message', (raw) => {
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (m.type === 'state') { ph.state = m.data || {}; onChange(); }
@@ -403,9 +414,10 @@ function hybridSwitcher(base, onChange) {
   setImmediate(connect);
   mergeSources = (b) => ({
     ...b,
-    sources: [
-      ...b.sources.filter((x) => x.input !== BUS),
+    sources: [   // cameras before the phones input, then the phones, then the rest (media, bars…)
+      ...b.sources.filter((x) => x.input < BUS),
       ...ph.sources.map((p) => ({ input: BUS, phone: p.input, type: 'iphone', label: p.label || `Phone ${p.input}`, previewUrl: p.previewUrl || '' })),
+      ...b.sources.filter((x) => x.input > BUS),
     ],
   });
   return {
