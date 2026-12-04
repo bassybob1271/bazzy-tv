@@ -18,7 +18,8 @@ export function SessionHandoff() {
   const { hydrated, isAuthenticated } = useStore();
   const path = usePathname();
   useEffect(() => {
-    if (!hydrated || isAuthenticated || path.startsWith("/auth/")) return;
+    // /phone carries a band phone's camera address in its #fragment: never send that page away
+    if (!hydrated || isAuthenticated || path.startsWith("/auth/") || path.startsWith("/phone")) return;
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get("sso") === "none") {
