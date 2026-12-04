@@ -13,7 +13,8 @@ import Hls from "hls.js";
 import qrcode from "qrcode-generator";
 import { useStore } from "@/store/useStore";
 
-type Source = { input: number; label: string; type: "camera" | "iphone" | "other"; previewUrl: string };
+type Source = { input: number; label: string; type: "camera" | "iphone" | "ptz" | "other"; previewUrl: string; phone?: number };
+const sid = (s: Source) => `${s.input}:${s.phone ?? 0}`;
 type SwState = {
   mode?: string; connected?: boolean; model?: string | null;
   program?: number | null; preview?: number | null; inTransition?: boolean; transitionStyle?: number;
@@ -23,6 +24,8 @@ type SwState = {
   cams?: Record<string, boolean>; audio?: number; output?: string; show?: { id: string; title: string; pid: string } | null;
   // 📷 camera control values the ATEM reports, per input: { "2": { "0.3": [0.6] } }
   ccu?: Record<string, Record<string, (number | boolean)[]>>;
+  // Hybrid: band phones through one ATEM input (live = phone on that input now, next = waiting in preview)
+  hybrid?: { input: number; linked: boolean; live: number | null; next: number | null; cams: Record<string, boolean>; show: string | null; display: string | null };
 };
 type Station = { name: string; label: string; kind?: "atem" | "phones"; model?: string | null };
 type Show = { id: string; title: string; performer?: string | null; live_state: string; playback_id: string; token: string; cameras: string[] };
@@ -201,15 +204,29 @@ export default function SwitcherPage() {
     return feeds.find((f) => f.playback_id === m[1])?.token ?? shows.find((s) => s.playback_id === m[1])?.token;
   }, [feeds, shows]);
 
-  const labelFor = useCallback((input?: number | null) =>
-    input == null ? "—" : sources.find((s) => s.input === input)?.label || state.inputs?.[input]?.longName || `Input ${input}`,
-  [sources, state.inputs]);
+  const hy = state.hybrid;
+  // The source on an ATEM input; on the phones input (hybrid) the phone that's live there, or waiting in preview
+  const sourceAt = useCallback((input: number | null | undefined, which: "pgm" | "pvw") => {
+    if (input == null) return undefined;
+    if (hy && input === hy.input) {
+      const ph = which === "pgm" ? hy.live : hy.next ?? hy.live;
+      return sources.find((s) => s.input === input && s.phone === ph) ?? sources.find((s) => s.input === input);
+    }
+    return sources.find((s) => s.input === input);
+  }, [sources, hy]);
+  const labelFor = useCallback((input: number | null | undefined, which: "pgm" | "pvw" = "pgm") =>
+    input == null ? "—" : sourceAt(input, which)?.label || state.inputs?.[input]?.longName || `Input ${input}`,
+  [sourceAt, state.inputs]);
+  const pick = (type: "preview" | "program", s: Source) => send({ type, input: s.input, ...(s.phone ? { phone: s.phone } : {}) });
+  const isPgm = (s: Source) => s.input === state.program && (!s.phone || s.phone === hy?.live);
+  const isPvw = (s: Source) => s.input === state.preview && (!s.phone || s.phone === (hy?.next ?? hy?.live));
 
   // Keyboard on an iPad: 1–9 preview, space cut, enter auto
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (editing || (e.target as HTMLElement)?.closest?.("input,select,textarea")) return;
-      if (e.key >= "1" && e.key <= "9" && sources[+e.key - 1]) send({ type: "preview", input: sources[+e.key - 1].input });
+      const k = sources[+e.key - 1];
+      if (e.key >= "1" && e.key <= "9" && k) send({ type: "preview", input: k.input, ...(k.phone ? { phone: k.phone } : {}) });
       else if (e.key === " ") { e.preventDefault(); send({ type: "cut" }); }
       else if (e.key === "Enter") send({ type: "auto" });
     };
@@ -227,7 +244,8 @@ export default function SwitcherPage() {
   const current = stations.find((s) => s.name === station);
   const monitors = sources.filter((s) => s.type !== "other");
   const phones = state.mode === "phones";
-  const camOn = (input: number) => !phones || !!state.cams?.[String(input)];
+  const camOn = (input: number, phone?: number) =>
+    phone ? !!hy?.cams?.[String(phone)] : !phones || !!state.cams?.[String(input)];
   const curShow = shows.find((s) => s.id === state.show?.id);
 
   // ── not signed in / not allowed ──
@@ -270,6 +288,13 @@ export default function SwitcherPage() {
           <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: ready ? C.pvw : link === "connecting" ? C.dim : C.pgm }} />
           <span className="truncate max-w-[42vw] sm:max-w-none">{status}</span>
         </span>
+        {hy && !phones && (
+          <span className="text-[11px] font-bold px-2 py-1 rounded-lg border whitespace-nowrap"
+            style={hy.linked && hy.show ? { borderColor: "#234567", color: C.iphone } : { borderColor: C.line, color: C.dim }}
+            title={hy.display ?? ""}>
+            📱 IN {hy.input}: {!hy.linked ? "phones offline" : hy.show ? hy.show : "pick a show in PHONES"}
+          </span>
+        )}
         {stations.length > 1 && (
           <div className="flex rounded-xl border border-[#2a2f37] overflow-hidden" role="tablist" aria-label="Switcher">
             {stations.map((s) => (
@@ -316,10 +341,10 @@ export default function SwitcherPage() {
 
       {/* Program / Preview monitors */}
       <section className="grid grid-cols-2 gap-2 sm:gap-3">
-        <BigScreen kind="pvw" input={state.preview} label={labelFor(state.preview)} source={sources.find((s) => s.input === state.preview)} pass={passFor}
-          online={state.preview == null || camOn(state.preview)} />
-        <BigScreen kind="pgm" input={state.program} label={labelFor(state.program)} source={sources.find((s) => s.input === state.program)} pass={passFor}
-          ftb={!!state.ftb} online={state.program == null || camOn(state.program)} />
+        <BigScreen kind="pvw" input={state.preview} label={labelFor(state.preview, "pvw")} source={sourceAt(state.preview, "pvw")} pass={passFor}
+          online={state.preview == null || camOn(state.preview, sourceAt(state.preview, "pvw")?.phone)} />
+        <BigScreen kind="pgm" input={state.program} label={labelFor(state.program, "pgm")} source={sourceAt(state.program, "pgm")} pass={passFor}
+          ftb={!!state.ftb} online={state.program == null || camOn(state.program, sourceAt(state.program, "pgm")?.phone)} />
       </section>
 
       {/* Multiview tiles (tap = preview). On phones they can be hidden to save data. */}
@@ -330,19 +355,20 @@ export default function SwitcherPage() {
           </button>
           <div className={`${tiles ? "grid" : "hidden"} sm:grid grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-1.5 sm:gap-2.5 max-h-[22vh] sm:max-h-[26vh] overflow-y-auto`}>
             {monitors.map((s) => {
-              const onPgm = s.input === state.program, onPvw = s.input === state.preview && !onPgm;
+              const onPgm = isPgm(s), onPvw = isPvw(s) && !onPgm;
               const fs = feedStatus[s.input];
+              const phoneTile = phones || !!s.phone;
               return (
-                <button key={s.input} onClick={() => send({ type: "preview", input: s.input })}
+                <button key={sid(s)} onClick={() => pick("preview", s)}
                   className="relative aspect-video bg-black rounded-lg overflow-hidden text-left active:scale-[.97] transition-transform"
                   style={{ border: `2px solid ${onPgm ? C.pgm : onPvw ? C.pvw : C.line}` }}>
-                  {s.previewUrl && camOn(s.input)
+                  {s.previewUrl && camOn(s.input, s.phone)
                     ? <Monitor url={s.previewUrl} pass={passFor(s.previewUrl)} onStatus={setStatusFor(s.input)} />
-                    : <span className="absolute inset-0 grid place-items-center text-[#3c434d] text-xl sm:text-3xl font-bold">{s.input}</span>}
-                  {phones && (
+                    : <span className="absolute inset-0 grid place-items-center text-[#3c434d] text-xl sm:text-3xl font-bold">{s.phone ?? s.input}</span>}
+                  {phoneTile && (
                     <span className="absolute top-1 right-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded"
-                      style={camOn(s.input) ? { background: "rgba(0,0,0,.6)", color: C.pvw } : { background: "rgba(0,0,0,.6)", color: C.dim }}>
-                      {camOn(s.input) ? "● ON" : "WAITING"}
+                      style={camOn(s.input, s.phone) ? { background: "rgba(0,0,0,.6)", color: C.pvw } : { background: "rgba(0,0,0,.6)", color: C.dim }}>
+                      {camOn(s.input, s.phone) ? "● ON" : "WAITING"}
                     </span>
                   )}
                   {phones && (state.audio ? state.audio === s.input : state.program === s.input) && (
@@ -350,7 +376,7 @@ export default function SwitcherPage() {
                   )}
                   <span className="absolute top-1 left-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/60"
                     style={{ color: s.type === "iphone" ? C.iphone : "#fff" }}>{s.type === "iphone" ? "📱 iPhone" : "4K CAM"}</span>
-                  {!phones && s.previewUrl && fs && (
+                  {!phoneTile && s.previewUrl && fs && (
                     <span className="absolute top-1 right-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded"
                       style={fs === "offline" ? { background: C.pgm, color: "#fff" } : { background: "rgba(0,0,0,.6)", color: fs === "live" ? C.pvw : C.accent }}>
                       {fs === "live" ? "● LIVE" : fs === "buffering" ? "◌ BUFFERING" : "✕ OFFLINE"}
@@ -369,10 +395,10 @@ export default function SwitcherPage() {
       {/* Buses + transition. iPad: rows side by side with the transition block; iPhone: grids, then thumb buttons */}
       <section className="grid lg:grid-cols-[1fr_auto] gap-3 items-end">
         <div className="flex flex-col gap-2 min-w-0">
-          <Bus name="PROGRAM" color={C.pgm} sources={sources} on={state.program} onPick={(input) => send({ type: "program", input })} />
-          <Bus name="PREVIEW" color={C.pvw} sources={sources} on={state.preview} onPick={(input) => send({ type: "preview", input })} />
+          <Bus name="PROGRAM" color={C.pgm} sources={sources} isOn={isPgm} onPick={(s) => pick("program", s)} />
+          <Bus name="PREVIEW" color={C.pvw} sources={sources} isOn={isPvw} onPick={(s) => pick("preview", s)} />
           {phones && (
-            <Bus name="🔊 SOUND" color={C.accent} on={state.audio ?? 0} onPick={(input) => send({ type: "audio", input })}
+            <Bus name="🔊 SOUND" color={C.accent} isOn={(s) => s.input === (state.audio ?? 0)} onPick={(s) => send({ type: "audio", input: s.input })}
               sources={[{ input: 0, label: "Follows picture", type: "other", previewUrl: "" }, ...sources]} />
           )}
         </div>
@@ -482,16 +508,16 @@ function BigScreen({ kind, input, label, source, pass, ftb, online = true }: {
   );
 }
 
-function Bus({ name, color, sources, on, onPick }: { name: string; color: string; sources: Source[]; on?: number | null; onPick: (i: number) => void }) {
+function Bus({ name, color, sources, isOn, onPick }: { name: string; color: string; sources: Source[]; isOn: (s: Source) => boolean; onPick: (s: Source) => void }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
       <span className="sm:w-[72px] text-[10px] sm:text-xs font-bold tracking-[.08em] text-[#8b929c]">{name}</span>
       {/* iPhone: a 3-across grid; iPad: one scrolling row */}
       <div className="grid grid-cols-3 sm:grid-cols-none sm:grid-flow-col sm:auto-cols-[minmax(84px,1fr)] gap-1.5 sm:gap-2 sm:overflow-x-auto flex-1">
         {sources.map((s) => {
-          const lit = s.input === on;
+          const lit = isOn(s);
           return (
-            <button key={s.input} onClick={() => onPick(s.input)}
+            <button key={sid(s)} onClick={() => onPick(s)}
               className="h-[52px] sm:h-[58px] px-1.5 rounded-xl border text-[12px] sm:text-[13px] font-semibold leading-tight active:scale-[.97] transition-transform"
               style={lit ? { background: color, borderColor: color, color: "#fff" } : { background: C.panel, borderColor: s.type === "iphone" ? "#234567" : C.line }}>
               <span className="line-clamp-2">{s.label}</span>
@@ -575,7 +601,7 @@ function SourcesEditor({ sources, feeds, onClose, onSave }: {
                 <button onClick={() => setRows((r) => r.filter((_, j) => j !== i))} title="Remove" className="rounded-lg border sm:order-last" style={{ borderColor: C.line }}>✕</button>
                 <select value={s.type} onChange={(e) => set(i, { type: e.target.value as Source["type"] })}
                   className="col-span-1 bg-black border rounded-lg px-2 py-2 text-sm" style={{ borderColor: C.line }}>
-                  <option value="camera">camera</option><option value="iphone">iphone</option><option value="other">other</option>
+                  <option value="camera">camera</option><option value="ptz">ptz</option><option value="iphone">iphone</option><option value="other">other</option>
                 </select>
                 <select
                   value={feed ? feed.hls_url : s.previewUrl ? "custom" : ""}

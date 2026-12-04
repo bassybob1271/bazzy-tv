@@ -38,7 +38,13 @@ ONLINE_TTL = 30          # a bridge pings every 10 s; 30 s without one = offline
 CACHE_TTL = 6 * 3600
 HELLO_TIMEOUT = 10
 COMMANDS = {"preview", "program", "cut", "auto", "ftb", "style", "stream", "record"}
-SOURCE_TYPES = {"camera", "iphone", "other"}
+SOURCE_TYPES = {"camera", "iphone", "ptz", "other"}
+PTZ_PROTOS = {"sony-udp", "udp", "tcp"}      # VISCA over IP: Sony-style UDP 52381, or raw over UDP/TCP
+PTZ_ACTIONS = {"move", "stop", "zoom", "home", "preset", "save"}
+# A PTZ camera on the venue network: a private address or a .local name (the bridge sends it UDP/TCP)
+PTZ_HOST_RE = re.compile(
+    r"^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}"
+    r"|[A-Za-z0-9][A-Za-z0-9-]{0,62}\.local)$")
 CAMERA_KINDS = {"void", "bool", "int8", "int16", "int32", "float"}
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 
@@ -292,7 +298,24 @@ def _clean_sources(data) -> Optional[dict]:
             url = ""
         typ = s.get("type") if s.get("type") in SOURCE_TYPES else "camera"
         if 0 < inp < 65536:
-            out.append({"input": inp, "label": str(s.get("label") or f"Input {inp}")[:60], "type": typ, "previewUrl": url})
+            row = {"input": inp, "label": str(s.get("label") or f"Input {inp}")[:60], "type": typ, "previewUrl": url}
+            if typ == "ptz" and isinstance(s.get("ptz"), dict):
+                p = s["ptz"]
+                host = str(p.get("host") or "").strip()
+                try:
+                    port = int(p.get("port") or 52381)
+                except (TypeError, ValueError):
+                    port = 52381
+                proto = p.get("proto") if p.get("proto") in PTZ_PROTOS else "sony-udp"
+                row["ptz"] = {"host": host if PTZ_HOST_RE.match(host) else "", "port": port if 0 < port < 65536 else 52381, "proto": proto}
+            if typ == "iphone" and s.get("phone") is not None:
+                try:
+                    ph = int(s.get("phone"))
+                except (TypeError, ValueError):
+                    ph = 0
+                if 1 <= ph <= 8:
+                    row["phone"] = ph   # hybrid: phone N, shown on the ATEM through the phones input
+            out.append(row)
     return {"sources": out}
 
 
@@ -301,9 +324,12 @@ def _clean_command(msg: dict) -> Optional[dict]:
     if t in ("preview", "program"):
         try:
             inp = int(msg.get("input"))
+            phone = int(msg.get("phone") or 0)   # hybrid: which phone on the phones input
         except (TypeError, ValueError):
             return None
-        return {"type": t, "input": inp} if 0 <= inp < 65536 else None
+        if not (0 <= inp < 65536 and 0 <= phone <= 8):
+            return None
+        return {"type": t, "input": inp, **({"phone": phone} if phone else {})}
     if t == "camera":   # 📷 camera control through the ATEM (Blackmagic camera control protocol)
         try:
             inp, cat, param = int(msg.get("input")), int(msg.get("cat")), int(msg.get("param"))
@@ -319,6 +345,17 @@ def _clean_command(msg: dict) -> Optional[dict]:
             values = [int(v) for v in values]
         return {"type": t, "input": inp, "cat": cat, "param": param, "kind": kind, "values": values,
                 "relative": bool(msg.get("relative"))}
+    if t == "ptz":   # pan / tilt / zoom / presets on a PTZ camera (VISCA over IP, sent by the bridge)
+        action = msg.get("action")
+        try:
+            inp = int(msg.get("input"))
+            pan, tilt, zoom = (max(-1.0, min(1.0, float(msg.get(k) or 0))) for k in ("pan", "tilt", "zoom"))
+            n = int(msg.get("n") or 0)
+        except (TypeError, ValueError):
+            return None
+        if action not in PTZ_ACTIONS or not 1 <= inp <= 64 or not 0 <= n <= 15:
+            return None
+        return {"type": t, "input": inp, "action": action, "pan": pan, "tilt": tilt, "zoom": zoom, "n": n}
     if t == "audio":   # Phones: which phone carries the sound (0 = follows the picture)
         try:
             inp = int(msg.get("input"))

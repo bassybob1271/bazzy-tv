@@ -94,17 +94,28 @@ def test_operator_switches_through_the_bridge(tc):
 
                 op.send_text(json.dumps({"type": "preview", "input": "5"}))
                 assert json.loads(bridge.receive_text())["input"] == 5
+                op.send_text(json.dumps({"type": "program", "input": 5, "phone": 3}))
+                hp = json.loads(bridge.receive_text())
+                assert (hp["input"], hp["phone"]) == (5, 3)
 
                 op.send_text(json.dumps({"type": "camera", "input": 2, "cat": 0, "param": 3, "kind": "float", "values": [0.6]}))
                 cc = json.loads(bridge.receive_text())
                 assert (cc["type"], cc["input"], cc["cat"], cc["param"], cc["kind"], cc["values"]) == ("camera", 2, 0, 3, "float", [0.6])
                 op.send_text(json.dumps({"type": "camera", "input": 2, "cat": 0, "param": 3, "kind": "exe", "values": [1]}))  # dropped
+                op.send_text(json.dumps({"type": "ptz", "input": 4, "action": "move", "pan": 0.5, "tilt": -2}))
+                pz = json.loads(bridge.receive_text())
+                assert (pz["type"], pz["action"], pz["pan"], pz["tilt"]) == ("ptz", "move", 0.5, -1.0)
                 op.send_text(json.dumps({"type": "rm -rf"}))         # unknown commands are dropped
                 op.send_text(json.dumps({"type": "sources", "data": {"sources": [
-                    {"input": 5, "label": "iPhone · Alex", "type": "iphone", "previewUrl": "javascript:alert(1)"}]}}))
+                    {"input": 5, "label": "iPhone · Alex", "type": "iphone", "previewUrl": "javascript:alert(1)", "phone": 2},
+                    {"input": 4, "label": "PTZ", "type": "ptz", "ptz": {"host": "192.168.68.50", "port": "52381", "proto": "sony-udp"}},
+                    {"input": 6, "label": "Bad PTZ", "type": "ptz", "ptz": {"host": "8.8.8.8", "port": 1, "proto": "x"}}]}}))
                 saved = json.loads(bridge.receive_text())
                 assert saved["type"] == "sources"
                 assert saved["data"]["sources"][0]["previewUrl"] == ""   # only https:// or /hls/ links
+                assert saved["data"]["sources"][0]["phone"] == 2
+                assert saved["data"]["sources"][1]["ptz"] == {"host": "192.168.68.50", "port": 52381, "proto": "sony-udp"}
+                assert saved["data"]["sources"][2]["ptz"]["host"] == ""      # PTZ only on the venue network
 
                 # ATEM state flows up to the operator
                 bridge.send_text(json.dumps({"type": "state", "data": {"connected": True, "program": 5, "preview": 1}}))

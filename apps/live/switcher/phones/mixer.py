@@ -199,6 +199,7 @@ class Mixer:
         self.out_url = None
         self.out_retry = None
         self.out_state = "off"
+        self.bus = None
 
         # The mix: a slate under everything, then one layer per phone (only the program one visible)
         parts = [
@@ -394,6 +395,31 @@ class Mixer:
             o.send_event(Gst.Event.new_eos())
             o.set_state(Gst.State.NULL)
 
+    # ── bus: the program as a picture for a display (hybrid: the Mac's HDMI into an ATEM input) ──────
+    def set_bus(self, url):
+        """url "udp://127.0.0.1:5600": low-delay video (MPEG-TS) for a full-screen player; None = off."""
+        if self.bus is not None:
+            b, self.bus = self.bus, None
+            b.set_state(Gst.State.NULL)
+        if not url:
+            emit(type="bus", on=False)
+            return
+        host, _, port = url.removeprefix("udp://").partition(":")
+        name, venc = encoder_desc()
+        desc = (
+            f"intervideosrc channel=bbpgm timeout={HOLD_NS} ! videoconvert ! {VCAPS} ! queue max-size-buffers=2 leaky=downstream ! "
+            f"{venc} ! h264parse config-interval=-1 ! mpegtsmux alignment=7 ! "
+            f"udpsink host={host or '127.0.0.1'} port={int(port or 5600)} sync=false async=false"
+        )
+        try:
+            self.bus = Gst.parse_launch(desc)
+        except GLib.Error as e:
+            log(f"bus: {e}")
+            return
+        self.bus.set_state(Gst.State.PLAYING)
+        emit(type="bus", on=True)
+        log(f"bus: program to {url} ({name})")
+
     def on_mix_message(self, _bus, msg):
         if msg.type == Gst.MessageType.ERROR:
             err, dbg = msg.parse_error()
@@ -418,6 +444,8 @@ def handle(m: Mixer, line: str):
         m.set_audio(int(c.get("input", 0)))
     elif t == "output":
         m.set_output(c.get("url"))
+    elif t == "bus":
+        m.set_bus(c.get("url"))
     elif t == "quit":
         loop.quit()
 
@@ -437,6 +465,7 @@ if __name__ == "__main__":
         loop.run()
     finally:
         mixer.set_output(None)
+        mixer.set_bus(None)
         for cam in mixer.cams:
             cam.stop()
         mixer.pipe.set_state(Gst.State.NULL)
