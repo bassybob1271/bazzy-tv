@@ -30,7 +30,7 @@ const path = require('path');
 const http = require('http');
 const express = require('express');
 const { WebSocketServer, WebSocket } = require('ws');
-const { Atem } = require('atem-connection');
+const { Atem, Commands } = require('atem-connection');
 
 const PORT = Number(process.env.PORT || 8080);
 const ATEM_IP = process.env.ATEM_IP || '';
@@ -54,6 +54,31 @@ function saveSources(data) {
   broadcast({ type: 'sources', data });
 }
 
+// ---------- camera control (CCU) ----------
+// Bazzy Black's 📷 Camera panel sends the same camera commands as ATEM Software Control: the ATEM passes
+// them to the camera on that input over its cable (Blackmagic camera control protocol). Values the ATEM
+// reports back are kept per input, so the panel shows where each camera is.
+//   {type:"camera", input:2, cat:0, param:3, kind:"float", values:[0.6]}   iris (normalised) on camera 2
+const CC_KINDS = { void: 0, bool: 0, int8: 1, int16: 2, int32: 3, float: 128 };
+const ccState = {};   // { "2": { "0.3": [0.6], "1.13": [6] } }
+function ccRemember(input, cat, param, values) {
+  const k = String(input);
+  (ccState[k] = ccState[k] || {})[`${cat}.${param}`] = values;
+}
+function ccPacket(cmd) {
+  const type = CC_KINDS[cmd.kind];
+  if (type === undefined) throw new Error('camera: unknown kind ' + cmd.kind);
+  const values = Array.isArray(cmd.values) ? cmd.values.slice(0, 4).map(Number) : [];
+  return {
+    type,
+    boolData: cmd.kind === 'bool' ? values.map(Boolean) : [],
+    numberData: cmd.kind === 'bool' || cmd.kind === 'void' ? [] : values,
+    bigintData: [],
+    stringData: '',
+    relative: !!cmd.relative,
+  };
+}
+
 // ---------- switcher adapters ----------
 
 function realSwitcher(onChange) {
@@ -64,6 +89,18 @@ function realSwitcher(onChange) {
   atem.on('connected', () => { connected = true; console.log('[atem] connected', ATEM_IP); onChange(); });
   atem.on('disconnected', () => { connected = false; console.log('[atem] disconnected'); onChange(); });
   atem.on('stateChanged', () => onChange());
+  // Camera values the ATEM reports (on connect, and when anything changes them)
+  atem.on('receivedCommands', (cmds) => {
+    let any = false;
+    for (const c of cmds) {
+      if (c instanceof Commands.CameraControlUpdateCommand) {
+        const p = c.properties;
+        ccRemember(c.source, c.category, c.parameter, p.type === 0 ? p.boolData : p.numberData);
+        any = true;
+      }
+    }
+    if (any) onChange();
+  });
   atem.connect(ATEM_IP);
 
   return {
@@ -87,6 +124,7 @@ function realSwitcher(onChange) {
         streaming: s?.streaming?.status?.state ?? null,
         recording: s?.recording?.status?.state ?? null,
         inputs,
+        ccu: ccState,
       };
     },
     async exec(cmd) {
@@ -99,6 +137,12 @@ function realSwitcher(onChange) {
         case 'style': return atem.setTransitionStyle({ nextStyle: cmd.style }, ME);
         case 'stream': return cmd.on ? atem.startStreaming() : atem.stopStreaming();
         case 'record': return cmd.on ? atem.startRecording() : atem.stopRecording();
+        case 'camera': {
+          const pkt = ccPacket(cmd);
+          if (!pkt.relative && cmd.kind !== 'void') ccRemember(cmd.input, cmd.cat, cmd.param, pkt.type === 0 ? pkt.boolData : pkt.numberData);
+          onChange();
+          return atem.sendCommand(new Commands.CameraControlCommand(cmd.input, cmd.cat, cmd.param, pkt));
+        }
         default: throw new Error('unknown command ' + cmd.type);
       }
     },
@@ -113,7 +157,7 @@ function mockSwitcher(onChange) {
   };
   const done = (ms, fn) => { st.inTransition = true; onChange(); setTimeout(() => { st.inTransition = false; fn(); onChange(); }, ms); };
   return {
-    snapshot: () => ({ ...st }),
+    snapshot: () => ({ ...st, ccu: ccState }),
     async exec(cmd) {
       switch (cmd.type) {
         case 'preview': st.preview = cmd.input; break;
@@ -124,6 +168,7 @@ function mockSwitcher(onChange) {
         case 'style': st.transitionStyle = cmd.style; break;
         case 'stream': st.streaming = cmd.on ? 4 : 1; break;   // 4 = streaming, 1 = idle
         case 'record': st.recording = cmd.on ? 1 : 0; break;   // 1 = recording, 0 = idle
+        case 'camera': { const pkt = ccPacket(cmd); if (!pkt.relative && cmd.kind !== 'void') ccRemember(cmd.input, cmd.cat, cmd.param, pkt.numberData.length ? pkt.numberData : pkt.boolData); break; }
         default: throw new Error('unknown command ' + cmd.type);
       }
       onChange();

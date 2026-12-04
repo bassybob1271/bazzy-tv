@@ -21,6 +21,8 @@ type SwState = {
   inputs?: Record<string, { longName?: string; shortName?: string }>;
   // Bazzy Black · Phones
   cams?: Record<string, boolean>; audio?: number; output?: string; show?: { id: string; title: string; pid: string } | null;
+  // 📷 camera control values the ATEM reports, per input: { "2": { "0.3": [0.6] } }
+  ccu?: Record<string, Record<string, (number | boolean)[]>>;
 };
 type Station = { name: string; label: string; kind?: "atem" | "phones"; model?: string | null };
 type Show = { id: string; title: string; performer?: string | null; live_state: string; playback_id: string; token: string; cameras: string[] };
@@ -116,6 +118,8 @@ export default function SwitcherPage() {
   const [feeds, setFeeds] = useState<Feed[]>([]);
   const [shows, setShows] = useState<Show[]>([]);
   const [addingPhones, setAddingPhones] = useState(false);
+  const [camPanel, setCamPanel] = useState(false);
+  const reloadLists = useRef<() => void>(() => {});
   const [feedStatus, setFeedStatus] = useState<Record<number, FeedStatus>>({});
   const [editing, setEditing] = useState(false);
   const [tiles, setTiles] = useState(true);
@@ -176,7 +180,8 @@ export default function SwitcherPage() {
       .then((r) => (r.ok ? r.json() : [])).catch(() => []);
     const load = () => Promise.all([get("feeds"), get("shows")]).then(([f, sh]) => { if (!dead) { setFeeds(f); setShows(sh); } });
     load();
-    const t = setInterval(load, 60000);
+    reloadLists.current = load;
+    const t = setInterval(load, 15000);
     return () => { dead = true; clearInterval(t); };
   }, [token, denied]);
 
@@ -266,19 +271,23 @@ export default function SwitcherPage() {
           <span className="truncate max-w-[42vw] sm:max-w-none">{status}</span>
         </span>
         {stations.length > 1 && (
-          <select
-            value={station ?? ""}
-            onChange={(e) => { localStorage.setItem("bb_station", e.target.value); send({ type: "select", station: e.target.value }); }}
-            className="bg-black border border-[#2a2f37] rounded-lg text-xs px-2 py-1.5"
-            aria-label="Switcher"
-          >
-            {stations.map((s) => <option key={s.name} value={s.name}>{s.label}</option>)}
-          </select>
+          <div className="flex rounded-xl border border-[#2a2f37] overflow-hidden" role="tablist" aria-label="Switcher">
+            {stations.map((s) => (
+              <button key={s.name} role="tab" aria-selected={s.name === station}
+                onClick={() => { if (s.name === station) return; localStorage.setItem("bb_station", s.name); send({ type: "select", station: s.name }); }}
+                className="px-3 py-1.5 text-[11px] sm:text-xs font-black tracking-[.12em]"
+                style={s.name === station ? { background: "#e8eaed", color: "#000" } : { color: C.dim }}>
+                {s.kind === "phones" ? "📱 PHONES" : "ATEM"}
+              </button>
+            ))}
+          </div>
         )}
         {phones && (
           <select
             value={state.show?.id ?? ""}
             onChange={(e) => e.target.value && send({ type: "show", id: e.target.value })}
+            onFocus={() => reloadLists.current()}
+            onPointerDown={() => reloadLists.current()}
             className="bg-black border border-[#2a2f37] rounded-lg text-xs px-2 py-1.5 max-w-[46vw]"
             aria-label="Show"
           >
@@ -287,6 +296,9 @@ export default function SwitcherPage() {
           </select>
         )}
         <span className="flex-1" />
+        {!phones && state.mode && (
+          <Pill on={camPanel} onClick={() => setCamPanel((v) => !v)}>📷 <span className="max-sm:hidden">Camera</span></Pill>
+        )}
         {phones ? (
           <Pill onClick={() => setAddingPhones(true)}>📱 <span className="max-sm:hidden">Phones</span></Pill>
         ) : (
@@ -383,6 +395,10 @@ export default function SwitcherPage() {
           <BigBtn onClick={() => send({ type: "ftb" })} lit={!!state.ftb || !!state.ftbInTransition} blink activeColor={C.pgm}>FTB</BigBtn>
         </div>
       </div>
+
+      {camPanel && !phones && (
+        <CameraPanel sources={sources} preview={state.preview ?? null} ccu={state.ccu ?? {}} send={send} onClose={() => setCamPanel(false)} />
+      )}
 
       {addingPhones && (
         <AddPhones show={curShow} count={Math.max(sources.length, 1)} cams={state.cams ?? {}}
@@ -586,6 +602,144 @@ function SourcesEditor({ sources, feeds, onClose, onSave }: {
             onClick={() => onSave(rows.filter((r) => r.input > 0).map((r) => ({ ...r, label: r.label.trim() || `Input ${r.input}`, previewUrl: r.previewUrl.trim() })))}
             className="px-5 py-2.5 rounded-xl text-sm font-bold text-[#111]" style={{ background: C.accent }}>Save</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── 📷 Camera panel: the same camera control as ATEM Software Control, through the ATEM ─────────────── */
+type CCSend = (cmd: object) => void;
+const SHUTTERS: [string, number][] = [["1/50", 20000], ["1/60", 16667], ["1/100", 10000], ["1/120", 8333], ["1/250", 4000], ["1/500", 2000]];
+const GAINS = [-6, 0, 6, 12, 18, 24];
+
+function useThrottled(fn: (v: number) => void, ms = 80) {
+  const last = useRef(0), timer = useRef<ReturnType<typeof setTimeout>>(), latest = useRef(0);
+  return useCallback((v: number, final = false) => {
+    latest.current = v;
+    const now = Date.now();
+    clearTimeout(timer.current);
+    if (final || now - last.current >= ms) { last.current = now; fn(v); }
+    else timer.current = setTimeout(() => { last.current = Date.now(); fn(latest.current); }, ms);
+  }, [fn, ms]);
+}
+
+function CCSlider({ label, value, min, max, step = 0.001, fmt, onChange, left, right }: {
+  label: string; value: number | undefined; min: number; max: number; step?: number; fmt: (v: number) => string;
+  onChange: (v: number, final?: boolean) => void; left?: string; right?: string;
+}) {
+  const [v, setV] = useState<number>(value ?? (min + max) / 2);
+  const dragging = useRef(false);
+  useEffect(() => { if (!dragging.current && value !== undefined) setV(value); }, [value]);
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex justify-between text-[11px] font-bold tracking-[.1em] text-[#8b929c]">
+        <span>{label}</span><span className="text-white tabular-nums">{value === undefined && !dragging.current ? "—" : fmt(v)}</span>
+      </div>
+      <input type="range" min={min} max={max} step={step} value={v}
+        onPointerDown={() => (dragging.current = true)}
+        onPointerUp={() => { dragging.current = false; onChange(v, true); }}
+        onChange={(e) => { const n = Number(e.target.value); setV(n); onChange(n); }}
+        className="w-full h-8 accent-[#f2a516]" />
+      {(left || right) && <div className="flex justify-between text-[10px] text-[#5a5f6b] -mt-1"><span>{left}</span><span>{right}</span></div>}
+    </div>
+  );
+}
+
+function Chip({ on, children, onClick }: { on?: boolean; children: React.ReactNode; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="h-9 px-2.5 rounded-lg border text-[12px] font-bold active:scale-[.97]"
+      style={on ? { background: C.accent, borderColor: C.accent, color: "#111" } : { background: "#0b0c0f", borderColor: C.line }}>
+      {children}
+    </button>
+  );
+}
+
+function CameraPanel({ sources, preview, ccu, send, onClose }: {
+  sources: Source[]; preview: number | null; ccu: NonNullable<SwState["ccu"]>; send: CCSend; onClose: () => void;
+}) {
+  const cams = sources.filter((s) => s.type === "camera" && s.input >= 1 && s.input <= 20);
+  const [follow, setFollow] = useState(true);
+  const [picked, setPicked] = useState<number | null>(null);
+  const input = follow && preview && cams.some((c) => c.input === preview) ? preview : picked ?? cams[0]?.input ?? 1;
+  const cur = ccu[String(input)] ?? {};
+  const num = (k: string, i = 0) => { const v = cur[k]?.[i]; return typeof v === "number" ? v : undefined; };
+  const cc = useCallback((cat: number, param: number, kind: string, values: number[] = []) =>
+    send({ type: "camera", input, cat, param, kind, values }), [send, input]);
+
+  const iris = useThrottled(useCallback((v) => cc(0, 3, "float", [v]), [cc]));
+  const focus = useThrottled(useCallback((v) => cc(0, 0, "float", [v]), [cc]));
+  const zoom = useThrottled(useCallback((v) => cc(0, 8, "float", [v]), [cc]));
+  const wbK = num("1.2", 0), tint = num("1.2", 1) ?? 0;
+  const wb = useThrottled(useCallback((v) => cc(1, 2, "int16", [Math.round(v), Math.round(tint)]), [cc, tint]));
+  const tintSet = useThrottled(useCallback((v) => cc(1, 2, "int16", [Math.round(wbK ?? 5600), Math.round(v)]), [cc, wbK]));
+  const lift = (cur["8.0"] as number[] | undefined) ?? [0, 0, 0, 0];
+  const black = useThrottled(useCallback((v) => cc(8, 0, "float", [lift[0] ?? 0, lift[1] ?? 0, lift[2] ?? 0, v]), [cc, lift]));
+  const hueSat = (cur["8.6"] as number[] | undefined) ?? [0, 1];
+  const sat = useThrottled(useCallback((v) => cc(8, 6, "float", [hueSat[0] ?? 0, v]), [cc, hueSat]));
+  const gain = num("1.13"), shutterUs = num("1.5");
+
+  return (
+    <div className="fixed z-[105] inset-x-0 bottom-0 max-h-[58dvh] sm:inset-x-auto sm:right-3 sm:top-16 sm:bottom-3 sm:w-[380px] sm:max-h-none
+      rounded-t-2xl sm:rounded-2xl border overflow-y-auto shadow-2xl select-none"
+      style={{ background: "#14161b", borderColor: C.line, paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
+      <div className="sticky top-0 z-10 px-4 pt-3 pb-2 flex items-center gap-2" style={{ background: "#14161b" }}>
+        <h2 className="font-black tracking-[.14em] text-[13px] flex-1">📷 CAMERA</h2>
+        <button onClick={() => setFollow((f) => !f)} className="text-[11px] font-bold px-2 py-1 rounded-lg border"
+          style={follow ? { borderColor: C.pvw, color: C.pvw } : { borderColor: C.line, color: C.dim }}>
+          {follow ? "● FOLLOWS PREVIEW" : "FOLLOW PREVIEW"}
+        </button>
+        <button onClick={onClose} className="text-[12px] px-2 py-1 rounded-lg border" style={{ borderColor: C.line }}>✕</button>
+      </div>
+      <div className="px-4 flex flex-col gap-4">
+        {cams.length === 0 ? (
+          <p className="text-sm text-[#8b929c]">No cameras in Sources yet: set each camera&apos;s type to &quot;camera&quot; in Sources.</p>
+        ) : (
+          <div className="flex gap-1.5 flex-wrap">
+            {cams.map((c) => (
+              <button key={c.input} onClick={() => { setFollow(false); setPicked(c.input); }}
+                className="px-3 h-9 rounded-lg border text-[12px] font-bold"
+                style={c.input === input ? { background: C.pvw, borderColor: C.pvw, color: "#fff" } : { background: "#0b0c0f", borderColor: C.line }}>
+                {c.label.split("·")[0].trim() || `CAM ${c.input}`}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <section className="flex flex-col gap-3">
+          <div className="flex items-end gap-2">
+            <div className="flex-1"><CCSlider label="IRIS" value={num("0.3")} min={0} max={1} fmt={(v) => `${Math.round(v * 100)}%`} onChange={iris} left="close" right="open" /></div>
+            <Chip onClick={() => cc(0, 5, "void")}>AUTO</Chip>
+          </div>
+          <div>
+            <div className="text-[11px] font-bold tracking-[.1em] text-[#8b929c] mb-1 flex justify-between"><span>GAIN</span><span className="text-white">{gain === undefined ? "—" : `${gain > 0 ? "+" : ""}${gain} dB`}</span></div>
+            <div className="grid grid-cols-6 gap-1">{GAINS.map((g) => <Chip key={g} on={gain === g} onClick={() => cc(1, 13, "int8", [g])}>{g > 0 ? `+${g}` : g}</Chip>)}</div>
+          </div>
+          <div>
+            <div className="text-[11px] font-bold tracking-[.1em] text-[#8b929c] mb-1">SHUTTER</div>
+            <div className="grid grid-cols-6 gap-1">{SHUTTERS.map(([n, us]) => <Chip key={us} on={shutterUs !== undefined && Math.abs(shutterUs - us) < 50} onClick={() => cc(1, 5, "int32", [us])}>{n}</Chip>)}</div>
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-3 pt-3 border-t" style={{ borderColor: C.line }}>
+          <div className="flex items-end gap-2">
+            <div className="flex-1"><CCSlider label="FOCUS" value={num("0.0")} min={0} max={1} fmt={(v) => `${Math.round(v * 100)}`} onChange={focus} left="near" right="far" /></div>
+            <Chip onClick={() => cc(0, 1, "void")}>AUTO</Chip>
+          </div>
+          <CCSlider label="ZOOM" value={num("0.8")} min={0} max={1} fmt={(v) => `${Math.round(v * 100)}%`} onChange={zoom} left="wide" right="tele" />
+        </section>
+
+        <section className="flex flex-col gap-3 pt-3 border-t" style={{ borderColor: C.line }}>
+          <div className="flex items-end gap-2">
+            <div className="flex-1"><CCSlider label="WHITE BALANCE" value={wbK} min={2500} max={10000} step={50} fmt={(v) => `${Math.round(v)} K`} onChange={wb} left="warm light" right="cool light" /></div>
+            <Chip onClick={() => cc(1, 3, "void")}>AUTO</Chip>
+          </div>
+          <CCSlider label="TINT" value={num("1.2", 1)} min={-50} max={50} step={1} fmt={(v) => `${Math.round(v)}`} onChange={tintSet} left="green" right="magenta" />
+          <CCSlider label="BLACKS" value={(cur["8.0"] as number[] | undefined)?.[3]} min={-0.5} max={0.5} fmt={(v) => v.toFixed(2)} onChange={black} left="crush" right="lift" />
+          <CCSlider label="SATURATION" value={(cur["8.6"] as number[] | undefined)?.[1]} min={0} max={2} fmt={(v) => `${Math.round(v * 100)}%`} onChange={sat} />
+          <button onClick={() => { if (confirm("Reset this camera's colour (blacks, saturation, lift/gamma/gain) to default?")) cc(8, 7, "void"); }}
+            className="self-start text-[11px] font-bold px-3 py-1.5 rounded-lg border text-[#8b929c]" style={{ borderColor: C.line }}>Reset colour</button>
+        </section>
+        <p className="text-[10px] text-[#5a5f6b]">Through the ATEM, like ATEM Software Control. Iris, focus and zoom need an electronic lens. Camera numbers must match ATEM inputs.</p>
       </div>
     </div>
   );

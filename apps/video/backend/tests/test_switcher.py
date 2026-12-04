@@ -95,6 +95,10 @@ def test_operator_switches_through_the_bridge(tc):
                 op.send_text(json.dumps({"type": "preview", "input": "5"}))
                 assert json.loads(bridge.receive_text())["input"] == 5
 
+                op.send_text(json.dumps({"type": "camera", "input": 2, "cat": 0, "param": 3, "kind": "float", "values": [0.6]}))
+                cc = json.loads(bridge.receive_text())
+                assert (cc["type"], cc["input"], cc["cat"], cc["param"], cc["kind"], cc["values"]) == ("camera", 2, 0, 3, "float", [0.6])
+                op.send_text(json.dumps({"type": "camera", "input": 2, "cat": 0, "param": 3, "kind": "exe", "values": [1]}))  # dropped
                 op.send_text(json.dumps({"type": "rm -rf"}))         # unknown commands are dropped
                 op.send_text(json.dumps({"type": "sources", "data": {"sources": [
                     {"input": 5, "label": "iPhone · Alex", "type": "iphone", "previewUrl": "javascript:alert(1)"}]}}))
