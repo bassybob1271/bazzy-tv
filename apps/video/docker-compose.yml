@@ -90,6 +90,9 @@ services:
     volumes:
       - ./backend:/app
       - media_uploads:/tmp/bazzy_uploads
+      # Show recordings from native MediaMTX (~/Bazzy TV/recordings) → replays (~/Bazzy TV/replays)
+      - ${BAZZY_HOME:-../../..}/recordings:/recordings:ro
+      - ${BAZZY_HOME:-../../..}/replays:/replays
 
   # ─────────────────────────────────────────────
   # Celery worker (transcode + algo jobs)

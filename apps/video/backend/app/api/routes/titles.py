@@ -63,6 +63,7 @@ class TitleOut(BaseModel):
     live_state: Optional[str] = None
     preview_hls_url: Optional[str] = None   # only while on air
     join_credits: int = 0                    # price to join while on air
+    replay_state: Optional[str] = None       # after the show: waiting|building|ready|failed|none
     tags: Optional[List[str]] = None         # Vintage TV episodes carry show / season-N / ep-NNN
 
     class Config:

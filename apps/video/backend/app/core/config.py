@@ -94,6 +94,8 @@ class Settings(BaseSettings):
     # the home/studio Wi-Fi. Empty = INGEST_RTMP_PUBLIC_URL, then the first INGEST_RTMP_ALT_URLS, then INGEST_RTMP_URL.
     PHONE_RTMP_URL: str = ""
     LIVE_HLS_BASE: str = "/hls"           # browser path to MediaMTX's HLS server
+    LIVE_RECORDINGS_DIR: str = "/recordings"   # MediaMTX's recordings (mounted read-only)
+    LIVE_REPLAYS_DIR: str = "/replays"         # replays built from them when a show ends
     MEDIAMTX_HOOK_SECRET: str = ""        # shared secret for MediaMTX → API callbacks
     PLAYBACK_TOKEN_HOURS: int = 8         # how long a viewer's stream pass lasts
     CREDITS_TICKET_DEFAULT: int = 200     # a show ticket (includes 30 days of replay)

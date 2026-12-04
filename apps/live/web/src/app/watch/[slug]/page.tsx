@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { api, Title } from "@/lib/api";
 import { useStore } from "@/store/useStore";
-import { VideoPlayer } from "@/components/player/VideoPlayer";
+import { ReplayPlayer } from "@/components/player/ReplayPlayer";
 import { Preroll } from "@/components/player/Preroll";
 import { TitleCard } from "@/components/ui/TitleCard";
 import { LivePlayer } from "@/components/player/LivePlayer";
@@ -32,7 +32,7 @@ function StarRating({ value, onRate }: { value: number; onRate: (v: number) => v
 export default function WatchPage() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
-  const { isAuthenticated, wallet, fetchWallet } = useStore();
+  const { isAuthenticated, wallet, fetchWallet, role } = useStore();
   // Normalize balance — backend returns credit_balance, store may expose either
   const creditBalance = (wallet as any)?.credit_balance ?? (wallet as any)?.balance ?? 0;
 
@@ -97,16 +97,18 @@ export default function WatchPage() {
 
   // Before and during the show, keep live_state fresh so the page flips to
   // the player when the ATEM goes live and to the replay when it ends.
+  // After it ends, keep checking until the replay (made from the recording) is ready.
   const liveState = title?.live_state;
+  const replayPending = liveState === "ended" && !title?.hls_master_url && title?.replay_state !== "none" && title?.replay_state !== "failed";
   useEffect(() => {
-    if (!slug || liveState === "ended") return;
+    if (!slug || (liveState === "ended" && !replayPending)) return;
     const t = setInterval(() => {
       api.titles.detail(slug)
         .then((fresh) => setTitle((cur) => cur && { ...cur, ...fresh, hls_master_url: fresh.hls_manifest_url ?? cur.hls_master_url }))
         .catch(() => {});
     }, 20_000);
     return () => clearInterval(t);
-  }, [slug, liveState]);
+  }, [slug, liveState, replayPending]);
 
   // Arriving from the home page's "now live" box (?play=1): open the player
   const autoPlay = !!title && hasAccess && title.live_state === "on_air";
@@ -230,11 +232,7 @@ export default function WatchPage() {
       {showPlayer && !onAir && title.hls_master_url && (
         <div className="bg-black">
           <Preroll>
-          <VideoPlayer
-            // VideoPlayer reads hls_manifest_url; pass the normalized URL through it
-            title={{ ...title, hls_manifest_url: title.hls_master_url }}
-            onComplete={() => setShowPlayer(false)}
-          />
+            <ReplayPlayer title={title} onComplete={() => setShowPlayer(false)} />
           </Preroll>
         </div>
       )}
@@ -294,6 +292,11 @@ export default function WatchPage() {
                   >
                     {onAir ? "● Watch live" : "▶ Play replay"}
                   </button>
+                ) : replay ? (
+                  <div className="px-6 py-3 rounded-full bg-white/5 border border-white/15 text-[#A0A8C0] font-semibold text-sm">
+                    {replayPending ? "⏳ The replay is being made — it plays here in a few minutes"
+                      : "This show's replay isn't available"}
+                  </div>
                 ) : (
                   <div className="px-6 py-3 rounded-full bg-[#3DCC7E]/15 border border-[#3DCC7E]/40 text-[#3DCC7E] font-semibold text-sm">
                     ✓ {title.is_free ? "You're on the list" : "Ticket confirmed"} — the stream opens here {countdown(title.starts_at)}
@@ -352,6 +355,33 @@ export default function WatchPage() {
                 {inWatchlist ? "✓ Saved" : "+ Watchlist"}
               </button>
             </div>
+
+            {/* Admin: keep Previous Shows clean */}
+            {role === "admin" && replay && (
+              <div className="flex flex-wrap items-center gap-3 mb-6 text-sm">
+                <span className="text-[#5A607A] text-xs uppercase font-bold">Admin</span>
+                {(title.replay_state === "failed" || title.replay_state === "none" || title.hls_master_url) && (
+                  <button
+                    onClick={async () => {
+                      if (title.hls_master_url && !window.confirm("Make this replay again from the recording?")) return;
+                      try {
+                        const r = await api.live.makeReplay(title.id);
+                        setTitle((cur) => cur && { ...cur, replay_state: r.replay_state as Title["replay_state"] });
+                      } catch (e: any) { alert(e.message ?? "Couldn't start it"); }
+                    }}
+                    className="px-4 py-2 rounded-full border border-white/20 text-white hover:bg-white/10"
+                  >↻ {title.hls_master_url ? "Remake replay" : "Make replay"}</button>
+                )}
+                <button
+                  onClick={async () => {
+                    if (!window.confirm(`Remove "${title.title}" from Previous Shows? Ticket holders keep their access; you can restore it from the artist's livestreams page.`)) return;
+                    try { await api.live.remove(title.id); router.push("/"); }
+                    catch (e: any) { alert(e.message ?? "Couldn't remove it"); }
+                  }}
+                  className="px-4 py-2 rounded-full border border-[#E33B3B]/50 text-[#E33B3B] hover:bg-[#E33B3B]/10"
+                >🗑 Remove from Previous Shows</button>
+              </div>
+            )}
 
             {/* Rating */}
             {isAuthenticated && (
