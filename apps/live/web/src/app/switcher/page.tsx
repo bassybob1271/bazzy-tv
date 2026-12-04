@@ -26,7 +26,7 @@ type SwState = {
   ccu?: Record<string, Record<string, (number | boolean)[]>>;
   // Hybrid: band phones through one ATEM input (live = phone on that input now, next = waiting in preview)
   multiview?: string;   // the ATEM's webcam multiview on the Mac mini: "on <device>", "no-device", "needs-camera-permission"…
-  hybrid?: { input: number; linked: boolean; live: number | null; next: number | null; cams: Record<string, boolean>; show: string | null; display: string | null };
+  hybrid?: { input: number; linked: boolean; live: number | null; next: number | null; cams: Record<string, boolean>; show: string | null; showId?: string | null; display: string | null };
 };
 type Station = { name: string; label: string; kind?: "atem" | "phones"; model?: string | null };
 type Show = { id: string; title: string; performer?: string | null; live_state: string; playback_id: string; token: string; cameras: string[] };
@@ -262,7 +262,7 @@ export default function SwitcherPage() {
   const phones = state.mode === "phones";
   const camOn = (input: number, phone?: number) =>
     phone ? !!hy?.cams?.[String(phone)] : !phones || !!state.cams?.[String(input)];
-  const curShow = shows.find((s) => s.id === state.show?.id);
+  const curShow = shows.find((s) => s.id === (state.show?.id ?? state.hybrid?.showId));
 
   // ── not signed in / not allowed ──
   if (hydrated && !isAuthenticated) {
@@ -344,6 +344,9 @@ export default function SwitcherPage() {
         )}
         {!phones && state.mode && (
           <Pill on={camPanel} onClick={() => setCamPanel((v) => !v)}>📷 <span className="max-sm:hidden">Camera</span></Pill>
+        )}
+        {!phones && hy?.linked && (
+          <Pill onClick={() => setAddingPhones(true)}>📱 <span className="max-sm:hidden">Phones</span></Pill>
         )}
         {phones ? (
           <Pill onClick={() => setAddingPhones(true)}>📱 <span className="max-sm:hidden">Phones</span></Pill>
@@ -465,8 +468,8 @@ export default function SwitcherPage() {
       )}
 
       {addingPhones && (
-        <AddPhones show={curShow} count={Math.max(sources.length, 1)} cams={state.cams ?? {}}
-          onMore={() => send({ type: "sources", data: { sources: [...sources, { input: sources.length + 1, label: `Phone ${sources.length + 1}`, type: "iphone", previewUrl: "" }] } })}
+        <AddPhones show={curShow} count={Math.max(phones ? sources.length : sources.filter((x) => x.phone).length, 1)} cams={phones ? state.cams ?? {} : hy?.cams ?? {}}
+          onMore={phones ? () => send({ type: "sources", data: { sources: [...sources, { input: sources.length + 1, label: `Phone ${sources.length + 1}`, type: "iphone", previewUrl: "" }] } }) : undefined}
           onClose={() => setAddingPhones(false)} />
       )}
 
@@ -810,9 +813,17 @@ function CameraPanel({ sources, preview, ccu, send, onClose }: {
 }
 
 function AddPhones({ show, count, cams, onMore, onClose }: {
-  show?: Show; count: number; cams: Record<string, boolean>; onMore: () => void; onClose: () => void;
+  show?: Show; count: number; cams: Record<string, boolean>; onMore?: () => void; onClose: () => void;
 }) {
-  const [copied, setCopied] = useState<number | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = async (text: string, tag: string) => {
+    try { await navigator.clipboard.writeText(text); }
+    catch {   // older iOS: select a hidden field and copy
+      const t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+    }
+    setCopied(tag); setTimeout(() => setCopied((c) => (c === tag ? null : c)), 2000);
+  };
   const larix = (url: string, n: number) =>
     `larix://set/v1?conn[][url]=${encodeURIComponent(url)}&conn[][name]=${encodeURIComponent(`Bazzy Phone ${n}`)}&conn[][overwrite]=on`;
   const qr = (text: string) => {
@@ -829,12 +840,12 @@ function AddPhones({ show, count, cams, onMore, onClose }: {
           <button onClick={onClose} className="px-3 py-1.5 rounded-lg border text-sm" style={{ borderColor: C.line }}>Done</button>
         </div>
         {!show ? (
-          <p className="text-sm text-[#8b929c] mt-3">Pick the show first (top of the switcher). Each phone becomes a camera of that show.</p>
+          <p className="text-sm text-[#8b929c] mt-3">Pick the show first (PHONES tab, top of the switcher). Each phone becomes a camera of that show.</p>
         ) : (
           <>
             <ol className="text-[13px] text-[#8b929c] mt-2 mb-4 space-y-1 list-decimal list-inside">
               <li>On each phone, install <b className="text-white">Larix Broadcaster</b> (free, App Store / Google Play).</li>
-              <li>Point the phone&apos;s Camera app at its code below and tap the link. Larix opens with the camera set up.</li>
+              <li>Point the phone&apos;s Camera app at its code below and tap the link, and Larix opens set up. Or tap <b className="text-white">📋 Copy</b>, then in Larix: ⚙ → Connections → + → paste into URL.</li>
               <li>Turn the phone sideways and tap Larix&apos;s red button. Its tile here turns <b style={{ color: C.pvw }}>● ON</b>.</li>
             </ol>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -845,23 +856,34 @@ function AddPhones({ show, count, cams, onMore, onClose }: {
                   <div key={n} className="rounded-xl border p-2.5 flex flex-col items-center gap-2" style={{ borderColor: cams[String(n)] ? C.pvw : C.line }}>
                     <div className="text-sm font-bold">Phone {n} {cams[String(n)] ? <span style={{ color: C.pvw }}>● ON</span> : null}</div>
                     <div className="w-full max-w-[160px] aspect-square bg-white rounded-lg p-1" dangerouslySetInnerHTML={{ __html: qr(link) }} />
+                    {/* The address itself: copy it, then Larix → ⚙ → Connections → + → URL → paste */}
+                    <button onClick={() => copy(url, `u${n}`)}
+                      className="w-full py-2.5 rounded-lg text-[13px] font-black text-[#111] active:scale-[.98]"
+                      style={{ background: copied === `u${n}` ? C.pvw : C.accent }}>
+                      {copied === `u${n}` ? "✓ Copied: paste in Larix" : `📋 Copy Phone ${n} link`}
+                    </button>
+                    <button onClick={() => copy(url, `u${n}`)} title="Tap to copy"
+                      className="w-full text-left text-[10px] leading-snug font-mono break-all select-all px-2 py-1.5 rounded-lg border text-[#8b929c]"
+                      style={{ borderColor: C.line, background: "#0b0c0f" }}>
+                      {url}
+                    </button>
                     <div className="flex gap-1.5 w-full">
                       <a href={link} className="flex-1 text-center text-[11px] font-bold py-1.5 rounded-lg text-white" style={{ background: C.pgm }}>Open in Larix</a>
                       <button
                         onClick={async () => {
-                          const text = `Bazzy Live · ${show.title}: you're Phone ${n}. Install Larix Broadcaster, then open: ${link}`;
+                          const text = `Bazzy Live · ${show.title}: you're Phone ${n}. In Larix: ⚙ → Connections → + → paste this URL:\n${url}`;
                           if ((navigator as any).share) { (navigator as any).share({ title: `Phone ${n}`, text }).catch(() => {}); return; }
-                          await navigator.clipboard?.writeText(link); setCopied(n); setTimeout(() => setCopied(null), 1500);
+                          copy(text, `s${n}`);
                         }}
                         className="flex-1 text-[11px] font-bold py-1.5 rounded-lg border" style={{ borderColor: C.line }}>
-                        {copied === n ? "Copied" : "Send"}
+                        {copied === `s${n}` ? "Copied" : "Send"}
                       </button>
                     </div>
                   </div>
                 );
               })}
             </div>
-            {count < 8 && (
+            {count < 8 && onMore && (
               <button onClick={onMore} className="mt-3 px-4 py-2.5 rounded-xl border text-sm" style={{ borderColor: C.line }}>+ Another phone</button>
             )}
             <p className="text-[11px] text-[#5a5f6b] mt-3">

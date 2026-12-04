@@ -415,7 +415,7 @@ function hybridSwitcher(base, onChange) {
         ...base.snapshot(),
         hybrid: {
           input: BUS, linked, live: ph.state.program ?? null, next: pending, cams: ph.state.cams || {},
-          show: ph.state.show?.title || null, display: ph.state.display || null,
+          show: ph.state.show?.title || null, showId: ph.state.show?.id || null, display: ph.state.display || null,
         },
       };
     },
