@@ -122,6 +122,10 @@ export default function SwitcherPage() {
   const [feeds, setFeeds] = useState<Feed[]>([]);
   const [shows, setShows] = useState<Show[]>([]);
   const [addingPhones, setAddingPhones] = useState(false);
+  const [bigQr, setBigQr] = useState<number | null>(null);
+  // a live phone tapped: its picture pops up big for a few seconds
+  const [peek, setPeek] = useState<Source | null>(null);
+  useEffect(() => { if (!peek) return; const t = setTimeout(() => setPeek(null), 3500); return () => clearTimeout(t); }, [peek]);
   const [camPanel, setCamPanel] = useState(false);
   // Multiview: frames go straight into the <img> (no re-render per frame); mvLive = frames in the last 3 s
   const mvImg = useRef<HTMLImageElement>(null);
@@ -390,17 +394,30 @@ export default function SwitcherPage() {
               const onPgm = isPgm(s), onPvw = isPvw(s) && !onPgm;
               const fs = feedStatus[s.input];
               const phoneTile = phones || !!s.phone;
+              const pn = s.phone ?? s.input;
+              const live = camOn(s.input, s.phone);
+              const showQr = phoneTile && !!curShow && !live;   // not connected yet: its code is the tile
               return (
-                <button key={sid(s)} onClick={() => pick("preview", s)}
+                <button key={sid(s)}
+                  onClick={() => {
+                    if (showQr) { setBigQr(pn); return; }
+                    pick("preview", s);
+                    if (phoneTile && s.previewUrl) setPeek(s);
+                  }}
                   className="relative aspect-video bg-black rounded-lg overflow-hidden text-left active:scale-[.97] transition-transform"
                   style={{ border: `2px solid ${onPgm ? C.pgm : onPvw ? C.pvw : C.line}` }}>
-                  {s.previewUrl && camOn(s.input, s.phone)
+                  {showQr ? (
+                    <span className="absolute inset-0 grid place-items-center pt-3 pb-5">
+                      <span className="h-[60%] aspect-square bg-white rounded p-0.5" aria-label={`Phone ${pn} code`}
+                        dangerouslySetInnerHTML={{ __html: qrSvg(larixLink(curShow!.cameras[pn - 1], pn)) }} />
+                    </span>
+                  ) : s.previewUrl && live
                     ? <Monitor url={s.previewUrl} pass={passFor(s.previewUrl)} onStatus={setStatusFor(s.input)} />
-                    : <span className="absolute inset-0 grid place-items-center text-[#3c434d] text-xl sm:text-3xl font-bold">{s.phone ?? s.input}</span>}
+                    : <span className="absolute inset-0 grid place-items-center text-[#3c434d] text-xl sm:text-3xl font-bold">{pn}</span>}
                   {phoneTile && (
                     <span className="absolute top-1 right-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded"
                       style={camOn(s.input, s.phone) ? { background: "rgba(0,0,0,.6)", color: C.pvw } : { background: "rgba(0,0,0,.6)", color: C.dim }}>
-                      {camOn(s.input, s.phone) ? "● ON" : "WAITING"}
+                      {live ? "● ON" : showQr ? "SCAN ▸" : "WAITING"}
                     </span>
                   )}
                   {phones && (state.audio ? state.audio === s.input : state.program === s.input) && (
@@ -465,6 +482,18 @@ export default function SwitcherPage() {
 
       {camPanel && !phones && (
         <CameraPanel sources={sources} preview={state.preview ?? null} ccu={state.ccu ?? {}} send={send} onClose={() => setCamPanel(false)} />
+      )}
+
+      {bigQr !== null && curShow && <BigQR show={curShow} n={bigQr} onClose={() => setBigQr(null)} />}
+
+      {peek && (
+        /* a live phone, big for a moment (tap to close) */
+        <div className="fixed inset-0 z-[125] grid place-items-center bg-black/70 p-4" onClick={() => setPeek(null)}>
+          <div className="relative w-full max-w-[900px] aspect-video bg-black rounded-2xl overflow-hidden border-2" style={{ borderColor: C.pvw }}>
+            <Monitor url={peek.previewUrl} pass={passFor(peek.previewUrl)} />
+            <span className="absolute top-3 left-3 text-sm font-black px-2 py-1 rounded bg-black/60" style={{ color: C.pvw }}>PREVIEW · {peek.label}</span>
+          </div>
+        </div>
       )}
 
       {addingPhones && (
@@ -812,9 +841,44 @@ function CameraPanel({ sources, preview, ccu, send, onClose }: {
   );
 }
 
+const larixLink = (url: string, n: number) =>
+  `larix://set/v1?conn[][url]=${encodeURIComponent(url)}&conn[][name]=${encodeURIComponent(`Bazzy Phone ${n}`)}&conn[][overwrite]=on`;
+const qrSvg = (text: string) => {
+  const q = qrcode(0, "L");
+  q.addData(text);
+  q.make();
+  return q.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
+};
+
+/* A phone's code, full screen: hold the iPad up and the band member scans it with the phone's Camera app */
+function BigQR({ show, n, onClose }: { show: Show; n: number; onClose: () => void }) {
+  const url = show.cameras[n - 1];
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="fixed inset-0 z-[130] bg-black grid place-items-center p-4" onClick={onClose}>
+      <div className="flex flex-col items-center gap-4 w-full max-w-[640px]" onClick={(e) => e.stopPropagation()}>
+        <div className="text-center">
+          <div className="text-[13px] font-black tracking-[.3em] text-[#5a5f6b]">BAZZY BLACK</div>
+          <div className="text-3xl sm:text-4xl font-black mt-1">📱 PHONE {n}</div>
+          <div className="text-sm text-[#8b929c] mt-1">{show.title}: scan with the phone&apos;s Camera app, open in Larix, tap the red button</div>
+        </div>
+        <div className="w-full max-w-[min(80vw,62vh)] aspect-square bg-white rounded-2xl p-3" dangerouslySetInnerHTML={{ __html: qrSvg(larixLink(url, n)) }} />
+        <div className="flex gap-2">
+          <button onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {} }}
+            className="px-5 py-3 rounded-xl text-sm font-black text-[#111]" style={{ background: copied ? C.pvw : C.accent }}>
+            {copied ? "✓ Copied" : "📋 Copy link"}
+          </button>
+          <button onClick={onClose} className="px-5 py-3 rounded-xl border text-sm font-bold" style={{ borderColor: C.line }}>Done</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AddPhones({ show, count, cams, onMore, onClose }: {
   show?: Show; count: number; cams: Record<string, boolean>; onMore?: () => void; onClose: () => void;
 }) {
+  const [big, setBig] = useState<number | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const copy = async (text: string, tag: string) => {
     try { await navigator.clipboard.writeText(text); }
@@ -824,14 +888,8 @@ function AddPhones({ show, count, cams, onMore, onClose }: {
     }
     setCopied(tag); setTimeout(() => setCopied((c) => (c === tag ? null : c)), 2000);
   };
-  const larix = (url: string, n: number) =>
-    `larix://set/v1?conn[][url]=${encodeURIComponent(url)}&conn[][name]=${encodeURIComponent(`Bazzy Phone ${n}`)}&conn[][overwrite]=on`;
-  const qr = (text: string) => {
-    const q = qrcode(0, "L");
-    q.addData(text);
-    q.make();
-    return q.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
-  };
+  const larix = larixLink;
+  const qr = qrSvg;
   return (
     <div className="fixed inset-0 z-[110] bg-black/75 grid place-items-center p-3" onClick={onClose}>
       <div className="w-full max-w-[900px] max-h-[92dvh] overflow-y-auto rounded-2xl border p-4 sm:p-5 select-text" style={{ background: C.panel, borderColor: C.line }} onClick={(e) => e.stopPropagation()}>
@@ -855,7 +913,8 @@ function AddPhones({ show, count, cams, onMore, onClose }: {
                 return (
                   <div key={n} className="rounded-xl border p-2.5 flex flex-col items-center gap-2" style={{ borderColor: cams[String(n)] ? C.pvw : C.line }}>
                     <div className="text-sm font-bold">Phone {n} {cams[String(n)] ? <span style={{ color: C.pvw }}>● ON</span> : null}</div>
-                    <div className="w-full max-w-[160px] aspect-square bg-white rounded-lg p-1" dangerouslySetInnerHTML={{ __html: qr(link) }} />
+                    <button onClick={() => setBig(n)} title="Show big" className="w-full max-w-[160px] aspect-square bg-white rounded-lg p-1"
+                      dangerouslySetInnerHTML={{ __html: qr(link) }} />
                     {/* The address itself: copy it, then Larix → ⚙ → Connections → + → URL → paste */}
                     <button onClick={() => copy(url, `u${n}`)}
                       className="w-full py-2.5 rounded-lg text-[13px] font-black text-[#111] active:scale-[.98]"
@@ -883,6 +942,7 @@ function AddPhones({ show, count, cams, onMore, onClose }: {
                 );
               })}
             </div>
+            {big !== null && <BigQR show={show} n={big} onClose={() => setBig(null)} />}
             {count < 8 && onMore && (
               <button onClick={onMore} className="mt-3 px-4 py-2.5 rounded-xl border text-sm" style={{ borderColor: C.line }}>+ Another phone</button>
             )}
