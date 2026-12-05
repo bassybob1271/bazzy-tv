@@ -44,10 +44,6 @@ function controlUrl() {
 }
 
 // ── HLS monitor (camera previews, Larix phones on Bazzy Live) ─────────────────────────────────────
-const isAppleSafari = () =>
-  typeof navigator !== "undefined" && /iPad|iPhone|Macintosh/.test(navigator.userAgent) &&
-  /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Electron|Edg/.test(navigator.userAgent);
-
 function Monitor({ url, pass, onStatus }: { url: string; pass?: string; onStatus?: (s: FeedStatus) => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const report = useRef(onStatus);
@@ -68,7 +64,10 @@ function Monitor({ url, pass, onStatus }: { url: string; pass?: string; onStatus
     const start = () => {
       if (dead) return;
       clearTimeout(retry);
-      if (isAppleSafari() && v.canPlayType("application/vnd.apple.mpegurl")) {
+      // hls.js wherever it runs (Chrome, Mac Safari, iPadOS 17+): Apple's own player goes black for good
+      // when a feed's segment length changes mid-stream (phones and the mixer do that). Native only on
+      // iPhones without Media Source.
+      if (!Hls.isSupported() && v.canPlayType("application/vnd.apple.mpegurl")) {
         v.src = withPass(url);
         v.load();
         v.play().catch(() => {});
