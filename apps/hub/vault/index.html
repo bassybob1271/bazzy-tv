@@ -40,7 +40,7 @@ input[type=email],input[type=password]{width:100%;background:#0b0b10;border:1px 
 input:focus{outline:2px solid var(--brand2);outline-offset:1px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:99px;font-weight:700;font-size:15px;border:0;cursor:pointer;background:#fff;color:#0b0b10}
 .btn:disabled{opacity:.6}
-.btn.full{width:100%;margin-top:22px}
+.btn.full{width:100%;margin-top:22px;text-decoration:none}
 .err{color:#ff8a8a;font-size:14px;min-height:20px;margin-top:12px}
 /* dashboard */
 .hero{padding-block:28px 8px}
@@ -119,11 +119,14 @@ td.neg{color:#ff8a8a}
     <div class="eyebrow">Private · investors</div>
     <h1>The Vault</h1>
     <p class="sub" style="margin:0">Sign in with your Bazzy TV account. Only invited accounts can open it.</p>
+    <a class="btn full" id="sso" href="https://video.bazzy.tv/auth/handoff?to=vault&amp;next=/">Continue with Bazzy TV</a>
+    <p class="muted" style="font-size:12.5px;margin:10px 0 0;text-align:center">Uses the account you're signed in with on video.bazzy.tv, Google sign-in included.</p>
+    <div class="muted" style="display:flex;align-items:center;gap:10px;margin:18px 0 0;font-size:12px"><span style="flex:1;height:1px;background:var(--line)"></span>or with a password<span style="flex:1;height:1px;background:var(--line)"></span></div>
     <label for="email">Email</label>
     <input id="email" name="username" type="email" required autocomplete="username" inputmode="email">
     <label for="pw">Password</label>
     <input id="pw" name="password" type="password" required autocomplete="current-password">
-    <button class="btn full" id="go" type="submit">Open the vault</button>
+    <button class="btn full" id="go" type="submit" style="background:transparent;color:#fff;border:1px solid #3a3a48">Open the vault</button>
     <div class="err" id="err" role="alert"></div>
     <p class="muted" style="font-size:12.5px;margin:6px 0 0">Forgot it? Reset it on <a href="https://video.bazzy.tv/auth/login">video.bazzy.tv</a>.</p>
   </form>
@@ -225,8 +228,9 @@ td.neg{color:#ff8a8a}
     try {
       const body = new URLSearchParams({ username: $("email").value.trim(), password: $("pw").value });
       const r = await fetch(`${API}/auth/login`, { method: "POST", body });
-      if (r.status === 401) throw new Error("That email and password don't match a Bazzy TV account.");
-      if (!r.ok) throw new Error(r.status >= 500 ? "Bazzy is restarting. Try again in a minute." : `Sign-in failed (${r.status}).`);
+      if (r.status === 401) throw new Error("That email and password don't match. If you sign in to Bazzy TV with Google, use Continue with Bazzy TV.");
+      if (r.status === 404 || r.status === 405) throw new Error(`The sign-in service isn't connected yet (${r.status}). Use Continue with Bazzy TV.`);
+      if (!r.ok) throw new Error(r.status >= 500 ? `Bazzy is restarting (${r.status}). Try again in a minute.` : `Sign-in failed (${r.status}).`);
       token = (await r.json()).access_token;
       sessionStorage.setItem(KEY, token);
       $("pw").value = "";
@@ -436,6 +440,17 @@ td.neg{color:#ff8a8a}
       tr("tot", "Cash to the investor", R.coupon.map((c, i) => c + R.part[i])) + "</tbody>";
   }
 
+  // Back from video.bazzy.tv/auth/handoff: /vault/auth/callback#token=…, or ?sso=none when not signed in there
+  const back = new URLSearchParams(location.hash.slice(1));
+  if (back.get("token")) {
+    token = back.get("token"); sessionStorage.setItem(KEY, token);
+    history.replaceState(null, "", "/vault/");
+  } else if (new URLSearchParams(location.search).get("sso") === "none") {
+    history.replaceState(null, "", "/vault/");
+    $("err").innerHTML = 'You\'re not signed in on Bazzy TV in this browser. <a href="https://video.bazzy.tv/auth/login">Sign in there</a>, then come back and press Continue.';
+  } else if (location.pathname !== "/vault/" && location.pathname !== "/vault") {
+    history.replaceState(null, "", "/vault/");
+  }
   $("login").addEventListener("submit", signIn);
   $("signout").onclick = signOut;
   if (token) open();

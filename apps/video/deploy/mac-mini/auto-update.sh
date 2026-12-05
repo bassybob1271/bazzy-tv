@@ -148,7 +148,11 @@ check() {
     log "rebuilding: ${services[*]}"
     docker compose -p "$PROJECT" up -d --build "${services[@]}" >>"$LOG" 2>&1
   fi
-  if [ $? -eq 0 ]; then echo "$here" > "$DEPLOYED"; log "done ✓ (running $(git -C "$ROOT" rev-parse --short "$here"))"; else log "REBUILD FAILED: see the lines above; the previous version keeps running"; fi
+  rc=$?
+  if [ $rc -eq 0 ] && grep -q '^apps/hub/nginx.conf$' <<<"$changed"; then
+    docker compose -p "$PROJECT" up -d --force-recreate --no-deps hub >>"$LOG" 2>&1 && log "bazzy.tv web server reloaded (nginx.conf changed)"
+  fi
+  if [ $rc -eq 0 ]; then echo "$here" > "$DEPLOYED"; log "done ✓ (running $(git -C "$ROOT" rev-parse --short "$here"))"; else log "REBUILD FAILED: see the lines above; the previous version keeps running"; fi
   # Every rebuild leaves old images and build cache behind; on a nearly full disk that fills Docker's
   # disk until it goes read-only and stops. Clear what nothing uses any more.
   docker image prune -f >>"$LOG" 2>&1

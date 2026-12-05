@@ -254,6 +254,9 @@ services:
     volumes:
       - ../hub:/usr/share/nginx/html:ro
       - ../hub/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    environment:
+      # Bump when nginx.conf changes so compose recreates the hub (auto-update also does it now)
+      - HUB_CONF_REV=2026-12-05-vault
 
   # ─────────────────────────────────────────────
   # Nginx reverse proxy
