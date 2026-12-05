@@ -12,6 +12,7 @@ const NAV_LINKS = [
 
 // The other Bazzy apps, shown in every header and in the ☰ menu (set at build time; empty hides a link).
 // "About" in the menu bar opens this app's About page on bazzy.tv.
+const HOME_URL = process.env.NEXT_PUBLIC_BAZZY_HOME_URL ?? "https://bazzy.tv/?home";
 const ABOUT_URL = process.env.NEXT_PUBLIC_BAZZY_ABOUT_URL ?? "https://bazzy.tv/about/chat/";
 
 const SISTER_SITES = [
@@ -48,6 +49,16 @@ export function Navbar() {
       }`}
     >
       <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-6">
+        {/* Bazzy logo: back to the bazzy.tv home page, on every page of every app */}
+        <a
+          href={HOME_URL}
+          aria-label="Bazzy TV home"
+          title="Bazzy TV home"
+          className="flex-shrink-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/bazzy-logo.webp" alt="" width={36} height={36} className="w-9 h-9 rounded-lg ring-1 ring-white/15" />
+        </a>
         <Link href="/" className="flex items-center gap-2 flex-shrink-0">
           <span className="text-2xl font-black tracking-tight text-white flex items-center gap-1.5">
             BAZZY<span className="text-[#F5C842]">CHAT</span>
