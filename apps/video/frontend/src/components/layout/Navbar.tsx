@@ -112,7 +112,7 @@ export function Navbar() {
             </a>
           ))}
           <a href={ABOUT_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
-            About <span className="text-[#5A607A] font-normal">· What we built and why</span>
+            About
           </a>
         </nav>
 
