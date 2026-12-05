@@ -94,6 +94,8 @@ class Settings(BaseSettings):
     # the home/studio Wi-Fi. Empty = INGEST_RTMP_PUBLIC_URL, then the first INGEST_RTMP_ALT_URLS, then INGEST_RTMP_URL.
     PHONE_RTMP_URL: str = ""
     LIVE_HLS_BASE: str = "/hls"           # browser path to MediaMTX's HLS server
+    VAULT_DIR: str = "/vault"                   # bazzy.tv/vault files (kept out of git)
+    VAULT_EMAILS: str = ""                      # who can open the vault (comma-separated; set in .env)
     LIVE_RECORDINGS_DIR: str = "/recordings"   # MediaMTX's recordings (mounted read-only)
     LIVE_REPLAYS_DIR: str = "/replays"         # replays built from them when a show ends
     MEDIAMTX_HOOK_SECRET: str = ""        # shared secret for MediaMTX → API callbacks
