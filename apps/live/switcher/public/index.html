@@ -96,10 +96,14 @@
     .styles { grid-column: auto / span 4; }
   }
   a.pill.about { text-decoration: none; display: inline-flex; align-items: center; color: inherit; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; }
+  header .home { display: flex; flex: none; }
+  header .home img { width: 32px; height: 32px; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255,255,255,.15); }
 </style>
 </head>
 <body>
   <header>
+    <!-- Bazzy logo: bazzy.tv home, in a new tab so a tap mid-show never leaves the switcher -->
+    <a class="home" href="https://bazzy.tv/?home" target="_blank" rel="noopener" aria-label="Bazzy TV home" title="Bazzy TV home"><img src="bazzy-logo.webp" alt="" width="32" height="32"></a>
     <h1>BAZZY BLACK</h1>
     <span class="conn" id="conn"><span class="dot"></span><span id="connText">Connecting…</span></span>
     <span class="spacer"></span>
