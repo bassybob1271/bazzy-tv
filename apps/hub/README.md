@@ -5,6 +5,10 @@ Static front door with links to Bazzy Video, Bazzy Live and BazzyBox. No build s
 **Where each link points** is set at the bottom of `index.html` (`APPS`). Flip `open: true` when an address is live
 (it switches the card badge from "Opening soon" to "Open").
 
+## About pages
+
+`about/<app>/` holds one About page per app: `box`, `tv`, `live`, `chat`, `black` (bazzy.tv/about/box/ and so on), sharing `about/about.css` and `about/about.js`. Every app's menu bar has an **About** link to its page, and bazzy.tv's menu bar has an **About** menu listing all five. The copy is in the Bazzy Landing Page Copy doc.
+
 ## Put it on bazzy.tv (Cloudflare Pages — free)
 
 In the Cloudflare account that holds the **bazzy.tv** zone:
