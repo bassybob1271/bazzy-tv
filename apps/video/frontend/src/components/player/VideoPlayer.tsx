@@ -89,7 +89,10 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
     if (doc.fullscreenElement || doc.webkitFullscreenElement) {
       (doc.exitFullscreen ?? doc.webkitExitFullscreen)?.call(doc);
     } else if (box?.requestFullscreen) {
-      box.requestFullscreen().catch(() => {});
+      // On phones, also turn the film sideways where the browser allows it (Android Chrome)
+      box.requestFullscreen()
+        .then(() => (screen.orientation as any)?.lock?.("landscape"))
+        .catch(() => {});
     } else if (box?.webkitRequestFullscreen) {
       box.webkitRequestFullscreen();
     } else if (video?.webkitEnterFullscreen) {
@@ -121,6 +124,25 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
       if (idleRef.current) clearTimeout(idleRef.current);
     };
   }, [toggleFullscreen]);
+
+  // ── "Turn your phone" hint ────────────────────────────────────────────────
+  // A film on an upright phone only fills a strip across the middle. While it plays, a turn arrow in the
+  // centre invites the viewer to watch sideways; tapping it goes full screen (and landscape where allowed).
+  const [portraitPhone, setPortraitPhone] = useState(false);
+  const [turnHintDone, setTurnHintDone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(orientation: portrait) and (max-width: 640px) and (pointer: coarse)");
+    const update = () => setPortraitPhone(mq.matches);
+    update();
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
+  const showTurnHint = isPlaying && portraitPhone && !isFullscreen && !turnHintDone;
+  useEffect(() => {
+    if (!showTurnHint) return;
+    const t = setTimeout(() => setTurnHintDone(true), 7000);
+    return () => clearTimeout(t);
+  }, [showTurnHint]);
 
   // In full screen the mouse never leaves the player, so controls and cursor
   // hide after a few still seconds and come back when the mouse moves.
@@ -402,6 +424,20 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
         <FullscreenIcon exit={isFullscreen} />
         <span className="hidden sm:inline">{isFullscreen ? "Exit full screen" : "Full screen"}</span>
       </button>
+
+      {/* Turn-your-phone hint: centre of the film, fades after a few seconds; tap to go full screen */}
+      {showTurnHint && (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setTurnHintDone(true); toggleFullscreen(); }}
+          className="absolute inset-0 m-auto z-30 h-fit w-fit flex flex-col items-center gap-1.5 px-4 py-3 rounded-2xl
+                     bg-black/55 backdrop-blur-sm border border-white/25 text-white animate-[turnhint-in_.4s_ease-out]"
+          aria-label="Turn your phone sideways to watch full screen"
+        >
+          <TurnPhoneIcon />
+          <span className="text-[11px] font-semibold tracking-wide">Turn sideways</span>
+        </button>
+      )}
 
       {/* Big Play button while paused: also the tap target when autoplay is blocked */}
       {!isPlaying && !loadError && countdown === null && (
@@ -699,3 +735,23 @@ function IconRestart() { return <svg {...ico}><path d="M3 12a9 9 0 1 0 3-6.7" />
 function IconNext() { return <svg {...ico}><path d="M5 5l10 7-10 7z" fill="currentColor" stroke="none" /><path d="M19 5v14" /></svg>; }
 function IconSubs() { return <svg {...ico}><path d="M4 5h16v11H9l-5 4z" /><path d="M8 10h3M13 10h3M8 13h8" /></svg>; }
 function IconList() { return <svg {...ico}><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" fill="currentColor" /><circle cx="4.5" cy="12" r="1" fill="currentColor" /><circle cx="4.5" cy="18" r="1" fill="currentColor" /></svg>; }
+
+/** An upright phone that tips over to landscape, with a clockwise turn arrow around it. */
+function TurnPhoneIcon() {
+  return (
+    <svg width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <style>{`
+        @keyframes turnhint-tip { 0%,20% { transform: rotate(0deg) } 55%,85% { transform: rotate(90deg) } 100% { transform: rotate(0deg) } }
+        @keyframes turnhint-in { from { opacity: 0; transform: scale(.9) } to { opacity: 1; transform: none } }
+        .turnhint-phone { transform-origin: 24px 30px; animation: turnhint-tip 2.4s ease-in-out infinite }
+        @media (prefers-reduced-motion: reduce) { .turnhint-phone { animation: none } }
+      `}</style>
+      <path d="M6 16a20 20 0 0 1 31-9" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M38 1.8l-0.4 6.4-6.3-1.4" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <g className="turnhint-phone">
+        <rect x="18" y="19" width="12" height="22" rx="3" stroke="currentColor" strokeWidth="2.4" />
+        <circle cx="24" cy="37" r="1.2" fill="currentColor" />
+      </g>
+    </svg>
+  );
+}
