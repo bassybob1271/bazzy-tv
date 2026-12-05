@@ -19,7 +19,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <p>© {new Date().getFullYear()} Bazzy Live LLC. All rights reserved.</p>
         <div className="flex flex-wrap items-center justify-center gap-6 mt-4">
           <a href={TV} className="hover:text-[#F5C842] transition-colors">Bazzy TV films</a>
-          <a href={LIVE} className="hover:text-[#F5C842] transition-colors">Bazzy Live</a>
+          <a href={LIVE} className="hover:text-[#F5C842] transition-colors">BazzyLive</a>
           <a href={BOX} className="hover:text-[#F5C842] transition-colors">BazzyBox</a>
         </div>
       </footer>
