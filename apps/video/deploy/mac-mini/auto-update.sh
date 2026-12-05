@@ -149,6 +149,10 @@ check() {
     docker compose -p "$PROJECT" up -d --build "${services[@]}" >>"$LOG" 2>&1
   fi
   if [ $? -eq 0 ]; then echo "$here" > "$DEPLOYED"; log "done ✓ (running $(git -C "$ROOT" rev-parse --short "$here"))"; else log "REBUILD FAILED: see the lines above; the previous version keeps running"; fi
+  # Every rebuild leaves old images and build cache behind; on a nearly full disk that fills Docker's
+  # disk until it goes read-only and stops. Clear what nothing uses any more.
+  docker image prune -f >>"$LOG" 2>&1
+  docker builder prune -f --keep-storage 4gb >>"$LOG" 2>&1
 
   # keep the log small
   tail -n 2000 "$LOG" > "$LOG.tmp" 2>/dev/null && mv "$LOG.tmp" "$LOG"
