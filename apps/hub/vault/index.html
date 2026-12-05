@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#07070a">
+<title>The Vault · Bazzy</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* The Vault: private investor room. This page holds no figures; they load from the Bazzy API
+   only for signed-in accounts on the vault list (files live on the server, never in git). */
+:root{--bg:#07070a;--panel:#111118;--panel2:#16161f;--line:#24242f;--ink:#f4f5f8;--ink2:#b9bdcc;--mute:#7a7f96;--brand:#850B1E;--brand2:#c8213b;
+  --films:#e8742c;--live:#ff3d7f;--box:#a77bff;--chat:#b98a14;--black:#2a9fd6;--good:#3dcc7e;--bad:#ff5a5a}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(16px,4vw,32px)}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(34px,6vw,64px);font-weight:900;line-height:.98}
+h2{font-size:clamp(22px,3vw,30px);font-weight:800;margin-bottom:6px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--brand2)}
+.sub{color:var(--ink2);max-width:760px}
+.muted{color:var(--mute)}
+.bar{display:flex;align-items:center;gap:12px;padding-block:18px}
+.bar img{width:34px;height:34px;border-radius:9px}
+.bar b{font:800 18px Archivo,Inter,sans-serif}
+.bar .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);font-size:13px;color:var(--ink2);background:transparent;cursor:pointer}
+.pill:hover{color:#fff;border-color:#3a3a48}
+/* sign-in */
+.gate{min-height:calc(100vh - 80px);display:grid;place-items:center;padding-block:40px}
+.card{background:linear-gradient(160deg,rgba(133,11,30,.28),var(--panel) 55%);border:1px solid rgba(255,255,255,.08);border-radius:24px;padding:clamp(24px,5vw,40px);width:min(440px,100%)}
+.card h1{font-size:40px;margin:8px 0 6px}
+label{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:16px 0 6px}
+input[type=email],input[type=password]{width:100%;background:#0b0b10;border:1px solid var(--line);border-radius:12px;color:#fff;padding:13px 14px;font:inherit}
+input:focus{outline:2px solid var(--brand2);outline-offset:1px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:99px;font-weight:700;font-size:15px;border:0;cursor:pointer;background:#fff;color:#0b0b10}
+.btn:disabled{opacity:.6}
+.btn.full{width:100%;margin-top:22px}
+.err{color:#ff8a8a;font-size:14px;min-height:20px;margin-top:12px}
+/* dashboard */
+.hero{padding-block:28px 8px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:26px 0}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.tile .k{font-size:12px;color:var(--mute);font-weight:600}
+.tile .v{font:800 clamp(20px,2.4vw,28px)/1.15 Archivo,Inter,sans-serif;margin-top:6px}
+.tile .n{font-size:12px;color:var(--ink2);margin-top:4px}
+.controls{position:sticky;top:0;z-index:5;background:rgba(7,7,10,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:12px 0;margin-bottom:8px}
+.controls .wrap{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{background:transparent;border:0;color:var(--ink2);padding:7px 12px;font:600 13px Inter;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:#000}
+.ctl{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink2)}
+.ctl input[type=range]{width:120px;accent-color:#fff}
+.ctl output{color:#fff;font-weight:700;min-width:42px}
+section{padding:34px 0;border-top:1px solid #15151d}
+.grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.panel h3{font-size:16px;font-weight:800;margin-bottom:2px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--ink2);margin:10px 0 4px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:#0b0b10;border:1px solid #33333f;border-radius:10px;padding:8px 10px;font-size:12px;color:var(--ink);white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .12s;z-index:3}
+.tip b{display:block;margin-bottom:3px}
+.tip .r{display:flex;justify-content:space-between;gap:14px}
+.tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:18px}
+.tool{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;position:relative;overflow:hidden}
+.tool:before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--c)}
+.tool h3{font-size:18px}
+.tool .tag{font-size:12px;color:var(--mute);margin-bottom:10px}
+.tool .big{font:800 24px Archivo,Inter,sans-serif}
+.tool dl{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12.5px}
+.tool dt{color:var(--mute)}.tool dd{margin:0;text-align:right;color:var(--ink)}
+.tool p{font-size:12.5px;color:var(--ink2);margin:10px 0 0}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid #1c1c26;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+thead th{color:var(--mute);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+tr.tot td{font-weight:700;background:#13131b}
+tr.sec td{color:var(--brand2);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.08em;padding-top:16px;border:0}
+td.neg{color:#ff8a8a}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hbars{display:grid;gap:10px;margin-top:12px}
+.hb{display:grid;grid-template-columns:150px 1fr 90px;gap:12px;align-items:center;font-size:13.5px}
+.hb .track{height:14px;border-radius:0 4px 4px 0;background:#191922;position:relative}
+.hb .fill{position:absolute;inset:0 auto 0 0;border-radius:0 4px 4px 0}
+.hb .val{text-align:right;font-weight:700}
+.ledger{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.files{display:grid;gap:8px;margin-top:12px}
+.file{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;cursor:pointer;color:inherit;text-align:left;font:inherit;width:100%}
+.file:hover{border-color:#3a3a48}
+.file .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:#1c1c26;font-size:16px}
+.file .nm{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.notes{font-size:12.5px;color:var(--mute);max-width:900px}
+.notes li{margin:4px 0}
+.hide{display:none!important}
+@media(max-width:980px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.tools{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.ledger{grid-template-columns:1fr}}
+@media(max-width:560px){.controls{position:static}.hb{font-size:12.5px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tools{grid-template-columns:1fr}.hb{grid-template-columns:100px 1fr 70px}.ctl input[type=range]{width:90px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap bar">
+  <a href="/" style="display:flex;align-items:center;gap:10px;text-decoration:none"><img src="/brand/bazzy-logo.webp" alt=""><b>Bazzy</b></a>
+  <span class="muted" style="font-size:14px">· The Vault</span>
+  <span class="sp"></span>
+  <button class="pill hide" id="signout" type="button">Sign out</button>
+</div>
+
+<!-- Sign in -->
+<main id="gate" class="wrap gate">
+  <form class="card" id="login" autocomplete="on">
+    <div class="eyebrow">Private · investors</div>
+    <h1>The Vault</h1>
+    <p class="sub" style="margin:0">Sign in with your Bazzy TV account. Only invited accounts can open it.</p>
+    <label for="email">Email</label>
+    <input id="email" name="username" type="email" required autocomplete="username" inputmode="email">
+    <label for="pw">Password</label>
+    <input id="pw" name="password" type="password" required autocomplete="current-password">
+    <button class="btn full" id="go" type="submit">Open the vault</button>
+    <div class="err" id="err" role="alert"></div>
+    <p class="muted" style="font-size:12.5px;margin:6px 0 0">Forgot it? Reset it on <a href="https://video.bazzy.tv/auth/login">video.bazzy.tv</a>.</p>
+  </form>
+</main>
+
+<!-- The room (filled from the API after sign-in) -->
+<main id="room" class="hide">
+  <div class="wrap hero">
+    <div class="eyebrow" id="docid"></div>
+    <h1 id="headline"></h1>
+    <p class="sub" style="margin-top:14px">A five-year pro forma for the five Bazzy tools — each valued on its own revenue at comparable multiples, then added up. Change the scenario, the multiples or the discount rate and everything below moves with it.</p>
+    <div class="meta" id="meta"></div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+
+  <div class="controls" aria-label="Scenario controls"><div class="wrap">
+    <div class="ctl">Volume <span class="seg" id="segVol"></span></div>
+    <div class="ctl">Multiples <span class="seg" id="segMult"></span></div>
+    <div class="ctl"><label for="rate" style="margin:0">Discount rate</label><input id="rate" type="range" min="20" max="60" step="1"><output id="rateOut"></output></div>
+    <div class="ctl"><label for="share" style="margin:0">Artist share of net</label><input id="share" type="range" min="70" max="90" step="1"><output id="shareOut"></output></div>
+    <button class="pill" id="reset" type="button">Reset</button>
+  </div></div>
+
+  <section><div class="wrap">
+    <div class="eyebrow">Revenue</div>
+    <h2>What Bazzy keeps, by tool</h2>
+    <p class="sub">Net revenue only: on films and live, artists' share is paid out at the meter and never counted as Bazzy's revenue.</p>
+    <div class="grid2" style="margin-top:16px">
+      <div class="panel"><h3>Net revenue by tool</h3><div class="muted" style="font-size:13px">$ millions per year</div>
+        <div class="legend" id="leg"></div><div class="chart" id="revChart"></div></div>
+      <div class="panel"><h3>Cash from the $2.5M</h3><div class="muted" style="font-size:13px">Year-end cash, $ millions, before any further capital</div>
+        <div class="chart" id="cashChart"></div><p class="muted" style="font-size:12.5px;margin:8px 0 0" id="cashNote"></p></div>
+    </div>
+    <div class="tools" id="toolCards"></div>
+  </div></section>
+
+  <section><div class="wrap">
+    <div class="eyebrow">Pro forma</div>
+    <h2>Five-year P&amp;L</h2>
+    <div class="panel scroll" style="margin-top:14px"><table id="pl"></table></div>
+  </div></section>
+
+  <section><div class="wrap">
+    <div class="eyebrow">Valuation</div>
+    <h2>Sum of the parts in 2031</h2>
+    <p class="sub">Each tool's 2031 net revenue × a multiple anchored to a real transaction or public company, then brought back to today at the venture discount rate.</p>
+    <div class="grid2" style="margin-top:16px">
+      <div class="panel"><h3>2031 value by tool</h3><div class="hbars" id="sotp"></div></div>
+      <div class="panel"><h3>Against the round</h3><div class="scroll"><table id="valTable"></table></div></div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <div class="eyebrow">The investor</div>
+    <h2>One check, two ledgers</h2>
+    <p class="sub">The $2.5M SAFE converts to the whole 10% outside class. Later growth capital comes in on the Participation Ledger, never as new equity, so the 10% is never diluted.</p>
+    <div class="ledger" style="margin-top:16px">
+      <div class="panel"><h3>Ledger 1 — Capital</h3><div class="hbars" id="capbars"></div></div>
+      <div class="panel scroll"><h3>Ledger 2 — Participation (cash to the investor)</h3><table id="partTable"></table></div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <div class="eyebrow">Use of funds</div>
+    <h2>Where the $2.5M goes</h2>
+    <div class="panel" style="margin-top:14px"><div class="hbars" id="uses"></div></div>
+  </div></section>
+
+  <section><div class="wrap">
+    <div class="eyebrow">Comparables</div>
+    <h2>What the multiples rest on</h2>
+    <div class="panel scroll" style="margin-top:14px"><table id="comps"></table></div>
+  </div></section>
+
+  <section><div class="wrap">
+    <div class="eyebrow">Files</div>
+    <h2>Download</h2>
+    <div class="files" id="files"></div>
+  </div></section>
+
+  <section><div class="wrap">
+    <ul class="notes" id="notes"></ul>
+  </div></section>
+</main>
+
+<script>
+(() => {
+  const API = "/api/v1";
+  const $ = (id) => document.getElementById(id);
+  const KEY = "bz_vault_token";
+  let token = sessionStorage.getItem(KEY);
+  let D = null;                       // vault.json
+  const st = { vol: "base", mult: 1, rate: 0.40, share: 0.80 };
+
+  // ── sign-in ──
+  async function signIn(e) {
+    e.preventDefault();
+    $("err").textContent = ""; $("go").disabled = true; $("go").textContent = "Opening…";
+    try {
+      const body = new URLSearchParams({ username: $("email").value.trim(), password: $("pw").value });
+      const r = await fetch(`${API}/auth/login`, { method: "POST", body });
+      if (r.status === 401) throw new Error("That email and password don't match a Bazzy TV account.");
+      if (!r.ok) throw new Error(r.status >= 500 ? "Bazzy is restarting. Try again in a minute." : `Sign-in failed (${r.status}).`);
+      token = (await r.json()).access_token;
+      sessionStorage.setItem(KEY, token);
+      $("pw").value = "";
+      await open();
+    } catch (x) { $("err").textContent = x.message; }
+    finally { $("go").disabled = false; $("go").textContent = "Open the vault"; }
+  }
+  async function api(path, as = "json") {
+    const r = await fetch(`${API}/vault/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (r.status === 401) { signOut(); throw new Error("Your sign-in expired. Sign in again."); }
+    if (r.status === 403) { signOut(); throw new Error("This account isn't on the vault list."); }
+    if (!r.ok) throw new Error(`The vault couldn't load (${r.status}).`);
+    return as === "json" ? r.json() : r.blob();
+  }
+  function signOut() {
+    sessionStorage.removeItem(KEY); token = null; D = null;
+    $("room").classList.add("hide"); $("gate").classList.remove("hide"); $("signout").classList.add("hide");
+  }
+  async function open() {
+    try {
+      const [data, files] = await Promise.all([api("files/vault.json"), api("files")]);
+      D = data; D.files = files;
+      st.rate = D.assumptions.discount_rate;
+      $("gate").classList.add("hide"); $("room").classList.remove("hide"); $("signout").classList.remove("hide");
+      build(); render();
+    } catch (x) { $("err").textContent = x.message; }
+  }
+
+  // ── model (mirrors the workbook) ──
+  const VOL = { low: 0.5, base: 1, high: 1.6 };
+  function model() {
+    const a = D.assumptions, v = VOL[st.vol];
+    const take = 1 - (1 - a.txn_cogs) * st.share;
+    const T = {};
+    for (const { key } of D.tools) {
+      const d = a[key], rev = [], gp = [], gmv = [];
+      for (let i = 0; i < 5; i++) {
+        let g, r, p;
+        if (key === "films") { g = d.viewers[i] * v * d.txns[i] * d.price[i]; r = g * take; p = r - g * a.txn_cogs; }
+        else if (key === "live") { g = d.shows[i] * v * d.fans[i] * d.ticket[i]; r = g * take; p = r - g * a.txn_cogs; }
+        else { const u = d[{ box: "subs", chat: "hosts", black: "stations" }[key]][i] * v; r = u * d.arpu[i] * 12; g = r; p = r * d.gm[i]; }
+        gmv.push(g); rev.push(r); gp.push(p);
+      }
+      T[key] = { gmv, rev, gp, mult: a.multiples[key][st.mult], ev: rev[4] * a.multiples[key][st.mult] };
+    }
+    const sum = (f) => [0, 1, 2, 3, 4].map((i) => Object.values(T).reduce((s, t) => s + f(t)[i], 0));
+    const rev = sum((t) => t.rev), gp = sum((t) => t.gp);
+    const opexLines = Object.entries(a.opex);
+    const opex = [0, 1, 2, 3, 4].map((i) => opexLines.reduce((s, [, v]) => s + v[i], 0));
+    const ebitda = gp.map((g, i) => g - opex[i]);
+    let c = a.raise; const cash = ebitda.map((e) => (c += e));
+    const ev = Object.values(T).reduce((s, t) => s + t.ev, 0);
+    const pv = ev / Math.pow(1 + st.rate, 5);
+    const stake = a.raise / a.post_money;
+    const surplus = ebitda.map((e) => Math.max(0, e) * (1 - a.reserve_pct));
+    let accrued = 0, paidSoFar = 0; const coupon = [], part = [];
+    surplus.forEach((s) => { accrued += a.coupon * a.raise; const p = Math.min(s, accrued - paidSoFar); paidSoFar += p; coupon.push(p); part.push(a.surplus_share * (s - p)); });
+    const gmvArt = [0, 1, 2, 3, 4].map((i) => T.films.gmv[i] + T.live.gmv[i]);
+    return { T, rev, gp, opex, opexLines, ebitda, cash, ev, pv, stake, coupon, part, take, gmvArt,
+      need: -Math.min(0, ...cash), impliedRate: Math.pow(ev / a.post_money, 1 / 5) - 1 };
+  }
+
+  // ── formatting ──
+  const M = (x, d = 1) => (x < 0 ? "(" : "") + "$" + (Math.abs(x) / 1e6).toFixed(d) + "M" + (x < 0 ? ")" : "");
+  const K = (x) => Math.abs(x) < 500 ? "–" : Math.abs(x) >= 1e6 ? M(x) : (x < 0 ? "(" : "") + "$" + Math.round(Math.abs(x) / 1e3).toLocaleString() + "K" + (x < 0 ? ")" : "");
+  const P = (x, d = 1) => (x * 100).toFixed(d) + "%";
+  const X = (x) => x.toFixed(1) + "×";
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const col = (k) => `var(--${k})`;
+
+  // ── one-time structure ──
+  function build() {
+    $("docid").textContent = `${D.doc} · ${D.asof} · Confidential`;
+    $("headline").textContent = D.title;
+    $("meta").innerHTML = ["SAFE · post-money", "10.0% outside class, never diluted", "8% preferred coupon + 10% surplus participation", "Five tools · one wallet"]
+      .map((t) => `<span class="pill" style="cursor:default">${t}</span>`).join("");
+    $("segVol").innerHTML = ["low", "base", "high"].map((k) => `<button type="button" data-v="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("");
+    $("segMult").innerHTML = ["Low", "Base", "High"].map((k, i) => `<button type="button" data-m="${i}">${k}</button>`).join("");
+    $("segVol").onclick = (e) => { const b = e.target.closest("button"); if (b) { st.vol = b.dataset.v; render(); } };
+    $("segMult").onclick = (e) => { const b = e.target.closest("button"); if (b) { st.mult = +b.dataset.m; render(); } };
+    $("rate").oninput = (e) => { st.rate = e.target.value / 100; render(); };
+    $("share").oninput = (e) => { st.share = e.target.value / 100; render(); };
+    $("reset").onclick = () => { Object.assign(st, { vol: "base", mult: 1, rate: D.assumptions.discount_rate, share: 0.8 }); render(); };
+    $("leg").innerHTML = D.tools.map((t) => `<span><i style="background:${col(t.key)}"></i>${t.name}</span>`).join("");
+    $("uses").innerHTML = (() => { const max = Math.max(...D.uses.map((u) => u[1])); const tot = D.uses.reduce((s, u) => s + u[1], 0);
+      return D.uses.map(([n, v]) => `<div class="hb"><span>${esc(n)}</span><span class="track"><span class="fill" style="width:${(v / max) * 100}%;background:#d9dce6"></span></span><span class="val">${K(v)} <span class="muted" style="font-weight:500">${P(v / tot, 0)}</span></span></div>`).join(""); })();
+    $("comps").innerHTML = `<thead><tr><th>Company</th><th>Year</th><th>Value</th><th>Multiple / scale</th><th>Bazzy tool</th><th>Source</th></tr></thead><tbody>` +
+      D.comps.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td>${c.year}</td><td>${esc(c.value)}</td><td style="white-space:normal">${esc(c.multiple)}</td><td>${esc(c.tool)}</td><td><a href="${esc(c.src)}" target="_blank" rel="noopener">source ↗</a></td></tr>`).join("") + "</tbody>";
+    $("files").innerHTML = D.files.filter((f) => f.name !== "vault.json").map((f) => {
+      const ext = f.name.split(".").pop().toLowerCase(); const ic = { xlsx: "▦", pdf: "▤", pptx: "▣", docx: "▤" }[ext] || "▢";
+      return `<button class="file" type="button" data-f="${esc(f.name)}"><span class="ic">${ic}</span><span class="nm">${esc(f.name)}</span><span class="muted">${(f.size / 1024 / 1024).toFixed(1)} MB</span></button>`; }).join("") || `<p class="muted">No files yet.</p>`;
+    $("files").onclick = async (e) => {
+      const b = e.target.closest(".file"); if (!b) return;
+      const blob = await api("files/" + encodeURIComponent(b.dataset.f), "blob");
+      const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = b.dataset.f; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+    };
+    $("notes").innerHTML = [
+      "Pro forma estimates, not guarantees. Every driver is an assumption in the workbook (Drivers sheet) and can be changed there.",
+      "Films and live: the artist or filmmaker gets 80% of net (gross less 3% processing and 7% delivery), about 72% of every sale; Bazzy keeps the rest, as the platform is built today. Earlier documents used 90–98%.",
+      "Bazzy Chat and Bazzy Black are free today; their revenue assumes pricing that hasn't been set yet.",
+      "This page describes an offer of a SAFE and is not itself an offer to sell or a solicitation to buy any security. Not investment, legal or tax advice.",
+    ].map((t) => `<li>${t}</li>`).join("");
+  }
+
+  // ── charts (plain SVG, hover tooltips) ──
+  function tipFor(host) { let t = host.querySelector(".tip"); if (!t) { t = document.createElement("div"); t.className = "tip"; host.appendChild(t); } return t; }
+  function showTip(host, html, x, y) { const t = tipFor(host); t.innerHTML = html; t.style.opacity = 1;
+    const w = host.clientWidth; t.style.left = Math.min(Math.max(x - t.offsetWidth / 2, 0), w - t.offsetWidth) + "px"; t.style.top = Math.max(y - t.offsetHeight - 10, 0) + "px"; }
+  function hideTip(host) { const t = host.querySelector(".tip"); if (t) t.style.opacity = 0; }
+  function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v || 1))); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p; return 10 * p; }
+
+  function revChart(R) {
+    const host = $("revChart"), W = 640, H = 300, L = 44, B = 26, T = 10, Rr = 8, iw = W - L - Rr, ih = H - T - B;
+    const max = niceMax(Math.max(...R.rev) / 1e6), bw = iw / 5 * 0.56;
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Stacked bars of net revenue by tool, 2027 to 2031">`;
+    for (let g = 0; g <= 4; g++) { const v = max * g / 4, y = T + ih - ih * g / 4;
+      s += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="#1f1f29"/><text x="${L - 8}" y="${y + 4}" fill="#7a7f96" font-size="11" text-anchor="end">$${v % 1 ? v.toFixed(1) : v}M</text>`; }
+    D.years.forEach((yr, i) => {
+      const cx = L + iw / 5 * (i + .5), x = cx - bw / 2; let y0 = T + ih;
+      D.tools.forEach((t, j) => { const h = R.T[t.key].rev[i] / 1e6 / max * ih; if (h <= 0) return;
+        const top = j === D.tools.length - 1 || D.tools.slice(j + 1).every((u) => R.T[u.key].rev[i] <= 0);
+        const y = y0 - h, gap = j ? 2 : 0;
+        s += top ? `<path d="M${x},${y0 - gap} V${y + 4} Q${x},${y} ${x + 4},${y} H${x + bw - 4} Q${x + bw},${y} ${x + bw},${y + 4} V${y0 - gap} Z" fill="${col(t.key)}"/>`
+                 : `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(0, h - gap)}" fill="${col(t.key)}"/>`;
+        y0 = y; });
+      s += `<text x="${cx}" y="${H - 6}" fill="#b9bdcc" font-size="12" text-anchor="middle">${yr}</text>`;
+      s += `<text x="${cx}" y="${y0 - 6}" fill="#f4f5f8" font-size="11.5" font-weight="700" text-anchor="middle">${M(R.rev[i])}</text>`;
+      s += `<rect class="hit" data-i="${i}" x="${cx - iw / 10}" y="${T}" width="${iw / 5}" height="${ih}" fill="transparent"/>`;
+    });
+    host.innerHTML = s + "</svg>";
+    host.querySelectorAll(".hit").forEach((r) => {
+      r.addEventListener("pointerenter", (e) => { const i = +r.dataset.i, b = host.getBoundingClientRect(), rb = r.getBoundingClientRect();
+        showTip(host, `<b>${D.years[i]} · ${M(R.rev[i])}</b>` + D.tools.slice().reverse().map((t) => `<div class="r"><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${col(t.key)};margin-right:6px"></i>${t.name}</span><span>${K(R.T[t.key].rev[i])}</span></div>`).join(""),
+          rb.left - b.left + rb.width / 2, 40); });
+      r.addEventListener("pointerleave", () => hideTip(host));
+    });
+  }
+
+  function cashChart(R) {
+    const host = $("cashChart"), W = 420, H = 240, L = 46, B = 26, T = 14, Rr = 12, iw = W - L - Rr, ih = H - T - B;
+    const pts = [D.assumptions.raise, ...R.cash].map((v) => v / 1e6);
+    const lo = Math.min(0, ...pts), hi = Math.max(...pts), span = (hi - lo) || 1, y = (v) => T + ih - (v - lo) / span * ih;
+    const x = (i) => L + iw * i / 5;
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Year-end cash line">`;
+    for (let g = 0; g <= 4; g++) { const v = lo + span * g / 4; s += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="#1f1f29"/><text x="${L - 8}" y="${y(v) + 4}" fill="#7a7f96" font-size="11" text-anchor="end">${v.toFixed(1)}</text>`; }
+    s += `<line x1="${L}" x2="${W - Rr}" y1="${y(0)}" y2="${y(0)}" stroke="#4a4a58" stroke-dasharray="3 3"/>`;
+    s += `<path d="${pts.map((v, i) => (i ? "L" : "M") + x(i) + "," + y(v)).join(" ")}" fill="none" stroke="#f4f5f8" stroke-width="2"/>`;
+    ["Now", ...D.years].forEach((lab, i) => { s += `<text x="${x(i)}" y="${H - 6}" fill="#b9bdcc" font-size="11.5" text-anchor="middle">${lab}</text>`;
+      s += `<circle cx="${x(i)}" cy="${y(pts[i])}" r="4.5" fill="${pts[i] < 0 ? "#ff5a5a" : "#3dcc7e"}" stroke="#111118" stroke-width="2"/>`;
+      s += `<rect class="hit" data-i="${i}" x="${x(i) - iw / 12}" y="${T}" width="${iw / 6}" height="${ih}" fill="transparent"/>`; });
+    host.innerHTML = s + "</svg>";
+    host.querySelectorAll(".hit").forEach((r) => {
+      r.addEventListener("pointerenter", () => { const i = +r.dataset.i, b = host.getBoundingClientRect(), rb = r.getBoundingClientRect();
+        showTip(host, `<b>${i ? D.years[i - 1] : "At close"}</b><div class="r"><span>Cash</span><span>${M(pts[i] * 1e6, 2)}</span></div>` + (i ? `<div class="r"><span>EBITDA</span><span>${M(R.ebitda[i - 1], 2)}</span></div>` : ""), rb.left - b.left + rb.width / 2, 30); });
+      r.addEventListener("pointerleave", () => hideTip(host));
+    });
+    $("cashNote").textContent = R.need > 0
+      ? `Lowest point ${M(-R.need)}: about ${M(R.need)} more growth capital is needed, arriving on the Participation Ledger (no new equity).`
+      : "The $2.5M carries the plan without further capital in this scenario.";
+  }
+
+  function hbars(id, rows, max) {
+    $(id).innerHTML = rows.map(([label, v, c, extra]) => `<div class="hb"><span>${label}</span><span class="track"><span class="fill" style="width:${Math.max(0, v / max * 100)}%;background:${c}"></span></span><span class="val">${extra || M(v)}</span></div>`).join("");
+  }
+
+  // ── render on every change ──
+  function render() {
+    const R = model(), a = D.assumptions;
+    $("segVol").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === st.vol));
+    $("segMult").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.m === st.mult));
+    $("rate").value = Math.round(st.rate * 100); $("rateOut").textContent = P(st.rate, 0);
+    $("share").value = Math.round(st.share * 100); $("shareOut").textContent = P(st.share, 0);
+    const equity = R.ev * R.stake;
+    $("tiles").innerHTML = [
+      ["The raise", M(a.raise), "SAFE, post-money"], ["Valuation", M(a.post_money, 0), `post-money · ${P(R.stake)} for the investor`],
+      ["2031 net revenue", M(R.rev[4]), `${M(R.gmvArt[4])} through films & live`], ["2031 value (sum of parts)", M(R.ev, 0), `${["low", "base", "high"][st.mult]} multiples`],
+      ["Value today", M(R.pv), `at a ${P(st.rate, 0)} discount rate`], ["Investor's 10% in 2031", M(equity), `${X(equity / a.raise)} on equity alone`],
+    ].map(([k, v, n]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
+    revChart(R); cashChart(R);
+    $("toolCards").innerHTML = D.tools.map((t) => { const x = R.T[t.key], o = D.offering[t.key];
+      return `<article class="tool" style="--c:${col(t.key)}"><h3>${t.name}</h3><div class="tag">${esc(t.tag)}</div>
+        <div class="big">${M(x.rev[4])}</div><div class="muted" style="font-size:12px">2031 net revenue</div>
+        <dl><dt>2031 value</dt><dd>${M(x.ev, 0)}</dd><dt>Multiple</dt><dd>${X(x.mult)}</dd><dt>2028 revenue</dt><dd>${K(x.rev[1])}</dd><dt>Gross margin '31</dt><dd>${P(x.gp[4] / (x.rev[4] || 1), 0)}</dd></dl>
+        <p>${esc(o.what)}</p><p class="muted" style="margin-top:6px">${esc(o.price)}</p></article>`; }).join("");
+    // P&L
+    const tr = (cls, label, vals, f = K) => `<tr class="${cls}"><td>${label}</td>${vals.map((v) => `<td class="${v < 0 ? "neg" : ""}">${f(v)}</td>`).join("")}</tr>`;
+    let pl = `<thead><tr><th>$</th>${D.years.map((y) => `<th>${y}</th>`).join("")}</tr></thead><tbody>`;
+    pl += `<tr class="sec"><td colspan="6">Net revenue</td></tr>` + D.tools.map((t) => tr("", t.name, R.T[t.key].rev)).join("") + tr("tot", "Total net revenue", R.rev);
+    pl += tr("", "Gross profit", R.gp) + tr("", "Gross margin", R.gp.map((g, i) => g / (R.rev[i] || 1)), (v) => P(v, 0));
+    pl += `<tr class="sec"><td colspan="6">Operating expenses</td></tr>` + R.opexLines.map(([n, v]) => tr("", esc(n), v)).join("") + tr("tot", "Total operating expenses", R.opex);
+    pl += tr("tot", "EBITDA", R.ebitda) + tr("", "Year-end cash (from the $2.5M)", R.cash);
+    pl += `<tr class="sec"><td colspan="6">Memo</td></tr>` + tr("", "Sales through films & live", R.gmvArt) + tr("", "Paid to artists at the meter", R.gmvArt.map((g) => g * (1 - a.txn_cogs) * st.share));
+    $("pl").innerHTML = pl + "</tbody>";
+    // valuation
+    const maxEv = Math.max(...D.tools.map((t) => R.T[t.key].ev));
+    hbars("sotp", D.tools.map((t) => [t.name, R.T[t.key].ev, col(t.key), `${M(R.T[t.key].ev, 0)}`]), maxEv);
+    $("valTable").innerHTML = `<tbody>` + [
+      ["2031 enterprise value (sum of parts)", M(R.ev)], ["Brought back to today at " + P(st.rate, 0), M(R.pv)],
+      ["This round's post-money", M(a.post_money, 0)], ["Discount rate where the two meet", P(R.impliedRate)],
+      ["Investor's 10% in 2031", M(equity)], ["Multiple on the $2.5M (equity only)", X(equity / a.raise)],
+      ["Further capital needed (Participation Ledger)", R.need > 0 ? M(R.need) : "none"],
+    ].map(([k, v]) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`).join("") + "</tbody>";
+    // ledgers
+    hbars("capbars", [["Founder 1", .225, "#d9dce6", "22.5%"], ["Founder 2", .225, "#d9dce6", "22.5%"], ["Founder 3", .225, "#d9dce6", "22.5%"], ["Founder 4", .225, "#d9dce6", "22.5%"], ["Investor (SAFE)", R.stake, "#c8213b", P(R.stake)]], .25);
+    $("partTable").innerHTML = `<thead><tr><th>$</th>${D.years.map((y) => `<th>${y}</th>`).join("")}</tr></thead><tbody>` +
+      tr("", "Preferred coupon paid (8%, with catch-up)", R.coupon) + tr("", "Surplus participation (10%)", R.part) +
+      tr("tot", "Cash to the investor", R.coupon.map((c, i) => c + R.part[i])) + "</tbody>";
+  }
+
+  $("login").addEventListener("submit", signIn);
+  $("signout").onclick = signOut;
+  if (token) open();
+})();
+</script>
+</body>
+</html>

@@ -93,6 +93,8 @@ services:
       # Show recordings from native MediaMTX (~/Bazzy TV/recordings) → replays (~/Bazzy TV/replays)
       - ${BAZZY_HOME:-../../..}/recordings:/recordings:ro
       - ${BAZZY_HOME:-../../..}/replays:/replays
+      # bazzy.tv/vault — investor files, kept on this Mac only (never in git)
+      - ${BAZZY_HOME:-../../..}/vault:/vault:ro
 
   # ─────────────────────────────────────────────
   # Celery worker (transcode + algo jobs)
