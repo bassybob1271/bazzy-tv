@@ -308,6 +308,7 @@ export default function SwitcherPage() {
       <Shell>
         <Gate title="Sign in to switch">
           <Link href="/auth/login?redirect=%2Fswitcher" className="inline-block mt-4 px-5 py-2.5 rounded-full bg-white text-black font-bold">Sign in</Link>
+          <a href="https://bazzy.tv/about/black/" className="block mt-4 text-sm text-[#8b929c] hover:text-white">About</a>
         </Gate>
       </Shell>
     );
@@ -320,6 +321,7 @@ export default function SwitcherPage() {
             {denied === "signin" ? "Sign in again to keep switching." : "Bazzy Black is for Bazzy admins and the show's operators. Ask an admin to add your email."}
           </p>
           <Link href="/auth/login?redirect=%2Fswitcher" className="inline-block mt-4 px-5 py-2.5 rounded-full bg-white text-black font-bold">Sign in</Link>
+          <a href="https://bazzy.tv/about/black/" className="block mt-4 text-sm text-[#8b929c] hover:text-white">About</a>
         </Gate>
       </Shell>
     );
@@ -404,6 +406,8 @@ export default function SwitcherPage() {
         <Pill onClick={() => setEditing(true)} aria-label="Sources">
           <span className="max-sm:hidden">Sources</span><span className="sm:hidden">⚙︎</span>
         </Pill>
+        <a href="https://bazzy.tv/about/black/" target="_blank" rel="noopener"
+          className="px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold text-[#8b929c] hover:text-white">About</a>
       </header>
 
       {!phones && mvOn && mvLive ? (
