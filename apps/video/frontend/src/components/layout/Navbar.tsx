@@ -16,6 +16,9 @@ const NAV_LINKS = [
 ];
 
 // The other two Bazzy sites, shown in every header (set at build time; empty hides a link).
+// "About" in the menu bar opens this app's About page on bazzy.tv.
+const ABOUT_URL = process.env.NEXT_PUBLIC_BAZZY_ABOUT_URL ?? "https://bazzy.tv/about/tv/";
+
 const SISTER_SITES = [
   { href: process.env.NEXT_PUBLIC_BAZZY_LIVE_URL ?? "https://live.bazzy.tv", label: "Live", hint: "Watch live shows", live: true },
   { href: process.env.NEXT_PUBLIC_BAZZYBOX_URL ?? "https://box.bazzy.tv", label: "BazzyBox", hint: "Storage for creators", live: false },
@@ -84,6 +87,12 @@ export function Navbar() {
               {l.label}
             </Link>
           ))}
+          <a
+            href={ABOUT_URL}
+            className="hidden md:block px-3 py-1.5 rounded text-sm font-semibold whitespace-nowrap text-white hover:bg-white/5 transition-colors"
+          >
+            About
+          </a>
         </nav>
 
         {/* Spacer */}
@@ -102,6 +111,9 @@ export function Navbar() {
               {"chat" in s && s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label}
             </a>
           ))}
+          <a href={ABOUT_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
+            About <span className="text-[#5A607A] font-normal">· What we built and why</span>
+          </a>
         </nav>
 
         {/* Search */}

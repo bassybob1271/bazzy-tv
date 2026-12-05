@@ -95,6 +95,7 @@
     .trans { grid-template-columns: repeat(4, 1fr); }
     .styles { grid-column: auto / span 4; }
   }
+  a.pill.about { text-decoration: none; display: inline-flex; align-items: center; color: inherit; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; }
 </style>
 </head>
 <body>
@@ -105,6 +106,8 @@
     <button class="pill" id="recBtn">REC</button>
     <button class="pill" id="streamBtn">STREAM</button>
     <button class="pill" id="setupBtn">Sources</button>
+    <!-- Opens in a new tab so a tap mid-show never leaves the switcher -->
+    <a class="pill about" href="https://bazzy.tv/about/black/" target="_blank" rel="noopener">About</a>
   </header>
 
   <section class="mv">

@@ -105,19 +105,38 @@ h1{font:900 clamp(52px,9vw,118px)/.92 Archivo,Inter,sans-serif;letter-spacing:-.
 .fam-card b{font:800 30px/1.05 Archivo,Inter,sans-serif;letter-spacing:-.02em}
 .fam-card .desc{color:var(--ink2)}
 .fam-card .handle{margin-top:6px;font-weight:600}
+.aboutmenu{position:relative}
+.aboutmenu>summary{list-style:none;display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:10px;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
+.aboutmenu>summary::-webkit-details-marker{display:none}
+.aboutmenu>summary:hover{background:rgba(255,255,255,.07)}
+.aboutmenu>summary:after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)}
+.aboutmenu[open]>summary:after{transform:translateY(1px) rotate(-135deg)}
+.amenu{position:absolute;right:0;top:calc(100% + 8px);width:260px;padding:8px;border-radius:16px;background:#12121a;border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 80px -20px rgba(0,0,0,.9);z-index:20}
+.amenu a{display:grid;grid-template-columns:10px 1fr;column-gap:12px;align-items:center;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600;color:#fff}
+.amenu a:hover{background:rgba(255,255,255,.07)}
+.amenu small{grid-column:2;color:var(--mute);font-weight:500;font-size:12.5px}
+.amenu i{grid-row:span 2;width:10px;height:10px;border-radius:50%;background:var(--dot);box-shadow:0 0 12px var(--dot)}
+@media(max-width:600px){.bar nav{display:flex}.bar nav>a{display:none}.amenu{position:fixed;left:12px;right:12px;width:auto;top:72px}}
 footer{border-top:1px solid var(--line);padding-block:30px 40px;color:var(--mute);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
 footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
 @media(max-width:1180px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:980px){.door{min-height:0}.door svg.icon{height:96px}.one .wrap{grid-template-columns:1fr}}
-@media(max-width:600px){.grid{grid-template-columns:1fr}.famgrid{grid-template-columns:1fr}.bar nav{display:none}.hero{min-height:620px}.hero .wrap{padding-block:110px 90px}.doors{margin-top:-40px}.facts{grid-template-columns:1fr}}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.famgrid{grid-template-columns:1fr}.bar nav>a{display:none}.hero{min-height:620px}.hero .wrap{padding-block:110px 90px}.doors{margin-top:-40px}.facts{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.hero .wave,.kick i{animation:none}.door,.btn{transition:none}}
 </style>
 </head>
 <body>
 <header><div class="wrap bar">
   <a class="logo" href="?home"><img src="brand/bazzy-logo.webp" alt="" width="40" height="40">Bazzy TV</a>
-  <nav aria-label="Bazzy apps"><a data-link="video" href="#">Films</a><a data-link="live" href="#">Live</a><a data-link="box" href="#">BazzyBox</a><a class="chatlink" data-link="chat" href="#">Chat</a></nav>
+  <nav aria-label="Bazzy apps"><a data-link="video" href="#">Films</a><a data-link="live" href="#">Live</a><a data-link="box" href="#">BazzyBox</a><a class="chatlink" data-link="chat" href="#">Chat</a><a href="https://switcher.bazzy.tv">Black</a>
+    <details class="aboutmenu"><summary>About</summary><div class="amenu">
+      <a href="about/box/"><i style="--dot:var(--box)"></i>About BazzyBox<small>Storage you control</small></a>
+      <a href="about/tv/"><i style="--dot:var(--video)"></i>About Bazzy TV<small>Films to rent and buy</small></a>
+      <a href="about/live/"><i style="--dot:var(--live)"></i>About Bazzy Live<small>Concerts, sound first</small></a>
+      <a href="about/chat/"><i style="--dot:var(--chat)"></i>About Bazzy Chat<small>Meetings for creators</small></a>
+      <a href="about/black/"><i style="--dot:#d9dce6"></i>About Bazzy Black<small>Live switcher for iPad</small></a>
+    </div></details></nav>
 </div></header>
 
 <main id="top">
@@ -213,7 +232,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
 
 <footer><div class="wrap">
   <span>© 2026 Bazzy Live LLC</span>
-  <nav aria-label="Footer"><a data-link="video" href="#">Bazzy TV Films</a><a data-link="live" href="#">Bazzy Live</a><a data-link="box" href="#">BazzyBox</a><a class="gold" data-link="chat" href="#">Bazzy CHAT</a></nav>
+  <nav aria-label="Footer"><a data-link="video" href="#">Bazzy TV Films</a><a data-link="live" href="#">Bazzy Live</a><a data-link="box" href="#">BazzyBox</a><a class="gold" data-link="chat" href="#">Bazzy CHAT</a><a href="https://switcher.bazzy.tv">Bazzy Black</a><a href="about/box/">About</a></nav>
 </div></footer>
 
 <script>
@@ -228,6 +247,11 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
     }
   }
 }
+</script>
+<script>
+(function(){var m=document.querySelector('details.aboutmenu');if(!m)return;
+document.addEventListener('click',function(e){if(m.open&&!m.contains(e.target))m.open=false;});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&m.open){m.open=false;m.querySelector('summary').focus();}});})();
 </script>
 </body>
 </html>
