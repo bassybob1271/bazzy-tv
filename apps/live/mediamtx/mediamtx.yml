@@ -28,6 +28,8 @@ pathDefaults:
   # Keep a recording of every show (for replays)
   record: yes
   recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  # MediaMTX deletes recordings after 1 day unless told otherwise; keep them 90 days
+  recordDeleteAfter: 90d
   # Feed up: tell the API and start the public preview. Feed down: tell the API.
   runOnReady: sh /hooks/on_ready.sh
   runOnReadyRestart: yes
