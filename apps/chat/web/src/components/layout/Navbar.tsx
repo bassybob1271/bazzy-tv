@@ -50,15 +50,26 @@ export function Navbar() {
     >
       <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-6">
         {/* Bazzy logo: back to the bazzy.tv home page, on every page of every app */}
+        {/* On phones and tablets the logo opens the menu with the other Bazzy apps instead. */}
         <a
           href={HOME_URL}
           aria-label="Bazzy TV home"
           title="Bazzy TV home"
-          className="flex-shrink-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          className="hidden lg:block flex-shrink-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/bazzy-logo.webp" alt="" width={36} height={36} className="w-9 h-9 rounded-lg ring-1 ring-white/15" />
         </a>
+        <button
+          type="button"
+          onClick={() => setMenuOpen(!menuOpen)}
+          aria-label="Bazzy apps menu"
+          aria-expanded={menuOpen}
+          className="lg:hidden flex-shrink-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/bazzy-logo.webp" alt="" width={36} height={36} className="w-9 h-9 rounded-lg ring-1 ring-white/15" />
+        </button>
         <Link href="/" className="flex items-center gap-2 flex-shrink-0">
           <span className="text-2xl font-black tracking-tight text-white flex items-center gap-1.5">
             BAZZY<span className="text-[#F5C842]">CHAT</span>
@@ -88,7 +99,7 @@ export function Navbar() {
 
         <div className="flex-1" />
 
-        <nav aria-label="Bazzy apps" className="hidden md:flex flex-shrink-0 items-center gap-1">
+        <nav aria-label="Bazzy apps" className="hidden lg:flex flex-shrink-0 items-center gap-1">
           {SISTER_SITES.map((s) => (
             <a
               key={s.label}
@@ -99,9 +110,6 @@ export function Navbar() {
               {s.label}
             </a>
           ))}
-          <a href={ABOUT_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
-            About
-          </a>
         </nav>
 
         {isAuthenticated ? (
@@ -144,6 +152,9 @@ export function Navbar() {
 
       {menuOpen && (
         <div className="lg:hidden bg-[#0A0C14]/98 border-t border-white/5 px-4 pb-4">
+          <a href={HOME_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
+            Bazzy home
+          </a>
           {NAV_LINKS.map((l) => (
             <Link
               key={l.href}
@@ -159,6 +170,9 @@ export function Navbar() {
               {s.label} <span className="text-[#5A607A]">· {s.hint}</span>
             </a>
           ))}
+          <a href={ABOUT_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
+            About
+          </a>
           {isAuthenticated && (
             <>
               <Link href="/wallet" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-mono text-[#F5C842] border-b border-white/5">
