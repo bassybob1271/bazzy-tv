@@ -6,8 +6,8 @@ import { useStore } from "@/store/useStore";
 
 const usd = (credits: number) => `$${(credits / 100).toFixed(credits % 100 ? 2 : 0)}`;
 const DEFAULT_BANDS = [
-  { up_to: 5, credits_per_hour: 100 }, { up_to: 10, credits_per_hour: 200 },
-  { up_to: 25, credits_per_hour: 400 }, { up_to: 50, credits_per_hour: 800 }, { up_to: null, credits_per_hour: 1600 },
+  { up_to: 2, credits_per_hour: 25 }, { up_to: 5, credits_per_hour: 75 }, { up_to: 10, credits_per_hour: 150 },
+  { up_to: 25, credits_per_hour: 300 }, { up_to: 50, credits_per_hour: 600 }, { up_to: null, credits_per_hour: 1200 },
 ];
 
 /** Free 30 minutes, keep going with credits, or a Chat Pass. Shown on the home page (#pass). */
@@ -54,21 +54,26 @@ export function Pricing() {
           <p className="font-bold text-lg">Free</p>
           <p className="text-3xl font-black mt-1">$0</p>
           <ul className="text-sm text-[#A0A8C0] mt-4 space-y-2">
-            <li>✓ {free}-minute meetings, as many as you like</li>
+            <li>✓ One {free}-minute meeting a day</li>
             <li>✓ Guests join with just their name</li>
             <li>✓ Music mode, screen share, chat</li>
           </ul>
+          {info && !info.active && (
+            <p className={`mt-5 text-sm font-semibold ${info.free_today_available ? "text-[#4ADE80]" : "text-[#A0A8C0]"}`}>
+              {info.free_today_available ? "✓ Today's free meeting is ready" : "Today's free meeting is used. Back at midnight (Eastern)."}
+            </p>
+          )}
         </div>
 
         <div className="p-6 rounded-2xl bg-[#12151E] border border-white/8">
           <p className="font-bold text-lg">Keep going</p>
-          <p className="text-3xl font-black mt-1">from $1<span className="text-base font-semibold text-[#A0A8C0]">/hour</span></p>
-          <p className="text-sm text-[#A0A8C0] mt-2">When free time runs low, the host taps +15 min, +30 min or +1 hr. Priced by who's in the room:</p>
+          <p className="text-3xl font-black mt-1">from 25¢<span className="text-base font-semibold text-[#A0A8C0]">/hour</span></p>
+          <p className="text-sm text-[#A0A8C0] mt-2">After the free meeting, or when its time runs low, the host taps +15 min, +30 min or +1 hr. Priced by who's in the room:</p>
           <table className="w-full text-sm mt-3">
             <tbody>
               {bands.map((b) => (
                 <tr key={b.up_to ?? "more"} className="border-t border-white/5">
-                  <td className="py-1.5 text-[#A0A8C0]">{b.up_to ? `Up to ${b.up_to} people` : "More than 50"}</td>
+                  <td className="py-1.5 text-[#A0A8C0]">{b.up_to === 2 ? "One-to-one" : b.up_to ? `Up to ${b.up_to} people` : "More than 50"}</td>
                   <td className="py-1.5 text-right font-mono">{usd(b.credits_per_hour)}/hr</td>
                 </tr>
               ))}

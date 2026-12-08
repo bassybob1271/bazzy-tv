@@ -85,6 +85,7 @@ class Settings(BaseSettings):
     CHAT_GRACE_MINUTES: int = 2           # after time's up, before the room closes (time to tap "keep going")
     CHAT_PASS_CREDITS: int = 599          # Chat Pass: 30 days with no time limit, no auto-renew
     CHAT_PASS_DAYS: int = 30
+    CHAT_DAY_TIMEZONE: str = "America/New_York"   # one free meeting per host per day; the day turns at midnight here
 
     # Bazzy Live ingest: the ATEM streams RTMP to MediaMTX, viewers watch HLS.
     # INGEST_RTMP_URL is what artists type into ATEM Software Control.

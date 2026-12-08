@@ -70,8 +70,7 @@ export default function MeetingPage() {
           <p className="text-2xl font-black mb-8">{END_TEXT[ended]}</p>
           {ended === "timeup" && (
             <p className="text-sm text-[#A0A8C0] -mt-5 mb-8 max-w-md mx-auto">
-              Rejoin to start a fresh free 30 minutes. Hosts can keep a meeting going with credits, or
-              take the limit off for 30 days with a <Link href="/#pass" className="text-[#F5C842] hover:underline">Chat Pass</Link>.
+              The host can reopen it and add time from 25¢ an hour, or take the limit off for 30 days with a <Link href="/#pass" className="text-[#F5C842] hover:underline">Chat Pass</Link>.
             </p>
           )}
           <div className="flex gap-3 justify-center">

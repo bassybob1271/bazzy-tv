@@ -74,11 +74,13 @@ async def balance(uid):
 
 
 def test_price_bands():
-    assert extend_price(2, 60) == 100      # $1/hour up to 5 people
-    assert extend_price(7, 15) == 50       # 10 people band: $2/hour
-    assert extend_price(25, 60) == 400
-    assert extend_price(50, 30) == 400
-    assert extend_price(80, 15) == 400
+    assert extend_price(2, 60) == 25       # $0.25/hour one-to-one
+    assert extend_price(1, 15) == 7        # rounded up to whole credits
+    assert extend_price(5, 60) == 75
+    assert extend_price(7, 15) == 38       # 10 people band: $1.50/hour
+    assert extend_price(25, 60) == 300
+    assert extend_price(50, 30) == 300
+    assert extend_price(80, 60) == 1200
 
 
 async def test_free_session_then_keep_going():
@@ -89,18 +91,18 @@ async def test_free_session_then_keep_going():
         assert t["unlimited"] is False and 29 * 60 < t["seconds_left"] <= 30 * 60
 
         q = (await guest.get(f"/api/v1/chat/meetings/{code}/extend")).json()
-        assert q["people"] == 7 and q["options"][0] == {"minutes": 15, "credits": 50}
+        assert q["people"] == 7 and q["options"][0] == {"minutes": 15, "credits": 38}
 
         assert (await other.post(f"/api/v1/chat/meetings/{code}/extend", json={"minutes": 15})).status_code == 403
         assert (await host.post(f"/api/v1/chat/meetings/{code}/extend", json={"minutes": 20})).status_code == 400
 
         r = await host.post(f"/api/v1/chat/meetings/{code}/extend", json={"minutes": 30})
         assert r.status_code == 200, r.text
-        assert r.json()["charged"] == 100 and r.json()["credit_balance"] == 900
+        assert r.json()["charged"] == 75 and r.json()["credit_balance"] == 925
         assert 59 * 60 < r.json()["time"]["seconds_left"] <= 60 * 60
         async with AsyncSessionLocal() as db:
             txns = (await db.execute(select(CreditTransaction).where(CreditTransaction.user_id == HOST))).scalars().all()
-            assert [t.credits_delta for t in txns] == [-100] and "30 more minutes" in txns[0].description
+            assert [t.credits_delta for t in txns] == [-75] and "30 more minutes" in txns[0].description
 
         # time runs out; the grace minutes pass; the next check closes the room
         await shift(code, 63)
@@ -109,17 +111,26 @@ async def test_free_session_then_keep_going():
         assert t.get("closed") is True and "DeleteRoom" in calls
         assert (await host.post(f"/api/v1/chat/meetings/{code}/extend", json={"minutes": 15})).status_code == 409
 
-        # joining again starts a fresh free session
-        j = (await guest.post(f"/api/v1/chat/meetings/{code}/join", json={"name": "Sam"})).json()
-        assert j["time"]["seconds_left"] > 29 * 60
+        # today's free meeting is used: a guest can't reopen it; the host gets a few minutes to add time
+        r = await guest.post(f"/api/v1/chat/meetings/{code}/join", json={"name": "Sam"})
+        assert r.status_code == 402 and "today's free meeting" in r.json()["detail"]
+        code2 = (await host.post("/api/v1/chat/meetings", json={})).json()["code"]
+        assert (await guest.post(f"/api/v1/chat/meetings/{code2}/join", json={"name": "Sam"})).status_code == 402
+        j = (await host.post(f"/api/v1/chat/meetings/{code2}/join", json={})).json()
+        assert j["time"]["free_session"] is False and j["time"]["seconds_left"] <= 60
+        assert (await host.get("/api/v1/chat/pass")).json()["free_today_available"] is False
+        r = await host.post(f"/api/v1/chat/meetings/{code2}/extend", json={"minutes": 60})
+        assert r.json()["charged"] == 150 and r.json()["time"]["seconds_left"] > 60 * 60
+        # with paid time running, guests get in
+        assert (await guest.post(f"/api/v1/chat/meetings/{code2}/join", json={"name": "Sam"})).status_code == 200
 
 
 async def test_not_enough_credits():
     async with client(POOR) as poor:
         code = (await poor.post("/api/v1/chat/meetings", json={})).json()["code"]
         await poor.post(f"/api/v1/chat/meetings/{code}/join", json={})
-        r = await poor.post(f"/api/v1/chat/meetings/{code}/extend", json={"minutes": 15})
-        assert r.status_code == 402 and "50 credits" in r.json()["detail"]
+        r = await poor.post(f"/api/v1/chat/meetings/{code}/extend", json={"minutes": 60})
+        assert r.status_code == 402 and "150 credits" in r.json()["detail"]
         assert await balance(POOR) == 10
         assert (await poor.post("/api/v1/chat/pass")).status_code == 402
 

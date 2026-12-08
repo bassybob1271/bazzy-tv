@@ -56,6 +56,7 @@ async def lifespan(app: FastAPI):
                     ALTER TABLE chat_meetings ADD COLUMN IF NOT EXISTS session_started_at TIMESTAMPTZ;
                     ALTER TABLE chat_meetings ADD COLUMN IF NOT EXISTS paid_until TIMESTAMPTZ;
                     ALTER TABLE chat_meetings ADD COLUMN IF NOT EXISTS credits_spent INTEGER NOT NULL DEFAULT 0;
+                    ALTER TABLE chat_meetings ADD COLUMN IF NOT EXISTS session_free BOOLEAN NOT NULL DEFAULT true;
                   END IF;
                   IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'transactiontype') THEN
                     ALTER TYPE transactiontype ADD VALUE IF NOT EXISTS 'APP_DEBIT';

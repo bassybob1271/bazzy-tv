@@ -438,8 +438,21 @@ class ChatMeeting(Base):
     session_started_at = Column(DateTime(timezone=True))
     paid_until         = Column(DateTime(timezone=True))       # room closes a little after this (no Chat Pass)
     credits_spent      = Column(Integer, default=0, nullable=False)   # this meeting, all sessions
+    session_free       = Column(Boolean, default=True, nullable=False)  # the current session started with free time
 
     host = relationship("User", lazy="selectin")
+
+
+class ChatFreeDay(Base):
+    """A host's one free meeting for the day has been used (the day in CHAT_DAY_TIMEZONE)."""
+    __tablename__ = "chat_free_days"
+    __table_args__ = (UniqueConstraint("host_id", "day", name="uq_chat_free_day"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    host_id    = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    day        = Column(String(10), nullable=False)          # YYYY-MM-DD
+    meeting_id = Column(String(36))
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
 class ChatPass(Base):

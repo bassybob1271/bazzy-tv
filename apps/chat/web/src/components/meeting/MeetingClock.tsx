@@ -88,6 +88,7 @@ export function KeepGoing({
             {timesUp
               ? `Time's up: the room closes in ${fmtLeft(graceLeft ?? 0)}`
               : forceOpen && left! > 300 ? "Add time to this meeting"
+              : time!.free_session === false && !time!.credits_spent ? "Today's free meeting is used: add time to start"
               : `${time!.credits_spent ? "Your time" : "Free time"} ends in ${fmtLeft(left!)}`}
           </p>
           <p className="text-xs text-[#A0A8C0] mt-0.5">

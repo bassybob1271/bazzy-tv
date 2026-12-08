@@ -112,9 +112,9 @@ export interface JoinPass { url: string; token: string; identity: string; name: 
 export interface MeetingTime {
   unlimited: boolean; pass_expires_at: string | null;
   session_started_at: string | null; paid_until: string | null; seconds_left: number | null;
-  grace_minutes: number; free_minutes: number; credits_spent: number; closed?: boolean;
+  grace_minutes: number; free_minutes: number; free_session: boolean | null; credits_spent: number; closed?: boolean;
 }
 export interface ChatPassInfo {
-  active: boolean; expires_at: string | null; credits: number; days: number; free_minutes: number;
+  active: boolean; expires_at: string | null; credits: number; days: number; free_minutes: number; free_today_available: boolean;
   bands: { up_to: number | null; credits_per_hour: number }[];
 }

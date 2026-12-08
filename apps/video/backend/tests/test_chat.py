@@ -46,6 +46,15 @@ def client(uid: str | None = None):
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://chat.bazzy.tv", headers=headers)
 
 
+async def give_free_meeting_back():
+    """These tests open many meetings for one host; pricing (one free meeting a day) has its own tests."""
+    from sqlalchemy import delete
+    from app.models.models import ChatFreeDay
+    async with AsyncSessionLocal() as db:
+        await db.execute(delete(ChatFreeDay))
+        await db.commit()
+
+
 def lk_claims(token: str) -> dict:
     return jwt.decode(token, settings.LIVEKIT_API_SECRET, algorithms=["HS256"])
 
@@ -156,9 +165,11 @@ async def test_scheduled_meeting_waits_for_its_time():
         assert (await guest.post(f"/api/v1/chat/meetings/{m['code']}/join", json={"name": "Early"})).status_code == 425
         assert (await host.post(f"/api/v1/chat/meetings/{m['code']}/join", json={})).status_code == 200   # host may start early
         s = (await host.post("/api/v1/chat/meetings", json={"title": "Soon", "starts_at": soon})).json()
+        await give_free_meeting_back()
         assert (await member.post(f"/api/v1/chat/meetings/{s['code']}/join", json={})).status_code == 200  # doors open
         i = (await host.post("/api/v1/chat/meetings", json={"title": "Now"})).json()
         assert i["opens_at"] is None
+        await give_free_meeting_back()
         assert (await member.post(f"/api/v1/chat/meetings/{i['code']}/join", json={})).status_code == 200
 
 
