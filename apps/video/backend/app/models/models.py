@@ -434,5 +434,21 @@ class ChatMeeting(Base):
     locked         = Column(Boolean, default=False, nullable=False)  # host locked the room: nobody new gets in
     ended_at       = Column(DateTime(timezone=True))
     created_at     = Column(DateTime(timezone=True), server_default=func.now())
+    # The current session: free time starts when the first person joins; the host can buy more.
+    session_started_at = Column(DateTime(timezone=True))
+    paid_until         = Column(DateTime(timezone=True))       # room closes a little after this (no Chat Pass)
+    credits_spent      = Column(Integer, default=0, nullable=False)   # this meeting, all sessions
 
     host = relationship("User", lazy="selectin")
+
+
+class ChatPass(Base):
+    """30 days of Bazzy Chat with no time limit, bought with wallet credits. Never renews by itself."""
+    __tablename__ = "chat_passes"
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    user_id    = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    starts_at  = Column(DateTime(timezone=True), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    credits    = Column(Integer, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

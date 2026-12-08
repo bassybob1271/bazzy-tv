@@ -52,6 +52,11 @@ async def lifespan(app: FastAPI):
                     CREATE INDEX IF NOT EXISTS ix_titles_starts_at ON titles (starts_at);
                     CREATE INDEX IF NOT EXISTS ix_titles_live_state ON titles (live_state);
                   END IF;
+                  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'chat_meetings') THEN
+                    ALTER TABLE chat_meetings ADD COLUMN IF NOT EXISTS session_started_at TIMESTAMPTZ;
+                    ALTER TABLE chat_meetings ADD COLUMN IF NOT EXISTS paid_until TIMESTAMPTZ;
+                    ALTER TABLE chat_meetings ADD COLUMN IF NOT EXISTS credits_spent INTEGER NOT NULL DEFAULT 0;
+                  END IF;
                   IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'transactiontype') THEN
                     ALTER TYPE transactiontype ADD VALUE IF NOT EXISTS 'APP_DEBIT';
                     ALTER TYPE transactiontype ADD VALUE IF NOT EXISTS 'APP_CREDIT';

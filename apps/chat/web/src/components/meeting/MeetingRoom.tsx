@@ -9,10 +9,11 @@ import { copyText } from "@/lib/share";
 import { shareMeeting } from "@/lib/invite";
 import { Tile, initials, hue, isHost } from "./Tile";
 import type { JoinChoices } from "./PreJoin";
+import { KeepGoing, TimeBadge, useMeetingTime } from "./MeetingClock";
 
 type ChatMsg = { id: string; from: string; name: string; text: string; ts: number; mine?: boolean };
 type Panel = "chat" | "people" | null;
-export type EndReason = "left" | "ended" | "removed" | "lost";
+export type EndReason = "left" | "ended" | "removed" | "lost" | "timeup";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -85,6 +86,10 @@ export function MeetingRoom({
   panelRef.current = panel;
   const endReason = useRef<EndReason>("left");
   const connected = useRef(false);
+  const { time, setTime, left, graceLeft } = useMeetingTime(pass.meeting.code, pass.time);
+  const timeUp = useRef(false);
+  timeUp.current = !!time && !time.unlimited && left === 0;
+  const [addTime, setAddTime] = useState(false);
 
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(""), 3500); };
 
@@ -143,7 +148,7 @@ export function MeetingRoom({
       })
       .on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
         if (!connected.current) return;   // a failed first connect is reported by connect() below, with its reason
-        if (reason === DisconnectReason.ROOM_DELETED) endReason.current = "ended";
+        if (reason === DisconnectReason.ROOM_DELETED) endReason.current = timeUp.current ? "timeup" : "ended";
         else if (reason === DisconnectReason.PARTICIPANT_REMOVED) endReason.current = "removed";
         else if (reason !== DisconnectReason.CLIENT_INITIATED) endReason.current = "lost";
         onEnd(endReason.current);
@@ -290,7 +295,7 @@ export function MeetingRoom({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold truncate">{meeting.title}</p>
           <p className="text-[11px] text-[#5A607A] font-mono truncate">
-            <button onClick={copyId} title="Copy meeting ID" className="text-[#F5C842] hover:underline">{idCopied ? "ID copied ✓" : `${meeting.code} ⧉`}</button> · {clock}{meeting.locked ? " · 🔒 locked" : ""}{musicMode ? " · 🎚 music mode" : ""}</p>
+            <button onClick={copyId} title="Copy meeting ID" className="text-[#F5C842] hover:underline">{idCopied ? "ID copied ✓" : `${meeting.code} ⧉`}</button> · {clock}{" · "}<TimeBadge time={time} left={left} />{meeting.locked ? " · 🔒 locked" : ""}{musicMode ? " · 🎚 music mode" : ""}</p>
         </div>
         <button onClick={copyInvite} className="text-xs px-3 py-1.5 rounded-full border border-[#F5C842]/40 text-[#F5C842] hover:bg-[#F5C842]/10 whitespace-nowrap">
           {copied ? "Link copied ✓" : "Invite"}
@@ -357,6 +362,15 @@ export function MeetingRoom({
                 {amHost && (
                   <div className="p-4 border-b border-white/5 space-y-3">
                     <p className="text-xs uppercase tracking-wider font-bold text-[#F5C842]">Host controls</p>
+                    {time && (
+                      <div className="flex items-center justify-between text-sm">
+                        <span>{time.unlimited ? "No time limit (Chat Pass)" : <>Time left: <TimeBadge time={time} left={left} /></>}</span>
+                        {!time.unlimited && (
+                          <button onClick={() => { setAddTime(true); setPanel(null); }}
+                            className="text-xs px-3 py-1 rounded-full bg-[#F5C842] text-black font-bold">Add time</button>
+                        )}
+                      </div>
+                    )}
                     <label className="flex items-center justify-between text-sm">
                       Lock meeting
                       <input type="checkbox" className="accent-[#F5C842] w-4 h-4" checked={meeting.locked} onChange={(e) => hostSet({ locked: e.target.checked })} />
@@ -392,6 +406,8 @@ export function MeetingRoom({
         {toast && (
           <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-black/80 border border-white/10 text-sm shadow-lg">{toast}</div>
         )}
+        <KeepGoing code={meeting.code} time={time} left={left} graceLeft={graceLeft} amHost={amHost}
+          people={everyone.length} onTime={setTime} forceOpen={addTime} onClose={() => setAddTime(false)} />
         {needsAudioClick && (
           <button onClick={() => roomRef.current?.startAudio().then(() => setNeedsAudioClick(false))}
             className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 px-5 py-2.5 rounded-full bg-[#F5C842] text-black font-bold shadow-lg">
