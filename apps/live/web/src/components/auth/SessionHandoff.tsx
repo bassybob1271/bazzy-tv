@@ -29,7 +29,7 @@ export function SessionHandoff() {
         return;
       }
       if (sessionStorage.getItem(TRIED)) return;
-      const marker = document.cookie.match(/(?:^|;\s*)bazzy_member=(video|live|box|chat)\b/)?.[1];
+      const marker = document.cookie.match(/(?:^|;\s*)bazzy_member=(video|live|box|chat|music)\b/)?.[1];
       if (!marker) return;
       sessionStorage.setItem(TRIED, "1");
       const next = url.pathname + url.search;

@@ -466,3 +466,130 @@ class ChatPass(Base):
     expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
     credits    = Column(Integer, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Bazzy Music (music.bazzy.tv): artists push finished releases with artwork, full credits,
+# publishing and splits; fans spend wallet credits to listen and the artist's share lands at once.
+# ─────────────────────────────────────────────────────────────────────────────
+
+class MusicArtist(Base):
+    """An artist page on Bazzy Music. One per member. Socials and the team (booking agent, manager,
+    lawyer, touring agent…) are stored as small JSON lists so the page can show them in dropdowns."""
+    __tablename__ = "music_artists"
+
+    id             = Column(String(36), primary_key=True, default=gen_uuid)
+    user_id        = Column(String(36), ForeignKey("users.id"), nullable=False, unique=True, index=True)
+    name           = Column(String(200), nullable=False)
+    slug           = Column(String(120), nullable=False, unique=True, index=True)
+    tagline        = Column(String(300))
+    bio            = Column(Text)
+    hometown       = Column(String(200))
+    genres         = Column(JSON, default=list)            # ["R&B", "Brass band"]
+    photo_key      = Column(String(500))                   # storage key or https URL
+    banner_key     = Column(String(500))
+    socials        = Column(JSON, default=dict)            # {"instagram": url, "tiktok": url, ...}
+    representation = Column(JSON, default=list)            # [{"role","name","company","email","phone","territory"}]
+    is_published   = Column(Boolean, default=False, nullable=False)
+    created_at     = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at     = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class MusicRelease(Base):
+    """A single, EP or album: artwork plus an ordered tracklist."""
+    __tablename__ = "music_releases"
+
+    id           = Column(String(36), primary_key=True, default=gen_uuid)
+    artist_id    = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    title        = Column(String(300), nullable=False)
+    kind         = Column(String(16), nullable=False, default="single")   # single | ep | album
+    release_date = Column(String(10))                                     # YYYY-MM-DD
+    description  = Column(Text)
+    label        = Column(String(200))
+    upc          = Column(String(32))
+    artwork_key  = Column(String(500))
+    status       = Column(String(16), nullable=False, default="draft")    # draft | published
+    source       = Column(String(300))                                    # "upload", or the Mazzy link it came from
+    created_at   = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at   = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    tracks = relationship("MusicTrack", back_populates="release", cascade="all, delete-orphan",
+                          lazy="selectin", order_by="MusicTrack.position")
+
+
+class MusicTrack(Base):
+    """A song. Credits and publishing are shown under the song's "Credits" dropdown; who gets paid is
+    the song's split sheet (split_sheets, app="music", source_ref=this id)."""
+    __tablename__ = "music_tracks"
+
+    id            = Column(String(36), primary_key=True, default=gen_uuid)
+    release_id    = Column(String(36), ForeignKey("music_releases.id", ondelete="CASCADE"), nullable=False, index=True)
+    artist_id     = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    position      = Column(Integer, nullable=False, default=0)
+    title         = Column(String(300), nullable=False)
+    duration_sec  = Column(Integer)
+    audio_key     = Column(String(500))                   # storage key of the master
+    audio_type    = Column(String(60))
+    isrc          = Column(String(15))
+    iswc          = Column(String(20))                    # the composition's code, e.g. T-123.456.789-0
+    p_line        = Column(String(300))                   # ℗ sound recording: "2026 Tuba Skinny"
+    c_line        = Column(String(300))                   # © composition: "2026 Skinny Songs (BMI)"
+    explicit      = Column(Boolean, default=False, nullable=False)
+    play_credits  = Column(Integer, nullable=False, default=3)    # one listen (replays free for 24 hours)
+    buy_credits   = Column(Integer, nullable=False, default=99)   # keep it forever
+    credits       = Column(JSON, default=list)            # [{"name","role"}] musicians, producers, engineers, writers…
+    publishing    = Column(JSON, default=list)            # [{"publisher","company","pro","ipi","percent"}]
+    plays         = Column(BigInteger, nullable=False, default=0)
+    # Fees and the 80% creator share are worked out on the running total, so a 3-credit listen doesn't
+    # lose its fraction to rounding: every whole credit owed is paid the moment it's earned.
+    gross_credits = Column(BigInteger, nullable=False, default=0)
+    paid_credits  = Column(BigInteger, nullable=False, default=0)
+    created_at    = Column(DateTime(timezone=True), server_default=func.now())
+
+    release = relationship("MusicRelease", back_populates="tracks")
+
+
+class MusicReview(Base):
+    """Press on a recent single or album: outlet, a short excerpt and the link to the full review."""
+    __tablename__ = "music_reviews"
+
+    id           = Column(String(36), primary_key=True, default=gen_uuid)
+    artist_id    = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    release_id   = Column(String(36), ForeignKey("music_releases.id", ondelete="SET NULL"))
+    outlet       = Column(String(200), nullable=False)
+    author       = Column(String(200))
+    headline     = Column(String(300))
+    excerpt      = Column(Text)
+    url          = Column(String(1000))
+    rating       = Column(String(40))
+    published_on = Column(String(10))
+    created_at   = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class MusicVideo(Base):
+    """A music video or concert on the artist page: a link (YouTube, Vimeo, an .mp4/.m3u8) or a Bazzy Live show."""
+    __tablename__ = "music_videos"
+
+    id          = Column(String(36), primary_key=True, default=gen_uuid)
+    artist_id   = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    title       = Column(String(300), nullable=False)
+    kind        = Column(String(16), nullable=False, default="music_video")   # music_video | concert
+    url         = Column(String(1000))
+    live_title_id = Column(String(36), ForeignKey("titles.id", ondelete="SET NULL"))
+    thumbnail   = Column(String(1000))
+    position    = Column(Integer, nullable=False, default=0)
+    created_at  = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class MusicAccess(Base):
+    """A fan's paid listen (expires after 24 hours) or purchase (never expires) of one song."""
+    __tablename__ = "music_access"
+    __table_args__ = (Index("ix_music_access_user_track", "user_id", "track_id"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    user_id    = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    track_id   = Column(String(36), ForeignKey("music_tracks.id", ondelete="CASCADE"), nullable=False)
+    kind       = Column(String(8), nullable=False)               # play | buy
+    credits    = Column(Integer, nullable=False)
+    expires_at = Column(DateTime(timezone=True))                 # empty = forever
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

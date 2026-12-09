@@ -78,6 +78,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://bazzy:${POSTGRES_PASSWORD:-changeme_in_prod}@postgres:5432/bazzy_video
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
+      MUSIC_SITE_URL: ${MUSIC_SITE_URL:-https://music.bazzy.tv}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SEED_DEMO: ${SEED_DEMO:-true}   # loads demo catalog into an empty database
     ports:
@@ -156,6 +157,7 @@ services:
         NEXT_PUBLIC_BAZZY_LIVE_URL: ${NEXT_PUBLIC_BAZZY_LIVE_URL:-https://live.bazzy.tv}
         NEXT_PUBLIC_BAZZYBOX_URL: ${NEXT_PUBLIC_BAZZYBOX_URL:-https://box.bazzy.tv}
         NEXT_PUBLIC_BAZZY_CHAT_URL: ${NEXT_PUBLIC_BAZZY_CHAT_URL:-https://chat.bazzy.tv}
+        NEXT_PUBLIC_BAZZY_MUSIC_URL: ${NEXT_PUBLIC_BAZZY_MUSIC_URL:-https://music.bazzy.tv}
     restart: unless-stopped
     env_file: .env
     ports:
@@ -200,6 +202,7 @@ services:
         NEXT_PUBLIC_BAZZY_TV_URL: ${PUBLIC_URL:-http://localhost:3000}
         NEXT_PUBLIC_BAZZYBOX_URL: ${NEXT_PUBLIC_BAZZYBOX_URL:-https://box.bazzy.tv}
         NEXT_PUBLIC_BAZZY_CHAT_URL: ${NEXT_PUBLIC_BAZZY_CHAT_URL:-https://chat.bazzy.tv}
+        NEXT_PUBLIC_BAZZY_MUSIC_URL: ${NEXT_PUBLIC_BAZZY_MUSIC_URL:-https://music.bazzy.tv}
     restart: unless-stopped
     env_file: .env
     ports:
@@ -225,10 +228,34 @@ services:
         NEXT_PUBLIC_BAZZY_LIVE_URL: ${NEXT_PUBLIC_BAZZY_LIVE_URL:-https://live.bazzy.tv}
         NEXT_PUBLIC_BAZZYBOX_URL: ${NEXT_PUBLIC_BAZZYBOX_URL:-https://box.bazzy.tv}
         NEXT_PUBLIC_BAZZY_CHAT_URL: ${NEXT_PUBLIC_BAZZY_CHAT_URL:-https://chat.bazzy.tv}
+        NEXT_PUBLIC_BAZZY_MUSIC_URL: ${NEXT_PUBLIC_BAZZY_MUSIC_URL:-https://music.bazzy.tv}
     restart: unless-stopped
     env_file: .env
     ports:
       - "3002:3000"   # 3000 is Bazzy TV's, 3001 Bazzy Live's
+    depends_on: [api]
+
+  # ─────────────────────────────────────────────
+  # Bazzy Music (music.bazzy.tv): releases, credits, publishing and splits; fans pay per listen
+  # from the shared wallet. Same API, database and sign-in. Songs and artwork go to B2 under music/.
+  # ─────────────────────────────────────────────
+  music-web:
+    build:
+      context: ../music/web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: /api/v1   # same-origin; Next proxies to the shared api
+        API_INTERNAL_URL: http://api:8000
+        NEXT_PUBLIC_STRIPE_PK: ${STRIPE_PUBLISHABLE_KEY}
+        NEXT_PUBLIC_BAZZY_TV_URL: ${PUBLIC_URL:-http://localhost:3000}
+        NEXT_PUBLIC_BAZZY_LIVE_URL: ${NEXT_PUBLIC_BAZZY_LIVE_URL:-https://live.bazzy.tv}
+        NEXT_PUBLIC_BAZZYBOX_URL: ${NEXT_PUBLIC_BAZZYBOX_URL:-https://box.bazzy.tv}
+        NEXT_PUBLIC_BAZZY_CHAT_URL: ${NEXT_PUBLIC_BAZZY_CHAT_URL:-https://chat.bazzy.tv}
+        NEXT_PUBLIC_BAZZY_MUSIC_URL: ${NEXT_PUBLIC_BAZZY_MUSIC_URL:-https://music.bazzy.tv}
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "3003:3000"   # 3000 Bazzy TV, 3001 Bazzy Live, 3002 Bazzy Chat
     depends_on: [api]
 
   livekit:

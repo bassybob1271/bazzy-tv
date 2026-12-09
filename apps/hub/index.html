@@ -20,11 +20,12 @@ window.BAZZY_APPS = {
   live:  { url: "https://live.bazzy.tv",  open: true },
   box:   { url: "https://box.bazzy.tv",   open: true },
   chat:  { url: "https://chat.bazzy.tv",  open: true },
+  music: { url: "https://music.bazzy.tv", open: false },   // flip to true once music.bazzy.tv is in the tunnel
 };
 (function () {
   try {
     if (/[?&]home\b/.test(location.search)) return;
-    var m = document.cookie.match(/(?:^|;\s*)bazzy_member=(video|live|box|chat)\b/);
+    var m = document.cookie.match(/(?:^|;\s*)bazzy_member=(video|live|box|chat|music)\b/);
     if (!m) return;
     var app = window.BAZZY_APPS[m[1]];
     if (app && app.open) location.replace(app.url);
@@ -40,7 +41,7 @@ window.BAZZY_APPS = {
    PICTURE: the Bazzy waveform running edge to edge behind the title, with three tall door-cards beneath it.
    COLOUR and TYPE: black stage, Bazzy crimson #850B1E brand mark, door accents from the waveform (orange, magenta, violet); Archivo for display, Inter for text.
    LAYOUT: logo bar, full-bleed hero (title over the wave), three equal doors in one row that stack on phones, a short "one account" band, footer. */
-:root{color-scheme:dark;--bg:#07070a;--panel:#111118;--ink:#fff;--ink2:#b9bdd0;--mute:#7a7f96;--line:rgba(255,255,255,.09);--brand:#850B1E;--video:#ff8a3d;--live:#ff3d7f;--box:#a77bff;--chat:#f5c842}
+:root{color-scheme:dark;--bg:#07070a;--panel:#111118;--ink:#fff;--ink2:#b9bdd0;--mute:#7a7f96;--line:rgba(255,255,255,.09);--brand:#850B1E;--video:#ff8a3d;--live:#ff3d7f;--box:#a77bff;--chat:#f5c842;--music:#e8629a}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -80,7 +81,7 @@ h1{font:900 clamp(52px,9vw,118px)/.92 Archivo,Inter,sans-serif;letter-spacing:-.
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
 .door{--c:#fff;position:relative;display:flex;flex-direction:column;min-height:400px;padding:28px;border-radius:22px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 14%,var(--panel)),var(--panel) 55%);border:1px solid color-mix(in srgb,var(--c) 30%,transparent);overflow:hidden;transition:transform .25s,border-color .25s,box-shadow .25s}
 .door:hover{transform:translateY(-6px);border-color:color-mix(in srgb,var(--c) 70%,transparent);box-shadow:0 30px 70px -30px color-mix(in srgb,var(--c) 60%,transparent)}
-.door.video{--c:var(--video)}.door.live{--c:var(--live)}.door.box{--c:var(--box)}.door.chat{--c:var(--chat)}
+.door.video{--c:var(--video)}.door.live{--c:var(--live)}.door.box{--c:var(--box)}.door.chat{--c:var(--chat)}.door.music{--c:var(--music)}
 .gold{color:var(--chat)}
 .bar nav a.chatlink{color:var(--chat);font-weight:700}.bar nav a.chatlink:hover{color:#ffd966;background:rgba(245,200,66,.1)}
 .btn.goldline{border:1px solid rgba(245,200,66,.6);color:var(--chat);background:rgba(245,200,66,.08);backdrop-filter:blur(8px)}.btn.goldline:hover{background:rgba(245,200,66,.16)}
@@ -136,12 +137,13 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
 <body>
 <header><div class="wrap bar">
   <a class="logo" href="?home"><img src="brand/bazzy-logo.webp" alt="" width="40" height="40">Bazzy TV</a>
-  <nav aria-label="Bazzy apps"><a data-link="video" href="#">Films</a><a data-link="live" href="#">BazzyLive</a><a data-link="box" href="#">BazzyBox</a><a class="chatlink" data-link="chat" href="#">Chat</a><a href="https://switcher.bazzy.tv">Black</a>
+  <nav aria-label="Bazzy apps"><a data-link="video" href="#">Films</a><a data-link="live" href="#">BazzyLive</a><a data-link="box" href="#">BazzyBox</a><a class="chatlink" data-link="chat" href="#">Chat</a><a data-link="music" href="#">Music</a><a href="https://switcher.bazzy.tv">Black</a>
     <details class="aboutmenu"><summary>About</summary><div class="amenu">
       <a href="about/box/"><i style="--dot:var(--box)"></i>About BazzyBox<small>Storage you control</small></a>
       <a href="about/tv/"><i style="--dot:var(--video)"></i>About Bazzy TV<small>Films to rent and buy</small></a>
       <a href="about/live/"><i style="--dot:var(--live)"></i>About Bazzy Live<small>Concerts, sound first</small></a>
       <a href="about/chat/"><i style="--dot:var(--chat)"></i>About Bazzy Chat<small>Meetings for creators</small></a>
+      <a href="about/music/"><i style="--dot:var(--music)"></i>About Bazzy Music<small>Releases, credits and splits</small></a>
       <a href="about/black/"><i style="--dot:#d9dce6"></i>About Bazzy Black<small>Live switcher for iPad</small></a>
     </div></details></nav>
 </div></header>
@@ -202,6 +204,17 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
     <p>Video meetings for bands, crews and clients. One link, nothing to download, and music mode so instruments come through clean. Guests join with just their name.</p>
     <div class="go"><span data-host="chat"></span><b>→</b></div>
   </a>
+  <a class="door music" data-link="music" href="#">
+    <span class="status" data-status="music"></span>
+    <svg class="icon" viewBox="0 0 320 120" aria-hidden="true">
+      <rect x="8" y="10" width="100" height="100" rx="10" fill="#e8629a" opacity=".3"/><circle cx="58" cy="60" r="34" fill="none" stroke="#e8629a" stroke-width="4"/><circle cx="58" cy="60" r="8" fill="#e8629a"/>
+      <rect x="130" y="20" width="180" height="12" rx="6" fill="#e8629a" opacity=".85"/><rect x="130" y="44" width="150" height="10" rx="5" fill="#e8629a" opacity=".4"/>
+      <rect x="130" y="66" width="164" height="10" rx="5" fill="#e8629a" opacity=".3"/><rect x="130" y="88" width="120" height="10" rx="5" fill="#e8629a" opacity=".2"/></svg>
+    <span class="eyebrow">Listen · Release · Get paid</span>
+    <h2>Bazzy Music</h2>
+    <p>Artists release finished music with full credits, publishing and splits. Fans pay a few cents a song from their wallet, and everyone on the record is paid the moment they press play.</p>
+    <div class="go"><span data-host="music"></span><b>→</b></div>
+  </a>
 </div></section>
 
 <section class="one"><div class="wrap">
@@ -240,7 +253,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
 
 <footer><div class="wrap">
   <span>© 2026 Bazzy Live LLC</span>
-  <nav aria-label="Footer"><a data-link="video" href="#">Bazzy TV Films</a><a data-link="live" href="#">Bazzy Live</a><a data-link="box" href="#">BazzyBox</a><a class="gold" data-link="chat" href="#">Bazzy CHAT</a><a href="https://switcher.bazzy.tv">Bazzy Black</a><a href="about/box/">About</a></nav>
+  <nav aria-label="Footer"><a data-link="video" href="#">Bazzy TV Films</a><a data-link="live" href="#">Bazzy Live</a><a data-link="box" href="#">BazzyBox</a><a class="gold" data-link="chat" href="#">Bazzy CHAT</a><a data-link="music" href="#">Bazzy Music</a><a href="https://switcher.bazzy.tv">Bazzy Black</a><a href="about/box/">About</a></nav>
 </div></footer>
 
 <script>

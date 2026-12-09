@@ -70,6 +70,13 @@ class Settings(BaseSettings):
     LIVE_SITE_URL: str = "http://localhost:3001"
     # The Bazzy Chat website (video meetings): sign-ins started there return there.
     CHAT_SITE_URL: str = "http://localhost:3002"
+    # Bazzy Music (music.bazzy.tv): sign-ins started there return there.
+    MUSIC_SITE_URL: str = "http://localhost:3003"
+    MUSIC_PLAY_CREDITS: int = 3            # default price of one listen ($0.03); replays free for 24 hours
+    MUSIC_BUY_CREDITS: int = 99            # default price to keep a song
+    MUSIC_PREVIEW_SEC: int = 30            # free preview for anyone, before paying
+    MUSIC_LOCAL_DIR: str = "/tmp/bazzy_uploads/music"   # where songs and artwork go when B2 isn't configured
+    MAZZY_HOSTS: str = "box.bazzy.tv,box.bazzy.io"      # BazzyBox hosts whose Mazzy links can be imported
     # Bazzy Black Switcher's own address (the Bazzy Live site under another name); empty = LIVE_SITE_URL.
     SWITCHER_SITE_URL: str = "https://switcher.bazzy.tv"
 
@@ -153,6 +160,7 @@ class Settings(BaseSettings):
         "https://live.bazzy.tv",
         "https://box.bazzy.tv",
         "https://chat.bazzy.tv",
+        "https://music.bazzy.tv",
         "https://switcher.bazzy.tv",
         "https://bazzy.tv",
         "https://www.bazzyvideo.com",

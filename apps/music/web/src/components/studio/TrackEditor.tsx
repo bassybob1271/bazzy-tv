@@ -1,0 +1,149 @@
+"use client";
+import { useState } from "react";
+import { api, CreditLine, PublishingLine, SplitSheet, SplitShareIn, Track } from "@/lib/api";
+import { Btn, Field, inputCls, RowsEditor } from "./ui";
+
+type PubRow = Omit<PublishingLine, "percent"> & { percent: number | "" };
+type ShareRow = Omit<SplitShareIn, "percent"> & { percent: number | "" };
+
+const ROLES = ["Primary artist", "Featured artist", "Vocals", "Background vocals", "Guitar", "Bass", "Drums", "Keys", "Piano",
+  "Synth", "Horns", "Trumpet", "Saxophone", "Trombone", "Tuba", "Strings", "Percussion", "Producer", "Co-producer",
+  "Recording engineer", "Mix engineer", "Mastering engineer", "Songwriter", "Composer", "Lyricist", "Arranger"];
+const PROS = ["ASCAP", "BMI", "SESAC", "GMR", "SOCAN", "PRS", "APRA AMCOS", "GEMA", "SACEM", "JASRAC"];
+
+function Section({ n, title, help, children, badge }: { n: number; title: string; help: string; children: React.ReactNode; badge?: React.ReactNode }) {
+  return (
+    <section className="grid md:grid-cols-[200px_1fr] gap-3 md:gap-6 py-5 border-b border-white/5">
+      <div>
+        <div className="flex items-center gap-2">
+          <span className="w-5 h-5 rounded-full bg-[#E8629A]/20 text-[#E8629A] text-[11px] font-bold grid place-items-center">{n}</span>
+          <h4 className="text-sm font-bold">{title}</h4>
+          {badge}
+        </div>
+        <p className="text-[11px] text-[#5A607A] mt-1 leading-relaxed">{help}</p>
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
+const year = new Date().getFullYear();
+
+/** Everything about one song in one panel: codes, copyright, credits, publishing, splits and price. */
+export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
+  track: Track; sheet: SplitSheet | null; artistName: string; onSaved: () => void; onClose: () => void;
+}) {
+  const [t, setT] = useState({
+    title: track.title, isrc: track.isrc ?? "", iswc: track.iswc ?? "",
+    p_line: track.p_line ?? "", c_line: track.c_line ?? "", explicit: track.explicit,
+    play_credits: track.play_credits, buy_credits: track.buy_credits,
+  });
+  const [credits, setCredits] = useState<CreditLine[]>(track.credits);
+  const [pub, setPub] = useState<PubRow[]>(track.publishing);
+  const [shares, setShares] = useState<ShareRow[]>(sheet?.shares ?? []);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  const pubTotal = pub.reduce((s, p) => s + (Number(p.percent) || 0), 0);
+  const splitTotal = shares.reduce((s, p) => s + (Number(p.percent) || 0), 0);
+  const total = (v: number, need100: boolean) => (
+    <span className={`text-[11px] font-mono ${v > 100 || (need100 && v && v !== 100) ? "text-[#FF8C8C]" : v === 100 ? "text-[#3DCC7E]" : "text-[#5A607A]"}`}>{v}%</span>
+  );
+
+  async function save() {
+    setBusy(true);
+    setMsg("");
+    try {
+      await api.music.editTrack(track.id, {
+        ...t, isrc: t.isrc.trim(), iswc: t.iswc.trim(), p_line: t.p_line.trim(), c_line: t.c_line.trim(),
+        credits: credits.filter((c) => c.name.trim() && c.role.trim()),
+        publishing: pub.filter((p) => p.publisher.trim() && Number(p.percent) > 0).map((p) => ({ ...p, percent: Number(p.percent) })),
+      });
+      const clean = shares.filter((s) => s.email.trim()).map((s) => ({ ...s, email: s.email.trim(), percent: Number(s.percent) }));
+      if (clean.length) {
+        if (sheet) await api.splits.edit(sheet.id, { name: t.title, shares: clean });
+        else await api.splits.create({ name: t.title, app: "music", source_ref: track.id, shares: clean });
+      }
+      setMsg("Saved");
+      onSaved();
+    } catch (e: any) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="px-4 md:px-6 bg-black/30 border-t border-[#E8629A]/30">
+      <datalist id="credit-roles">{ROLES.map((r) => <option key={r} value={r} />)}</datalist>
+      <datalist id="pros">{PROS.map((r) => <option key={r} value={r} />)}</datalist>
+
+      <Section n={1} title="Song & codes" help="The title fans see, and the codes that identify the recording (ISRC) and the composition (ISWC).">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="sm:col-span-2"><Field label="Title"><input className={inputCls} value={t.title} onChange={(e) => setT({ ...t, title: e.target.value })} /></Field></div>
+          <Field label="ISRC" hint="Recording, e.g. USABC2600001"><input className={`${inputCls} font-mono`} value={t.isrc} onChange={(e) => setT({ ...t, isrc: e.target.value })} /></Field>
+          <Field label="ISWC" hint="Composition, e.g. T-123.456.789-0"><input className={`${inputCls} font-mono`} value={t.iswc} onChange={(e) => setT({ ...t, iswc: e.target.value })} /></Field>
+        </div>
+        <label className="mt-3 flex items-center gap-2 text-sm text-[#A0A8C0]">
+          <input type="checkbox" checked={t.explicit} onChange={(e) => setT({ ...t, explicit: e.target.checked })} /> Explicit lyrics
+        </label>
+      </Section>
+
+      <Section n={2} title="Copyright" help="℗ is the sound recording (the master); © is the composition (the song itself). Year and owner.">
+        <div className="grid sm:grid-cols-2 gap-3">
+          <Field label="℗ Sound recording" hint={`e.g. ${year} ${artistName}`}>
+            <input className={inputCls} value={t.p_line} placeholder={`${year} ${artistName}`} onChange={(e) => setT({ ...t, p_line: e.target.value })} />
+          </Field>
+          <Field label="© Composition" hint={`e.g. ${year} Your Publishing (BMI)`}>
+            <input className={inputCls} value={t.c_line} placeholder={`${year} …`} onChange={(e) => setT({ ...t, c_line: e.target.value })} />
+          </Field>
+        </div>
+        {!t.p_line && (
+          <button onClick={() => setT({ ...t, p_line: `${year} ${artistName}` })} className="mt-2 text-xs text-[#E8629A] hover:underline">
+            Fill in ℗ {year} {artistName}
+          </button>
+        )}
+      </Section>
+
+      <Section n={3} title="Credits" help="Everyone who played, produced, engineered or wrote it. Fans see these under the song's Credits dropdown.">
+        <RowsEditor<CreditLine> rows={credits} setRows={setCredits} blank={{ name: "", role: "" }} addLabel="Add a credit"
+          cols={[{ key: "name", placeholder: "Name" }, { key: "role", placeholder: "Role (pick or type)", list: "credit-roles", width: "md:w-56" }]} />
+      </Section>
+
+      <Section n={4} title="Publishing" badge={total(pubTotal, false)}
+               help="Writers and publishers, their PRO and IPI number, and each one's share of the song.">
+        <RowsEditor<PubRow> rows={pub} setRows={setPub} blank={{ publisher: "", company: "", pro: "", ipi: "", percent: "" }} addLabel="Add a writer / publisher"
+          cols={[{ key: "publisher", placeholder: "Writer / publisher" }, { key: "company", placeholder: "Publishing company" },
+                 { key: "pro", placeholder: "PRO", list: "pros", width: "md:w-28" }, { key: "ipi", placeholder: "IPI #", width: "md:w-32" },
+                 { key: "percent", placeholder: "%", type: "number", width: "md:w-20" }]} />
+      </Section>
+
+      <Section n={5} title="Splits" badge={total(splitTotal, true)}
+               help="Who gets paid from every listen and sale, by email, adding up to 100%. Paid the moment a fan plays. People not on Bazzy get an email and their cut waits for them. No split: it all goes to you.">
+        <RowsEditor<ShareRow> rows={shares} setRows={setShares} blank={{ email: "", name: "", role: "", percent: "" }} addLabel="Add someone to the split"
+          cols={[{ key: "email", placeholder: "Email", type: "email" }, { key: "name", placeholder: "Name" },
+                 { key: "role", placeholder: "Role", list: "credit-roles", width: "md:w-40" }, { key: "percent", placeholder: "%", type: "number", width: "md:w-20" }]} />
+      </Section>
+
+      <Section n={6} title="Price" help="What a fan pays from their wallet. 1 credit = 1¢. You keep 80% after the 3% + 7% fees.">
+        <div className="grid grid-cols-2 gap-3 max-w-md">
+          <Field label="Listen (replays free 24 h)" hint={`$${(t.play_credits / 100).toFixed(2)} a listen`}>
+            <input type="number" min={0} max={100} className={inputCls} value={t.play_credits} onChange={(e) => setT({ ...t, play_credits: Number(e.target.value) })} />
+          </Field>
+          <Field label="Keep it forever" hint={`$${(t.buy_credits / 100).toFixed(2)}`}>
+            <input type="number" min={0} max={5000} className={inputCls} value={t.buy_credits} onChange={(e) => setT({ ...t, buy_credits: Number(e.target.value) })} />
+          </Field>
+        </div>
+      </Section>
+
+      <div className="sticky bottom-24 z-10 -mx-4 md:-mx-6 px-4 md:px-6 py-3 bg-[#12151E]/95 backdrop-blur border-t border-white/10 flex flex-wrap items-center gap-3">
+        <Btn onClick={save} disabled={busy}>{busy ? "Saving…" : "Save song"}</Btn>
+        <Btn kind="ghost" onClick={onClose}>Close</Btn>
+        {track.earned_credits !== undefined && (
+          <span className="text-xs text-[#A0A8C0]">{track.plays.toLocaleString()} plays · ◈ {track.earned_credits.toLocaleString()} paid out</span>
+        )}
+        {msg && <span className={`text-sm ${msg === "Saved" ? "text-[#3DCC7E]" : "text-[#FF8C8C]"}`}>{msg}</span>}
+      </div>
+    </div>
+  );
+}

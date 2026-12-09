@@ -1,0 +1,104 @@
+"use client";
+import { useState } from "react";
+import { api, ArtistCard, Release, Track } from "@/lib/api";
+import { usePlayer, fmtTime, QueueItem } from "@/store/usePlayer";
+import { useStore } from "@/store/useStore";
+import { SongCredits } from "./SongCredits";
+
+const PINK = "#E8629A";
+
+export function queueFor(release: Release, artist: ArtistCard): QueueItem[] {
+  return release.tracks.map((track) => ({ track, artist, artwork: release.artwork_url, releaseTitle: release.title }));
+}
+
+function AccessTag({ t }: { t: Track }) {
+  const k = t.access?.kind;
+  if (k === "owner") return <span className="text-[10px] uppercase tracking-wider text-[#5A607A]">yours</span>;
+  if (k === "buy") return <span className="text-[10px] uppercase tracking-wider text-[#3DCC7E]">owned</span>;
+  if (k === "play") return <span className="text-[10px] uppercase tracking-wider text-[#3DCC7E]">free replays</span>;
+  return <span className="text-xs font-mono text-[#F5C842]" title="Credits per listen">◈ {t.play_credits}</span>;
+}
+
+/** A release's songs: play, see the price, open "Credits" (credits, publishing, splits), buy. */
+export function Tracklist({ release, artist, onChange }: { release: Release; artist: ArtistCard; onChange?: () => void }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const { queue, index, playing, playQueue } = usePlayer();
+  const { isAuthenticated, fetchWallet } = useStore();
+  const current = queue[index]?.track.id;
+  const items = queueFor(release, artist);
+
+  async function buy(t: Track) {
+    if (!isAuthenticated) { window.location.href = `/auth/login?redirect=${encodeURIComponent(location.pathname)}`; return; }
+    if (!confirm(`Keep "${t.title}" forever for ◈ ${t.buy_credits} credits ($${(t.buy_credits / 100).toFixed(2)})?`)) return;
+    setBusy(t.id);
+    try {
+      await api.music.buy(t.id);
+      fetchWallet();
+      onChange?.();
+    } catch (e: any) {
+      alert(e.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <ol className="divide-y divide-white/5 rounded-xl border border-white/8 bg-[#12151E]/60">
+      {release.tracks.map((t0, i) => {
+        // A song played just now is unlocked for replays: take its access from the player
+        const fromPlayer = queue.find((q) => q.track.id === t0.id)?.track.access;
+        const t = fromPlayer?.kind && !t0.access?.kind ? { ...t0, access: fromPlayer } : t0;
+        const isCur = current === t.id;
+        return (
+          <li key={t.id}>
+            <div className={`flex items-center gap-3 px-3 md:px-4 py-2.5 ${isCur ? "bg-white/5" : "hover:bg-white/[0.03]"}`}>
+              <button
+                onClick={() => playQueue(items, i)}
+                disabled={!t.has_audio}
+                aria-label={`Play ${t.title}`}
+                className="w-8 h-8 flex-shrink-0 grid place-items-center rounded-full text-sm disabled:opacity-30"
+                style={isCur ? { background: PINK, color: "#000" } : { border: "1px solid rgba(255,255,255,.15)" }}
+              >
+                {isCur && playing ? "❚❚" : "▶"}
+              </button>
+              <span className="w-5 text-right text-xs text-[#5A607A] font-mono flex-shrink-0">{i + 1}</span>
+              <div className="min-w-0 flex-1">
+                <div className={`text-sm truncate ${isCur ? "text-[#E8629A] font-semibold" : "font-medium"}`}>
+                  {t.title} {t.explicit && <span className="ml-1 text-[9px] px-1 rounded bg-white/15 text-[#A0A8C0] align-middle">E</span>}
+                </div>
+                {t.credits.length > 1 && (
+                  <div className="text-[11px] text-[#5A607A] truncate">{t.credits.slice(1, 4).map((c) => c.name).join(", ")}</div>
+                )}
+              </div>
+              <button
+                onClick={() => setOpen(open === t.id ? null : t.id)}
+                aria-expanded={open === t.id}
+                className={`hidden sm:inline-flex text-[11px] px-2.5 py-1 rounded-full border transition-colors ${
+                  open === t.id ? "border-[#E8629A] text-[#E8629A]" : "border-white/15 text-[#A0A8C0] hover:text-white"}`}
+              >
+                Credits {open === t.id ? "▴" : "▾"}
+              </button>
+              <AccessTag t={t} />
+              <span className="w-11 text-right text-xs font-mono text-[#5A607A] flex-shrink-0">{fmtTime(t.duration_sec)}</span>
+              {!t.access?.kind || t.access.kind === "play" ? (
+                <button
+                  onClick={() => buy(t)}
+                  disabled={busy === t.id || !t.has_audio}
+                  title={`Keep it: ◈ ${t.buy_credits}`}
+                  className="hidden md:inline-flex text-[11px] px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-40"
+                >
+                  {busy === t.id ? "…" : `Buy ◈ ${t.buy_credits}`}
+                </button>
+              ) : <span className="hidden md:block w-[74px]" />}
+              <button onClick={() => setOpen(open === t.id ? null : t.id)} className="sm:hidden text-[#A0A8C0] px-1" aria-label="Credits">
+                ⓘ
+              </button>
+            </div>
+            {open === t.id && <SongCredits track={t} />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

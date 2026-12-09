@@ -1,7 +1,7 @@
 # Bazzy TV
 
-**Bazzy TV is the platform. Bazzy Video, Bazzy Live, BazzyBox and Bazzy Chat run on it.**
-One account, one wallet and one storage layer, shared by all four.
+**Bazzy TV is the platform. Bazzy Video, Bazzy Live, BazzyBox, Bazzy Chat and Bazzy Music run on it.**
+One account, one wallet and one storage layer, shared by all five.
 
 | App | What it is | Folder | Storage bucket | Status |
 |-----|-----------|--------|----------------|--------|
@@ -11,6 +11,7 @@ One account, one wallet and one storage layer, shared by all four.
 | **BazzyBox** | No-lock-in file storage for filmmakers and musicians | [`apps/box`](apps/box) | `bazzybox` | Running from the `Stowage` repo (its root) — to be imported here |
 | **Bazzy Black** | Switcher: run the ATEM from an iPad or iPhone at switcher.bazzy.tv | [`apps/live/switcher`](apps/live/switcher) | — | Built: bridge on the Mac mini + page on Bazzy Live |
 | **Bazzy Chat** | Zoom/Meet-style video meetings, on Bazzy Live's engine + LiveKit | [`apps/chat`](apps/chat) | — | Built: Next.js site + meetings API; needs LiveKit keys to switch on |
+| **Bazzy Music** | Releases with full credits, publishing and splits; fans pay per listen and everyone on the record is paid at once | [`apps/music`](apps/music) | `bazzyvideo` (`music/`) | Built: Next.js site + music API; needs the tunnel entry to switch on |
 
 ## Layout
 
@@ -21,7 +22,8 @@ bazzy-tv/
 │  ├─ video/      Bazzy Video (moved here from the bazzy-video repo, full history kept)
 │  ├─ live/       Bazzy Live (from Stowage/apps/live)
 │  ├─ box/        BazzyBox (from the Stowage repo root)
-│  └─ chat/       Bazzy Chat (video meetings)
+│  ├─ chat/       Bazzy Chat (video meetings)
+│  └─ music/      Bazzy Music (releases, credits, splits, pay per listen)
 ├─ platform/      Shared backend: accounts & sign-in, credits/wallet, Stripe, B2 storage, admin
 ├─ packages/ui/   Shared look: navbar, player, cards, brand
 ├─ infra/         Docker, Railway, Cloudflare Tunnel (from Stowage/deploy/cloudflared), Mac mini

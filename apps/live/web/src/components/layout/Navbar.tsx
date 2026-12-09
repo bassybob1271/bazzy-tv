@@ -23,6 +23,7 @@ const SISTER_SITES = [
   { href: process.env.NEXT_PUBLIC_BAZZY_TV_URL || "https://video.bazzy.tv", label: "Bazzy TV", hint: "Films", chat: false },
   { href: process.env.NEXT_PUBLIC_BAZZYBOX_URL ?? "https://box.bazzy.tv", label: "BazzyBox", hint: "Storage for creators", chat: false },
   { href: process.env.NEXT_PUBLIC_BAZZY_CHAT_URL ?? "https://chat.bazzy.tv", label: "Chat", hint: "Video meetings", chat: true },
+  { href: process.env.NEXT_PUBLIC_BAZZY_MUSIC_URL ?? "https://music.bazzy.tv", label: "Music", hint: "Releases, credits and splits", chat: false },
 ].filter((s) => s.href);
 
 export function Navbar() {

@@ -1,0 +1,255 @@
+"""Bazzy Music: artist pages, releases, credits/publishing/splits, and fans paying credits to listen."""
+import io
+import os
+import struct
+import tempfile
+import uuid
+
+_tmp = tempfile.mkdtemp()
+os.environ.update({
+    "DATABASE_URL": f"sqlite+aiosqlite:///{_tmp}/music.db",
+    "SECRET_KEY": "test-secret-" + "m" * 40,
+    "SEED_DEMO": "false",
+    "UPLOAD_DIR": f"{_tmp}/uploads",
+    "MUSIC_LOCAL_DIR": f"{_tmp}/music",
+    "MUSIC_SITE_URL": "https://music.bazzy.tv",
+})
+
+import httpx  # noqa: E402
+import pytest  # noqa: E402
+import pytest_asyncio  # noqa: E402
+from fastapi import HTTPException  # noqa: E402
+from sqlalchemy import select  # noqa: E402
+
+from app.api.routes.music import mazzy_base, _title_from  # noqa: E402
+from app.core.security import create_access_token  # noqa: E402
+from app.db.database import AsyncSessionLocal, Base, engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models.models import FilmmakerEarning, FilmmakerProfile, MusicTrack, User  # noqa: E402
+from app.services.credit_service import creator_share  # noqa: E402
+
+pytestmark = pytest.mark.asyncio(loop_scope="session")
+ARTIST, FAN, POOR, PRODUCER = (str(uuid.uuid4()) for _ in range(4))
+state: dict = {}
+
+
+@pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
+async def setup():
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    async with AsyncSessionLocal() as db:
+        db.add(User(id=ARTIST, email="band@example.com", hashed_password="x", display_name="Tuba Skinny", is_verified=True))
+        db.add(User(id=FAN, email="fan@example.com", hashed_password="x", display_name="Fan", credit_balance=1000))
+        db.add(User(id=POOR, email="poor@example.com", hashed_password="x", display_name="Poor", credit_balance=1))
+        db.add(User(id=PRODUCER, email="prod@example.com", hashed_password="x", display_name="Prod", is_verified=True))
+        await db.commit()
+    yield
+
+
+def client(uid=None):
+    headers = {"Authorization": f"Bearer {create_access_token({'sub': uid, 'role': 'x'})}"} if uid else {}
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://music.bazzy.tv", headers=headers)
+
+
+def wav(seconds=1) -> bytes:
+    rate, n = 8000, 8000 * seconds
+    data = b"\x00\x00" * n
+    return (b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16)
+            + b"data" + struct.pack("<I", len(data)) + data)
+
+
+PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+
+
+async def earnings(uid):
+    async with AsyncSessionLocal() as db:
+        fm = (await db.execute(select(FilmmakerProfile).where(FilmmakerProfile.user_id == uid))).scalar_one_or_none()
+        if not fm:
+            return 0
+        rows = (await db.execute(select(FilmmakerEarning).where(FilmmakerEarning.filmmaker_id == fm.id))).scalars().all()
+        return sum(r.credits_earned for r in rows)
+
+
+async def balance(uid):
+    async with AsyncSessionLocal() as db:
+        return (await db.get(User, uid)).credit_balance
+
+
+def test_helpers():
+    assert _title_from("02 - Night Drive (mix 3).wav") == "Night Drive (mix 3)"
+    assert mazzy_base("https://box.bazzy.tv/p/abcdEFGH1234")[1] == "abcdEFGH1234"
+    for bad in ["http://box.bazzy.tv/p/abcdEFGH1234", "https://evil.example/p/abcdEFGH1234",
+                "https://box.bazzy.tv/files/x", "https://169.254.169.254/p/abcdEFGH1234"]:
+        with pytest.raises(HTTPException):
+            mazzy_base(bad)
+
+
+async def test_artist_page_setup():
+    async with client(ARTIST) as c:
+        r = await c.get("/api/v1/music/me")
+        assert r.json()["artist"] is None
+        r = await c.put("/api/v1/music/me", json={
+            "name": "Tuba Skinny", "tagline": "Brass from the Marigny", "hometown": "New Orleans", "genres": ["Jazz"],
+            "socials": {"instagram": "instagram.com/tubaskinny", "nope": "x", "website": ""},
+            "representation": [{"role": "Booking agent", "name": "Ana Ruiz", "company": "Crescent Booking", "email": "ana@cb.example"},
+                               {"role": "Lawyer", "name": "D. Hale", "company": "Hale LLP"}],
+            "is_published": True})
+        assert r.status_code == 200, r.text
+        a = r.json()["artist"]
+        assert a["slug"] == "tuba-skinny"
+        assert a["socials"] == {"instagram": "https://instagram.com/tubaskinny"}
+        assert [x["role"] for x in a["representation"]] == ["Booking agent", "Lawyer"]
+        assert (await c.post("/api/v1/music/me/photo", files={"file": ("me.png", PNG, "image/png")})).status_code == 200
+
+
+async def test_release_tracks_and_publish():
+    async with client(ARTIST) as c:
+        r = await c.post("/api/v1/music/releases", json={"title": "Some Kind-a-Shake", "kind": "album"})
+        assert r.status_code == 201
+        rid = r.json()["id"]
+        state["release"] = rid
+        # Can't release without artwork and a song
+        assert (await c.post(f"/api/v1/music/releases/{rid}/publish")).status_code == 400
+        r = await c.post(f"/api/v1/music/releases/{rid}/tracks", files={"file": ("01 - Jubilee Stomp.wav", wav(), "audio/wav")})
+        assert r.status_code == 201, r.text
+        t = r.json()
+        assert t["title"] == "Jubilee Stomp" and t["play_credits"] == 3 and t["has_audio"]
+        state["track"] = t["id"]
+        assert (await c.post(f"/api/v1/music/releases/{rid}/tracks", files={"file": ("x.exe", b"MZ", "application/octet-stream")})).status_code == 400
+        assert (await c.post(f"/api/v1/music/releases/{rid}/artwork", files={"file": ("cover.png", PNG, "image/png")})).status_code == 200
+        r = await c.patch(f"/api/v1/music/tracks/{t['id']}", json={
+            "isrc": "US-AB1-26-00001", "iswc": "T-123.456.789-0",
+            "p_line": "℗ 2026 Tuba Skinny", "c_line": "2026 Skinny Songs (BMI)",
+            "credits": [{"name": "Erika Lewis", "role": "Vocals"}, {"name": "Shaye Cohn", "role": "Cornet"},
+                        {"name": "Bassy Bob", "role": "Mix engineer"}],
+            "publishing": [{"publisher": "Erika Lewis", "company": "Skinny Songs", "pro": "BMI", "ipi": "00123456789", "percent": 100}]})
+        assert r.status_code == 200, r.text
+        assert r.json()["isrc"] == "USAB12600001"
+        assert r.json()["iswc"] == "T-123.456.789-0"
+        assert r.json()["p_line"] == "2026 Tuba Skinny" and r.json()["c_line"] == "2026 Skinny Songs (BMI)"
+        bad = await c.patch(f"/api/v1/music/tracks/{t['id']}", json={"publishing": [
+            {"publisher": "A", "percent": 60}, {"publisher": "B", "percent": 60}]})
+        assert bad.status_code == 400
+        assert (await c.post(f"/api/v1/music/releases/{rid}/publish")).json()["status"] == "published"
+
+
+async def test_public_page_and_preview():
+    async with client() as c:
+        page = (await c.get("/api/v1/music/artists/tuba-skinny")).json()
+        assert page["owner"] is False
+        assert page["releases"][0]["tracks"][0]["publishing"][0]["pro"] == "BMI"
+        assert page["representation"][0]["company"] == "Crescent Booking"
+        home = (await c.get("/api/v1/music/home")).json()
+        assert home["artists"][0]["slug"] == "tuba-skinny" and home["releases"][0]["track_count"] == 1
+        p = (await c.get(f"/api/v1/music/tracks/{state['track']}/preview")).json()
+        assert p["preview_seconds"] == 30
+        f = await c.get(p["url"])
+        assert f.status_code == 200 and f.content[:4] == b"RIFF"
+        assert (await c.get(p["url"].replace("sig=", "sig=0"))).status_code == 404
+        # Playing the whole song needs an account
+        assert (await c.post(f"/api/v1/music/tracks/{state['track']}/play")).status_code == 401
+
+
+async def test_listen_charges_fan_and_pays_artist_at_once():
+    async with client(FAN) as c:
+        r = await c.post(f"/api/v1/music/tracks/{state['track']}/play")
+        assert r.status_code == 200, r.text
+        assert r.json()["charged"] == 3 and r.json()["credits"] == 997
+        # Replays within 24 hours are free
+        assert (await c.post(f"/api/v1/music/tracks/{state['track']}/play")).json()["charged"] == 0
+    assert await balance(FAN) == 997
+    assert await earnings(ARTIST) == creator_share(3)
+    # Running total: three listens earn exactly what 9 credits would, nothing lost to rounding
+    async with AsyncSessionLocal() as db:
+        t = await db.get(MusicTrack, state["track"])
+        assert t.gross_credits == 3 and t.paid_credits == creator_share(3) and t.plays == 2
+
+
+async def test_broke_fan_is_told_how_much():
+    async with client(POOR) as c:
+        r = await c.post(f"/api/v1/music/tracks/{state['track']}/play")
+        assert r.status_code == 402
+        assert r.json()["detail"]["needed"] == 3
+    assert await balance(POOR) == 1
+
+
+async def test_split_sheet_divides_a_purchase():
+    async with client(PRODUCER) as c:  # not the owner
+        r = await c.post("/api/v1/splits", json={"name": "x", "app": "music", "source_ref": state["track"],
+                                                  "shares": [{"email": "prod@example.com", "role": "producer", "percent": 100}]})
+        assert r.status_code == 403
+    async with client(ARTIST) as c:
+        r = await c.post("/api/v1/splits", json={"name": "Jubilee Stomp", "app": "music", "source_ref": state["track"],
+                                                  "shares": [{"email": "band@example.com", "role": "band", "percent": 75},
+                                                             {"email": "prod@example.com", "name": "Prod", "role": "producer", "percent": 25}]})
+        assert r.status_code == 201, r.text
+    before_band = await earnings(ARTIST)
+    async with client(FAN) as c:
+        r = await c.post(f"/api/v1/music/tracks/{state['track']}/buy")
+        assert r.json()["status"] == "bought" and r.json()["charged"] == 99
+        assert (await c.post(f"/api/v1/music/tracks/{state['track']}/buy")).json()["status"] == "already_owned"
+        lib = (await c.get("/api/v1/music/library")).json()
+        assert lib[0]["track"]["access"]["kind"] == "buy"
+    owed = creator_share(3 + 99) - creator_share(3)
+    prod = await earnings(PRODUCER)
+    assert prod == owed * 2500 // 10000
+    assert (await earnings(ARTIST)) - before_band + prod == owed
+    async with client() as c:  # splits show names and roles, never emails
+        page = (await c.get("/api/v1/music/artists/tuba-skinny")).json()
+        sp = page["releases"][0]["tracks"][0]["splits"]
+        assert {s["role"] for s in sp} == {"band", "producer"}
+        assert "email" not in sp[0] and "example.com" not in str(sp)
+
+
+async def test_reviews_videos_and_drafts():
+    async with client(ARTIST) as c:
+        r = await c.post("/api/v1/music/reviews", json={"outlet": "OffBeat", "headline": "Brass that swings",
+                                                         "excerpt": "A joyful record.", "url": "offbeat.com/review",
+                                                         "rating": "4/5", "published_on": "2026-11-30", "release_id": state["release"]})
+        assert r.status_code == 201 and r.json()["url"] == "https://offbeat.com/review"
+        assert (await c.post("/api/v1/music/videos", json={"title": "Jubilee Stomp (live)", "kind": "concert",
+                                                            "url": "https://www.youtube.com/watch?v=abc"})).status_code == 201
+        d = await c.post("/api/v1/music/releases", json={"title": "Unfinished demos"})
+        draft = d.json()["id"]
+        mine = (await c.get("/api/v1/music/artists/tuba-skinny")).json()
+        assert mine["owner"] and any(x["id"] == draft for x in mine["releases"])
+        # Released songs that fans paid for can't be deleted
+        assert (await c.delete(f"/api/v1/music/releases/{state['release']}")).status_code == 409
+        assert (await c.delete(f"/api/v1/music/releases/{draft}")).status_code == 204
+    async with client() as c:
+        page = (await c.get("/api/v1/music/artists/tuba-skinny")).json()
+        assert all(x["status"] == "published" for x in page["releases"])
+        assert page["reviews"][0]["outlet"] == "OffBeat"
+        assert page["videos"][0]["kind"] == "concert"
+
+
+async def test_mazzy_playlist_becomes_a_draft_release(monkeypatch):
+    """A Mazzy share link: songs come over in order (videos skipped), the cover becomes the artwork."""
+    real = httpx.AsyncClient
+    tsv = "0\taudio\t100\t01 - Basin Street.wav\n1\tvideo\t100\tdailies.mp4\n2\taudio\t100\t02 - Panama.wav\n"
+
+    def handler(req: httpx.Request):
+        assert req.url.host == "box.bazzy.tv"
+        if req.url.path.endswith("/tracks.tsv"):
+            return httpx.Response(200, text=tsv)
+        if req.url.path.endswith("/cover"):
+            return httpx.Response(200, content=PNG, headers={"content-type": "image/png"})
+        if "/t/" in req.url.path:
+            return httpx.Response(200, content=wav())
+        return httpx.Response(404)
+
+    def fake(*a, **kw):
+        kw.pop("follow_redirects", None)
+        return real(transport=httpx.MockTransport(handler), **{k: v for k, v in kw.items() if k == "timeout"})
+
+    async with client(ARTIST) as c:  # build the client before patching
+        monkeypatch.setattr(httpx, "AsyncClient", fake)
+        r = await c.post("/api/v1/music/import/mazzy", json={"url": "https://box.bazzy.tv/p/AbCdEfGh1234", "title": "Live at Greenhouse", "kind": "ep"})
+        assert r.status_code == 202, r.text
+        assert r.json()["songs"] == 2
+        monkeypatch.setattr(httpx, "AsyncClient", real)
+        page = (await c.get("/api/v1/music/artists/tuba-skinny")).json()
+    rel = next(x for x in page["releases"] if x["title"] == "Live at Greenhouse")
+    assert rel["status"] == "draft" and rel["artwork_url"]
+    assert [t["title"] for t in rel["tracks"]] == ["Basin Street", "Panama"]

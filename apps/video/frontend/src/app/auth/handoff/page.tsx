@@ -1,6 +1,6 @@
 "use client";
 /**
- * Another Bazzy site asks for this site's session: /auth/handoff?to=live|chat|switcher|vault&next=/path.
+ * Another Bazzy site asks for this site's session: /auth/handoff?to=live|chat|music|switcher|vault&next=/path.
  * Signed in here: send the session back to that site's /auth/callback in the URL fragment (never sent to a server).
  * Signed out: go back with ?sso=none. Only ever redirects to the one fixed peer address.
  */
@@ -11,6 +11,7 @@ import { useStore } from "@/store/useStore";
 const PEERS: Record<string, string> = {
   live: (process.env.NEXT_PUBLIC_BAZZY_LIVE_URL ?? "https://live.bazzy.tv").replace(/\/$/, ""),
   chat: (process.env.NEXT_PUBLIC_BAZZY_CHAT_URL ?? "https://chat.bazzy.tv").replace(/\/$/, ""),
+  music: (process.env.NEXT_PUBLIC_BAZZY_MUSIC_URL ?? "https://music.bazzy.tv").replace(/\/$/, ""),
   switcher: (process.env.NEXT_PUBLIC_BAZZY_SWITCHER_URL ?? "https://switcher.bazzy.tv").replace(/\/$/, ""),
   vault: (process.env.NEXT_PUBLIC_BAZZY_VAULT_URL ?? "https://bazzy.tv/vault").replace(/\/$/, ""),
 };
