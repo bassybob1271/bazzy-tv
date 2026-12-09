@@ -34,6 +34,8 @@ class Settings(BaseSettings):
                                    # empty = players get presigned B2 links (bucket can stay private)
     B2_URL_TTL_SECONDS: int = 6 * 3600      # lifetime of presigned segment links
     STREAM_TOKEN_TTL_SECONDS: int = 6 * 3600
+    # x264 speed: veryfast keeps a feature film under a few hours on the Mac mini's 2-core workers.
+    TRANSCODE_PRESET: str = "veryfast"
     UPLOAD_DIR: str = "/tmp/bazzy_uploads"  # volume shared by the api and worker containers
 
     # OCI Storage (legacy, unused)

@@ -10,6 +10,7 @@ filmmaker upload. Run it through deploy/mac-mini/import-classics.sh, which calls
     python -m app.pd_library --status        # what's been imported and where each one is
 
     python -m app.pd_library --remove "Title"  # take an imported film out (DB + B2) so it can be redone
+    python -m app.pd_library --retry           # restart films whose conversion stopped or failed
 
 Options: --include-medium (adds titles whose public-domain status is likely but not certain),
 --rent N (charge N credits to rent instead of free), --pick "Title=archive-identifier" (use a specific
@@ -22,6 +23,7 @@ import argparse
 import asyncio
 import fcntl
 import hashlib
+import json
 import re
 import secrets
 import shutil
@@ -462,6 +464,75 @@ async def run_preview_or_import(args):
           "then --publish to put finished ones live.\n")
 
 
+def local_masters(title: str, year: int) -> list:
+    """The downloaded originals for a film that are still on the Mac mini (not partial downloads)."""
+    d = Path(settings.UPLOAD_DIR)
+    return [f for f in d.glob(f"classic-{slugify(title)[:60]}-{year}.*") if not f.name.endswith(".part")]
+
+
+def busy_ids() -> str | None:
+    """Every argument of transcode jobs queued, waiting to retry or running, as one string to search.
+    None if the workers can't be asked (then nothing is treated as stuck)."""
+    from app.workers.transcode_worker import celery_app
+    seen = []
+    try:
+        insp = celery_app.control.inspect(timeout=3)
+        replies = [insp.active(), insp.reserved(), insp.scheduled()]
+        if all(r is None for r in replies):
+            return None
+        for group in replies:
+            for tasks in (group or {}).values():
+                for t in tasks:
+                    req = t.get("request", t)
+                    seen.append(json.dumps(req.get("args")) + str(req.get("argsrepr", "")))
+        import redis
+        r = redis.from_url(settings.REDIS_URL)
+        for q in ("default", "transcode", "celery"):
+            for raw in r.lrange(q, 0, -1):
+                try:
+                    msg = json.loads(raw)
+                    seen.append(str(msg.get("headers", {}).get("argsrepr", "")) + str(msg.get("body", "")))
+                except ValueError:
+                    seen.append(str(raw))
+    except Exception:
+        return None
+    return " ".join(seen)
+
+
+def is_stuck(t: Title, busy: str | None) -> bool:
+    s = t.status.value if hasattr(t.status, "value") else str(t.status)
+    return s in ("pending", "processing") and not t.hls_manifest_url and busy is not None and t.id not in busy
+
+
+async def run_retry():
+    from app.services import storage
+    from app.workers.transcode_worker import transcode_title
+    busy = busy_ids()
+    if busy is None:
+        print("Can't reach the conversion workers right now. Check that Docker is running, then try again.")
+        return
+    async with AsyncSessionLocal() as db:
+        rows = (await db.execute(select(Title).order_by(Title.created_at))).scalars().all()
+        rows = [t for t in rows if TAG in (t.tags or []) and is_stuck(t, busy)]
+        if not rows:
+            print("Nothing stuck: every imported film is converting, queued, ready or live.")
+            return
+        for t in rows:
+            files = local_masters(t.title, t.year)
+            if files:
+                t.status = ContentStatus.PENDING
+                await db.commit()
+                transcode_title.delay(t.id, str(files[0]))
+                print(f"  ↻ {t.title} ({t.year}) — queued for conversion again")
+            else:
+                if storage.b2_configured():
+                    for prefix in (f"titles/{t.id}/", f"masters/{t.id}/"):
+                        storage.delete_prefix(prefix)
+                await db.delete(t)
+                await db.commit()
+                print(f"  ↓ {t.title} ({t.year}) — its download is gone; the next --go downloads it again")
+
+
 async def run_status():
     async with AsyncSessionLocal() as db:
         rows = (await db.execute(select(Title).order_by(Title.created_at))).scalars().all()
@@ -471,9 +542,16 @@ async def run_status():
         return
     names = {"pending": "waiting for transcode", "processing": "transcoding", "review": "ready — run --publish",
              "live": "live", "rejected": "rejected", "takedown": "taken down"}
+    busy = busy_ids()
+    stuck = 0
     for t in rows:
         s = t.status.value if hasattr(t.status, "value") else str(t.status)
-        print(f"  {names.get(s, s):24s} {t.title} ({t.year})")
+        label = names.get(s, s)
+        if is_stuck(t, busy):
+            label, stuck = "stuck — run --retry", stuck + 1
+        print(f"  {label:24s} {t.title} ({t.year})")
+    if stuck:
+        print(f"\n{stuck} film(s) stopped converting. Run --retry to restart them.")
 
 
 async def run_publish():
@@ -517,6 +595,8 @@ async def run_remove(names):
             if storage.b2_configured():
                 for prefix in (f"titles/{t.id}/", f"masters/{t.id}/"):
                     n += storage.delete_prefix(prefix)
+            for f in local_masters(t.title, t.year):
+                f.unlink(missing_ok=True)
             try:
                 await db.delete(t)
                 await db.commit()
@@ -539,11 +619,14 @@ def main():
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--publish", action="store_true")
     ap.add_argument("--remove", action="append", help="take an imported film out (repeatable)")
+    ap.add_argument("--retry", action="store_true", help="restart films whose conversion stopped or failed")
     args = ap.parse_args()
-    if args.go or args.remove:
+    if args.go or args.remove or args.retry:
         _lock = single_run_lock(Path(settings.UPLOAD_DIR))  # noqa: F841 (held until exit)
     if args.remove:
         asyncio.run(run_remove(args.remove))
+    elif args.retry:
+        asyncio.run(run_retry())
     elif args.status:
         asyncio.run(run_status())
     elif args.publish:

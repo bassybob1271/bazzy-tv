@@ -10,6 +10,7 @@ from pathlib import Path
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.models import Title, ContentStatus
 from app.services import storage
 
@@ -66,14 +67,16 @@ class TranscodeService:
                 )
             )
             await db.commit()
+            # Only now is the original safe to drop: it's archived on B2.
+            Path(master_path).unlink(missing_ok=True)
             return key
         except Exception:
             await db.execute(update(Title).where(Title.id == title_id).values(status=ContentStatus.PENDING))
             await db.commit()
             raise
         finally:
+            # Keep the master on failure so a retry (or the classics importer's --retry) can use it.
             shutil.rmtree(job_dir, ignore_errors=True)
-            Path(master_path).unlink(missing_ok=True)
 
     # ── ffmpeg helpers ────────────────────────────────────────────────────
     def _ffprobe(self, path: str) -> dict:
@@ -93,7 +96,7 @@ class TranscodeService:
             "ffmpeg", "-y", "-i", src,
             "-vf", f"scale=w={rung['width']}:h={rung['height']}:force_original_aspect_ratio=decrease,"
                    f"pad=ceil(iw/2)*2:ceil(ih/2)*2",
-            "-c:v", "libx264", "-preset", "medium", "-profile:v", "high",
+            "-c:v", "libx264", "-preset", settings.TRANSCODE_PRESET, "-profile:v", "high",
             "-b:v", rung["bitrate"], "-maxrate", rung["maxrate"], "-bufsize", rung["maxrate"],
             "-g", "48", "-keyint_min", "48", "-sc_threshold", "0",   # aligned keyframes across rungs
         ]

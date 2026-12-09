@@ -9,6 +9,7 @@
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --status
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --publish  # finished ones go live
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --remove "Title"  # take one out to redo it
+#   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --retry            # restart stuck conversions
 #
 # More: --include-medium (titles whose status is likely but unconfirmed), --rent 200 (charge instead of
 # free), --pick "Title=archive-identifier" (use a specific copy), --only "Title".

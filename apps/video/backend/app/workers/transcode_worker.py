@@ -10,8 +10,15 @@ celery_app.conf.update(
     timezone="UTC",
     task_track_started=True,
     task_default_queue="default",   # worker listens on transcode,default
-    task_soft_time_limit=3600,   # 1hr — large files
-    task_time_limit=7200,
+    # A feature film on the Mac mini's 2-core workers takes hours, not minutes.
+    task_soft_time_limit=8 * 3600,
+    task_time_limit=9 * 3600,
+    # If a worker restarts mid-job (auto-update), the job goes back on the queue instead of being lost.
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    worker_prefetch_multiplier=1,
+    # Must outlast the longest job, or Redis hands a running job to the second worker too.
+    broker_transport_options={"visibility_timeout": 10 * 3600},
 )
 
 
