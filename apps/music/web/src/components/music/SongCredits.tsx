@@ -38,11 +38,14 @@ export function SongCredits({ track }: { track: Track }) {
             </div>
           ) : null,
         )}
-        {(track.isrc || track.plays > 0) && (
+        {(track.isrc || track.iswc || track.p_line || track.c_line || track.plays > 0) && (
           <div>
             <h6 className="text-[11px] uppercase tracking-wider text-[#E8629A] mb-2">Song</h6>
             <ul className="space-y-1 text-[#A0A8C0]">
               {track.isrc && <li>ISRC <span className="font-mono text-white">{track.isrc}</span></li>}
+              {track.iswc && <li>ISWC <span className="font-mono text-white">{track.iswc}</span></li>}
+              {track.p_line && <li>℗ {track.p_line}</li>}
+              {track.c_line && <li>© {track.c_line}</li>}
               <li>{track.plays.toLocaleString()} plays</li>
               <li>Listen ◈ {track.play_credits} · Keep ◈ {track.buy_credits}</li>
             </ul>

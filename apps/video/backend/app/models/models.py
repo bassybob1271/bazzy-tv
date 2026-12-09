@@ -531,6 +531,9 @@ class MusicTrack(Base):
     audio_key     = Column(String(500))                   # storage key of the master
     audio_type    = Column(String(60))
     isrc          = Column(String(15))
+    iswc          = Column(String(20))                    # the composition's code, e.g. T-123.456.789-0
+    p_line        = Column(String(300))                   # ℗ sound recording: "2026 Tuba Skinny"
+    c_line        = Column(String(300))                   # © composition: "2026 Skinny Songs (BMI)"
     explicit      = Column(Boolean, default=False, nullable=False)
     play_credits  = Column(Integer, nullable=False, default=3)    # one listen (replays free for 24 hours)
     buy_credits   = Column(Integer, nullable=False, default=99)   # keep it forever

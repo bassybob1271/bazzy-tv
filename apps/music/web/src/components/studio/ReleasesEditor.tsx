@@ -70,7 +70,7 @@ function NewRelease({ onDone }: { onDone: () => void }) {
   );
 }
 
-function ReleaseCard({ r, sheets, onChange }: { r: Release; sheets: SplitSheet[]; onChange: () => void }) {
+function ReleaseCard({ r, sheets, artistName, onChange }: { r: Release; sheets: SplitSheet[]; artistName: string; onChange: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [uploading, setUploading] = useState(0);
   const [meta, setMeta] = useState({ title: r.title, release_date: r.release_date ?? "", label: r.label ?? "", upc: r.upc ?? "", description: r.description ?? "" });
@@ -139,31 +139,47 @@ function ReleaseCard({ r, sheets, onChange }: { r: Release; sheets: SplitSheet[]
       </div>
 
       <ol className="mt-6 divide-y divide-white/5 rounded-xl border border-white/8">
-        {r.tracks.map((t, i) => (
+        {r.tracks.length > 0 && (
+          <li className="px-3 py-2 text-[11px] text-[#5A607A]">Click a song to fill in its codes, copyright, credits, publishing and splits.</li>
+        )}
+        {r.tracks.map((t, i) => {
+          const done = [!!t.isrc, !!(t.p_line || t.c_line), t.credits.length > 1, t.publishing.length > 0, t.splits.length > 0];
+          const isOpen = open === t.id;
+          return (
           <li key={t.id}>
-            <div className="flex items-center gap-2 px-3 py-2">
-              <div className="flex flex-col text-[10px] text-[#5A607A]">
+            <div
+              role="button"
+              tabIndex={0}
+              aria-expanded={isOpen}
+              onClick={() => setOpen(isOpen ? null : t.id)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(isOpen ? null : t.id); } }}
+              className={`flex items-center gap-2 px-3 py-3 cursor-pointer select-none transition-colors ${isOpen ? "bg-[#E8629A]/10" : "hover:bg-white/[0.04]"}`}
+            >
+              <div className="flex flex-col text-[10px] text-[#5A607A]" onClick={(e) => e.stopPropagation()}>
                 <button onClick={() => move(i, -1)} aria-label="Move up" className="hover:text-white">▲</button>
                 <button onClick={() => move(i, 1)} aria-label="Move down" className="hover:text-white">▼</button>
               </div>
               <span className="w-5 text-right text-xs font-mono text-[#5A607A]">{i + 1}</span>
-              <span className="flex-1 min-w-0 text-sm truncate">{t.title}</span>
-              <span className="hidden sm:block text-[11px] text-[#5A607A]">
-                {t.credits.length} credits · {t.publishing.length ? `${t.publishing.reduce((s, p) => s + p.percent, 0)}% published` : "no publishing"} · {t.splits.length ? `${t.splits.length}-way split` : "no split"}
+              <span className={`flex-1 min-w-0 text-sm truncate ${isOpen ? "text-[#E8629A] font-semibold" : "font-medium"}`}>{t.title}</span>
+              <span className="hidden sm:flex items-center gap-1.5 text-[10px] text-[#5A607A]" title="Codes · Copyright · Credits · Publishing · Splits">
+                {["ISRC", "©", "Credits", "Pub", "Split"].map((l, k) => (
+                  <span key={l} className={`rounded px-1.5 py-0.5 ${done[k] ? "bg-[#3DCC7E]/15 text-[#3DCC7E]" : "bg-white/5"}`}>{l}</span>
+                ))}
               </span>
               <span className="w-11 text-right text-xs font-mono text-[#5A607A]">{fmtTime(t.duration_sec)}</span>
-              <button onClick={() => setOpen(open === t.id ? null : t.id)} className="text-xs rounded-full border border-white/15 px-3 py-1 hover:border-[#E8629A]">
-                {open === t.id ? "Close" : "Edit"}
-              </button>
+              <span className="text-[#A0A8C0] text-xs w-4 text-center">{isOpen ? "▴" : "▾"}</span>
               {!published && (
-                <button onClick={() => confirm(`Remove "${t.title}"?`) && run(() => api.music.deleteTrack(t.id))} aria-label="Remove song" className="text-[#5A607A] hover:text-[#FF8C8C] px-1">✕</button>
+                <button onClick={(e) => { e.stopPropagation(); if (confirm(`Remove "${t.title}"?`)) run(() => api.music.deleteTrack(t.id)); }}
+                        aria-label="Remove song" className="text-[#5A607A] hover:text-[#FF8C8C] px-1">✕</button>
               )}
             </div>
-            {open === t.id && (
-              <TrackEditor track={t} sheet={sheets.find((s) => s.app === "music" && s.source_ref === t.id && s.owner) ?? null} onSaved={onChange} />
+            {isOpen && (
+              <TrackEditor track={t} artistName={artistName} onClose={() => setOpen(null)}
+                           sheet={sheets.find((s) => s.app === "music" && s.source_ref === t.id && s.owner) ?? null} onSaved={onChange} />
             )}
           </li>
-        ))}
+          );
+        })}
         <li className="px-3 py-3">
           <label className="text-sm text-[#E8629A] cursor-pointer hover:underline">
             {uploading ? `Uploading… ${uploading} left` : "+ Add songs (WAV, FLAC, AIFF, MP3, M4A)"}
@@ -181,7 +197,7 @@ export function ReleasesEditor({ artist, sheets, onChange }: { artist: ArtistPag
   return (
     <div className="space-y-6">
       <NewRelease onDone={onChange} />
-      {artist.releases.map((r) => <ReleaseCard key={`${r.id}-${r.tracks.length}-${r.status}`} r={r} sheets={sheets} onChange={onChange} />)}
+      {artist.releases.map((r) => <ReleaseCard key={`${r.id}-${r.tracks.length}-${r.status}`} r={r} sheets={sheets} artistName={artist.name} onChange={onChange} />)}
     </div>
   );
 }

@@ -119,12 +119,15 @@ async def test_release_tracks_and_publish():
         assert (await c.post(f"/api/v1/music/releases/{rid}/tracks", files={"file": ("x.exe", b"MZ", "application/octet-stream")})).status_code == 400
         assert (await c.post(f"/api/v1/music/releases/{rid}/artwork", files={"file": ("cover.png", PNG, "image/png")})).status_code == 200
         r = await c.patch(f"/api/v1/music/tracks/{t['id']}", json={
-            "isrc": "US-AB1-26-00001",
+            "isrc": "US-AB1-26-00001", "iswc": "T-123.456.789-0",
+            "p_line": "℗ 2026 Tuba Skinny", "c_line": "2026 Skinny Songs (BMI)",
             "credits": [{"name": "Erika Lewis", "role": "Vocals"}, {"name": "Shaye Cohn", "role": "Cornet"},
                         {"name": "Bassy Bob", "role": "Mix engineer"}],
             "publishing": [{"publisher": "Erika Lewis", "company": "Skinny Songs", "pro": "BMI", "ipi": "00123456789", "percent": 100}]})
         assert r.status_code == 200, r.text
         assert r.json()["isrc"] == "USAB12600001"
+        assert r.json()["iswc"] == "T-123.456.789-0"
+        assert r.json()["p_line"] == "2026 Tuba Skinny" and r.json()["c_line"] == "2026 Skinny Songs (BMI)"
         bad = await c.patch(f"/api/v1/music/tracks/{t['id']}", json={"publishing": [
             {"publisher": "A", "percent": 60}, {"publisher": "B", "percent": 60}]})
         assert bad.status_code == 400

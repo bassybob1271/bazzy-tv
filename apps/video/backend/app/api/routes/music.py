@@ -194,7 +194,8 @@ def _split_view(sheet: Optional[SplitSheet]) -> list[dict]:
 
 def track_out(t: MusicTrack, sheet: Optional[SplitSheet] = None, access: Optional[dict] = None, owner: bool = False) -> dict:
     d = {"id": t.id, "release_id": t.release_id, "position": t.position, "title": t.title,
-         "duration_sec": t.duration_sec, "isrc": t.isrc, "explicit": t.explicit,
+         "duration_sec": t.duration_sec, "isrc": t.isrc, "iswc": t.iswc, "p_line": t.p_line, "c_line": t.c_line,
+         "explicit": t.explicit,
          "play_credits": t.play_credits, "buy_credits": t.buy_credits,
          "credits": t.credits or [], "publishing": t.publishing or [], "splits": _split_view(sheet),
          "has_audio": bool(t.audio_key), "plays": t.plays,
@@ -703,6 +704,9 @@ class PublishingIn(BaseModel):
 class TrackEdit(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=300)
     isrc: Optional[str] = Field(None, pattern=r"^([A-Za-z]{2}-?[A-Za-z0-9]{3}-?\d{2}-?\d{5})?$")
+    iswc: Optional[str] = Field(None, pattern=r"^([Tt][-. ]?\d{3}[-. ]?\d{3}[-. ]?\d{3}[-. ]?\d)?$")
+    p_line: Optional[str] = Field(None, max_length=300)
+    c_line: Optional[str] = Field(None, max_length=300)
     explicit: Optional[bool] = None
     play_credits: Optional[int] = Field(None, ge=0, le=100)
     buy_credits: Optional[int] = Field(None, ge=0, le=5000)
@@ -717,6 +721,13 @@ async def edit_track(track_id: str, req: TrackEdit, me: User = Depends(get_curre
         t.title = req.title.strip()
     if req.isrc is not None:
         t.isrc = req.isrc.replace("-", "").upper() or None
+    if req.iswc is not None:
+        d = re.sub(r"\D", "", req.iswc)
+        t.iswc = f"T-{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9]}" if d else None
+    for f in ("p_line", "c_line"):
+        v = getattr(req, f)
+        if v is not None:
+            setattr(t, f, re.sub(r"^\s*[℗©]\s*", "", v).strip() or None)
     for f in ("explicit", "play_credits", "buy_credits"):
         if getattr(req, f) is not None:
             setattr(t, f, getattr(req, f))

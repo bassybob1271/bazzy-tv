@@ -153,7 +153,8 @@ export interface CreditLine { name: string; role: string; }
 export interface PublishingLine { publisher: string; company?: string; pro?: string; ipi?: string; percent: number; }
 export interface SplitLine { name: string; role: string; percent: number; }
 export interface Track {
-  id: string; release_id: string; position: number; title: string; duration_sec: number | null; isrc: string | null; explicit: boolean;
+  id: string; release_id: string; position: number; title: string; duration_sec: number | null; isrc: string | null;
+  iswc: string | null; p_line: string | null; c_line: string | null; explicit: boolean;
   play_credits: number; buy_credits: number; credits: CreditLine[]; publishing: PublishingLine[]; splits: SplitLine[];
   has_audio: boolean; plays: number; access: { kind: "owner" | "buy" | "play" | null; expires_at?: string };
   earned_credits?: number; gross_credits?: number;
@@ -180,6 +181,6 @@ export interface ArtistIn {
   name: string; slug?: string; tagline: string; bio: string; hometown: string; genres: string[];
   socials: Record<string, string>; representation: Rep[]; is_published: boolean;
 }
-export interface TrackEdit { title: string; isrc: string; explicit: boolean; play_credits: number; buy_credits: number; credits: CreditLine[]; publishing: PublishingLine[]; }
+export interface TrackEdit { title: string; isrc: string; iswc: string; p_line: string; c_line: string; explicit: boolean; play_credits: number; buy_credits: number; credits: CreditLine[]; publishing: PublishingLine[]; }
 export interface SplitShareIn { email: string; name?: string; role: string; percent: number; }
 export interface SplitSheet { id: string; name: string; app: string; source_ref: string; owner: boolean; shares: SplitShareIn[]; }
