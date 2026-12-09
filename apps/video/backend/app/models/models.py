@@ -434,5 +434,34 @@ class ChatMeeting(Base):
     locked         = Column(Boolean, default=False, nullable=False)  # host locked the room: nobody new gets in
     ended_at       = Column(DateTime(timezone=True))
     created_at     = Column(DateTime(timezone=True), server_default=func.now())
+    # The current session: free time starts when the first person joins; the host can buy more.
+    session_started_at = Column(DateTime(timezone=True))
+    paid_until         = Column(DateTime(timezone=True))       # room closes a little after this (no Chat Pass)
+    credits_spent      = Column(Integer, default=0, nullable=False)   # this meeting, all sessions
+    session_free       = Column(Boolean, default=True, nullable=False)  # the current session started with free time
 
     host = relationship("User", lazy="selectin")
+
+
+class ChatFreeDay(Base):
+    """A host's one free meeting for the day has been used (the day in CHAT_DAY_TIMEZONE)."""
+    __tablename__ = "chat_free_days"
+    __table_args__ = (UniqueConstraint("host_id", "day", name="uq_chat_free_day"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    host_id    = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    day        = Column(String(10), nullable=False)          # YYYY-MM-DD
+    meeting_id = Column(String(36))
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class ChatPass(Base):
+    """30 days of Bazzy Chat with no time limit, bought with wallet credits. Never renews by itself."""
+    __tablename__ = "chat_passes"
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    user_id    = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    starts_at  = Column(DateTime(timezone=True), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    credits    = Column(Integer, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

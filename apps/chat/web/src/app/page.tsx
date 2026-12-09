@@ -9,6 +9,7 @@ import { googleCalendarUrl, icsUrl } from "@/lib/calendar";
 import { shareMeeting } from "@/lib/invite";
 import { SchedulePicker } from "@/components/meeting/SchedulePicker";
 import { EditMeeting } from "@/components/meeting/EditMeeting";
+import { Pricing } from "@/components/Pricing";
 
 /** Pull a meeting code out of whatever was pasted: a code or a full chat.bazzy.tv/m/… link. */
 function toCode(input: string) {
@@ -323,6 +324,8 @@ function Home() {
           </div>
         ))}
       </section>
+
+      <Pricing />
     </div>
   );
 }

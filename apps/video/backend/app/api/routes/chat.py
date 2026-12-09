@@ -5,7 +5,14 @@ viewers (RTMP in, HLS out); a meeting is many-to-many and needs sub-second delay
 LiveKit (a WebRTC SFU). This API is the only one that hands out LiveKit passes: it decides who may join,
 who hosts, and it can remove people or end the meeting for everyone.
 
-Pricing isn't set yet (to be researched): meetings are free for now. Hook credits in at `create`/`join`.
+Pricing (1 credit = $0.01, the shared Bazzy wallet):
+  - Each host gets one free meeting a day (the day in CHAT_DAY_TIMEZONE): CHAT_FREE_MINUTES (30), counted
+    from when the first person joins. After that, the host's meetings open only when the host is there to
+    add time.
+  - The host can keep going in 15-minute steps, paid from their wallet, priced by how many people are in
+    the room right then (EXTEND_BANDS): from $0.25 an hour for a one-to-one. Guests never pay.
+  - A Chat Pass (599 credits, 30 days, never renews by itself) takes the time limit off the host's meetings.
+  - When time's up and nobody kept it going, the room closes CHAT_GRACE_MINUTES later. The link still works.
 """
 from __future__ import annotations
 
@@ -16,6 +23,9 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import math
+from zoneinfo import ZoneInfo
+
 import httpx
 import structlog
 from fastapi import APIRouter, Depends, HTTPException
@@ -23,13 +33,14 @@ from fastapi.responses import Response
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.security import get_current_user
 from app.db.database import get_db
-from app.models.models import ChatMeeting, User
+from app.models.models import ChatFreeDay, ChatMeeting, ChatPass, CreditTransaction, TransactionType, User
 
 log = structlog.get_logger()
 router = APIRouter(prefix="/chat", tags=["chat"])
@@ -37,6 +48,29 @@ _optional_bearer = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token", auto_erro
 
 DOORS_OPEN_MINUTES = 10   # guests can join a scheduled meeting this long before it starts
 CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i: easy to read out on a call
+
+
+# Price of more time, by how many people are in the room. Each band stays above what the meeting costs
+# to run on LiveKit Cloud (about $0.10 a person an hour).
+EXTEND_BANDS = [    # (up to this many people, credits per hour; 1 credit = $0.01)
+    (2, 25),        # $0.25 an hour: one-to-ones
+    (5, 75),        # $0.75
+    (10, 150),      # $1.50
+    (25, 300),      # $3
+    (50, 600),      # $6
+    (10_000, 1200), # $12
+]
+EXTEND_STEPS = (15, 30, 60)
+NO_FREE_DECIDE_MINUTES = 3   # a host with no free meeting left gets this long in the room to add time
+
+
+def extend_price(people: int, minutes: int) -> int:
+    per_hour = next(c for n, c in EXTEND_BANDS if max(people, 1) <= n)
+    return math.ceil(per_hour * minutes / 60)
+
+
+def chat_day(now: datetime) -> str:
+    return now.astimezone(ZoneInfo(settings.CHAT_DAY_TIMEZONE)).date().isoformat()
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -105,6 +139,80 @@ async def livekit_call(method: str, room: str, body: dict) -> bool:
     except httpx.HTTPError as e:
         log.warning("chat.livekit_call_failed", method=method, error=str(e))
         return False
+
+
+async def livekit_people(room: str) -> Optional[int]:
+    """How many people are in the room right now (None if the meeting server can't be asked)."""
+    if not livekit_ready():
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=5) as c:
+            r = await c.post(
+                f"{livekit_api_base()}/twirp/livekit.RoomService/ListParticipants",
+                json={"room": room}, headers={"Authorization": f"Bearer {_server_token(room)}"},
+            )
+        if r.status_code >= 300:
+            return None
+        return len(r.json().get("participants") or [])
+    except (httpx.HTTPError, ValueError) as e:
+        log.warning("chat.list_participants_failed", error=str(e))
+        return None
+
+
+async def active_pass(db: AsyncSession, user_id: Optional[str]) -> Optional[ChatPass]:
+    if not user_id:
+        return None
+    now = datetime.now(timezone.utc)
+    rows = (await db.execute(select(ChatPass).where(ChatPass.user_id == user_id))).scalars().all()
+    live = [p for p in rows if _aware(p.starts_at) <= now < _aware(p.expires_at)]
+    return max(live, key=lambda p: _aware(p.expires_at)) if live else None
+
+
+async def free_today_used(db: AsyncSession, host_id: str, now: datetime) -> bool:
+    return (await db.execute(select(ChatFreeDay.id).where(
+        ChatFreeDay.host_id == host_id, ChatFreeDay.day == chat_day(now)))).first() is not None
+
+
+async def claim_free_today(db: AsyncSession, host_id: str, meeting_id: str, now: datetime) -> bool:
+    """Use the host's free meeting for today. False if it's already been used."""
+    if await free_today_used(db, host_id, now):
+        return False
+    try:
+        async with db.begin_nested():
+            db.add(ChatFreeDay(host_id=host_id, day=chat_day(now), meeting_id=meeting_id))
+        return True
+    except IntegrityError:   # two meetings started at the same moment
+        return False
+
+
+async def latest_pass_end(db: AsyncSession, user_id: str) -> Optional[datetime]:
+    rows = (await db.execute(select(ChatPass.expires_at).where(ChatPass.user_id == user_id))).scalars().all()
+    return max((_aware(e) for e in rows), default=None)
+
+
+def session_over(m: ChatMeeting, now: datetime) -> bool:
+    """The free/paid time of the current session ran out (grace included)."""
+    paid = _aware(m.paid_until)
+    return paid is not None and now >= paid + timedelta(minutes=settings.CHAT_GRACE_MINUTES)
+
+
+async def time_view(db: AsyncSession, m: ChatMeeting) -> dict:
+    """What the room shows: free or paid time left, or no limit with the host's Chat Pass."""
+    p = await active_pass(db, m.host_id)
+    paid = _aware(m.paid_until)
+    now = datetime.now(timezone.utc)
+    running = paid is not None and not session_over(m, now)
+    return {
+        "unlimited": p is not None,
+        "pass_expires_at": utc_iso(p.expires_at) if p else None,
+        "session_started_at": utc_iso(m.session_started_at) if running else None,
+        "paid_until": utc_iso(paid) if running else None,
+        "seconds_left": max(0, int((paid - now).total_seconds())) if running else None,
+        "grace_minutes": settings.CHAT_GRACE_MINUTES,
+        "free_minutes": settings.CHAT_FREE_MINUTES,
+        "free_session": bool(m.session_free) if running else None,   # False: the host's free meeting for today was used
+        "credits_spent": m.credits_spent or 0,
+    }
 
 
 async def optional_user(token: Optional[str] = Depends(_optional_bearer), db: AsyncSession = Depends(get_db)) -> Optional[User]:
@@ -295,6 +403,19 @@ async def join_meeting(code: str, body: JoinMeeting, user: Optional[User] = Depe
     starts = _aware(m.starts_at)
     if starts and not is_host and datetime.now(timezone.utc) < starts - timedelta(minutes=DOORS_OPEN_MINUTES):
         raise HTTPException(425, f"This meeting hasn't started yet. You can join {DOORS_OPEN_MINUTES} minutes before it starts.")
+    now = datetime.now(timezone.utc)
+    if m.paid_until is None or session_over(m, now):
+        # First one in starts the clock. The host's one free meeting a day gives it 30 minutes;
+        # after that it opens only for the host, who gets a few minutes to add time.
+        if await active_pass(db, m.host_id) or await claim_free_today(db, m.host_id, m.id, now):
+            m.paid_until, m.session_free = now + timedelta(minutes=settings.CHAT_FREE_MINUTES), True
+        elif is_host:
+            m.paid_until, m.session_free = now + timedelta(minutes=NO_FREE_DECIDE_MINUTES) - timedelta(minutes=settings.CHAT_GRACE_MINUTES), False
+        else:
+            host = (m.host.display_name if m.host else None) or "The host"
+            raise HTTPException(402, f"{host} has used today's free meeting. The meeting opens when the host joins and adds time.")
+        m.session_started_at = now
+        await db.commit()
     if user:
         name = (user.display_name or user.email.split("@")[0])[:60]
         identity = f"u-{user.id}-{secrets.token_hex(3)}"   # same person on two devices = two tiles
@@ -314,6 +435,7 @@ async def join_meeting(code: str, body: JoinMeeting, user: Optional[User] = Depe
         "name": name,
         "is_host": is_host,
         "meeting": public_view(m, user),
+        "time": await time_view(db, m),
     }
 
 
@@ -355,3 +477,115 @@ async def end_meeting(code: str, user: User = Depends(get_current_user), db: Asy
     await db.commit()
     await livekit_call("DeleteRoom", room_name(m), {"room": room_name(m)})   # disconnects everyone
     return {"ended": True}
+
+
+# ── time: free 30 minutes, keep going, Chat Pass ──────────────────────────────
+
+@router.get("/meetings/{code}/time")
+async def meeting_time(code: str, db: AsyncSession = Depends(get_db)):
+    """Everyone in the room checks this every half minute. When the time has run out (and the grace
+    minutes too) the room is closed here: whoever asks first after that closes it."""
+    m = await get_meeting(db, code)
+    now = datetime.now(timezone.utc)
+    t = await time_view(db, m)
+    if t["unlimited"] and m.session_started_at is not None:
+        # With a pass the clock keeps moving forward, so a pass that runs out mid-meeting leaves a few minutes.
+        if (_aware(m.paid_until) or now) < now + timedelta(minutes=5):
+            m.paid_until = now + timedelta(minutes=5)
+            await db.commit()
+    if not t["unlimited"] and m.paid_until is not None and session_over(m, now) and m.session_started_at is not None:
+        m.session_started_at = None
+        await db.commit()
+        await livekit_call("DeleteRoom", room_name(m), {"room": room_name(m)})
+        log.info("chat.time_up", code=m.code)
+        t["closed"] = True
+    return t
+
+
+@router.get("/meetings/{code}/extend")
+async def extend_quote(code: str, people: int = 0, db: AsyncSession = Depends(get_db)):
+    """Prices for 15 / 30 / 60 more minutes with the people in the room now."""
+    m = await get_meeting(db, code)
+    n = await livekit_people(room_name(m)) or max(people, 1)
+    return {"people": n, "options": [{"minutes": mins, "credits": extend_price(n, mins)} for mins in EXTEND_STEPS]}
+
+
+class Extend(BaseModel):
+    minutes: int = Field(15)
+    people: int = Field(0, ge=0, le=10_000)   # what the host's screen counts; used only if the server can't be asked
+
+
+@router.post("/meetings/{code}/extend")
+async def extend_meeting(code: str, body: Extend, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    m = await get_meeting(db, code)
+    if m.host_id != user.id:
+        raise HTTPException(403, "Only the host can keep the meeting going.")
+    if m.ended_at:
+        raise HTTPException(410, "This meeting has ended.")
+    if body.minutes not in EXTEND_STEPS:
+        raise HTTPException(400, "Choose 15, 30 or 60 minutes.")
+    if await active_pass(db, user.id):
+        return {"charged": 0, "time": await time_view(db, m)}   # no limit with a pass: nothing to buy
+    now = datetime.now(timezone.utc)
+    if m.paid_until is None or m.session_started_at is None or session_over(m, now):
+        raise HTTPException(409, "This meeting isn't running right now. Join it to start a new session.")
+    n = await livekit_people(room_name(m)) or max(body.people, 1)
+    cost = extend_price(n, body.minutes)
+    # Charge only if the balance covers it, in one statement (two taps at once can't overdraw).
+    res = await db.execute(
+        update(User).where(User.id == user.id, User.credit_balance >= cost)
+        .values(credit_balance=User.credit_balance - cost)
+    )
+    if res.rowcount != 1:
+        await db.rollback()
+        raise HTTPException(402, f"Keeping going costs {cost} credits. Add credits to your wallet.")
+    m.paid_until = max(_aware(m.paid_until), now) + timedelta(minutes=body.minutes)
+    m.credits_spent = (m.credits_spent or 0) + cost
+    db.add(CreditTransaction(
+        id=str(uuid.uuid4()), user_id=user.id, transaction_type=TransactionType.APP_DEBIT,
+        credits_delta=-cost, usd_equivalent=cost / settings.CREDITS_PER_DOLLAR,
+        description=f"Bazzy Chat: {body.minutes} more minutes, {n} {'person' if n == 1 else 'people'} — {m.title}"[:500],
+    ))
+    await db.commit()
+    log.info("chat.extended", code=m.code, minutes=body.minutes, people=n, credits=cost)
+    bal = (await db.execute(select(User.credit_balance).where(User.id == user.id))).scalar_one()
+    return {"charged": cost, "credit_balance": bal, "time": await time_view(db, m)}
+
+
+@router.get("/pass")
+async def chat_pass(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    p = await active_pass(db, user.id)
+    return {
+        "active": p is not None,
+        "expires_at": utc_iso(p.expires_at) if p else None,
+        "credits": settings.CHAT_PASS_CREDITS,
+        "days": settings.CHAT_PASS_DAYS,
+        "free_minutes": settings.CHAT_FREE_MINUTES,
+        "free_today_available": p is not None or not await free_today_used(db, user.id, datetime.now(timezone.utc)),
+        "bands": [{"up_to": n if n < 10_000 else None, "credits_per_hour": c} for n, c in EXTEND_BANDS],
+    }
+
+
+@router.post("/pass")
+async def buy_chat_pass(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """30 days with no time limit. Buying again while one is running adds 30 days after it ends."""
+    cost = settings.CHAT_PASS_CREDITS
+    res = await db.execute(
+        update(User).where(User.id == user.id, User.credit_balance >= cost)
+        .values(credit_balance=User.credit_balance - cost)
+    )
+    if res.rowcount != 1:
+        await db.rollback()
+        raise HTTPException(402, f"A Chat Pass is {cost} credits. Add credits to your wallet.")
+    now = datetime.now(timezone.utc)
+    start = max(now, await latest_pass_end(db, user.id) or now)
+    end = start + timedelta(days=settings.CHAT_PASS_DAYS)
+    db.add(ChatPass(user_id=user.id, starts_at=start, expires_at=end, credits=cost))
+    db.add(CreditTransaction(
+        id=str(uuid.uuid4()), user_id=user.id, transaction_type=TransactionType.APP_DEBIT,
+        credits_delta=-cost, usd_equivalent=cost / settings.CREDITS_PER_DOLLAR,
+        description=f"Bazzy Chat Pass: {settings.CHAT_PASS_DAYS} days, no time limit (until {end:%b %-d, %Y})",
+    ))
+    await db.commit()
+    bal = (await db.execute(select(User.credit_balance).where(User.id == user.id))).scalar_one()
+    return {"active": True, "starts_at": utc_iso(start), "expires_at": utc_iso(end), "credit_balance": bal}

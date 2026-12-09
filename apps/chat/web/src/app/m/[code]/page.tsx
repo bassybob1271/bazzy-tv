@@ -15,6 +15,7 @@ const END_TEXT: Record<EndReason, string> = {
   left: "You left the meeting.",
   ended: "The host ended the meeting.",
   removed: "The host removed you from the meeting.",
+  timeup: "Time's up for this meeting.",
   lost: "The connection dropped. On a phone this happens when you switch to another app or lock the screen during a call.",
 };
 
@@ -67,8 +68,13 @@ export default function MeetingPage() {
         <div>
           <p className="text-xs uppercase tracking-[.14em] font-bold text-[#F5C842] mb-2">{meeting?.title}</p>
           <p className="text-2xl font-black mb-8">{END_TEXT[ended]}</p>
+          {ended === "timeup" && (
+            <p className="text-sm text-[#A0A8C0] -mt-5 mb-8 max-w-md mx-auto">
+              The host can reopen it and add time from 25¢ an hour, or take the limit off for 30 days with a <Link href="/#pass" className="text-[#F5C842] hover:underline">Chat Pass</Link>.
+            </p>
+          )}
           <div className="flex gap-3 justify-center">
-            {(ended === "left" || ended === "lost") && (
+            {(ended === "left" || ended === "lost" || ended === "timeup") && (
               <button onClick={() => { setEnded(null); setPass(null); }} className="px-6 h-11 rounded-full bg-[#F5C842] text-black font-bold hover:bg-[#FFD966]">Rejoin</button>
             )}
             <Link href="/" className="px-6 h-11 inline-grid place-items-center rounded-full border border-white/20 text-[#A0A8C0] hover:text-white">Bazzy Chat home</Link>

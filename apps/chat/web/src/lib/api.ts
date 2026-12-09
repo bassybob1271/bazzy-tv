@@ -73,6 +73,17 @@ export const api = {
       request<{ removed: boolean }>(`/chat/meetings/${encodeURIComponent(code)}/remove`, { method: "POST", body: JSON.stringify({ identity }) }),
     end: (code: string) => request<{ ended: boolean }>(`/chat/meetings/${encodeURIComponent(code)}/end`, { method: "POST" }),
     clear: () => request<{ cleared: number }>("/chat/meetings/clear", { method: "POST" }),
+    /** Time left in the meeting (everyone checks this; the room closes when time's up). */
+    time: (code: string) => request<MeetingTime>(`/chat/meetings/${encodeURIComponent(code)}/time`),
+    /** What 15 / 30 / 60 more minutes cost with the people in the room now. */
+    quote: (code: string, people = 0) =>
+      request<{ people: number; options: { minutes: number; credits: number }[] }>(`/chat/meetings/${encodeURIComponent(code)}/extend?people=${people}`),
+    extend: (code: string, minutes: number, people = 0) =>
+      request<{ charged: number; credit_balance?: number; time: MeetingTime }>(`/chat/meetings/${encodeURIComponent(code)}/extend`, {
+        method: "POST", body: JSON.stringify({ minutes, people }),
+      }),
+    pass: () => request<ChatPassInfo>("/chat/pass"),
+    buyPass: () => request<{ active: boolean; expires_at: string; credit_balance: number }>("/chat/pass", { method: "POST" }),
   },
 
   wallet: {
@@ -97,4 +108,13 @@ export interface Meeting {
   viewer_name: string | null;
   opens_at: string | null;
 }
-export interface JoinPass { url: string; token: string; identity: string; name: string; is_host: boolean; meeting: Meeting; }
+export interface JoinPass { url: string; token: string; identity: string; name: string; is_host: boolean; meeting: Meeting; time?: MeetingTime; }
+export interface MeetingTime {
+  unlimited: boolean; pass_expires_at: string | null;
+  session_started_at: string | null; paid_until: string | null; seconds_left: number | null;
+  grace_minutes: number; free_minutes: number; free_session: boolean | null; credits_spent: number; closed?: boolean;
+}
+export interface ChatPassInfo {
+  active: boolean; expires_at: string | null; credits: number; days: number; free_minutes: number; free_today_available: boolean;
+  bands: { up_to: number | null; credits_per_hour: number }[];
+}
