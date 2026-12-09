@@ -46,6 +46,7 @@ const RAILS: { key: keyof HomeRails; label: string; size?: "sm" | "md" | "lg"; m
   { key: "crime",        label: "🔍 True Crime" },
   { key: "horror",       label: "👻 Horror" },
   { key: "comedy",       label: "😂 Comedy" },
+  { key: "classics",     label: "🎞️ Classics" },
   { key: "vintage_tv",   label: "📺 Vintage TV Series", more: { href: "/series", label: "Browse by show →" } },
 ];
 
