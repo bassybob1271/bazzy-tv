@@ -9,6 +9,8 @@ filmmaker upload. Run it through deploy/mac-mini/import-classics.sh, which calls
     python -m app.pd_library --publish       # put imported films that finished processing live
     python -m app.pd_library --status        # what's been imported and where each one is
 
+    python -m app.pd_library --remove "Title"  # take an imported film out (DB + B2) so it can be redone
+
 Options: --include-medium (adds titles whose public-domain status is likely but not certain),
 --rent N (charge N credits to rent instead of free), --pick "Title=archive-identifier" (use a specific
 Internet Archive item for a film; repeatable), --only "Title" (just that film; repeatable).
@@ -18,6 +20,8 @@ only to US viewers (see api/routes/stream.py). Titles published in 1931 unlock o
 """
 import argparse
 import asyncio
+import fcntl
+import hashlib
 import re
 import secrets
 import shutil
@@ -288,7 +292,8 @@ async def best_file(client: httpx.AsyncClient, ident: str, minutes: int):
         return None
     vids.sort(reverse=True)
     _, size, name, secs = vids[0]
-    return {"ident": ident, "name": name, "size": size, "secs": secs,
+    md5 = next((f.get("md5") for f in meta["files"] if f.get("name") == name), None)
+    return {"ident": ident, "name": name, "size": size, "secs": secs, "md5": md5,
             "url": f"{IA_DL}/{quote(ident)}/{quote(name)}"}
 
 
@@ -305,7 +310,15 @@ async def find(client, film, picks):
     return None
 
 
-async def download(client: httpx.AsyncClient, url: str, dest: Path, size: int):
+def file_md5(path: Path) -> str:
+    h = hashlib.md5()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(8 * 1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+async def download(client: httpx.AsyncClient, url: str, dest: Path, size: int, md5: str | None = None):
     part = dest.with_suffix(dest.suffix + ".part")
     for attempt in range(1, 5):
         have = part.stat().st_size if part.exists() else 0
@@ -332,8 +345,18 @@ async def download(client: httpx.AsyncClient, url: str, dest: Path, size: int):
         except (httpx.HTTPError, OSError) as e:
             print(f"      connection dropped ({e.__class__.__name__}), retry {attempt}/4…", flush=True)
             await asyncio.sleep(10 * attempt)
-    if not part.exists() or (size and part.stat().st_size < size * 0.98):
-        raise RuntimeError("download incomplete")
+    if not part.exists():
+        raise RuntimeError("download incomplete (the partial file disappeared)")
+    got = part.stat().st_size
+    if size and got != size:
+        if got > size:
+            part.unlink()     # corrupt; start fresh next run
+        raise RuntimeError(f"download incomplete ({gb(got)} of {gb(size)})")
+    if md5:
+        print("      checking the file against the Internet Archive's checksum…", flush=True)
+        if await asyncio.to_thread(file_md5, part) != md5:
+            part.unlink()
+            raise RuntimeError("checksum mismatch, file was damaged; it will download fresh next run")
     part.rename(dest)
 
 
@@ -412,7 +435,7 @@ async def run_preview_or_import(args):
             dest = upload_dir / f"classic-{slugify(title)[:60]}-{year}{Path(got['name']).suffix.lower()}"
             print(f"\n  ↓ {title} ({year})")
             try:
-                await download(client, got["url"], dest, got["size"])
+                await download(client, got["url"], dest, got["size"], got.get("md5"))
             except Exception as e:
                 print(f"    ✗ download failed: {e}. Run again later to resume the rest.")
                 continue
@@ -467,6 +490,44 @@ async def run_publish():
     print(f"{n} film(s) published." if n else "Nothing finished transcoding yet (see --status).")
 
 
+def single_run_lock(upload_dir: Path):
+    """Only one importer at a time: two runs writing the same file corrupt it."""
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    fh = open(upload_dir / ".classics-import.lock", "w")
+    try:
+        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("✋ Another classics import is already running. Let it finish, or stop it with Ctrl+C in "
+              "its Terminal window, then run this again.")
+        sys.exit(1)
+    return fh
+
+
+async def run_remove(names):
+    from app.services import storage
+    want = {norm(n) for n in names}
+    async with AsyncSessionLocal() as db:
+        rows = (await db.execute(select(Title))).scalars().all()
+        rows = [t for t in rows if TAG in (t.tags or []) and norm(t.title) in want]
+        if not rows:
+            print("No imported classic with that title.")
+            return
+        for t in rows:
+            n = 0
+            if storage.b2_configured():
+                for prefix in (f"titles/{t.id}/", f"masters/{t.id}/"):
+                    n += storage.delete_prefix(prefix)
+            try:
+                await db.delete(t)
+                await db.commit()
+                print(f"  ✓ removed {t.title} ({t.year}) and {n} file(s) on B2. The next --go imports it fresh.")
+            except Exception:
+                await db.rollback()
+                t.status = ContentStatus.TAKEDOWN
+                await db.commit()
+                print(f"  ✓ {t.title} ({t.year}) has views or rentals, so it was taken down instead of deleted.")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Import public-domain classics into the Bazzy TV library.")
     ap.add_argument("--go", action="store_true", help="download and add (default is a preview)")
@@ -477,8 +538,13 @@ def main():
     ap.add_argument("--only", action="append", help="just this title (repeatable)")
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--publish", action="store_true")
+    ap.add_argument("--remove", action="append", help="take an imported film out (repeatable)")
     args = ap.parse_args()
-    if args.status:
+    if args.go or args.remove:
+        _lock = single_run_lock(Path(settings.UPLOAD_DIR))  # noqa: F841 (held until exit)
+    if args.remove:
+        asyncio.run(run_remove(args.remove))
+    elif args.status:
         asyncio.run(run_status())
     elif args.publish:
         asyncio.run(run_publish())

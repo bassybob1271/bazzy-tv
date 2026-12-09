@@ -8,10 +8,12 @@
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --go --limit 20
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --status
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --publish  # finished ones go live
+#   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --remove "Title"  # take one out to redo it
 #
 # More: --include-medium (titles whose status is likely but unconfirmed), --rent 200 (charge instead of
 # free), --pick "Title=archive-identifier" (use a specific copy), --only "Title".
-# Safe to stop and rerun: films already in the library are skipped and downloads resume.
+# Safe to stop and rerun: films already in the library are skipped and downloads resume. Only one
+# import runs at a time, and every download is checked against the Internet Archive checksum.
 # All of these are public domain in the US only, so they play only to US viewers.
 export PATH="/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/Resources/bin:$PATH"
 cd "$HOME/Bazzy TV/bazzy-tv/apps/video" || { echo "Can't find ~/Bazzy TV/bazzy-tv/apps/video"; exit 1; }
