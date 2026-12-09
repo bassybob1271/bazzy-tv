@@ -2,8 +2,8 @@
    Same stage as the bazzy.tv front door: black room, Archivo display, Inter text,
    each app lit in its own colour (Films orange, Live magenta, BazzyBox violet, Chat gold, Black silver). */
 :root{color-scheme:dark;--bg:#07070a;--panel:#111118;--panel2:#16161f;--ink:#fff;--ink2:#b9bdd0;--mute:#7a7f96;--line:rgba(255,255,255,.09);--brand:#850B1E;
-  --video:#ff8a3d;--live:#ff3d7f;--box:#a77bff;--chat:#f5c842;--black:#d9dce6;--c:#fff}
-body.video{--c:var(--video)}body.live{--c:var(--live)}body.box{--c:var(--box)}body.chat{--c:var(--chat)}body.black{--c:var(--black)}
+  --video:#ff8a3d;--live:#ff3d7f;--box:#a77bff;--chat:#f5c842;--black:#d9dce6;--music:#e8629a;--c:#fff}
+body.video{--c:var(--video)}body.live{--c:var(--live)}body.box{--c:var(--box)}body.chat{--c:var(--chat)}body.black{--c:var(--black)}body.music{--c:var(--music)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:80px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
@@ -87,7 +87,7 @@ h2{font:800 clamp(30px,4.2vw,52px)/1.05 Archivo,Inter,sans-serif;letter-spacing:
 .app b{font:800 20px/1.1 Archivo,Inter,sans-serif}
 .app span{color:var(--ink2);font-size:14.5px}
 .app em{margin-top:auto;padding-top:10px;font-style:normal;font-weight:600;font-size:14px;color:var(--a)}
-.app.video{--a:var(--video)}.app.live{--a:var(--live)}.app.box{--a:var(--box)}.app.chat{--a:var(--chat)}.app.black{--a:var(--black)}
+.app.video{--a:var(--video)}.app.live{--a:var(--live)}.app.box{--a:var(--box)}.app.chat{--a:var(--chat)}.app.black{--a:var(--black)}.app.music{--a:var(--music)}
 
 footer{border-top:1px solid var(--line);padding-block:30px 40px;color:var(--mute);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}

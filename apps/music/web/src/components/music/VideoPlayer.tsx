@@ -1,0 +1,118 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { Video } from "@/lib/api";
+
+/** YouTube / Vimeo links become their embed; .m3u8 plays with hls.js; anything else as a plain video. */
+function embedFor(url: string): string | null {
+  try {
+    const u = new URL(url);
+    const h = u.hostname.replace(/^www\.|^m\./, "");
+    if (h === "youtube.com" && u.searchParams.get("v")) return `https://www.youtube-nocookie.com/embed/${u.searchParams.get("v")}?autoplay=1`;
+    if (h === "youtube.com" && u.pathname.startsWith("/shorts/")) return `https://www.youtube-nocookie.com/embed/${u.pathname.split("/")[2]}?autoplay=1`;
+    if (h === "youtu.be") return `https://www.youtube-nocookie.com/embed${u.pathname}?autoplay=1`;
+    if (h === "vimeo.com" && /^\/\d+/.test(u.pathname)) return `https://player.vimeo.com/video${u.pathname.match(/^\/\d+/)![0]}?autoplay=1`;
+  } catch {}
+  return null;
+}
+
+function Hls({ src, poster }: { src: string; poster?: string | null }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current!;
+    let hls: any;
+    if (v.canPlayType("application/vnd.apple.mpegurl")) {
+      v.src = src;
+    } else {
+      import("hls.js").then(({ default: H }) => {
+        if (!H.isSupported()) return;
+        hls = new H({ lowLatencyMode: true });
+        hls.loadSource(src);
+        hls.attachMedia(v);
+      });
+    }
+    v.play().catch(() => {});
+    return () => hls?.destroy();
+  }, [src]);
+  return <video ref={ref} controls playsInline poster={poster ?? undefined} className="w-full h-full bg-black" />;
+}
+
+export function VideoStage({ video }: { video: Video | null }) {
+  if (!video) {
+    return <div className="aspect-video rounded-xl bg-[#12151E] grid place-items-center text-[#5A607A] text-sm">Pick a video or a show</div>;
+  }
+  const onAir = video.live_state === "ON_AIR";
+  let body: React.ReactNode;
+  if (video.source === "bazzy_live") {
+    body = onAir && video.preview_hls_url ? (
+      <Hls src={video.preview_hls_url} poster={video.thumbnail} />
+    ) : (
+      <a href={video.url ?? "#"} className="relative block w-full h-full group">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {video.thumbnail && <img src={video.thumbnail} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60 group-hover:opacity-80 transition" />}
+        <div className="absolute inset-0 grid place-items-center">
+          <span className="rounded-full bg-[#E05252] px-5 py-2.5 text-sm font-bold">
+            {video.live_state === "SCHEDULED" ? "Get tickets on BazzyLive" : "Watch the replay on BazzyLive"} →
+          </span>
+        </div>
+      </a>
+    );
+  } else if (video.url) {
+    const e = embedFor(video.url);
+    body = e ? (
+      <iframe src={e} title={video.title} className="w-full h-full" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+    ) : video.url.includes(".m3u8") ? (
+      <Hls src={video.url} poster={video.thumbnail} />
+    ) : (
+      <video src={video.url} controls autoPlay playsInline poster={video.thumbnail ?? undefined} className="w-full h-full bg-black" />
+    );
+  }
+  return (
+    <div>
+      <div className="aspect-video rounded-xl overflow-hidden bg-black relative">
+        {onAir && <span className="absolute top-3 left-3 z-10 rounded bg-[#E05252] px-2 py-0.5 text-[11px] font-bold tracking-wider">● LIVE · FREE PREVIEW</span>}
+        {body}
+      </div>
+      <div className="mt-3 flex items-start justify-between gap-4">
+        <div>
+          <h3 className="font-bold">{video.title}</h3>
+          <p className="text-xs text-[#A0A8C0]">
+            {video.kind === "concert" ? "Concert" : "Music video"}
+            {video.performer ? ` · ${video.performer}` : video.artist ? ` · ${video.artist.name}` : ""}
+            {video.venue ? ` · ${video.venue}` : ""}
+            {video.starts_at ? ` · ${new Date(video.starts_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}` : ""}
+          </p>
+        </div>
+        {video.source === "bazzy_live" && video.url && (
+          <a href={video.url} className="flex-shrink-0 text-xs px-3 py-1.5 rounded-full border border-white/20 hover:border-white/40">Open on BazzyLive</a>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function VideoThumb({ video, active, onClick }: { video: Video; active?: boolean; onClick: () => void }) {
+  const [err, setErr] = useState(false);
+  let thumb = video.thumbnail;
+  if (!thumb && video.url) {
+    try {
+      const u = new URL(video.url);
+      const id = u.hostname.includes("youtu.be") ? u.pathname.slice(1) : u.searchParams.get("v");
+      if (id) thumb = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+    } catch {}
+  }
+  return (
+    <button onClick={onClick} className={`text-left group w-full ${active ? "opacity-100" : "opacity-90 hover:opacity-100"}`}>
+      <div className={`aspect-video rounded-lg overflow-hidden bg-[#1A1D2E] relative ring-2 ${active ? "ring-[#E8629A]" : "ring-transparent"}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {thumb && !err && <img src={thumb} alt="" onError={() => setErr(true)} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />}
+        {video.live_state === "ON_AIR" && <span className="absolute top-2 left-2 rounded bg-[#E05252] px-1.5 py-0.5 text-[10px] font-bold">● LIVE</span>}
+        {video.live_state === "SCHEDULED" && <span className="absolute top-2 left-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold">COMING UP</span>}
+        <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] uppercase tracking-wider">
+          {video.source === "bazzy_live" ? "BazzyLive" : video.kind === "concert" ? "Concert" : "Video"}
+        </span>
+      </div>
+      <div className="mt-2 text-sm font-medium line-clamp-1">{video.title}</div>
+      <div className="text-xs text-[#5A607A] line-clamp-1">{video.performer || video.artist?.name || ""}</div>
+    </button>
+  );
+}

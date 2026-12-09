@@ -29,7 +29,7 @@ class ShareIn(BaseModel):
 
 class SheetIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
-    app: Literal["live", "tv"]
+    app: Literal["live", "tv", "music"]
     source_ref: str = Field(..., min_length=1, max_length=120)
     shares: list[ShareIn]
 
@@ -76,6 +76,10 @@ async def my_splits(me: User = Depends(get_current_user), db: AsyncSession = Dep
 async def create_split(req: SheetIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     if req.app == "tv" and not await owns_title(db, me.id, req.source_ref):
         raise HTTPException(403, "You can only split a film you own.")
+    if req.app == "music":
+        from app.api.routes.music import owns_track
+        if not await owns_track(db, me.id, req.source_ref):
+            raise HTTPException(403, "You can only split a song you own.")
     sheet = SplitSheet(owner_id=me.id, name=req.name.strip(), app=req.app, source_ref=req.source_ref)
     _set_shares(sheet, req.shares)
     db.add(sheet)
@@ -83,7 +87,7 @@ async def create_split(req: SheetIn, me: User = Depends(get_current_user), db: A
         await db.commit()
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(409, "You already have a split for this show or film. Edit that one.")
+        raise HTTPException(409, "You already have a split for this show, film or song. Edit that one.")
     await invite(db, sheet, me, {x.email for x in sheet.shares})
     return _out(sheet, me)
 

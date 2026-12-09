@@ -1,0 +1,903 @@
+"""Bazzy Music (music.bazzy.tv): artists release music, fans spend wallet credits to listen.
+
+An artist pushes a finished release, either uploading masters and artwork or sending a Mazzy playlist
+from BazzyBox, then adds the things the original Bazzy TV artist pages had:
+  • expanded credits per song (musicians, producers, engineers, writers…), publishing (publisher, PRO, IPI, %)
+    and splits (who gets paid: the song's split sheet, app "music")
+  • representation: booking agent, management, lawyer, touring agent, publicity, label
+  • recent press for singles and albums, and links to every social account
+  • music videos and concerts (their Bazzy Live shows come in by themselves)
+
+Money is the one Bazzy wallet (1 credit = $0.01). A listen charges the fan the song's price and unlocks
+replays for 24 hours; buying keeps it forever. The creator share (3% + 7% fees, then 80%, the same as
+films and Bazzy Live tickets) goes straight to the artist's earnings, or is divided by the song's split
+sheet, at the moment of the sale.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+import re
+import shutil
+import tempfile
+import time
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Literal, Optional
+from urllib.parse import quote, urlparse
+
+from fastapi import (APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query,
+                     UploadFile)
+from fastapi.responses import FileResponse
+from jose import JWTError, jwt
+from pydantic import BaseModel, Field
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import settings
+from app.core.security import get_current_user
+from app.db.database import AsyncSessionLocal, get_db
+from app.models.models import (ContentStatus, CreditTransaction, FilmmakerProfile, LiveState, MusicAccess,
+                               MusicArtist, MusicRelease, MusicReview, MusicTrack, MusicVideo,
+                               SplitSheet, Title, TransactionType, User)
+from app.services import storage
+from app.services.credit_service import CreditService, creator_share
+from app.services.splits import pay_sale, sheet_for
+
+router = APIRouter(prefix="/music", tags=["music"])
+
+PLAY_HOURS = 24
+AUDIO_EXT = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".aif", ".aiff", ".ogg", ".opus"}
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_AUDIO_BYTES = 600 * 1024 * 1024
+MAX_IMAGE_BYTES = 15 * 1024 * 1024
+REP_ROLES = ["Booking agent", "Management", "Lawyer", "Touring agent", "Publicist", "Label", "Business manager", "Publisher"]
+SOCIALS = ["instagram", "tiktok", "youtube", "x", "facebook", "threads", "spotify", "apple_music",
+           "bandcamp", "soundcloud", "website"]
+
+
+# ── Files: B2 when configured, otherwise a local folder (dev, or a Mac mini without B2 keys) ─────────────
+
+def _local_root() -> Path:
+    return Path(settings.MUSIC_LOCAL_DIR)
+
+
+def _store(local: Path, key: str) -> str:
+    if storage.b2_configured():
+        storage.upload_file(local, key, cache_control="private, max-age=31536000")
+    else:
+        dest = _local_root() / key
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(local, dest)
+    return key
+
+
+def _sign(key: str, exp: int) -> str:
+    return hmac.new(settings.SECRET_KEY.encode(), f"music:{key}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def file_url(key: Optional[str], ttl: int = 6 * 3600) -> Optional[str]:
+    """A link the browser can load: an outside URL as is, a presigned B2 link, or a signed local one."""
+    if not key:
+        return None
+    if key.startswith(("http://", "https://")):
+        return key
+    if storage.b2_configured():
+        return storage.presigned_get(key, ttl)
+    exp = int(time.time()) + ttl
+    exp -= exp % 600  # round so pages cache nicely
+    exp += 600
+    return f"/api/v1/music/files/{quote(key)}?exp={exp}&sig={_sign(key, exp)}"
+
+
+@router.get("/files/{key:path}", include_in_schema=False)
+async def local_file(key: str, exp: int, sig: str):
+    if storage.b2_configured() or exp < time.time() or not hmac.compare_digest(sig, _sign(key, exp)):
+        raise HTTPException(404, "not found")
+    root = _local_root().resolve()
+    path = (root / key).resolve()
+    if root not in path.parents or not path.is_file():
+        raise HTTPException(404, "not found")
+    return FileResponse(path, headers={"Cache-Control": "private, max-age=3600"})
+
+
+async def _save_upload(f: UploadFile, kinds: set[str], cap: int) -> tuple[Path, str]:
+    ext = os.path.splitext(f.filename or "")[1].lower()
+    if ext not in kinds:
+        raise HTTPException(400, f"Use one of: {', '.join(sorted(kinds))}")
+    fd, tmp = tempfile.mkstemp(suffix=ext, dir=_tmpdir())
+    size = 0
+    with os.fdopen(fd, "wb") as out:
+        while chunk := await f.read(8 * 1024 * 1024):
+            size += len(chunk)
+            if size > cap:
+                out.close()
+                os.unlink(tmp)
+                raise HTTPException(413, f"That file is over {cap // (1024 * 1024)} MB.")
+            out.write(chunk)
+    return Path(tmp), ext
+
+
+def _tmpdir() -> str:
+    d = os.path.join(settings.UPLOAD_DIR, "music-tmp")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _audio_type(ext: str) -> str:
+    return {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".wav": "audio/wav", ".flac": "audio/flac",
+            ".aif": "audio/aiff", ".aiff": "audio/aiff", ".ogg": "audio/ogg", ".opus": "audio/ogg"}.get(ext, "audio/mpeg")
+
+
+# ── Who's asking ─────────────────────────────────────────────────────────────────────────────────────
+
+async def optional_user(authorization: str | None = Header(None), db: AsyncSession = Depends(get_db)) -> Optional[User]:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return None
+    try:
+        p = jwt.decode(authorization[7:], settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+    except JWTError:
+        return None
+    if p.get("typ") is not None or not p.get("sub"):
+        return None
+    u = await db.get(User, p["sub"])
+    return u if u and u.is_active else None
+
+
+async def my_artist(db: AsyncSession, me: User) -> MusicArtist:
+    a = (await db.execute(select(MusicArtist).where(MusicArtist.user_id == me.id))).scalar_one_or_none()
+    if not a:
+        raise HTTPException(404, "Set up your artist page first.")
+    return a
+
+
+async def _own_release(db: AsyncSession, me: User, release_id: str) -> tuple[MusicArtist, MusicRelease]:
+    a = await my_artist(db, me)
+    r = await db.get(MusicRelease, release_id)
+    if not r or r.artist_id != a.id:
+        raise HTTPException(404, "No such release")
+    return a, r
+
+
+async def _own_track(db: AsyncSession, me: User, track_id: str) -> tuple[MusicArtist, MusicTrack]:
+    a = await my_artist(db, me)
+    t = await db.get(MusicTrack, track_id)
+    if not t or t.artist_id != a.id:
+        raise HTTPException(404, "No such song")
+    return a, t
+
+
+async def owns_track(db: AsyncSession, user_id: str, track_id: str) -> bool:
+    return (await db.execute(select(MusicTrack.id).join(MusicArtist, MusicTrack.artist_id == MusicArtist.id)
+                             .where(MusicTrack.id == track_id, MusicArtist.user_id == user_id))).first() is not None
+
+
+# ── Shapes sent to the site ────────────────────────────────────────────────────────────────────────────
+
+def _slugify(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:80] or "artist"
+
+
+def artist_card(a: MusicArtist) -> dict:
+    return {"id": a.id, "name": a.name, "slug": a.slug, "tagline": a.tagline, "hometown": a.hometown,
+            "genres": a.genres or [], "photo_url": file_url(a.photo_key)}
+
+
+def _split_view(sheet: Optional[SplitSheet]) -> list[dict]:
+    # Names and roles only: collaborators' emails stay private.
+    if not sheet:
+        return []
+    return [{"name": s.name or s.email.split("@")[0], "role": s.role, "percent": s.bp / 100} for s in sheet.shares]
+
+
+def track_out(t: MusicTrack, sheet: Optional[SplitSheet] = None, access: Optional[dict] = None, owner: bool = False) -> dict:
+    d = {"id": t.id, "release_id": t.release_id, "position": t.position, "title": t.title,
+         "duration_sec": t.duration_sec, "isrc": t.isrc, "explicit": t.explicit,
+         "play_credits": t.play_credits, "buy_credits": t.buy_credits,
+         "credits": t.credits or [], "publishing": t.publishing or [], "splits": _split_view(sheet),
+         "has_audio": bool(t.audio_key), "plays": t.plays,
+         "access": access or {"kind": "owner" if owner else None}}
+    if owner:
+        d["earned_credits"] = t.paid_credits
+        d["gross_credits"] = t.gross_credits
+    return d
+
+
+def release_out(r: MusicRelease, tracks: list[dict], artist: Optional[MusicArtist] = None) -> dict:
+    d = {"id": r.id, "title": r.title, "kind": r.kind, "release_date": r.release_date, "description": r.description,
+         "label": r.label, "upc": r.upc, "status": r.status, "artwork_url": file_url(r.artwork_key),
+         "tracks": tracks, "track_count": len(tracks)}
+    if artist:
+        d["artist"] = artist_card(artist)
+    return d
+
+
+def review_out(v: MusicReview) -> dict:
+    return {"id": v.id, "release_id": v.release_id, "outlet": v.outlet, "author": v.author, "headline": v.headline,
+            "excerpt": v.excerpt, "url": v.url, "rating": v.rating, "published_on": v.published_on}
+
+
+def live_url(t: Title) -> str:
+    return f"{settings.LIVE_SITE_URL.rstrip('/')}/watch/{t.slug}"
+
+
+def show_out(t: Title) -> dict:
+    return {"id": f"live-{t.id}", "title": t.title, "kind": "concert", "source": "bazzy_live",
+            "url": live_url(t), "thumbnail": t.poster_url, "performer": t.performer_name, "venue": t.venue,
+            "starts_at": t.starts_at.isoformat() if t.starts_at else None,
+            "live_state": t.live_state.value if t.live_state else None,
+            "preview_hls_url": t.preview_hls_url if t.live_state == LiveState.ON_AIR else None,
+            "replay_state": t.replay_state}
+
+
+def video_out(v: MusicVideo) -> dict:
+    return {"id": v.id, "title": v.title, "kind": v.kind, "source": "link", "url": v.url, "thumbnail": v.thumbnail}
+
+
+async def _sheets(db: AsyncSession, owner_id: str, track_ids: list[str]) -> dict[str, SplitSheet]:
+    if not track_ids:
+        return {}
+    rows = (await db.execute(select(SplitSheet).where(SplitSheet.owner_id == owner_id, SplitSheet.app == "music",
+                                                      SplitSheet.source_ref.in_(track_ids)))).scalars().all()
+    return {s.source_ref: s for s in rows}
+
+
+async def _access(db: AsyncSession, user: Optional[User], track_ids: list[str]) -> dict[str, dict]:
+    if not user or not track_ids:
+        return {}
+    now = datetime.now(timezone.utc)
+    rows = (await db.execute(select(MusicAccess).where(
+        MusicAccess.user_id == user.id, MusicAccess.track_id.in_(track_ids),
+        or_(MusicAccess.expires_at.is_(None), MusicAccess.expires_at > now)))).scalars().all()
+    out: dict[str, dict] = {}
+    for g in rows:
+        if g.kind == "buy":
+            out[g.track_id] = {"kind": "buy"}
+        elif out.get(g.track_id, {}).get("kind") != "buy":
+            exp = g.expires_at if g.expires_at.tzinfo else g.expires_at.replace(tzinfo=timezone.utc)
+            prev = out.get(g.track_id)
+            if not prev or prev["expires_at"] < exp.isoformat():
+                out[g.track_id] = {"kind": "play", "expires_at": exp.isoformat()}
+    return out
+
+
+async def _artist_shows(db: AsyncSession, a: MusicArtist, limit: int = 12) -> list[Title]:
+    """This artist's Bazzy Live shows: on air, coming up and replays."""
+    return (await db.execute(
+        select(Title).join(FilmmakerProfile, Title.filmmaker_id == FilmmakerProfile.id)
+        .where(FilmmakerProfile.user_id == a.user_id, Title.status == ContentStatus.LIVE, Title.live_state.is_not(None))
+        .order_by(Title.starts_at.desc().nulls_last()).limit(limit))).scalars().all()
+
+
+# ── Public pages ─────────────────────────────────────────────────────────────────────────────────────
+
+@router.get("/config")
+async def config():
+    return {"preview_seconds": settings.MUSIC_PREVIEW_SEC, "play_hours": PLAY_HOURS,
+            "default_play_credits": settings.MUSIC_PLAY_CREDITS, "default_buy_credits": settings.MUSIC_BUY_CREDITS,
+            "live_site_url": settings.LIVE_SITE_URL, "rep_roles": REP_ROLES, "socials": SOCIALS}
+
+
+@router.get("/home")
+async def home(db: AsyncSession = Depends(get_db)):
+    artists = (await db.execute(select(MusicArtist).where(MusicArtist.is_published.is_(True))
+                                .order_by(MusicArtist.updated_at.desc()).limit(24))).scalars().all()
+    by_id = {a.id: a for a in artists}
+    releases = (await db.execute(
+        select(MusicRelease, MusicArtist).join(MusicArtist, MusicRelease.artist_id == MusicArtist.id)
+        .where(MusicRelease.status == "published", MusicArtist.is_published.is_(True))
+        .order_by(MusicRelease.release_date.desc().nulls_last(), MusicRelease.created_at.desc()).limit(24))).all()
+    shows = (await db.execute(
+        select(Title).where(Title.status == ContentStatus.LIVE, Title.live_state.is_not(None))
+        .order_by(Title.starts_at.desc().nulls_last()).limit(30))).scalars().all()
+    # On air first, then coming up, then replays
+    order = {LiveState.ON_AIR: 0, LiveState.SCHEDULED: 1, LiveState.ENDED: 2}
+    shows = sorted(shows, key=lambda t: order.get(t.live_state, 3))[:12]
+    vids = (await db.execute(select(MusicVideo).join(MusicArtist, MusicVideo.artist_id == MusicArtist.id)
+                             .where(MusicArtist.is_published.is_(True)).order_by(MusicVideo.created_at.desc()).limit(12))).scalars().all()
+    return {
+        "artists": [artist_card(a) for a in artists],
+        "releases": [release_out(r, [], a) | {"track_count": len(r.tracks)} for r, a in releases],
+        "shows": [show_out(t) for t in shows],
+        "videos": [video_out(v) | {"artist": artist_card(by_id[v.artist_id])} for v in vids if v.artist_id in by_id],
+    }
+
+
+@router.get("/artists")
+async def list_artists(q: str = "", db: AsyncSession = Depends(get_db)):
+    stmt = select(MusicArtist).where(MusicArtist.is_published.is_(True))
+    if q.strip():
+        stmt = stmt.where(MusicArtist.name.ilike(f"%{q.strip()[:80]}%"))
+    return [artist_card(a) for a in (await db.execute(stmt.order_by(MusicArtist.name).limit(100))).scalars().all()]
+
+
+@router.get("/artists/{slug}")
+async def artist_page(slug: str, user: Optional[User] = Depends(optional_user), db: AsyncSession = Depends(get_db)):
+    a = (await db.execute(select(MusicArtist).where(MusicArtist.slug == slug))).scalar_one_or_none()
+    owner = bool(user and a and a.user_id == user.id)
+    if not a or not (a.is_published or owner):
+        raise HTTPException(404, "No such artist")
+    q = select(MusicRelease).where(MusicRelease.artist_id == a.id)
+    if not owner:
+        q = q.where(MusicRelease.status == "published")
+    releases = (await db.execute(q.order_by(MusicRelease.release_date.desc().nulls_last(), MusicRelease.created_at.desc()))).scalars().all()
+    ids = [t.id for r in releases for t in r.tracks]
+    sheets = await _sheets(db, a.user_id, ids)
+    acc = await _access(db, user, ids)
+    reviews = (await db.execute(select(MusicReview).where(MusicReview.artist_id == a.id)
+                                .order_by(MusicReview.published_on.desc().nulls_last(), MusicReview.created_at.desc()))).scalars().all()
+    vids = (await db.execute(select(MusicVideo).where(MusicVideo.artist_id == a.id).order_by(MusicVideo.position, MusicVideo.created_at.desc()))).scalars().all()
+    shows = await _artist_shows(db, a)
+    return {
+        **artist_card(a),
+        "bio": a.bio, "banner_url": file_url(a.banner_key), "is_published": a.is_published, "owner": owner,
+        "socials": {k: v for k, v in (a.socials or {}).items() if v},
+        "representation": a.representation or [],
+        "releases": [release_out(r, [track_out(t, sheets.get(t.id), acc.get(t.id), owner) for t in r.tracks]) for r in releases],
+        "reviews": [review_out(v) for v in reviews],
+        "videos": [video_out(v) for v in vids] + [show_out(t) for t in shows],
+    }
+
+
+@router.get("/releases/{release_id}")
+async def release_page(release_id: str, user: Optional[User] = Depends(optional_user), db: AsyncSession = Depends(get_db)):
+    r = await db.get(MusicRelease, release_id)
+    a = await db.get(MusicArtist, r.artist_id) if r else None
+    owner = bool(user and a and a.user_id == user.id)
+    if not r or not a or not ((r.status == "published" and a.is_published) or owner):
+        raise HTTPException(404, "No such release")
+    ids = [t.id for t in r.tracks]
+    sheets, acc = await _sheets(db, a.user_id, ids), await _access(db, user, ids)
+    return release_out(r, [track_out(t, sheets.get(t.id), acc.get(t.id), owner) for t in r.tracks], a)
+
+
+async def _listenable(db: AsyncSession, track_id: str, user: Optional[User]) -> tuple[MusicTrack, MusicArtist, bool]:
+    t = await db.get(MusicTrack, track_id)
+    if not t or not t.audio_key:
+        raise HTTPException(404, "No such song")
+    a = await db.get(MusicArtist, t.artist_id)
+    r = await db.get(MusicRelease, t.release_id)
+    owner = bool(user and a.user_id == user.id)
+    if not owner and not (r and r.status == "published" and a.is_published):
+        raise HTTPException(404, "No such song")
+    return t, a, owner
+
+
+@router.get("/tracks/{track_id}/preview")
+async def preview(track_id: str, user: Optional[User] = Depends(optional_user), db: AsyncSession = Depends(get_db)):
+    """A free preview for anyone: the player stops after MUSIC_PREVIEW_SEC seconds."""
+    t, _, _ = await _listenable(db, track_id, user)
+    return {"url": file_url(t.audio_key, 900), "preview_seconds": settings.MUSIC_PREVIEW_SEC, "type": t.audio_type}
+
+
+# ── Selling: listens and purchases ────────────────────────────────────────────────────────────────────
+
+async def _pay_artist(db: AsyncSession, t: MusicTrack, a: MusicArtist, gross: int, sale_ref: str) -> list[dict] | int:
+    """Add the sale to the song's running total and pay every whole credit now owed: to the split sheet
+    if the song has one, otherwise to the artist's earnings. Doesn't commit."""
+    row = (await db.execute(update(MusicTrack).where(MusicTrack.id == t.id)
+                            .values(gross_credits=MusicTrack.gross_credits + gross)
+                            .returning(MusicTrack.gross_credits, MusicTrack.paid_credits))).one()
+    owed = creator_share(row.gross_credits) - row.paid_credits
+    if owed <= 0:
+        return 0
+    await db.execute(update(MusicTrack).where(MusicTrack.id == t.id).values(paid_credits=MusicTrack.paid_credits + owed))
+    sheet = await sheet_for(db, a.user_id, "music", t.id)
+    if sheet:
+        return await pay_sale(db, sheet, owed, sale_ref)
+    await CreditService().add_earning(db, a.user_id, owed)
+    return owed
+
+
+async def _charge(db: AsyncSession, user: User, credits: int, note: str, ref: str) -> int:
+    uid = user.id  # read before a rollback expires the object
+    res = await db.execute(update(User).where(User.id == uid, User.credit_balance >= credits)
+                           .values(credit_balance=User.credit_balance - credits).returning(User.credit_balance))
+    bal = res.scalar_one_or_none()
+    if bal is None:
+        await db.rollback()
+        have = (await db.execute(select(User.credit_balance).where(User.id == uid))).scalar_one()
+        raise HTTPException(402, detail={"error": "insufficient credits", "credits": have, "needed": credits})
+    db.add(CreditTransaction(id=str(uuid.uuid4()), user_id=uid, transaction_type=TransactionType.APP_DEBIT,
+                             credits_delta=-credits, description=f"Bazzy Music · {note}",
+                             extra_data={"app": "music", "ref": ref}))
+    return bal
+
+
+@router.post("/tracks/{track_id}/play")
+async def play(track_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Listen to the whole song. Charges the song's price unless the fan already has it (bought, or
+    listened in the last 24 hours); the artist's share is paid in the same transaction."""
+    t, a, owner = await _listenable(db, track_id, me)
+    has = (await _access(db, me, [t.id])).get(t.id)
+    charged, balance, until = 0, me.credit_balance, None
+    if not owner and not has:
+        price = max(0, t.play_credits)
+        ref = f"music:play:{uuid.uuid4().hex}"
+        if price:
+            balance = await _charge(db, me, price, f"{t.title} — {a.name}", ref)
+        until = datetime.now(timezone.utc) + timedelta(hours=PLAY_HOURS)
+        db.add(MusicAccess(user_id=me.id, track_id=t.id, kind="play", credits=price, expires_at=until))
+        if price:
+            await _pay_artist(db, t, a, price, ref)
+        charged = price
+    if not owner:
+        await db.execute(update(MusicTrack).where(MusicTrack.id == t.id).values(plays=MusicTrack.plays + 1))
+    await db.commit()
+    if has and has.get("kind") == "play":
+        until = has["expires_at"]
+    return {"url": file_url(t.audio_key, 6 * 3600), "type": t.audio_type, "charged": charged, "credits": balance,
+            "access": "owner" if owner else (has or {}).get("kind", "play"),
+            "expires_at": until.isoformat() if isinstance(until, datetime) else until}
+
+
+@router.post("/tracks/{track_id}/buy")
+async def buy(track_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    t, a, owner = await _listenable(db, track_id, me)
+    if owner:
+        return {"status": "owner", "charged": 0, "credits": me.credit_balance}
+    if (await _access(db, me, [t.id])).get(t.id, {}).get("kind") == "buy":
+        return {"status": "already_owned", "charged": 0, "credits": me.credit_balance}
+    ref = f"music:buy:{uuid.uuid4().hex}"
+    bal = await _charge(db, me, t.buy_credits, f"Bought {t.title} — {a.name}", ref)
+    db.add(MusicAccess(user_id=me.id, track_id=t.id, kind="buy", credits=t.buy_credits))
+    await _pay_artist(db, t, a, t.buy_credits, ref)
+    await db.commit()
+    return {"status": "bought", "charged": t.buy_credits, "credits": bal}
+
+
+@router.get("/library")
+async def library(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Songs this fan bought or is listening to now."""
+    now = datetime.now(timezone.utc)
+    rows = (await db.execute(select(MusicAccess, MusicTrack, MusicArtist)
+                             .join(MusicTrack, MusicAccess.track_id == MusicTrack.id)
+                             .join(MusicArtist, MusicTrack.artist_id == MusicArtist.id)
+                             .where(MusicAccess.user_id == me.id,
+                                    or_(MusicAccess.expires_at.is_(None), MusicAccess.expires_at > now))
+                             .order_by(MusicAccess.created_at.desc()).limit(300))).all()
+    # One line per song; a purchase wins over a listen
+    rows = sorted(rows, key=lambda x: x[0].kind != "buy")
+    seen, out = set(), []
+    for g, t, a in rows:
+        if t.id in seen:
+            continue
+        seen.add(t.id)
+        r = await db.get(MusicRelease, t.release_id)
+        out.append({"track": track_out(t, access={"kind": g.kind}), "artist": artist_card(a),
+                    "release": {"id": r.id, "title": r.title, "artwork_url": file_url(r.artwork_key)}})
+    return out
+
+
+# ── Artist studio ───────────────────────────────────────────────────────────────────────────────────
+
+class RepIn(BaseModel):
+    role: str = Field(..., min_length=1, max_length=60)
+    name: str = Field(..., min_length=1, max_length=200)
+    company: str = Field("", max_length=200)
+    email: str = Field("", max_length=255)
+    phone: str = Field("", max_length=40)
+    territory: str = Field("", max_length=120)
+
+
+class ArtistIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+    slug: Optional[str] = Field(None, max_length=80)
+    tagline: str = Field("", max_length=300)
+    bio: str = Field("", max_length=8000)
+    hometown: str = Field("", max_length=200)
+    genres: list[str] = Field(default_factory=list, max_length=8)
+    socials: dict[str, str] = Field(default_factory=dict)
+    representation: list[RepIn] = Field(default_factory=list, max_length=20)
+    is_published: bool = False
+
+
+def _clean_url(u: str) -> str:
+    u = (u or "").strip()[:500]
+    if not u:
+        return ""
+    if not re.match(r"^https?://", u, re.I):
+        u = "https://" + u.lstrip("/")
+    p = urlparse(u)
+    if not p.netloc or " " in u:
+        raise HTTPException(400, f"{u} isn't a web address.")
+    return u
+
+
+@router.get("/me")
+async def studio(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Everything for the artist studio. `artist` is null until they set up a page."""
+    a = (await db.execute(select(MusicArtist).where(MusicArtist.user_id == me.id))).scalar_one_or_none()
+    if not a:
+        return {"artist": None, "suggested_name": me.display_name or ""}
+    page = await artist_page(a.slug, me, db)
+    earned = sum(t["earned_credits"] for r in page["releases"] for t in r["tracks"])
+    return {"artist": page, "earned_credits": earned}
+
+
+@router.put("/me")
+async def save_artist(req: ArtistIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    a = (await db.execute(select(MusicArtist).where(MusicArtist.user_id == me.id))).scalar_one_or_none()
+    slug = _slugify(req.slug or req.name)
+    clash = (await db.execute(select(MusicArtist.id).where(MusicArtist.slug == slug))).scalar_one_or_none()
+    if clash and (not a or clash != a.id):
+        if req.slug:
+            raise HTTPException(409, f"music.bazzy.tv/a/{slug} is taken. Try another.")
+        slug = f"{slug}-{uuid.uuid4().hex[:4]}"
+    if not a:
+        a = MusicArtist(user_id=me.id, name=req.name.strip(), slug=slug)
+        db.add(a)
+    socials = {k: _clean_url(v) for k, v in req.socials.items() if k in SOCIALS}
+    a.name, a.slug = req.name.strip(), slug if (req.slug or not a.slug) else a.slug
+    a.tagline, a.bio, a.hometown = req.tagline.strip(), req.bio.strip(), req.hometown.strip()
+    a.genres = [g.strip()[:40] for g in req.genres if g.strip()]
+    a.socials = {k: v for k, v in socials.items() if v}
+    a.representation = [r.model_dump() | {"role": r.role.strip(), "name": r.name.strip()} for r in req.representation]
+    a.is_published = req.is_published
+    await db.commit()
+    return await studio(me, db)
+
+
+@router.post("/me/{which}")
+async def artist_image(which: Literal["photo", "banner"], file: UploadFile = File(...),
+                       me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    a = await my_artist(db, me)
+    tmp, ext = await _save_upload(file, IMAGE_EXT, MAX_IMAGE_BYTES)
+    try:
+        key = _store(tmp, f"music/{a.id}/{which}-{uuid.uuid4().hex[:8]}{ext}")
+    finally:
+        tmp.unlink(missing_ok=True)
+    setattr(a, f"{which}_key", key)
+    await db.commit()
+    return {"url": file_url(key)}
+
+
+class ReleaseIn(BaseModel):
+    title: str = Field(..., min_length=1, max_length=300)
+    kind: Literal["single", "ep", "album"] = "single"
+    release_date: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    description: str = Field("", max_length=4000)
+    label: str = Field("", max_length=200)
+    upc: str = Field("", max_length=32)
+
+
+class ReleaseEdit(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=300)
+    kind: Optional[Literal["single", "ep", "album"]] = None
+    release_date: Optional[str] = Field(None, pattern=r"^(\d{4}-\d{2}-\d{2})?$")
+    description: Optional[str] = Field(None, max_length=4000)
+    label: Optional[str] = Field(None, max_length=200)
+    upc: Optional[str] = Field(None, max_length=32)
+    track_order: Optional[list[str]] = None
+
+
+@router.post("/releases", status_code=201)
+async def create_release(req: ReleaseIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    a = await my_artist(db, me)
+    r = MusicRelease(artist_id=a.id, title=req.title.strip(), kind=req.kind, release_date=req.release_date,
+                     description=req.description.strip(), label=req.label.strip(), upc=req.upc.strip(), source="upload")
+    db.add(r)
+    await db.commit()
+    return release_out(r, [])
+
+
+@router.patch("/releases/{release_id}")
+async def edit_release(release_id: str, req: ReleaseEdit, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    a, r = await _own_release(db, me, release_id)
+    for f in ("title", "kind", "description", "label", "upc"):
+        v = getattr(req, f)
+        if v is not None:
+            setattr(r, f, v.strip() if isinstance(v, str) else v)
+    if req.release_date is not None:
+        r.release_date = req.release_date or None
+    if req.track_order is not None:
+        pos = {tid: i for i, tid in enumerate(req.track_order)}
+        for t in r.tracks:
+            t.position = pos.get(t.id, len(pos) + t.position)
+    await db.commit()
+    await db.refresh(r)
+    return release_out(r, [track_out(t, owner=True) for t in r.tracks])
+
+
+@router.post("/releases/{release_id}/artwork")
+async def release_artwork(release_id: str, file: UploadFile = File(...), me: User = Depends(get_current_user),
+                          db: AsyncSession = Depends(get_db)):
+    a, r = await _own_release(db, me, release_id)
+    tmp, ext = await _save_upload(file, IMAGE_EXT, MAX_IMAGE_BYTES)
+    try:
+        r.artwork_key = _store(tmp, f"music/{a.id}/{r.id}/artwork-{uuid.uuid4().hex[:8]}{ext}")
+    finally:
+        tmp.unlink(missing_ok=True)
+    await db.commit()
+    return {"artwork_url": file_url(r.artwork_key)}
+
+
+@router.post("/releases/{release_id}/publish")
+async def publish(release_id: str, on: bool = True, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    a, r = await _own_release(db, me, release_id)
+    if on:
+        missing = []
+        if not r.artwork_key:
+            missing.append("artwork")
+        if not any(t.audio_key for t in r.tracks):
+            missing.append("at least one song")
+        if r.status == "importing":
+            missing.append("the Mazzy import to finish")
+        if missing:
+            raise HTTPException(400, "Before releasing, add " + " and ".join(missing) + ".")
+    r.status = "published" if on else "draft"
+    if on and not r.release_date:
+        r.release_date = datetime.now(timezone.utc).date().isoformat()
+    await db.commit()
+    return {"status": r.status, "artist_published": a.is_published}
+
+
+async def _has_sales(db: AsyncSession, track_ids: list[str]) -> bool:
+    if not track_ids:
+        return False
+    return bool((await db.execute(select(func.count()).select_from(MusicAccess).where(MusicAccess.track_id.in_(track_ids)))).scalar())
+
+
+@router.delete("/releases/{release_id}", status_code=204)
+async def delete_release(release_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    a, r = await _own_release(db, me, release_id)
+    if await _has_sales(db, [t.id for t in r.tracks]):
+        raise HTTPException(409, "Fans have paid for songs on this release, so it stays on their shelves. Unpublish it instead.")
+    await db.delete(r)
+    await db.commit()
+
+
+@router.post("/releases/{release_id}/tracks", status_code=201)
+async def add_track(release_id: str, file: UploadFile = File(...), title: str = Form(""),
+                    me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    a, r = await _own_release(db, me, release_id)
+    if len(r.tracks) >= 60:
+        raise HTTPException(400, "A release can hold up to 60 songs.")
+    tmp, ext = await _save_upload(file, AUDIO_EXT, MAX_AUDIO_BYTES)
+    t = MusicTrack(release_id=r.id, artist_id=a.id, position=len(r.tracks),
+                   title=(title.strip() or _title_from(file.filename or "Untitled"))[:300],
+                   play_credits=settings.MUSIC_PLAY_CREDITS, buy_credits=settings.MUSIC_BUY_CREDITS,
+                   audio_type=_audio_type(ext), duration_sec=_duration(tmp),
+                   credits=[{"name": a.name, "role": "Primary artist"}])
+    try:
+        t.audio_key = _store(tmp, f"music/{a.id}/{r.id}/{uuid.uuid4().hex[:12]}{ext}")
+    finally:
+        tmp.unlink(missing_ok=True)
+    db.add(t)
+    await db.commit()
+    return track_out(t, owner=True)
+
+
+def _title_from(name: str) -> str:
+    """"02 - Night Drive (mix 3).wav" → "Night Drive (mix 3)" """
+    stem = os.path.splitext(os.path.basename(name))[0]
+    return re.sub(r"^\s*\d{1,3}\s*[-_.)]\s*", "", stem).strip() or stem
+
+
+def _duration(path: Path) -> Optional[int]:
+    """Seconds, read with ffprobe when it's installed (it is in the API image)."""
+    import subprocess
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                             capture_output=True, text=True, timeout=30)
+        return int(float(out.stdout.strip())) if out.returncode == 0 and out.stdout.strip() else None
+    except Exception:
+        return None
+
+
+class CreditIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+    role: str = Field(..., min_length=1, max_length=80)
+
+
+class PublishingIn(BaseModel):
+    publisher: str = Field(..., min_length=1, max_length=200)   # the writer or publisher being paid
+    company: str = Field("", max_length=200)
+    pro: str = Field("", max_length=40)                         # ASCAP, BMI, SESAC, GMR, PRS, SOCAN…
+    ipi: str = Field("", max_length=20)
+    percent: float = Field(..., gt=0, le=100)
+
+
+class TrackEdit(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=300)
+    isrc: Optional[str] = Field(None, pattern=r"^([A-Za-z]{2}-?[A-Za-z0-9]{3}-?\d{2}-?\d{5})?$")
+    explicit: Optional[bool] = None
+    play_credits: Optional[int] = Field(None, ge=0, le=100)
+    buy_credits: Optional[int] = Field(None, ge=0, le=5000)
+    credits: Optional[list[CreditIn]] = Field(None, max_length=80)
+    publishing: Optional[list[PublishingIn]] = Field(None, max_length=30)
+
+
+@router.patch("/tracks/{track_id}")
+async def edit_track(track_id: str, req: TrackEdit, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    a, t = await _own_track(db, me, track_id)
+    if req.title is not None:
+        t.title = req.title.strip()
+    if req.isrc is not None:
+        t.isrc = req.isrc.replace("-", "").upper() or None
+    for f in ("explicit", "play_credits", "buy_credits"):
+        if getattr(req, f) is not None:
+            setattr(t, f, getattr(req, f))
+    if req.credits is not None:
+        t.credits = [{"name": c.name.strip(), "role": c.role.strip()} for c in req.credits]
+    if req.publishing is not None:
+        total = round(sum(p.percent for p in req.publishing), 2)
+        if req.publishing and total > 100:
+            raise HTTPException(400, f"Publishing adds up to {total:g}%. It can't be more than 100%.")
+        t.publishing = [p.model_dump() | {"publisher": p.publisher.strip()} for p in req.publishing]
+    await db.commit()
+    sheet = await sheet_for(db, a.user_id, "music", t.id)
+    return track_out(t, sheet, owner=True) | {"split_sheet_id": sheet.id if sheet else None}
+
+
+@router.delete("/tracks/{track_id}", status_code=204)
+async def delete_track(track_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    a, t = await _own_track(db, me, track_id)
+    if await _has_sales(db, [t.id]):
+        raise HTTPException(409, "Fans have paid for this song, so it stays. Unpublish the release instead.")
+    await db.delete(t)
+    await db.commit()
+
+
+class ReviewIn(BaseModel):
+    outlet: str = Field(..., min_length=1, max_length=200)
+    author: str = Field("", max_length=200)
+    headline: str = Field("", max_length=300)
+    excerpt: str = Field("", max_length=600)
+    url: str = Field("", max_length=1000)
+    rating: str = Field("", max_length=40)
+    published_on: Optional[str] = Field(None, pattern=r"^(\d{4}-\d{2}-\d{2})?$")
+    release_id: Optional[str] = None
+
+
+@router.post("/reviews", status_code=201)
+async def add_review(req: ReviewIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    a = await my_artist(db, me)
+    if req.release_id:
+        await _own_release(db, me, req.release_id)
+    v = MusicReview(artist_id=a.id, release_id=req.release_id or None, outlet=req.outlet.strip(), author=req.author.strip(),
+                    headline=req.headline.strip(), excerpt=req.excerpt.strip(), url=_clean_url(req.url),
+                    rating=req.rating.strip(), published_on=req.published_on or None)
+    db.add(v)
+    await db.commit()
+    return review_out(v)
+
+
+@router.delete("/reviews/{review_id}", status_code=204)
+async def delete_review(review_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    a = await my_artist(db, me)
+    v = await db.get(MusicReview, review_id)
+    if not v or v.artist_id != a.id:
+        raise HTTPException(404, "No such review")
+    await db.delete(v)
+    await db.commit()
+
+
+class VideoIn(BaseModel):
+    title: str = Field(..., min_length=1, max_length=300)
+    kind: Literal["music_video", "concert"] = "music_video"
+    url: str = Field(..., min_length=1, max_length=1000)
+    thumbnail: str = Field("", max_length=1000)
+
+
+@router.post("/videos", status_code=201)
+async def add_video(req: VideoIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    a = await my_artist(db, me)
+    v = MusicVideo(artist_id=a.id, title=req.title.strip(), kind=req.kind, url=_clean_url(req.url),
+                   thumbnail=_clean_url(req.thumbnail) or None)
+    db.add(v)
+    await db.commit()
+    return video_out(v)
+
+
+@router.delete("/videos/{video_id}", status_code=204)
+async def delete_video(video_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    a = await my_artist(db, me)
+    v = await db.get(MusicVideo, video_id)
+    if not v or v.artist_id != a.id:
+        raise HTTPException(404, "No such video")
+    await db.delete(v)
+    await db.commit()
+
+
+# ── Push a Mazzy playlist from BazzyBox ───────────────────────────────────────────────────────────────
+
+class MazzyIn(BaseModel):
+    url: str = Field(..., min_length=10, max_length=500)       # the playlist's share link: https://box.bazzy.tv/p/<token>
+    title: str = Field("", max_length=300)
+    kind: Literal["single", "ep", "album"] = "album"
+
+
+def mazzy_base(url: str) -> tuple[str, str]:
+    """Only BazzyBox share links, so this can't be pointed at anything else on the network."""
+    p = urlparse(url.strip())
+    m = re.match(r"^/p/([A-Za-z0-9_-]{8,128})/?$", p.path)
+    hosts = {h.strip().lower() for h in settings.MAZZY_HOSTS.split(",") if h.strip()}
+    if p.scheme != "https" or (p.hostname or "").lower() not in hosts or not m:
+        raise HTTPException(400, "Paste the Mazzy playlist's share link, like https://box.bazzy.tv/p/…")
+    return f"https://{p.hostname}", m.group(1)
+
+
+async def _fetch_tsv(base: str, token: str) -> list[tuple[int, str, str]]:
+    import httpx
+    async with httpx.AsyncClient(timeout=30, follow_redirects=False) as c:
+        r = await c.get(f"{base}/p/{token}/tracks.tsv")
+    if r.status_code != 200:
+        raise HTTPException(400, "That Mazzy link isn't shared any more. Turn its link on in BazzyBox and try again.")
+    rows = []
+    for line in r.text.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 4 and parts[1] == "audio" and parts[0].isdigit():
+            rows.append((int(parts[0]), parts[3], parts[2]))
+    return rows
+
+
+@router.post("/import/mazzy", status_code=202)
+async def import_mazzy(req: MazzyIn, bg: BackgroundTasks, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Make a draft release from a Mazzy playlist: its songs, in order, and its cover as the artwork.
+    Videos in the playlist are skipped. Files copy in the background; the release says "importing" until done."""
+    a = await my_artist(db, me)
+    base, token = mazzy_base(req.url)
+    rows = await _fetch_tsv(base, token)
+    if not rows:
+        raise HTTPException(400, "That playlist has no songs in it (Bazzy Music takes the audio; videos stay in Mazzy).")
+    if len(rows) > 60:
+        raise HTTPException(400, "A release can hold up to 60 songs. Split the playlist.")
+    r = MusicRelease(artist_id=a.id, title=(req.title.strip() or "New release")[:300], kind=req.kind,
+                     status="importing", source=f"{base}/p/{token}")
+    db.add(r)
+    await db.commit()
+    bg.add_task(_copy_mazzy, r.id, a.id, base, token, rows)
+    return {"release_id": r.id, "status": "importing", "songs": len(rows)}
+
+
+async def _copy_mazzy(release_id: str, artist_id: str, base: str, token: str, rows: list[tuple[int, str, str]]):
+    import httpx
+    async with AsyncSessionLocal() as db:
+        r = await db.get(MusicRelease, release_id)
+        a = await db.get(MusicArtist, artist_id)
+        if not r or not a:
+            return
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(60, read=300), follow_redirects=False) as c:
+                cover = await c.get(f"{base}/p/{token}/cover")
+                ctype = cover.headers.get("content-type", "")
+                if cover.status_code == 200 and ctype.startswith("image/") and len(cover.content) <= MAX_IMAGE_BYTES:
+                    ext = {"image/png": ".png", "image/webp": ".webp"}.get(ctype.split(";")[0], ".jpg")
+                    tmp = Path(tempfile.mkstemp(suffix=ext, dir=_tmpdir())[1])
+                    tmp.write_bytes(cover.content)
+                    try:
+                        r.artwork_key = _store(tmp, f"music/{a.id}/{r.id}/artwork-mazzy{ext}")
+                    finally:
+                        tmp.unlink(missing_ok=True)
+                for pos, (index, name, _size) in enumerate(rows):
+                    ext = os.path.splitext(name)[1].lower()
+                    if ext not in AUDIO_EXT:
+                        ext = ".mp3"
+                    tmp = Path(tempfile.mkstemp(suffix=ext, dir=_tmpdir())[1])
+                    try:
+                        size = 0
+                        async with c.stream("GET", f"{base}/p/{token}/t/{index}/{quote(name)}") as resp:
+                            if resp.status_code != 200:
+                                continue
+                            with open(tmp, "wb") as out:
+                                async for chunk in resp.aiter_bytes(1024 * 1024):
+                                    size += len(chunk)
+                                    if size > MAX_AUDIO_BYTES:
+                                        raise ValueError(f"{name} is over {MAX_AUDIO_BYTES // (1024 * 1024)} MB")
+                                    out.write(chunk)
+                        db.add(MusicTrack(release_id=r.id, artist_id=a.id, position=pos, title=_title_from(name)[:300],
+                                          audio_key=_store(tmp, f"music/{a.id}/{r.id}/{uuid.uuid4().hex[:12]}{ext}"),
+                                          audio_type=_audio_type(ext), duration_sec=_duration(tmp),
+                                          play_credits=settings.MUSIC_PLAY_CREDITS, buy_credits=settings.MUSIC_BUY_CREDITS,
+                                          credits=[{"name": a.name, "role": "Primary artist"}]))
+                        await db.commit()
+                    finally:
+                        tmp.unlink(missing_ok=True)
+            r.status = "draft"
+        except Exception as e:  # keep whatever copied; the artist can retry or add the rest by hand
+            r.status = "draft"
+            r.description = ((r.description or "") + f"\n[Mazzy import stopped: {type(e).__name__}]").strip()
+        await db.commit()

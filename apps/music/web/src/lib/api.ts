@@ -1,0 +1,185 @@
+/**
+ * Bazzy Music — API client
+ */
+const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+
+/** Bazzy TV: one account and one wallet across films, Bazzy Live and BazzyBox. */
+export const BAZZY_TV_URL = (process.env.NEXT_PUBLIC_BAZZY_TV_URL || "http://localhost:3000").replace(/\/$/, "");
+
+export class ApiError extends Error {
+  status: number;
+  detail: any;
+  constructor(message: string, status: number, detail: any) {
+    super(message);
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = typeof window !== "undefined" ? localStorage.getItem("bm_token") : null;
+  const isForm = typeof FormData !== "undefined" && init?.body instanceof FormData;
+  const res = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: {
+      ...(isForm ? {} : { "Content-Type": "application/json" }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(init?.headers ?? {}),
+    },
+  });
+  // A saved sign-in the server no longer accepts: clear it and go to sign-in, coming back here after.
+  if (res.status === 401 && token && !path.startsWith("/auth/") && typeof window !== "undefined") {
+    try {
+      localStorage.removeItem("bm_token");
+      localStorage.removeItem("bazzy-music-store");
+    } catch {}
+    if (!window.location.pathname.startsWith("/auth/")) {
+      const back = window.location.pathname + window.location.search;
+      window.location.href = `/auth/login?expired=1&redirect=${encodeURIComponent(back)}`;
+    }
+    throw new ApiError("Your sign-in has expired. Please sign in again.", 401, null);
+  }
+  if (res.status === 204) return undefined as T;
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ detail: res.statusText }));
+    const d = body.detail;
+    const msg = typeof d === "string" ? d
+      : d?.error === "insufficient credits" ? "Not enough credits. Top up your wallet to keep listening."
+      : Array.isArray(d) ? (d[0]?.msg ?? "Check the form and try again.")
+      : "Something went wrong. Try again.";
+    throw new ApiError(msg, res.status, d);
+  }
+  return res.json();
+}
+
+function form(fields: Record<string, string | Blob>) {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) f.append(k, v);
+  return f;
+}
+
+// ── Auth ──────────────────────────────────────────────────────────────────────
+export const api = {
+  auth: {
+    register: (data: { email: string; password: string; display_name: string; is_filmmaker?: boolean; bio?: string }) =>
+      request<{ access_token: string; user_id: string; role: string }>("/auth/register", {
+        method: "POST", body: JSON.stringify(data),
+      }),
+    login: (email: string, password: string) => {
+      const form = new URLSearchParams({ username: email, password });
+      return request<{ access_token: string; user_id: string; role: string }>("/auth/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: form.toString(),
+      });
+    },
+    /** Which "Continue with…" buttons to show. One Bazzy account: same sign-in as Bazzy TV. */
+    providers: () => request<{ google: boolean; apple: boolean }>("/auth/providers"),
+    /** Google/Apple sign-in runs on Bazzy TV (the address registered with them) and comes back here. */
+    socialStartUrl: (provider: "google" | "apple", next = "/") =>
+      `${BAZZY_TV_URL}/api/v1/auth/oauth/${provider}/start?${new URLSearchParams({ next, site: "music" })}`,
+  },
+
+  // ── Music ─────────────────────────────────────────────────────────────────
+  music: {
+    config: () => request<MusicConfig>("/music/config"),
+    home: () => request<MusicHome>("/music/home"),
+    artists: (q = "") => request<ArtistCard[]>(`/music/artists?q=${encodeURIComponent(q)}`),
+    artist: (slug: string) => request<ArtistPage>(`/music/artists/${encodeURIComponent(slug)}`),
+    release: (id: string) => request<Release>(`/music/releases/${encodeURIComponent(id)}`),
+    preview: (trackId: string) => request<{ url: string; preview_seconds: number; type?: string }>(`/music/tracks/${trackId}/preview`),
+    play: (trackId: string) => request<PlayResult>(`/music/tracks/${trackId}/play`, { method: "POST" }),
+    buy: (trackId: string) => request<{ status: string; charged: number; credits: number }>(`/music/tracks/${trackId}/buy`, { method: "POST" }),
+    library: () => request<LibraryItem[]>("/music/library"),
+
+    // Artist studio
+    studio: () => request<{ artist: ArtistPage | null; suggested_name?: string; earned_credits?: number }>("/music/me"),
+    saveArtist: (data: ArtistIn) => request<{ artist: ArtistPage }>("/music/me", { method: "PUT", body: JSON.stringify(data) }),
+    artistImage: (which: "photo" | "banner", file: File) =>
+      request<{ url: string }>(`/music/me/${which}`, { method: "POST", body: form({ file }) }),
+    createRelease: (data: { title: string; kind: string; release_date?: string | null }) =>
+      request<Release>("/music/releases", { method: "POST", body: JSON.stringify(data) }),
+    editRelease: (id: string, data: Partial<{ title: string; kind: string; release_date: string; description: string; label: string; upc: string; track_order: string[] }>) =>
+      request<Release>(`/music/releases/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    deleteRelease: (id: string) => request<void>(`/music/releases/${id}`, { method: "DELETE" }),
+    artwork: (id: string, file: File) => request<{ artwork_url: string }>(`/music/releases/${id}/artwork`, { method: "POST", body: form({ file }) }),
+    publish: (id: string, on = true) => request<{ status: string; artist_published: boolean }>(`/music/releases/${id}/publish?on=${on}`, { method: "POST" }),
+    addTrack: (releaseId: string, file: File, title = "") =>
+      request<Track>(`/music/releases/${releaseId}/tracks`, { method: "POST", body: form({ file, title }) }),
+    editTrack: (id: string, data: Partial<TrackEdit>) => request<Track & { split_sheet_id: string | null }>(`/music/tracks/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    deleteTrack: (id: string) => request<void>(`/music/tracks/${id}`, { method: "DELETE" }),
+    importMazzy: (url: string, title: string, kind: string) =>
+      request<{ release_id: string; status: string; songs: number }>("/music/import/mazzy", { method: "POST", body: JSON.stringify({ url, title, kind }) }),
+    addReview: (data: Partial<Review>) => request<Review>("/music/reviews", { method: "POST", body: JSON.stringify(data) }),
+    deleteReview: (id: string) => request<void>(`/music/reviews/${id}`, { method: "DELETE" }),
+    addVideo: (data: { title: string; kind: string; url: string; thumbnail?: string }) =>
+      request<Video>("/music/videos", { method: "POST", body: JSON.stringify(data) }),
+    deleteVideo: (id: string) => request<void>(`/music/videos/${id}`, { method: "DELETE" }),
+  },
+
+  // ── Split sheets (shared with Bazzy TV and Bazzy Live) ────────────────────
+  splits: {
+    mine: () => request<SplitSheet[]>("/splits"),
+    create: (data: { name: string; app: "music"; source_ref: string; shares: SplitShareIn[] }) =>
+      request<SplitSheet>("/splits", { method: "POST", body: JSON.stringify(data) }),
+    edit: (id: string, data: { name?: string; shares?: SplitShareIn[] }) =>
+      request<SplitSheet>(`/splits/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    statement: (id: string) => request<any>(`/splits/${id}/statement`),
+  },
+
+  wallet: {
+    get: () => request<WalletInfo>("/wallet/"),
+    tiers: () => request<Record<string, CreditTier>>("/wallet/tiers"),
+    checkout: (tier: string) => request<{ checkout_url: string }>("/wallet/checkout", {
+      method: "POST", body: JSON.stringify({ tier, return_to: typeof window !== "undefined" ? window.location.origin : undefined }),
+    }),
+    transactions: (limit = 50) => request<Transaction[]>(`/wallet/transactions?limit=${limit}`),
+  },
+
+  // ── Filmmaker ─────────────────────────────────────────────────────────────
+};
+
+// ── Types ────────────────────────────────────────────────────────────────────
+export interface WalletInfo { credit_balance: number; lifetime_credits: number; usd_equivalent: number; }
+export interface CreditTier { usd: number; credits: number; bonus: number; }
+export interface Transaction { id: string; transaction_type: string; credits_delta: number; usd_equivalent?: number; description?: string; created_at: string; }
+
+export interface MusicConfig {
+  preview_seconds: number; play_hours: number; default_play_credits: number; default_buy_credits: number;
+  live_site_url: string; rep_roles: string[]; socials: string[];
+}
+export interface ArtistCard { id: string; name: string; slug: string; tagline?: string | null; hometown?: string | null; genres: string[]; photo_url?: string | null; }
+export interface CreditLine { name: string; role: string; }
+export interface PublishingLine { publisher: string; company?: string; pro?: string; ipi?: string; percent: number; }
+export interface SplitLine { name: string; role: string; percent: number; }
+export interface Track {
+  id: string; release_id: string; position: number; title: string; duration_sec: number | null; isrc: string | null; explicit: boolean;
+  play_credits: number; buy_credits: number; credits: CreditLine[]; publishing: PublishingLine[]; splits: SplitLine[];
+  has_audio: boolean; plays: number; access: { kind: "owner" | "buy" | "play" | null; expires_at?: string };
+  earned_credits?: number; gross_credits?: number;
+}
+export interface Release {
+  id: string; title: string; kind: string; release_date: string | null; description?: string | null; label?: string | null; upc?: string | null;
+  status: string; artwork_url: string | null; tracks: Track[]; track_count: number; artist?: ArtistCard;
+}
+export interface Review { id: string; release_id: string | null; outlet: string; author?: string; headline?: string; excerpt?: string; url?: string; rating?: string; published_on?: string | null; }
+export interface Rep { role: string; name: string; company?: string; email?: string; phone?: string; territory?: string; }
+export interface Video {
+  id: string; title: string; kind: "music_video" | "concert"; source: "link" | "bazzy_live"; url: string | null; thumbnail: string | null;
+  performer?: string | null; venue?: string | null; starts_at?: string | null; live_state?: string | null; preview_hls_url?: string | null;
+  replay_state?: string | null; artist?: ArtistCard;
+}
+export interface ArtistPage extends ArtistCard {
+  bio?: string | null; banner_url?: string | null; is_published: boolean; owner: boolean;
+  socials: Record<string, string>; representation: Rep[]; releases: Release[]; reviews: Review[]; videos: Video[];
+}
+export interface MusicHome { artists: ArtistCard[]; releases: Release[]; shows: Video[]; videos: Video[]; }
+export interface PlayResult { url: string; type?: string; charged: number; credits: number; access: string; expires_at: string | null; }
+export interface LibraryItem { track: Track; artist: ArtistCard; release: { id: string; title: string; artwork_url: string | null }; }
+export interface ArtistIn {
+  name: string; slug?: string; tagline: string; bio: string; hometown: string; genres: string[];
+  socials: Record<string, string>; representation: Rep[]; is_published: boolean;
+}
+export interface TrackEdit { title: string; isrc: string; explicit: boolean; play_credits: number; buy_credits: number; credits: CreditLine[]; publishing: PublishingLine[]; }
+export interface SplitShareIn { email: string; name?: string; role: string; percent: number; }
+export interface SplitSheet { id: string; name: string; app: string; source_ref: string; owner: boolean; shares: SplitShareIn[]; }

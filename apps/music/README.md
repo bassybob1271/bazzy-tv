@@ -1,0 +1,65 @@
+# Bazzy Music
+
+**music.bazzy.tv**: artists release finished music; fans listen with the one Bazzy wallet, and every listen pays
+everyone on the record the moment it happens. Same account, wallet, sign-in and storage as Bazzy TV, Bazzy Live,
+BazzyBox and Bazzy Chat.
+
+| Folder | What |
+|---|---|
+| `web/` | The Bazzy Music site (Next.js): home, artist pages, release pages, videos & concerts, My music, artist studio |
+| `apps/video/backend/app/api/routes/music.py` | Music API: artist pages, releases, songs, credits, publishing, reviews, videos, listens, purchases, Mazzy import |
+| `apps/video/backend/tests/test_music.py` | Tests: pages, uploads, paying per listen, splits, Mazzy import |
+
+## What's on an artist page (carried over from the original Bazzy TV build)
+
+- **Expanded credits** under every song: artists, musicians, producers, engineers, writers
+- **Publishing** per song: writer/publisher, publishing company, PRO (ASCAP, BMI…), IPI number, share
+- **Splits** per song: who's paid from every listen (names, roles and percentages; emails stay private)
+- **Team** dropdown: booking agent, management, lawyer, touring agent, publicist, label…
+- **Reviews** dropdown: recent press on singles and albums, with links to the full reviews
+- **Links** dropdown: Instagram, TikTok, YouTube, X, Spotify, Apple Music, Bandcamp, SoundCloud, website…
+- **Videos & concerts**: music videos (YouTube, Vimeo, .mp4, .m3u8), plus the artist's Bazzy Live shows, added on their own
+  (a free preview while on air, then tickets or the replay on Bazzy Live)
+
+## Money
+
+One wallet, 1 credit = $0.01. Nothing renews.
+
+| | Default | Notes |
+|---|---|---|
+| Preview | free | first 30 seconds (`MUSIC_PREVIEW_SEC`), no account needed |
+| Listen | ◈ 3 ($0.03) | the whole song; replays free for 24 hours. Artist sets 0–100 per song |
+| Keep it | ◈ 99 ($0.99) | forever. Artist sets 0–5,000 per song |
+
+The creator share is the same as films and Bazzy Live tickets (3% + 7% fees off the top, 80% of the rest). It's
+worked out on each song's running total, so a 3-credit listen doesn't lose its fraction to rounding, and every whole
+credit owed is paid **in the same transaction as the listen**: to the song's split sheet (`app: "music"`,
+`source_ref: <song id>`) if it has one, otherwise to the artist. Cuts land in Bazzy earnings: spend them from the
+wallet or cash out with Stripe Connect on Bazzy TV. Collaborators not on Bazzy get an email and their cut waits for them.
+
+## Pushing a release from Mazzy
+
+In BazzyBox, sequence the release as a Mazzy playlist with its cover, and turn on its share link. In the studio,
+choose **New release → From Mazzy** and paste the link. The songs (audio only; videos stay in Mazzy) copy over in
+order, the cover becomes the artwork, and the release waits as a draft for credits, publishing and splits.
+Only links on `MAZZY_HOSTS` (box.bazzy.tv, box.bazzy.io) are accepted.
+
+## Files
+
+Songs and artwork go to Backblaze B2 (the `B2_BUCKET`, under `music/<artist>/…`) and play from short-lived
+presigned links. Without B2 keys they go to `MUSIC_LOCAL_DIR` and play from signed links on the API.
+
+## Switching it on (Mac mini)
+
+1. Merge to `main`. Auto-update rebuilds everything because `docker-compose.yml` changed, which starts `music-web` on port **3003**.
+2. In `apps/video/.env`: `MUSIC_SITE_URL=https://music.bazzy.tv` (compose sets this by default).
+3. Cloudflare tunnel: add `music.bazzy.tv → http://localhost:3003`, and the DNS record (`cloudflared tunnel route dns <tunnel> music.bazzy.tv`).
+4. In `apps/hub/index.html`, flip `music.open` to `true` so the homepage door says **Open**.
+
+## Not done yet
+
+- Previews stop at 30 seconds in the player, but the preview link is the full file. To lock that down, cut a
+  30-second preview file at upload (ffmpeg is in the API image).
+- Songs stream as the uploaded file (WAV/FLAC can be large). A transcode to AAC/Opus for streaming, keeping the master, is the next step.
+- BazzyBox's Mazzy could get a **Send to Bazzy Music** button that opens the studio with the link filled in (Stowage repo).
+- BazzyBox's header (Stowage repo) needs the Music link (`https://music.bazzy.tv`, label "Music").
