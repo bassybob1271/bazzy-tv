@@ -27,6 +27,7 @@ async def lifespan(app: FastAPI):
                   IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'contentcategory') THEN
                     ALTER TYPE contentcategory ADD VALUE IF NOT EXISTS 'COMEDY';
                     ALTER TYPE contentcategory ADD VALUE IF NOT EXISTS 'VINTAGE_TV';
+                    ALTER TYPE contentcategory ADD VALUE IF NOT EXISTS 'CLASSICS';
                   END IF;
                   IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'contentcategory') THEN
                     ALTER TYPE contentcategory ADD VALUE IF NOT EXISTS 'CONCERTS';

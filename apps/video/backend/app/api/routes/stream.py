@@ -8,7 +8,7 @@ GET /api/v1/stream/{id}/{path}.m3u8?t= → HLS playlist from B2, rewritten:
 import posixpath
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from jose import JWTError, jwt
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +21,17 @@ from app.services import storage
 from app.services.credit_service import CreditService
 
 router = APIRouter(tags=["stream"])
+
+# Titles tagged "us-only" are public domain in the US but may still be under copyright abroad.
+# Cloudflare adds CF-IPCountry to every request; with no header (local/dev) playback is allowed.
+US_TERRITORIES = {"US", "PR", "GU", "VI", "AS", "MP", "UM"}
+
+
+def _blocked_here(title: Title, request: Request) -> bool:
+    if "us-only" not in (title.tags or []):
+        return False
+    country = (request.headers.get("cf-ipcountry") or "").upper()
+    return bool(country) and country not in US_TERRITORIES
 
 
 def _is_external(url: str | None) -> bool:
@@ -59,10 +70,13 @@ def rewrite_playlist(text: str, title_id: str, path: str, token: str) -> str:
 
 
 @router.get("/titles/{title_id}/play")
-async def play(title_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def play(title_id: str, request: Request, user: User = Depends(get_current_user),
+               db: AsyncSession = Depends(get_db)):
     title = await db.get(Title, title_id)
     if not title:
         raise HTTPException(404, "Title not found")
+    if _blocked_here(title, request):
+        raise HTTPException(451, "This film is only available in the United States")
     if not await _has_access(db, user, title):
         raise HTTPException(402, "Rent or buy this title to watch it")
     if not title.hls_manifest_url:

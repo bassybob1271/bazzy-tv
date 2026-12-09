@@ -15,6 +15,7 @@ const CAT_COLORS: Record<string, string> = {
   new_releases: "#F5C842",
   comedy: "#3DCC7E",
   vintage_tv: "#D4A373",
+  classics: "#C9A227",
 };
 
 function StarRating({ value, onRate }: { value: number; onRate: (v: number) => void }) {

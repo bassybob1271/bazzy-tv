@@ -177,7 +177,7 @@ export interface Title {
 }
 export interface HomeRails { hero: Title[]; trending: Title[]; new_arrivals: Title[];
   documentary: Title[]; romance: Title[]; crime: Title[]; horror: Title[];
-  new_releases: Title[]; fan_picks: Title[]; comedy: Title[]; vintage_tv: Title[]; }
+  new_releases: Title[]; fan_picks: Title[]; comedy: Title[]; vintage_tv: Title[]; classics: Title[]; }
 export interface SeriesSummary { show: string; name: string; years: string; blurb: string;
   episodes: number; seasons: number; poster_url: string | null; }
 export interface SeriesEpisode extends Title { episode: number; }
