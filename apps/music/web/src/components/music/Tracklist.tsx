@@ -67,9 +67,11 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
                 <div className={`text-sm truncate ${isCur ? "text-[#E8629A] font-semibold" : "font-medium"}`}>
                   {t.title} {t.explicit && <span className="ml-1 text-[9px] px-1 rounded bg-white/15 text-[#A0A8C0] align-middle">E</span>}
                 </div>
-                {t.credits.length > 1 && (
-                  <div className="text-[11px] text-[#5A607A] truncate">{t.credits.slice(1, 4).map((c) => c.name).join(", ")}</div>
-                )}
+                {(() => {
+                  // A few of the people on it, each once, besides the artist
+                  const names = Array.from(new Set(t.credits.map((c) => c.name))).filter((n) => n !== artist.name).slice(0, 3);
+                  return names.length > 0 && <div className="text-[11px] text-[#5A607A] truncate">{names.join(", ")}</div>;
+                })()}
               </div>
               <button
                 onClick={() => setOpen(open === t.id ? null : t.id)}
