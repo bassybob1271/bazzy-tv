@@ -122,6 +122,9 @@ class User(Base):
     is_active       = Column(Boolean, default=True)
     is_verified     = Column(Boolean, default=False)
     stripe_customer_id = Column(String(100), unique=True)
+    # How people reach them from a credit on a song: "message" (Bazzy relays it; their email stays private),
+    # "email" (show their email), or "none".
+    contact_pref    = Column(String(16), default="message", nullable=False, server_default="message")
 
     # Credit wallet
     credit_balance    = Column(Credits, default=0, nullable=False)   # to the millicredit (0.001)
@@ -580,6 +583,33 @@ class MusicVideo(Base):
     thumbnail   = Column(String(1000))
     position    = Column(Integer, nullable=False, default=0)
     created_at  = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class MusicPlaylist(Base):
+    """A listener's own playlist. Playing from it costs the same as playing each song anywhere else."""
+    __tablename__ = "music_playlists"
+
+    id          = Column(String(36), primary_key=True, default=gen_uuid)
+    user_id     = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    name        = Column(String(120), nullable=False)
+    description = Column(Text)
+    is_public   = Column(Boolean, default=False, nullable=False)   # private until they share it
+    created_at  = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at  = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    items = relationship("MusicPlaylistItem", cascade="all, delete-orphan", lazy="selectin",
+                         order_by="MusicPlaylistItem.position")
+
+
+class MusicPlaylistItem(Base):
+    __tablename__ = "music_playlist_items"
+    __table_args__ = (UniqueConstraint("playlist_id", "track_id", name="uq_playlist_track"),)
+
+    id          = Column(String(36), primary_key=True, default=gen_uuid)
+    playlist_id = Column(String(36), ForeignKey("music_playlists.id", ondelete="CASCADE"), nullable=False, index=True)
+    track_id    = Column(String(36), ForeignKey("music_tracks.id", ondelete="CASCADE"), nullable=False, index=True)
+    position    = Column(Integer, nullable=False, default=0)
+    added_at    = Column(DateTime(timezone=True), server_default=func.now())
 
 
 class MusicAccess(Base):

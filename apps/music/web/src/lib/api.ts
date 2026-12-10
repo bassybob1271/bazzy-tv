@@ -115,6 +115,27 @@ export const api = {
     addVideo: (data: { title: string; kind: string; url: string; thumbnail?: string }) =>
       request<Video>("/music/videos", { method: "POST", body: JSON.stringify(data) }),
     deleteVideo: (id: string) => request<void>(`/music/videos/${id}`, { method: "DELETE" }),
+
+    // Reaching someone credited on a song
+    memberContact: (memberId: string) => request<MemberContact>(`/music/members/${encodeURIComponent(memberId)}/contact`),
+    messageMember: (memberId: string, text: string, trackId?: string) =>
+      request<{ status: string; to: string }>(`/music/members/${encodeURIComponent(memberId)}/message`, {
+        method: "POST", body: JSON.stringify({ text, track_id: trackId }) }),
+    myContact: () => request<{ contact_pref: ContactPref; email: string }>("/music/contact/me"),
+    setMyContact: (contact_pref: ContactPref) =>
+      request<{ contact_pref: ContactPref; email: string }>("/music/contact/me", { method: "PUT", body: JSON.stringify({ contact_pref }) }),
+
+    // Listener playlists
+    playlists: () => request<PlaylistCard[]>("/music/playlists"),
+    playlist: (id: string) => request<Playlist>(`/music/playlists/${encodeURIComponent(id)}`),
+    createPlaylist: (data: { name: string; description?: string; is_public?: boolean; track_ids?: string[] }) =>
+      request<Playlist>("/music/playlists", { method: "POST", body: JSON.stringify(data) }),
+    editPlaylist: (id: string, data: Partial<{ name: string; description: string; is_public: boolean; track_order: string[] }>) =>
+      request<Playlist>(`/music/playlists/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    deletePlaylist: (id: string) => request<void>(`/music/playlists/${id}`, { method: "DELETE" }),
+    addToPlaylist: (id: string, trackId: string) =>
+      request<{ status: string; song_count: number }>(`/music/playlists/${id}/tracks`, { method: "POST", body: JSON.stringify({ track_id: trackId }) }),
+    removeFromPlaylist: (id: string, trackId: string) => request<void>(`/music/playlists/${id}/tracks/${trackId}`, { method: "DELETE" }),
   },
 
   // ── Split sheets (shared with Bazzy TV and Bazzy Live) ────────────────────
@@ -149,7 +170,15 @@ export interface MusicConfig {
   live_site_url: string; rep_roles: string[]; socials: string[];
 }
 export interface ArtistCard { id: string; name: string; slug: string; tagline?: string | null; hometown?: string | null; genres: string[]; photo_url?: string | null; banner_url?: string | null; }
-export interface CreditLine { name: string; role: string; }
+/** email: the artist's private note of who it is (only the artist sees it). member_id: they're on Bazzy. */
+export interface CreditLine { name: string; role: string; email?: string; member_id?: string; }
+export interface MemberContact { member_id: string; name: string; via: "message" | "email" | "none"; email?: string; artist_slug: string | null; }
+export type ContactPref = "message" | "email" | "none";
+export interface PlaylistCard {
+  id: string; name: string; description: string; is_public: boolean; song_count: number; covers: string[];
+  mine: boolean; owner_name: string | null; updated_at: string | null; track_ids?: string[];
+}
+export interface Playlist extends PlaylistCard { items: LibraryItem[]; minutes: number; }
 export interface PublishingLine { publisher: string; company?: string; pro?: string; ipi?: string; percent: number; }
 export interface SplitLine { name: string; role: string; percent: number; }
 export interface Track {
