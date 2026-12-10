@@ -625,7 +625,10 @@ class MusicMessage(Base):
     recipient_id = Column(String(36), ForeignKey("users.id"), nullable=False)
     track_id     = Column(String(36), ForeignKey("music_tracks.id", ondelete="SET NULL"))
     reply_to_id  = Column(String(36), ForeignKey("music_messages.id", ondelete="SET NULL"))   # empty = a new contact
+    kind         = Column(String(12), nullable=False, default="message", server_default="message")  # message | hire
+    subject      = Column(String(150))
     text         = Column(Text, nullable=False)
+    read_at      = Column(DateTime(timezone=True))                                                 # read in the inbox
     created_at   = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 

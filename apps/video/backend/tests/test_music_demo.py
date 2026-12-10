@@ -58,3 +58,46 @@ async def test_demo_catalog():
         p = (await c.get(f"/api/v1/music/tracks/{song['id']}/preview")).json()
         f = await c.get(p["url"])
         assert f.status_code == 200 and len(f.content) > 10_000
+
+
+async def test_demo_members_can_be_messaged_and_hired():
+    """Every invented player/producer/engineer is a member: credits link to them, and you can sign in as
+    either side (password bazzydemo) to try messaging and work inquiries in the inbox."""
+    from app.core.security import create_access_token, hash_password
+    from app.models.models import MusicMessage, User
+    async with AsyncSessionLocal() as db:
+        db.add(User(email="demo@bazzy.tv", hashed_password=hash_password("bazzydemo"), display_name="Demo Viewer", is_verified=True))
+        await db.commit()
+    await seed_music_demo()   # adds the sample work inquiry now that the demo viewer exists
+    await seed_music_demo()   # and nothing more
+    async with AsyncSessionLocal() as db:
+        members = (await db.execute(select(User).where(User.email.like("%@demo.bazzy.tv"), User.contact_daily_limit.is_not(None)))).scalars().all()
+        assert len(members) >= 40
+        assert {"message", "email", "none"} <= {u.contact_pref for u in members}
+        assert any(u.contact_daily_limit == 3 for u in members)
+        viewer = (await db.execute(select(User).where(User.email == "demo@bazzy.tv"))).scalar_one()
+        assert (await db.execute(select(func.count()).select_from(MusicMessage).where(MusicMessage.recipient_id == viewer.id))).scalar_one() == 1
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        song = (await c.get("/api/v1/music/artists/marigny-brass-revival")).json()["releases"][0]["tracks"][0]
+        linked = [x for x in song["credits"] if x.get("member_id")]
+        assert len(linked) >= 10 and all("email" not in x for x in song["credits"])
+        # Demo login as a member works
+        r = await c.post("/api/v1/auth/token", data={"username": "dorian.batiste@demo.bazzy.tv", "password": "bazzydemo"})
+        assert r.status_code == 200, r.text
+        dorian = r.json()["access_token"]
+        hv = {"Authorization": f"Bearer {create_access_token({'sub': viewer.id})}"}
+        box = (await c.get("/api/v1/music/inbox", headers=hv)).json()
+        assert len(box) == 1 and box[0]["hire"] and box[0]["unread"] == 1 and box[0]["with"]["demo"]
+        # The viewer sends a work inquiry to a band member from the credits; it lands in their inbox
+        target = next(x for x in linked if x["name"] == "Dorian Batiste")
+        r = await c.post(f"/api/v1/music/members/{target['member_id']}/message", headers=hv,
+                         json={"text": "Free to play trumpet on a session next month?", "kind": "hire", "subject": "Session trumpet", "track_id": song["id"]})
+        assert r.status_code == 202, r.text
+        hd = {"Authorization": f"Bearer {dorian}"}
+        assert (await c.get("/api/v1/music/inbox/unread", headers=hd)).json()["unread"] == 1
+        convo = (await c.get(f"/api/v1/music/inbox/{viewer.id}", headers=hd)).json()
+        assert convo["messages"][0]["kind"] == "hire" and convo["messages"][0]["subject"] == "Session trumpet" and convo["can_reply"]
+        assert (await c.get("/api/v1/music/inbox/unread", headers=hd)).json()["unread"] == 0
+        assert (await c.post(f"/api/v1/music/inbox/{viewer.id}", headers=hd, json={"text": "Yes! Send dates."})).status_code == 201
+        thread = (await c.get(f"/api/v1/music/inbox/{target['member_id']}", headers=hv)).json()["messages"]
+        assert [m["from_me"] for m in thread] == [True, False] and thread[1]["text"] == "Yes! Send dates."

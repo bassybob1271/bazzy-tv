@@ -13,6 +13,8 @@ export function CreditContact({ credit, trackId, trackTitle }: { credit: CreditL
   const [info, setInfo] = useState<MemberContact | null>(null);
   const [err, setErr] = useState("");
   const [text, setText] = useState("");
+  const [kind, setKind] = useState<"message" | "hire">("message");
+  const [subject, setSubject] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const { isAuthenticated, userId } = useStore();
   const box = useRef<HTMLSpanElement>(null);
@@ -37,7 +39,7 @@ export function CreditContact({ credit, trackId, trackTitle }: { credit: CreditL
     setState("sending");
     setErr("");
     try {
-      await api.music.messageMember(credit.member_id, text.trim(), trackId);
+      await api.music.messageMember(credit.member_id, text.trim(), trackId, kind, subject.trim());
       setState("sent");
       setText("");
     } catch (e: any) {
@@ -55,17 +57,16 @@ export function CreditContact({ credit, trackId, trackTitle }: { credit: CreditL
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         title={`${credit.name} is on Bazzy. Get in touch.`}
-        className="font-medium text-white underline decoration-[#E8629A]/60 decoration-dotted underline-offset-4 hover:text-[#E8629A] hover:decoration-solid"
+        className="font-medium text-[#5B9BFF] underline decoration-[#5B9BFF]/50 underline-offset-4 hover:text-[#8DB8FF] hover:decoration-[#8DB8FF]"
       >
         {credit.name}
-        <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-[#E8629A] align-middle" aria-hidden />
       </button>
       {open && (
         <span role="dialog" aria-label={`Contact ${credit.name}`}
               className="absolute z-30 left-0 top-full mt-2 w-72 block rounded-xl border border-white/12 bg-[#0D0F18] shadow-2xl shadow-black/60 p-4 text-left">
           <span className="flex items-center justify-between mb-2">
             <span className="font-semibold">{credit.name}</span>
-            <span className="text-[10px] uppercase tracking-wider text-[#E8629A]">On Bazzy</span>
+            <span className="text-[10px] uppercase tracking-wider text-[#5B9BFF]">On Bazzy</span>
           </span>
           <span className="block text-xs text-[#5A607A] mb-3">{credit.role} on “{trackTitle}”</span>
 
@@ -95,7 +96,7 @@ export function CreditContact({ credit, trackId, trackTitle }: { credit: CreditL
 
           {info && !itsMe && info.via !== "none" && (info.open || state === "sent") && (
             state === "sent" ? (
-              <span className="block text-xs text-[#3DCC7E]">Sent. When {info.name} replies, it arrives in your email. Neither of you sees the other&apos;s address.</span>
+              <span className="block text-xs text-[#3DCC7E]">Sent. {info.name}&apos;s reply will be in your <Link href="/messages" className="underline">Messages</Link> and your email. Neither of you sees the other&apos;s address.</span>
             ) : !isAuthenticated ? (
               <Link href={`/auth/login?redirect=${encodeURIComponent(back)}`}
                     className="block text-center rounded-full border border-white/20 text-sm py-2 hover:border-white/40">
@@ -103,13 +104,22 @@ export function CreditContact({ credit, trackId, trackTitle }: { credit: CreditL
               </Link>
             ) : (
               <span className="block">
+                <span className="flex gap-1 mb-2" role="radiogroup" aria-label="Kind of message">
+                  {([["message", "Message"], ["hire", "Hire / book"]] as const).map(([k, l]) => (
+                    <button key={k} role="radio" aria-checked={kind === k} onClick={() => setKind(k)}
+                            className={`flex-1 rounded-full text-xs py-1 border ${kind === k ? "border-[#5B9BFF] bg-[#5B9BFF]/15 text-white" : "border-white/15 text-[#A0A8C0]"}`}>{l}</button>
+                  ))}
+                </span>
+                <input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={150}
+                       placeholder={kind === "hire" ? "What's the gig? e.g. Session trumpet, April" : "Subject (optional)"} aria-label="Subject"
+                       className="w-full mb-2 rounded-lg bg-[#0A0C14] border border-white/10 px-3 py-1.5 text-sm placeholder:text-[#5A607A] focus:outline-none focus:border-[#5B9BFF]" />
                 <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={3}
-                          placeholder={`Message ${info.name} on Bazzy…`} aria-label={`Message ${info.name}`}
+                          placeholder={kind === "hire" ? `Dates, budget, what you need from ${info.name}…` : `Message ${info.name} on Bazzy…`} aria-label={`Message ${info.name}`}
                           className="w-full rounded-lg bg-[#0A0C14] border border-white/10 px-3 py-2 text-sm placeholder:text-[#5A607A] focus:outline-none focus:border-[#E8629A]" />
                 <span className="flex items-center justify-between mt-2">
                   <span className="text-[10px] text-[#5A607A]">Private both ways · one message a day</span>
                   <button onClick={send} disabled={!text.trim() || state === "sending"}
-                          className={`rounded-full px-4 py-1.5 text-sm font-bold disabled:opacity-40 ${info.via === "email" ? "border border-white/20 text-white" : "bg-[#E8629A] text-black hover:bg-[#F27DB0]"}`}>
+                          className="rounded-full px-4 py-1.5 text-sm font-bold disabled:opacity-40 bg-[#5B9BFF] text-black hover:bg-[#8DB8FF]">
                     {state === "sending" ? "Sending…" : "Send"}
                   </button>
                 </span>

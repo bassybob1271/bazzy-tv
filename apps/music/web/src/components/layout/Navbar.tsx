@@ -3,12 +3,14 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStore } from "@/store/useStore";
+import { api } from "@/lib/api";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/artists", label: "Artists" },
   { href: "/videos", label: "Videos & concerts" },
   { href: "/library", label: "My music" },
+  { href: "/messages", label: "Messages" },
 ];
 
 // The other Bazzy apps, shown in every header and in the ☰ menu (set at build time; empty hides a link).
@@ -38,6 +40,17 @@ export function Navbar() {
   useEffect(() => {
     if (isAuthenticated) fetchWallet();
   }, [isAuthenticated]);
+
+  // Unread messages: a badge on "Messages", checked on load, on each page change and every minute
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!isAuthenticated) { setUnread(0); return; }
+    const check = () => api.music.unread().then((r) => setUnread(r.unread)).catch(() => {});
+    check();
+    const id = setInterval(check, 60_000);
+    window.addEventListener("bazzy-unread", check);
+    return () => { clearInterval(id); window.removeEventListener("bazzy-unread", check); };
+  }, [isAuthenticated, pathname]);
 
   const creditBalance = wallet?.credit_balance ?? 0;
 
@@ -86,6 +99,9 @@ export function Navbar() {
               }`}
             >
               {l.label}
+              {l.href === "/messages" && unread > 0 && (
+                <span className="ml-1.5 inline-grid place-items-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#5B9BFF] text-black text-[10px] font-bold align-middle">{unread > 99 ? "99+" : unread}</span>
+              )}
             </Link>
           ))}
           <a
@@ -162,6 +178,9 @@ export function Navbar() {
               className="block py-2.5 text-sm text-[#A0A8C0] hover:text-white border-b border-white/5"
             >
               {l.label}
+              {l.href === "/messages" && unread > 0 && (
+                <span className="ml-1.5 inline-grid place-items-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#5B9BFF] text-black text-[10px] font-bold align-middle">{unread > 99 ? "99+" : unread}</span>
+              )}
             </Link>
           ))}
           {SISTER_SITES.map((s) => (
