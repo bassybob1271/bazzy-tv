@@ -315,7 +315,29 @@ def _art(path: Path, c0: str, c1: str, n: int, size: int = 1000, rings: str | No
     return _ffmpeg("-f", "lavfi", "-i", graph, "-frames:v", "1", "-q:v", "3", str(path))
 
 
-DEMO_ART_V = "v2"  # bump to redraw the demo artwork on running sites
+DEMO_ART_V = "v2"
+DEMO_MEDIA = Path(__file__).parent / "demo_media" / "banners"  # <slug>.mp4 (muted loop) or <slug>.jpg, from the owner
+
+
+async def _demo_banners(store) -> int:
+    """Put the owner's own stage photos / loops behind the demo artists. Only replaces empty or demo banners."""
+    if not DEMO_MEDIA.is_dir():
+        return 0
+    done = 0
+    for spec in ARTISTS:
+        files = [DEMO_MEDIA / f"{spec['slug']}{e}" for e in (".mp4", ".jpg")]
+        src = next((f for f in files if f.is_file()), None)
+        if not src:
+            continue
+        tag = hashlib.sha1(src.read_bytes()).hexdigest()[:8]
+        async with AsyncSessionLocal() as db:
+            a = (await db.execute(select(MusicArtist).where(MusicArtist.slug == spec["slug"]))).scalar_one_or_none()
+            if not a or (a.banner_key and "banner-demo" not in a.banner_key) or (a.banner_key or "").endswith(f"{tag}{src.suffix}"):
+                continue  # gone, the artist set a real banner, or already up to date
+            a.banner_key = store(src, f"music/{a.id}/banner-demo-{tag}{src.suffix}")
+            await db.commit()
+            done += 1
+    return done  # bump to redraw the demo artwork on running sites
 
 
 async def _refresh_demo_art(store) -> int:
@@ -476,3 +498,6 @@ async def _seed() -> None:
     redrawn = await _refresh_demo_art(_store)
     if redrawn:
         logger.info("bazzy_music.demo_art_redrawn", artists=redrawn)
+    banners = await _demo_banners(_store)
+    if banners:
+        logger.info("bazzy_music.demo_banners", artists=banners)

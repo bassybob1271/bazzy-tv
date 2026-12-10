@@ -51,7 +51,9 @@ export default function ArtistPageView() {
       <section className="relative">
         <div className="absolute inset-0 h-[420px] overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {a.banner_url ? <img src={a.banner_url} alt="" className="w-full h-full object-cover opacity-50" />
+          {a.banner_url && /\.(mp4|webm)(\?|$)/i.test(a.banner_url)
+            ? <video src={a.banner_url} autoPlay muted loop playsInline preload="auto" aria-hidden="true" className="w-full h-full object-cover opacity-60" />
+            : a.banner_url ? <img src={a.banner_url} alt="" className="w-full h-full object-cover opacity-50" />
             : <ConcertScene kind={sceneFor(a.genres)} seed={[...a.slug].reduce((n, c) => n + c.charCodeAt(0), 0) % 97} className="absolute inset-0 opacity-80" />}
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#0A0C14]/60 to-[#0A0C14]" />
         </div>

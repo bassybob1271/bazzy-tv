@@ -66,7 +66,7 @@ export function ProfileEditor({ artist, suggested, cfg, onSaved }: {
           {artist && (
             <div className="grid grid-cols-2 gap-3">
               <Field label="Photo"><input type="file" accept="image/jpeg,image/png,image/webp" className="text-xs" onChange={(e) => upload("photo", e.target.files?.[0])} /></Field>
-              <Field label="Banner"><input type="file" accept="image/jpeg,image/png,image/webp" className="text-xs" onChange={(e) => upload("banner", e.target.files?.[0])} /></Field>
+              <Field label="Banner (photo or a short muted video loop)"><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" className="text-xs" onChange={(e) => upload("banner", e.target.files?.[0])} /></Field>
             </div>
           )}
         </div>
