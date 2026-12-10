@@ -8,8 +8,7 @@ import { usePlayer } from "@/store/usePlayer";
 import { Dropdown } from "@/components/music/Dropdown";
 import { Tracklist, queueFor } from "@/components/music/Tracklist";
 import { VideoStage, VideoThumb } from "@/components/music/VideoPlayer";
-import { ConcertScene } from "@/components/music/ConcertScene";
-import { sceneFor } from "@/lib/scenes";
+import { Backdrop, Hero } from "@/components/music/Hero";
 
 const SOCIAL_LABEL: Record<string, string> = {
   instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", x: "X", facebook: "Facebook", threads: "Threads",
@@ -23,7 +22,7 @@ function kindLabel(k: string) {
 export default function ArtistPageView() {
   const { slug } = useParams<{ slug: string }>();
   const { hydrated, isAuthenticated } = useStore();
-  const { playQueue } = usePlayer();
+  const { playOrToggle, queue: pq, index: pi, playing } = usePlayer();
   const [a, setA] = useState<ArtistPage | null>(null);
   const [err, setErr] = useState("");
   const [video, setVideo] = useState<Video | null>(null);
@@ -48,30 +47,26 @@ export default function ArtistPageView() {
   return (
     <div>
       {/* Header */}
-      <section className="relative">
-        <div className="absolute inset-0 h-[420px] overflow-hidden">
+      <Hero backdrop={<Backdrop banner={a.banner_url} genres={a.genres} seedText={a.slug} />}>
+        <div className="flex flex-col md:flex-row md:items-end gap-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {a.banner_url && /\.(mp4|webm)(\?|$)/i.test(a.banner_url)
-            ? <video src={a.banner_url} autoPlay muted loop playsInline preload="auto" aria-hidden="true" className="w-full h-full object-cover opacity-60" />
-            : a.banner_url ? <img src={a.banner_url} alt="" className="w-full h-full object-cover opacity-50" />
-            : <ConcertScene kind={sceneFor(a.genres)} seed={[...a.slug].reduce((n, c) => n + c.charCodeAt(0), 0) % 97} className="absolute inset-0 opacity-80" />}
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#0A0C14]/60 to-[#0A0C14]" />
-        </div>
-        <div className="relative max-w-6xl mx-auto px-4 md:px-8 pt-24 md:pt-32 pb-8 flex flex-col md:flex-row md:items-end gap-6">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {a.photo_url ? <img src={a.photo_url} alt={a.name} className="w-36 h-36 md:w-48 md:h-48 rounded-2xl object-cover ring-1 ring-white/15 shadow-2xl" />
-            : <div className="w-36 h-36 md:w-48 md:h-48 rounded-2xl bg-[#1A1D2E] grid place-items-center text-5xl font-black text-[#E8629A]">{a.name[0]}</div>}
+          {a.photo_url ? <img src={a.photo_url} alt={a.name} className="w-28 h-28 md:w-44 md:h-44 rounded-2xl object-cover ring-1 ring-white/20 shadow-2xl" />
+            : <div className="w-28 h-28 md:w-44 md:h-44 rounded-2xl bg-[#1A1D2E] grid place-items-center text-5xl font-black text-[#E8629A]">{a.name[0]}</div>}
           <div className="flex-1 min-w-0">
             {a.owner && !a.is_published && (
               <p className="mb-2 inline-block rounded bg-[#F5C842]/15 px-2 py-0.5 text-xs text-[#F5C842]">Only you can see this page. Publish it in your studio.</p>
             )}
             <p className="text-xs uppercase tracking-[0.2em] text-[#E8629A] mb-1">{[a.genres.join(" · "), a.hometown].filter(Boolean).join(" — ") || "Artist"}</p>
-            <h1 className="text-4xl md:text-6xl font-black tracking-tight">{a.name}</h1>
-            {a.tagline && <p className="mt-2 text-[#A0A8C0] max-w-2xl">{a.tagline}</p>}
+            <h1 className="text-5xl md:text-7xl font-black tracking-tight leading-[0.95] drop-shadow-[0_2px_24px_rgba(0,0,0,.6)]">{a.name}</h1>
+            {a.tagline && <p className="mt-3 text-[#C9CEDD] md:text-lg max-w-2xl">{a.tagline}</p>}
             <div className="mt-5 flex flex-wrap items-center gap-2">
               {latest && (
-                <button onClick={() => playQueue(queueFor(latest, card), 0)} className="rounded-full bg-[#E8629A] px-6 py-2.5 text-sm font-bold text-black hover:bg-[#F27DB0]">
-                  ▶ Play {latest.title}
+                <button onClick={() => {
+                  const q = queueFor(latest, card);
+                  const at = q.findIndex((x) => x.track.id === pq[pi]?.track.id);
+                  playOrToggle(q, at >= 0 ? at : 0);
+                }} className="rounded-full bg-[#E8629A] px-6 py-2.5 text-sm font-bold text-black hover:bg-[#F27DB0]">
+                  {playing && latest.tracks.some((t) => t.id === pq[pi]?.track.id) ? "❚❚ Pause" : `▶ Play ${latest.title}`}
                 </button>
               )}
               <Dropdown label="Reviews" count={a.reviews.length} wide>
@@ -131,7 +126,7 @@ export default function ArtistPageView() {
             </div>
           </div>
         </div>
-      </section>
+      </Hero>
 
       <div className="max-w-6xl mx-auto px-4 md:px-8 grid lg:grid-cols-[1fr_380px] gap-10">
         {/* Music */}

@@ -148,7 +148,7 @@ export interface MusicConfig {
   preview_seconds: number; play_hours: number; default_play_credits: number; default_buy_credits: number;
   live_site_url: string; rep_roles: string[]; socials: string[];
 }
-export interface ArtistCard { id: string; name: string; slug: string; tagline?: string | null; hometown?: string | null; genres: string[]; photo_url?: string | null; }
+export interface ArtistCard { id: string; name: string; slug: string; tagline?: string | null; hometown?: string | null; genres: string[]; photo_url?: string | null; banner_url?: string | null; }
 export interface CreditLine { name: string; role: string; }
 export interface PublishingLine { publisher: string; company?: string; pro?: string; ipi?: string; percent: number; }
 export interface SplitLine { name: string; role: string; percent: number; }

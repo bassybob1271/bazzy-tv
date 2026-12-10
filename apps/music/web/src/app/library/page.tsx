@@ -9,7 +9,7 @@ import { usePlayer, fmtTime } from "@/store/usePlayer";
 export default function Library() {
   const router = useRouter();
   const { hydrated, isAuthenticated } = useStore();
-  const { playQueue } = usePlayer();
+  const { playOrToggle } = usePlayer();
   const [items, setItems] = useState<LibraryItem[] | null>(null);
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export default function Library() {
       <ol className="divide-y divide-white/5 rounded-xl border border-white/8 bg-[#12151E]/60">
         {(items ?? []).map((i, n) => (
           <li key={i.track.id} className="flex items-center gap-3 px-4 py-2.5">
-            <button onClick={() => playQueue(queue, n)} className="w-8 h-8 rounded-full border border-white/15 grid place-items-center text-sm" aria-label={`Play ${i.track.title}`}>▶</button>
+            <button onClick={() => playOrToggle(queue, n)} className="w-8 h-8 rounded-full border border-white/15 grid place-items-center text-sm" aria-label={`Play ${i.track.title}`}>▶</button>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {i.release.artwork_url ? <img src={i.release.artwork_url} alt="" className="w-10 h-10 rounded object-cover" /> : <div className="w-10 h-10 rounded bg-[#1A1D2E]" />}
             <div className="min-w-0 flex-1">

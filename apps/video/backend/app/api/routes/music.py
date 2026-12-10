@@ -186,7 +186,7 @@ def _slugify(s: str) -> str:
 
 def artist_card(a: MusicArtist) -> dict:
     return {"id": a.id, "name": a.name, "slug": a.slug, "tagline": a.tagline, "hometown": a.hometown,
-            "genres": a.genres or [], "photo_url": file_url(a.photo_key)}
+            "genres": a.genres or [], "photo_url": file_url(a.photo_key), "banner_url": file_url(a.banner_key)}
 
 
 def _split_view(sheet: Optional[SplitSheet]) -> list[dict]:
