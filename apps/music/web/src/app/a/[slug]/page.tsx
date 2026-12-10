@@ -165,6 +165,23 @@ export default function ArtistPageView() {
               )}
             </section>
           )}
+          {a.representation.length > 0 && (
+            <section>
+              <h2 className="text-sm uppercase tracking-wider text-[#A0A8C0] mb-3">Team</h2>
+              <ul className="rounded-xl border border-white/8 bg-[#12151E] divide-y divide-white/5">
+                {a.representation.map((r, i) => (
+                  <li key={i} className="px-4 py-3">
+                    <div className="text-[11px] uppercase tracking-wider text-[#E8629A]">{r.role}{r.territory ? ` · ${r.territory}` : ""}</div>
+                    <div className="font-semibold text-sm">{r.name}{r.company ? <span className="font-normal text-[#A0A8C0]"> — {r.company}</span> : null}</div>
+                    <div className="text-xs text-[#A0A8C0] flex flex-wrap gap-x-3">
+                      {r.email && <a href={`mailto:${r.email}`} className="hover:text-white underline">{r.email}</a>}
+                      {r.phone && <a href={`tel:${r.phone}`} className="hover:text-white">{r.phone}</a>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {a.bio && (
             <section>
               <h2 className="text-sm uppercase tracking-wider text-[#A0A8C0] mb-3">About</h2>
