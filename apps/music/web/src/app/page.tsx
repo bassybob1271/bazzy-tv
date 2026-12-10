@@ -45,6 +45,18 @@ export default function Home() {
         </div>
       </section>
 
+      {/* What an artist on the platform said */}
+      <section className="relative border-y border-white/8 bg-[linear-gradient(90deg,#E8629A14,transparent_45%,#4F8EF714)] mb-16">
+        <figure className="max-w-6xl mx-auto px-4 md:px-8 py-14 md:py-20">
+          <span aria-hidden="true" className="block font-black text-[#E8629A] text-7xl md:text-8xl leading-none -mb-6 md:-mb-8">&ldquo;</span>
+          <blockquote className="text-2xl md:text-4xl font-black tracking-tight leading-snug">
+            Bazzy Music is amazing. It combines the best parts of Wikipedia, LinkedIn and Apple Music without all the tech bro
+            extraction. <span className="text-[#E8629A]">No subscription. No scraping. Artists get paid in real time.</span> Bazzy Music can&apos;t be beat.
+          </blockquote>
+          <figcaption className="mt-6 text-sm uppercase tracking-[0.2em] text-[#A0A8C0]">— An artist on Bazzy Music</figcaption>
+        </figure>
+      </section>
+
       <div className="max-w-6xl mx-auto px-4 md:px-8 space-y-16">
         {/* New releases */}
         <section>
