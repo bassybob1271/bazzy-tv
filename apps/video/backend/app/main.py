@@ -13,6 +13,24 @@ import structlog, os
 logger = structlog.get_logger()
 
 
+# Never print shared secrets: MediaMTX passes its secret in the query string (?secret=, ?internal=),
+# and the access log would otherwise write it on every request.
+import logging as _logging
+import re as _re
+
+_SECRET_QS = _re.compile(r"((?:^|[?&])(?:secret|internal|token|key|sig)=)[^&\s\"]+", _re.I)
+
+
+class _RedactSecrets(_logging.Filter):
+    def filter(self, record: _logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(_SECRET_QS.sub(r"\1***", a) if isinstance(a, str) else a for a in record.args)
+        return True
+
+
+_logging.getLogger("uvicorn.access").addFilter(_RedactSecrets())
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
