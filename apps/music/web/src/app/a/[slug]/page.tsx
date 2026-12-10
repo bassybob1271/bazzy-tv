@@ -8,6 +8,8 @@ import { usePlayer } from "@/store/usePlayer";
 import { Dropdown } from "@/components/music/Dropdown";
 import { Tracklist, queueFor } from "@/components/music/Tracklist";
 import { VideoStage, VideoThumb } from "@/components/music/VideoPlayer";
+import { ConcertScene } from "@/components/music/ConcertScene";
+import { sceneFor } from "@/lib/scenes";
 
 const SOCIAL_LABEL: Record<string, string> = {
   instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", x: "X", facebook: "Facebook", threads: "Threads",
@@ -50,7 +52,7 @@ export default function ArtistPageView() {
         <div className="absolute inset-0 h-[420px] overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {a.banner_url ? <img src={a.banner_url} alt="" className="w-full h-full object-cover opacity-50" />
-            : <div className="w-full h-full bg-[radial-gradient(ellipse_at_top_left,#E8629A55,transparent_60%),radial-gradient(ellipse_at_bottom_right,#4F8EF744,transparent_60%)]" />}
+            : <ConcertScene kind={sceneFor(a.genres)} seed={[...a.slug].reduce((n, c) => n + c.charCodeAt(0), 0) % 97} className="absolute inset-0 opacity-80" />}
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#0A0C14]/60 to-[#0A0C14]" />
         </div>
         <div className="relative max-w-6xl mx-auto px-4 md:px-8 pt-24 md:pt-32 pb-8 flex flex-col md:flex-row md:items-end gap-6">

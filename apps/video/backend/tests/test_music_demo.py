@@ -29,11 +29,15 @@ async def test_demo_catalog():
     await seed_music_demo()
     await seed_music_demo()  # running again adds nothing
     async with AsyncSessionLocal() as db:
-        assert (await db.execute(select(func.count()).select_from(MusicArtist))).scalar() == 10
-        tracks = (await db.execute(select(MusicTrack))).scalars().all()
+        slugs = [a["slug"] for a in ARTISTS]
+        demo = (await db.execute(select(MusicArtist).where(MusicArtist.slug.in_(slugs)))).scalars().all()
+        assert len(demo) == 10
+        assert all(a.photo_key.endswith("photo-demo-v2.jpg") and a.banner_key is None for a in demo)  # ring sleeves, scene header
+        ids = [a.id for a in demo]
+        tracks = (await db.execute(select(MusicTrack).where(MusicTrack.artist_id.in_(ids)))).scalars().all()
         assert len(tracks) == sum(len(s) for a in ARTISTS for *_, s in a["releases"])
         assert all(t.audio_key and t.duration_sec and t.isrc and t.iswc and t.p_line and t.c_line for t in tracks)
-        sheets = (await db.execute(select(SplitSheet).where(SplitSheet.app == "music"))).scalars().all()
+        sheets = (await db.execute(select(SplitSheet).where(SplitSheet.app == "music", SplitSheet.source_ref.in_([t.id for t in tracks])))).scalars().all()
         assert len(sheets) == len(tracks)
         for sh in sheets:
             assert len(sh.shares) >= 10, (sh.name, len(sh.shares))
@@ -44,7 +48,7 @@ async def test_demo_catalog():
                 assert r in roles, (sh.name, r)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
         home = (await c.get("/api/v1/music/home")).json()
-        assert len(home["artists"]) == 10 and len(home["releases"]) >= 10
+        assert sum(a["slug"] in slugs for a in home["artists"]) == 10 and len(home["releases"]) >= 10
         page = (await c.get("/api/v1/music/artists/marigny-brass-revival")).json()
         song = page["releases"][0]["tracks"][0]
         assert len(song["splits"]) >= 10 and len(song["credits"]) >= 15

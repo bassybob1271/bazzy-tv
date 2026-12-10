@@ -294,10 +294,53 @@ def _audio(path: Path, root_hz: float, bpm: int, seconds: int) -> bool:
     return ok
 
 
-def _art(path: Path, c0: str, c1: str, n: int, size: int = 1000) -> bool:
-    x1 = size if n % 2 else 0
-    return _ffmpeg("-f", "lavfi", "-i", f"gradients=s={size}x{size}:c0={c0}:c1={c1}:x0=0:y0=0:x1={x1}:y1={size}:d=1",
-                   "-frames:v", "1", "-q:v", "3", str(path))
+def _art(path: Path, c0: str, c1: str, n: int, size: int = 1000, rings: str | None = None) -> bool:
+    """Record-sleeve square like the preview: colour c0 fading 55% toward c1, with concentric groove rings in c1."""
+    rgb0 = [int(c0[2:][i:i + 2], 16) for i in (0, 2, 4)]
+    rgb1 = [int(c1[2:][i:i + 2], 16) for i in (0, 2, 4)]
+    u = size / 100
+    t = f"(X+Y)/{2 * size}" if n % 2 else f"Y/{size}"
+    if rings:
+        cx, cy = (50 + (n % 3 - 1) * 12) * u, (50 + (n % 2) * 8) * u
+        d = f"hypot(X-{cx:.1f}\\,Y-{cy:.1f})"
+        ring = "+".join(f"{0.9 - i * 0.11:.2f}*lt(abs({d}-{(8 + i * 9) * u:.1f})\\,{(2.2 - i * 0.2) * u / 2:.2f})" for i in range(7))
+        amt = f"min(1\\,{ring})"
+    else:
+        amt = "0"
+    ch = []
+    for k, name in enumerate("rgb"):
+        base = f"({rgb0[k]}+{(rgb1[k] - rgb0[k]) * 0.55:.2f}*{t})"
+        ch.append(f"{name}='{base}+({rgb1[k]}-{base})*{amt}'")
+    graph = f"color=c=black:s={size}x{size}:d=1,format=rgb24,geq={':'.join(ch)}"
+    return _ffmpeg("-f", "lavfi", "-i", graph, "-frames:v", "1", "-q:v", "3", str(path))
+
+
+DEMO_ART_V = "v2"  # bump to redraw the demo artwork on running sites
+
+
+async def _refresh_demo_art(store) -> int:
+    """Redraw older demo artwork as ring sleeves and drop the demo banners so the drawn concert scene shows instead."""
+    done = 0
+    for n, spec in enumerate(ARTISTS):
+        async with AsyncSessionLocal() as db:
+            a = (await db.execute(select(MusicArtist).where(MusicArtist.slug == spec["slug"]))).scalar_one_or_none()
+            if not a or not a.photo_key or not a.photo_key.endswith("photo-demo.jpg"):
+                continue  # not ours, already redrawn, or the artist replaced it with a real photo
+            c0, c1 = spec["colors"]
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp = Path(tmp)
+                if _art(tmp / "p.jpg", c0, c1, n, rings=c1):
+                    a.photo_key = store(tmp / "p.jpg", f"music/{a.id}/photo-demo-{DEMO_ART_V}.jpg")
+                if a.banner_key and a.banner_key.endswith("banner-demo.jpg"):
+                    a.banner_key = None
+                order = {r[0]: i for i, r in enumerate(spec["releases"])}
+                for rel in (await db.execute(select(MusicRelease).where(MusicRelease.artist_id == a.id))).scalars().all():
+                    r_i = order.get(rel.title, 0)
+                    if rel.artwork_key and rel.artwork_key.endswith("artwork-demo.jpg") and _art(tmp / "a.jpg", c0, c1, n + r_i + 1, rings=c1):
+                        rel.artwork_key = store(tmp / "a.jpg", f"music/{a.id}/{rel.id}/artwork-demo-{DEMO_ART_V}.jpg")
+            await db.commit()
+            done += 1
+    return done
 
 
 def seed_wanted() -> bool:
@@ -344,10 +387,9 @@ async def _seed() -> None:
 
             with tempfile.TemporaryDirectory() as tmp:
                 tmp = Path(tmp)
-                if _art(tmp / "photo.jpg", c1, c0, n):
-                    a.photo_key = _store(tmp / "photo.jpg", f"music/{a.id}/photo-demo.jpg")
-                if _art(tmp / "banner.jpg", c0, "0x0a0c14", n + 1):
-                    a.banner_key = _store(tmp / "banner.jpg", f"music/{a.id}/banner-demo.jpg")
+                if _art(tmp / "photo.jpg", c0, c1, n, rings=c1):
+                    a.photo_key = _store(tmp / "photo.jpg", f"music/{a.id}/photo-demo-{DEMO_ART_V}.jpg")
+                # no banner: the artist page draws a concert scene behind the header instead
 
                 for r_i, (title, kind, date, label, songs) in enumerate(spec["releases"]):
                     rel = MusicRelease(artist_id=a.id, title=title, kind=kind, release_date=date, label=label, status="published",
@@ -355,8 +397,8 @@ async def _seed() -> None:
                                        upc="0" + str(int(hashlib.sha1(title.encode()).hexdigest(), 16))[:11])
                     db.add(rel)
                     await db.flush()
-                    if _art(tmp / "art.jpg", c0, c1, n + r_i):
-                        rel.artwork_key = _store(tmp / "art.jpg", f"music/{a.id}/{rel.id}/artwork-demo.jpg")
+                    if _art(tmp / "art.jpg", c0, c1, n + r_i + 1, rings=c1):
+                        rel.artwork_key = _store(tmp / "art.jpg", f"music/{a.id}/{rel.id}/artwork-demo-{DEMO_ART_V}.jpg")
 
                     for pos, (song, bpm, writers, producer, extras) in enumerate(songs):
                         year = date[:4]
@@ -431,3 +473,6 @@ async def _seed() -> None:
         await asyncio.sleep(0)
     if added:
         logger.info("bazzy_music.demo_seeded", artists=added)
+    redrawn = await _refresh_demo_art(_store)
+    if redrawn:
+        logger.info("bazzy_music.demo_art_redrawn", artists=redrawn)

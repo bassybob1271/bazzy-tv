@@ -70,3 +70,9 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .bz-float, .bz-slide-up, .bz-fade-in, .bz-logo-spin { animation: none; }
 }
+
+/* Drawn concert scenes (hero and artist headers) */
+.bz-scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bz-scene .beam { animation: bz-sweep 9s ease-in-out infinite alternate; transform-box: view-box; }
+@keyframes bz-sweep { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@media (prefers-reduced-motion: reduce) { .bz-scene .beam { animation: none; } }
