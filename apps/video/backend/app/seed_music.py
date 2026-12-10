@@ -516,9 +516,101 @@ async def _seed() -> None:
         await asyncio.sleep(0)
     if added:
         logger.info("bazzy_music.demo_seeded", artists=added)
+    members = await _demo_members()
+    if members:
+        logger.info("bazzy_music.demo_members", **members)
     redrawn = await _refresh_demo_art(_store)
     if redrawn:
         logger.info("bazzy_music.demo_art_redrawn", artists=redrawn)
     banners = await _demo_banners(_store)
     if banners:
         logger.info("bazzy_music.demo_banners", artists=banners)
+
+
+# ── Demo members: everyone in the demo credits can be messaged or hired ─────────────────────────────────
+# Each invented player, producer, engineer and writer gets a Bazzy account (email @demo.bazzy.tv, password
+# bazzydemo, so you can sign in as them and see their inbox) and their credits link to it. Messages to them
+# are never emailed; they wait in the Bazzy inbox. A mix of settings shows every case:
+#   • most take private messages, 10 new ones a day;
+#   • the in-demand producers and mastering engineers take 3 a day (try messaging one from two accounts);
+#   • a few show their email, and a few take no messages at all.
+# Plus a sample work inquiry with a reply in demo@bazzy.tv's inbox.
+
+DEMO_MEMBER_PASSWORD = "bazzydemo"
+SHOW_EMAIL = {"Nia Broussard", "Tess Marlow", "Kai Morales"}
+NO_CONTACT = {"Imogen Price", "Remy Guidry"}
+
+
+async def _demo_members() -> dict:
+    from sqlalchemy.orm.attributes import flag_modified
+    from app.models.models import MusicMessage
+    async with AsyncSessionLocal() as db:
+        if not str(engine.url).startswith("sqlite"):
+            await db.execute(text("SELECT pg_advisory_xact_lock(4242004)"))
+        artists = (await db.execute(select(MusicArtist).where(MusicArtist.slug.in_([a["slug"] for a in ARTISTS])))).scalars().all()
+        if not artists:
+            return {}
+        band_names = {a.name for a in artists} | {STUDIO[0]}
+        tracks = (await db.execute(select(MusicTrack).where(MusicTrack.artist_id.in_([a.id for a in artists])))).scalars().all()
+        roles: dict[str, set[str]] = {}
+        for t in tracks:
+            for c in t.credits or []:
+                if c.get("name") and c["name"] not in band_names and c.get("role") != "Primary artist":
+                    roles.setdefault(c["name"], set()).add(c.get("role", ""))
+        emails = {nm: _e(nm) for nm in roles}
+        have = {u.email: u for u in (await db.execute(select(User).where(User.email.in_(list(emails.values()))))).scalars().all()}
+        created, pw = 0, hash_password(DEMO_MEMBER_PASSWORD)   # one hash for all: bcrypt is slow on purpose
+        for nm, em in emails.items():
+            if em in have:
+                continue
+            busy = any(r in ("Producer", "Mastering engineer") for r in roles[nm])
+            u = User(id=str(uuid.uuid4()), email=em, hashed_password=pw,
+                     display_name=nm.replace("'", "’"), role=UserRole.VIEWER, is_active=True, is_verified=True,
+                     contact_pref="none" if nm in NO_CONTACT else "email" if nm in SHOW_EMAIL else "message",
+                     contact_daily_limit=3 if busy else 10)
+            db.add(u)
+            have[em] = u
+            created += 1
+        await db.flush()
+        linked = 0
+        for t in tracks:
+            changed, out = False, []
+            for c in t.credits or []:
+                c = dict(c)
+                u = have.get(emails.get(c.get("name", ""), ""))
+                if u and c.get("user_id") != u.id:
+                    c["email"], c["user_id"] = u.email, u.id
+                    changed = True
+                    linked += 1
+                out.append(c)
+            if changed:
+                t.credits = out
+                flag_modified(t, "credits")
+
+        # A sample work inquiry, answered, in the demo viewer's inbox
+        viewer = (await db.execute(select(User).where(User.email == "demo@bazzy.tv"))).scalar_one_or_none()
+        producer_name = next((nm for nm, r in sorted(roles.items()) if "Producer" in r and nm not in NO_CONTACT), None)
+        p = have.get(emails.get(producer_name or "", ""))
+        sample = 0
+        if viewer and p:
+            exists = (await db.execute(select(MusicMessage.id).where(
+                MusicMessage.sender_id == viewer.id, MusicMessage.recipient_id == p.id).limit(1))).first()
+            if not exists:
+                t = next((t for t in tracks if any(c.get("user_id") == p.id for c in t.credits or [])), None)
+                from datetime import datetime, timedelta, timezone
+                now = datetime.now(timezone.utc)
+                ask = MusicMessage(id=str(uuid.uuid4()), sender_id=viewer.id, recipient_id=p.id, track_id=t.id if t else None,
+                                   created_at=now - timedelta(hours=3),
+                                   kind="hire", subject="Producer for a four-song EP?",
+                                   text="Loved your work on this one. I'm making a four-song EP in Brooklyn this spring. "
+                                        "Are you taking on projects? Happy to talk budget and dates.")
+                db.add(ask)
+                await db.flush()
+                db.add(MusicMessage(id=str(uuid.uuid4()), sender_id=p.id, recipient_id=viewer.id, track_id=ask.track_id,
+                                    created_at=now - timedelta(hours=1),
+                                    reply_to_id=ask.id, kind="hire", subject=ask.subject,
+                                    text="Thanks for reaching out! I have time in April. Send me two or three demos and "
+                                         "your dates and I'll put together a quote. (Demo reply: invented for the preview.)"))
+                sample = 1
+        await db.commit()
+        return {"created": created, "linked": linked, "sample_conversations": sample} if (created or linked or sample) else {}

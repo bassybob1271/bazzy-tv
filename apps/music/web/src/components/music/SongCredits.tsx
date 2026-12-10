@@ -60,8 +60,7 @@ export function SongCredits({ track }: { track: Track }) {
       </div>
       {track.credits.some((c) => c.member_id) && (
         <p className="mt-4 text-[11px] text-[#5A607A]">
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#E8629A] align-middle mr-1.5" aria-hidden />
-          On Bazzy: tap a name to get in touch.
+          Names in <span className="text-[#5B9BFF]">blue</span> are on Bazzy: tap one to message them or ask to hire them.
         </p>
       )}
 

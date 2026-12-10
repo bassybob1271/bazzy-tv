@@ -75,6 +75,11 @@ async def lifespan(app: FastAPI):
                     ALTER TABLE users ADD COLUMN IF NOT EXISTS contact_pref VARCHAR(16) NOT NULL DEFAULT 'message';
                     ALTER TABLE users ADD COLUMN IF NOT EXISTS contact_daily_limit INTEGER NOT NULL DEFAULT 10;
                   END IF;
+                  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'music_messages') THEN
+                    ALTER TABLE music_messages ADD COLUMN IF NOT EXISTS kind VARCHAR(12) NOT NULL DEFAULT 'message';
+                    ALTER TABLE music_messages ADD COLUMN IF NOT EXISTS subject VARCHAR(150);
+                    ALTER TABLE music_messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
+                  END IF;
                   IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'chat_meetings') THEN
                     ALTER TABLE chat_meetings ADD COLUMN IF NOT EXISTS session_started_at TIMESTAMPTZ;
                     ALTER TABLE chat_meetings ADD COLUMN IF NOT EXISTS paid_until TIMESTAMPTZ;

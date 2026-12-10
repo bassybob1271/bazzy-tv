@@ -42,6 +42,19 @@ and confirm that address (or sign in with Google/Apple). A credit with only a na
 that name, but never linked automatically: the artist sees "People from your credits are on Bazzy" in the studio
 and confirms "That's them" (or "Not them"). Either way the link stands in for the colleague's email.
 
+## Messages and work inquiries (like LinkedIn messages)
+
+`music.bazzy.tv/messages`: every conversation in one inbox, with an unread badge on **Messages** in the menu.
+From a blue name in a song's credits you can send a **Message** or a **Hire / book** request (with a subject);
+work inquiries are tagged in both inboxes. Writing back in a conversation the other person started is a reply
+(no daily limits). Messages are also emailed with the private reply link, except to demo people.
+
+**Demo:** every invented player, producer, engineer and writer in the demo catalog is a member (77 people, password
+`bazzydemo`, email `first.last@demo.bazzy.tv`, e.g. `dorian.batiste@demo.bazzy.tv`), and their credits are blue links.
+Most take private messages; the producers and mastering engineers take 3 a day; Nia Broussard, Tess Marlow and
+Kai Morales show their email; Imogen Price and Remy Guidry take none. `demo@bazzy.tv` starts with an answered work
+inquiry. To try both sides: sign in as `demo@bazzy.tv`, hire someone from a song's credits, then sign in as them.
+
 ## Listener playlists
 
 Anyone signed in can make playlists: **+** next to any song (release pages, My music, other people's playlists),

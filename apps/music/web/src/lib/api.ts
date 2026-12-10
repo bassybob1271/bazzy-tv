@@ -118,9 +118,14 @@ export const api = {
 
     // Reaching someone credited on a song
     memberContact: (memberId: string) => request<MemberContact>(`/music/members/${encodeURIComponent(memberId)}/contact`),
-    messageMember: (memberId: string, text: string, trackId?: string) =>
+    messageMember: (memberId: string, text: string, trackId?: string, kind: "message" | "hire" = "message", subject = "") =>
       request<{ status: string; to: string }>(`/music/members/${encodeURIComponent(memberId)}/message`, {
-        method: "POST", body: JSON.stringify({ text, track_id: trackId }) }),
+        method: "POST", body: JSON.stringify({ text, track_id: trackId, kind, subject }) }),
+    inbox: () => request<InboxItem[]>("/music/inbox"),
+    unread: () => request<{ unread: number }>("/music/inbox/unread"),
+    conversation: (memberId: string) => request<Conversation>(`/music/inbox/${encodeURIComponent(memberId)}`),
+    sendInInbox: (memberId: string, data: { text: string; kind?: "message" | "hire"; subject?: string }) =>
+      request<{ status: string }>(`/music/inbox/${encodeURIComponent(memberId)}`, { method: "POST", body: JSON.stringify(data) }),
     creditMatches: () => request<CreditMatch[]>("/music/credit-matches"),
     linkCreditMatch: (trackId: string, name: string, memberId: string) =>
       request<{ linked: number }>("/music/credit-matches", { method: "POST", body: JSON.stringify({ track_id: trackId, name, member_id: memberId }) }),
@@ -179,6 +184,10 @@ export interface ArtistCard { id: string; name: string; slug: string; tagline?: 
 /** email: the artist's private note of who it is (only the artist sees it). member_id: they're on Bazzy. */
 export interface CreditLine { name: string; role: string; email?: string; member_id?: string; }
 export interface MemberContact { member_id: string; name: string; via: "message" | "email" | "none"; email?: string; artist_slug: string | null; open: boolean; reason: "busy" | "sent_today" | null; }
+export interface InboxPerson { member_id: string; name: string; artist_slug: string | null; demo: boolean; }
+export interface InboxMessage { id: string; from_me: boolean; text: string; kind: "message" | "hire"; subject: string | null; track_id: string | null; track_title: string | null; at: string | null; read: boolean; }
+export interface InboxItem { with: InboxPerson; last: InboxMessage; unread: number; hire: boolean; track_title: string | null; }
+export interface Conversation { with: InboxPerson; messages: InboxMessage[]; can_reply: boolean; contact: MemberContact | null; }
 export interface MyContact { contact_pref: ContactPref; contact_daily_limit: number; email: string; limits: number[]; }
 export interface ReplyView { from_name: string; to_name: string; text: string; track_title: string | null; sent_at: string | null; }
 export interface CreditMatch {

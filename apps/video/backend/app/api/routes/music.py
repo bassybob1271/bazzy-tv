@@ -996,6 +996,8 @@ class ContactPrefIn(BaseModel):
 class MemberMessageIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000)
     track_id: Optional[str] = Field(None, max_length=36)
+    kind: Literal["message", "hire"] = "message"     # "hire": a booking / work inquiry, flagged in their inbox
+    subject: str = Field("", max_length=150)
 
 
 class ReplyIn(BaseModel):
@@ -1032,12 +1034,25 @@ def reply_link(m: MusicMessage) -> str:
     return f"{settings.MUSIC_SITE_URL.rstrip('/')}/reply?t={tok}"
 
 
+DEMO_MAIL_DOMAIN = "@demo.bazzy.tv"   # invented demo people: their messages wait in the Bazzy inbox only
+
+
 async def _deliver(db: AsyncSession, m: MusicMessage, sender: User, recipient: User, about: str, is_reply: bool):
+    """Email the message on (with a private reply link). It's also in both people's Bazzy inbox."""
     from app.services import mailer
+    if recipient.email.lower().endswith(DEMO_MAIL_DOMAIN):
+        return
     who = sender.display_name or "A Bazzy member"
     link = reply_link(m)
-    head = f"{who} replied on Bazzy Music{about}" if is_reply else f"{who} sent you a message on Bazzy Music{about}"
-    text = (f"{head}:\n\n{m.text}\n\nReply here (your email stays private): {link}\n\n"
+    inbox = f"{settings.MUSIC_SITE_URL.rstrip('/')}/messages"
+    if is_reply:
+        head = f"{who} replied on Bazzy Music{about}"
+    elif m.kind == "hire":
+        head = f"Work inquiry from {who}" + (f": {m.subject}" if m.subject else about)
+    else:
+        head = (f"{who}: {m.subject}" if m.subject else f"{who} sent you a message on Bazzy Music{about}")
+    text = (f"{head}\n\n{m.text}\n\nReply here (your email stays private): {link}\n"
+            f"Or open your Bazzy inbox: {inbox}\n\n"
             f"Bazzy passes messages on without showing anyone's email address. "
             f"To change who can reach you, or how many messages a day you take, go to My music at music.bazzy.tv/library#contact.")
     body = html.escape(m.text).replace("\n", "<br>")
@@ -1104,7 +1119,7 @@ async def message_member(user_id: str, req: MemberMessageIn, me: User = Depends(
     if t:
         about = f" about “{t.title}”"
     m = MusicMessage(id=str(uuid.uuid4()), sender_id=me.id, recipient_id=u.id, track_id=t.id if t else None,
-                     text=req.text.strip())
+                     kind=req.kind, subject=req.subject.strip() or None, text=req.text.strip())
     db.add(m)
     await db.commit()
     await _deliver(db, m, me, u, about, is_reply=False)
@@ -1150,11 +1165,125 @@ async def reply_send(t: str, req: ReplyIn, db: AsyncSession = Depends(get_db)):
         raise HTTPException(429, "That's a lot of messages in an hour. Give it a little time.")
     track = await db.get(MusicTrack, m.track_id) if m.track_id else None
     r = MusicMessage(id=str(uuid.uuid4()), sender_id=me.id, recipient_id=them.id, track_id=m.track_id,
-                     reply_to_id=m.id, text=req.text.strip())
+                     reply_to_id=m.id, kind=m.kind, subject=m.subject, text=req.text.strip())
     db.add(r)
     await db.commit()
     await _deliver(db, r, me, them, f" about “{track.title}”" if track else "", is_reply=True)
     return {"status": "sent", "to": them.display_name or "Bazzy member"}
+
+
+# ── Inbox (like LinkedIn messages) ────────────────────────────────────────────────────────────────────────
+# Every message also lives here, grouped into one conversation per person. Writing back in a conversation
+# the other person started is a reply (no daily limits); writing first goes through the same limits as the
+# credit link.
+
+class InboxSendIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2000)
+    kind: Literal["message", "hire"] = "message"
+    subject: str = Field("", max_length=150)
+    track_id: Optional[str] = Field(None, max_length=36)
+
+
+def _person(u: User, slugs: dict[str, str]) -> dict:
+    return {"member_id": u.id, "name": u.display_name or "Bazzy member", "artist_slug": slugs.get(u.id),
+            "demo": u.email.lower().endswith(DEMO_MAIL_DOMAIN)}
+
+
+async def _artist_slugs(db: AsyncSession, ids: set[str]) -> dict[str, str]:
+    if not ids:
+        return {}
+    rows = (await db.execute(select(MusicArtist.user_id, MusicArtist.slug).where(
+        MusicArtist.user_id.in_(ids), MusicArtist.is_published.is_(True)))).all()
+    return {uid: slug for uid, slug in rows}
+
+
+def _msg_out(m: MusicMessage, me_id: str, titles: dict[str, str]) -> dict:
+    return {"id": m.id, "from_me": m.sender_id == me_id, "text": m.text, "kind": m.kind or "message",
+            "subject": m.subject, "track_id": m.track_id, "track_title": titles.get(m.track_id or ""),
+            "at": m.created_at.isoformat() if m.created_at else None, "read": bool(m.read_at) or m.sender_id == me_id}
+
+
+@router.get("/inbox")
+async def inbox(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """My conversations, newest first: who, the last message, how many I haven't read, and whether any of it
+    is a work inquiry."""
+    msgs = (await db.execute(select(MusicMessage).where(or_(MusicMessage.sender_id == me.id, MusicMessage.recipient_id == me.id))
+                             .order_by(MusicMessage.created_at.desc()).limit(2000))).scalars().all()
+    convos: dict[str, dict] = {}
+    for m in msgs:
+        other = m.recipient_id if m.sender_id == me.id else m.sender_id
+        c = convos.setdefault(other, {"last": m, "unread": 0, "hire": False, "track_id": None})
+        if m.recipient_id == me.id and not m.read_at:
+            c["unread"] += 1
+        c["hire"] = c["hire"] or m.kind == "hire"
+        c["track_id"] = c["track_id"] or m.track_id
+    people = {u.id: u for u in (await db.execute(select(User).where(User.id.in_(list(convos))))).scalars().all()} if convos else {}
+    slugs = await _artist_slugs(db, set(people))
+    tids = {c["track_id"] for c in convos.values() if c["track_id"]}
+    titles = dict((await db.execute(select(MusicTrack.id, MusicTrack.title).where(MusicTrack.id.in_(tids)))).all()) if tids else {}
+    return [{"with": _person(people[o], slugs), "last": _msg_out(c["last"], me.id, titles), "unread": c["unread"],
+             "hire": c["hire"], "track_title": titles.get(c["track_id"] or "")}
+            for o, c in convos.items() if o in people]
+
+
+@router.get("/inbox/unread")
+async def inbox_unread(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    n = (await db.execute(select(func.count()).select_from(MusicMessage).where(
+        MusicMessage.recipient_id == me.id, MusicMessage.read_at.is_(None)))).scalar_one()
+    return {"unread": n}
+
+
+@router.get("/inbox/{member_id}")
+async def conversation(member_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """One conversation, oldest first. Opening it marks their messages read."""
+    other = await db.get(User, member_id)
+    if not other:
+        raise HTTPException(404, "No such conversation")
+    msgs = (await db.execute(select(MusicMessage).where(or_(
+        (MusicMessage.sender_id == me.id) & (MusicMessage.recipient_id == member_id),
+        (MusicMessage.sender_id == member_id) & (MusicMessage.recipient_id == me.id)))
+        .order_by(MusicMessage.created_at))).scalars().all()
+    tids = {m.track_id for m in msgs if m.track_id}
+    titles = dict((await db.execute(select(MusicTrack.id, MusicTrack.title).where(MusicTrack.id.in_(tids)))).all()) if tids else {}
+    out = [_msg_out(m, me.id, titles) for m in msgs]
+    now = datetime.now(timezone.utc)
+    for m in msgs:
+        if m.recipient_id == me.id and not m.read_at:
+            m.read_at = now
+    await db.commit()
+    contact = await member_contact(member_id, me, db) if other.is_active else None
+    started_by_them = any(m.sender_id == member_id for m in msgs)
+    return {"with": _person(other, await _artist_slugs(db, {other.id})), "messages": out,
+            "can_reply": bool(started_by_them and other.is_active),
+            "contact": contact}
+
+
+@router.post("/inbox/{member_id}", status_code=201)
+async def send_in_inbox(member_id: str, req: InboxSendIn, me: User = Depends(get_current_user),
+                        db: AsyncSession = Depends(get_db)):
+    """Write in a conversation. If they've written to me, it's a reply (no daily limits); otherwise it's a
+    new contact and the usual limits apply."""
+    them = await _member(db, member_id)
+    if them.id == me.id:
+        raise HTTPException(400, "That's you.")
+    last_theirs = (await db.execute(select(MusicMessage).where(
+        MusicMessage.sender_id == them.id, MusicMessage.recipient_id == me.id)
+        .order_by(MusicMessage.created_at.desc()).limit(1))).scalar_one_or_none()
+    if not last_theirs:
+        await message_member(member_id, MemberMessageIn(text=req.text, track_id=req.track_id, kind=req.kind, subject=req.subject), me, db)
+        return {"status": "sent"}
+    recent = (await db.execute(select(func.count()).select_from(MusicMessage).where(
+        MusicMessage.sender_id == me.id, MusicMessage.recipient_id == them.id,
+        MusicMessage.created_at >= datetime.now(timezone.utc) - timedelta(hours=1)))).scalar_one()
+    if recent >= 20:
+        raise HTTPException(429, "That's a lot of messages in an hour. Give it a little time.")
+    track = await db.get(MusicTrack, last_theirs.track_id) if last_theirs.track_id else None
+    r = MusicMessage(id=str(uuid.uuid4()), sender_id=me.id, recipient_id=them.id, track_id=last_theirs.track_id,
+                     reply_to_id=last_theirs.id, kind=last_theirs.kind, subject=last_theirs.subject, text=req.text.strip())
+    db.add(r)
+    await db.commit()
+    await _deliver(db, r, me, them, f" about “{track.title}”" if track else "", is_reply=True)
+    return {"status": "sent"}
 
 
 # ── Listener playlists ─────────────────────────────────────────────────────────────────────────────────
