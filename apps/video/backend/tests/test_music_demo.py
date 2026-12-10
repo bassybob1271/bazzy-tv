@@ -17,7 +17,7 @@ from sqlalchemy import func, select  # noqa: E402
 
 from app.db.database import AsyncSessionLocal, Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models.models import MusicArtist, MusicTrack, SplitSheet  # noqa: E402
+from app.models.models import MusicArtist, MusicRelease, MusicTrack, SplitSheet  # noqa: E402
 from app.seed_music import ARTISTS, seed_music_demo  # noqa: E402
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -34,6 +34,8 @@ async def test_demo_catalog():
         assert len(demo) == 10
         assert all("photo-demo-gh-" in a.photo_key and "banner-demo-" in (a.banner_key or "") for a in demo)  # ring sleeves + Greenhouse BK loops
         ids = [a.id for a in demo]
+        rels = (await db.execute(select(MusicRelease).where(MusicRelease.artist_id.in_(ids)))).scalars().all()
+        assert rels and all("artwork-demo-gh-" in (r.artwork_key or "") for r in rels)  # Greenhouse BK covers
         tracks = (await db.execute(select(MusicTrack).where(MusicTrack.artist_id.in_(ids)))).scalars().all()
         assert len(tracks) == sum(len(s) for a in ARTISTS for *_, s in a["releases"])
         assert all(t.audio_key and t.duration_sec and t.isrc and t.iswc and t.p_line and t.c_line for t in tracks)

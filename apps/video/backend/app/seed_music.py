@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import re
 import os
 import subprocess
 import tempfile
@@ -316,7 +317,8 @@ def _art(path: Path, c0: str, c1: str, n: int, size: int = 1000, rings: str | No
 
 
 DEMO_ART_V = "v2"
-DEMO_MEDIA = Path(__file__).parent / "demo_media" / "banners"  # <slug>.mp4 (muted loop) or <slug>.jpg, from the owner
+DEMO_MEDIA = Path(__file__).parent / "demo_media" / "banners"
+DEMO_COVERS = Path(__file__).parent / "demo_media" / "covers"  # <artist-slug>--<release-title-slug>.jpg  # <slug>.mp4 (muted loop) or <slug>.jpg, from the owner
 
 
 async def _demo_banners(store) -> int:
@@ -343,6 +345,15 @@ async def _demo_banners(store) -> int:
                 tag = hashlib.sha1(thumb.read_bytes()).hexdigest()[:8]
                 if not (a.photo_key or "").endswith(f"photo-demo-gh-{tag}.jpg"):
                     a.photo_key = store(thumb, f"music/{a.id}/photo-demo-gh-{tag}.jpg")
+                    changed = True
+            # Release covers: covers/<artist-slug>--<release-title-slug>.jpg
+            for rel in (await db.execute(select(MusicRelease).where(MusicRelease.artist_id == a.id))).scalars().all():
+                cover = DEMO_COVERS / f"{slug}--{re.sub(r'[^a-z0-9]+', '-', rel.title.lower()).strip('-')}.jpg"
+                if not cover.is_file() or (rel.artwork_key and "artwork-demo" not in rel.artwork_key):
+                    continue
+                tag = hashlib.sha1(cover.read_bytes()).hexdigest()[:8]
+                if not (rel.artwork_key or "").endswith(f"artwork-demo-gh-{tag}.jpg"):
+                    rel.artwork_key = store(cover, f"music/{a.id}/{rel.id}/artwork-demo-gh-{tag}.jpg")
                     changed = True
             if changed:
                 await db.commit()
