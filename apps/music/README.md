@@ -25,9 +25,17 @@ BazzyBox and Bazzy Chat.
 
 In the studio, each credit can carry an email (optional, private). If it belongs to a Bazzy member, their name in
 the song's **Credits** dropdown becomes a link. It opens a card to reach them the way they chose under
-**My music → When you're in a song's credits**: a Bazzy message (the default; Bazzy emails it to them, so their
-address stays private and they get the sender's email to write back), their email shown, or no contact. Fans
-never see the email a credit was saved with. A message needs a sign-in; 10 an hour per sender.
+**My music → When you're in a song's credits**: a private message (the default), their email shown, or no contact.
+
+Messages are anonymous both ways: Bazzy emails them on, neither side ever sees the other's address, and each email
+has a "Reply privately" link (`music.bazzy.tv/reply?t=…`, no sign-in, valid 60 days) that keeps the conversation
+going the same way. Starting a conversation needs a sign-in.
+
+Limits so well-known people aren't swamped (they count new conversations only; replies always get through):
+- each member picks how many new messages a day they take: 3, 10 (default) or 25. Once reached, their link says to try tomorrow;
+- one new message a day from the same person to the same person;
+- each sender can start 10 conversations a day;
+- a reply link allows 20 messages an hour, so a leaked link can't be used to flood anyone.
 
 Colleagues who join later: a credit saved with someone's email turns into a link by itself as soon as they sign up
 and confirm that address (or sign in with Google/Apple). A credit with only a name is matched to Bazzy members with

@@ -124,9 +124,12 @@ export const api = {
     creditMatches: () => request<CreditMatch[]>("/music/credit-matches"),
     linkCreditMatch: (trackId: string, name: string, memberId: string) =>
       request<{ linked: number }>("/music/credit-matches", { method: "POST", body: JSON.stringify({ track_id: trackId, name, member_id: memberId }) }),
-    myContact: () => request<{ contact_pref: ContactPref; email: string }>("/music/contact/me"),
-    setMyContact: (contact_pref: ContactPref) =>
-      request<{ contact_pref: ContactPref; email: string }>("/music/contact/me", { method: "PUT", body: JSON.stringify({ contact_pref }) }),
+    myContact: () => request<MyContact>("/music/contact/me"),
+    setMyContact: (data: Partial<Pick<MyContact, "contact_pref" | "contact_daily_limit">>) =>
+      request<MyContact>("/music/contact/me", { method: "PUT", body: JSON.stringify(data) }),
+    replyView: (token: string) => request<ReplyView>(`/music/reply?t=${encodeURIComponent(token)}`),
+    reply: (token: string, text: string) =>
+      request<{ status: string; to: string }>(`/music/reply?t=${encodeURIComponent(token)}`, { method: "POST", body: JSON.stringify({ text }) }),
 
     // Listener playlists
     playlists: () => request<PlaylistCard[]>("/music/playlists"),
@@ -175,7 +178,9 @@ export interface MusicConfig {
 export interface ArtistCard { id: string; name: string; slug: string; tagline?: string | null; hometown?: string | null; genres: string[]; photo_url?: string | null; banner_url?: string | null; }
 /** email: the artist's private note of who it is (only the artist sees it). member_id: they're on Bazzy. */
 export interface CreditLine { name: string; role: string; email?: string; member_id?: string; }
-export interface MemberContact { member_id: string; name: string; via: "message" | "email" | "none"; email?: string; artist_slug: string | null; }
+export interface MemberContact { member_id: string; name: string; via: "message" | "email" | "none"; email?: string; artist_slug: string | null; open: boolean; reason: "busy" | "sent_today" | null; }
+export interface MyContact { contact_pref: ContactPref; contact_daily_limit: number; email: string; limits: number[]; }
+export interface ReplyView { from_name: string; to_name: string; text: string; track_title: string | null; sent_at: string | null; }
 export interface CreditMatch {
   name: string; songs: { track_id: string; title: string; role: string }[];
   candidates: { member_id: string; name: string; artist_slug: string | null }[];

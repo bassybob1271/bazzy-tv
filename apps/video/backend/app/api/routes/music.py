@@ -16,6 +16,7 @@ sheet, at the moment of the sale.
 from __future__ import annotations
 
 import hashlib
+import html
 import hmac
 import os
 import re
@@ -38,10 +39,10 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.security import get_current_user
+from app.core.security import create_access_token, get_current_user
 from app.db.database import AsyncSessionLocal, get_db
 from app.models.models import (ContentStatus, CreditTransaction, FilmmakerProfile, LiveState, MusicAccess,
-                               MusicArtist, MusicPlaylist, MusicPlaylistItem, MusicRelease, MusicReview, MusicTrack, MusicVideo,
+                               MusicArtist, MusicMessage, MusicPlaylist, MusicPlaylistItem, MusicRelease, MusicReview, MusicTrack, MusicVideo,
                                SplitSheet, Title, TransactionType, User)
 from app.services import storage
 from app.services.credit_service import CreditService, creator_share
@@ -971,19 +972,34 @@ async def _copy_mazzy(release_id: str, artist_id: str, base: str, token: str, ro
 
 
 # ── Reaching someone from a song's credits ─────────────────────────────────────────────────────────────────
+# Anonymous both ways: Bazzy emails the message on; neither side sees the other's address, and every email
+# carries a reply link (no sign-in needed) that keeps the conversation going the same way.
+# Limits keep well-known people from being swamped. They count NEW contacts only; replies in a conversation
+# someone started with you are always let through:
+#   • each member picks how many new messages a day they'll take (3, 10 or 25; default 10);
+#   • one new message a day from the same person to the same person;
+#   • each sender can start 10 conversations a day in all.
 
 CONTACT_PREFS = ("message", "email", "none")
-MESSAGES_PER_HOUR = 10
-_sent: dict[str, list[float]] = {}   # sender id → send times in the last hour (per server process)
+DAILY_LIMITS = (3, 10, 25)
+SENDER_DAILY = 10
+PAIR_DAILY = 1
+REPLY_TYP = "music_reply"
+REPLY_DAYS = 60
 
 
 class ContactPrefIn(BaseModel):
-    contact_pref: Literal["message", "email", "none"]
+    contact_pref: Optional[Literal["message", "email", "none"]] = None
+    contact_daily_limit: Optional[Literal[3, 10, 25]] = None
 
 
 class MemberMessageIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000)
     track_id: Optional[str] = Field(None, max_length=36)
+
+
+class ReplyIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2000)
 
 
 async def _member(db: AsyncSession, user_id: str) -> User:
@@ -993,60 +1009,152 @@ async def _member(db: AsyncSession, user_id: str) -> User:
     return u
 
 
+async def _new_contacts(db: AsyncSession, since: datetime, *, sender: str | None = None, recipient: str | None = None) -> int:
+    q = select(func.count()).select_from(MusicMessage).where(MusicMessage.reply_to_id.is_(None), MusicMessage.created_at >= since)
+    if sender:
+        q = q.where(MusicMessage.sender_id == sender)
+    if recipient:
+        q = q.where(MusicMessage.recipient_id == recipient)
+    return (await db.execute(q)).scalar_one()
+
+
+def _day_ago() -> datetime:
+    return datetime.now(timezone.utc) - timedelta(days=1)
+
+
+def _limit(u: User) -> int:
+    return u.contact_daily_limit if u.contact_daily_limit in DAILY_LIMITS else 10
+
+
+def reply_link(m: MusicMessage) -> str:
+    """The link in a delivered message: whoever got it can answer without either side's email showing."""
+    tok = create_access_token({"sub": m.recipient_id, "mid": m.id, "typ": REPLY_TYP}, timedelta(days=REPLY_DAYS))
+    return f"{settings.MUSIC_SITE_URL.rstrip('/')}/reply?t={tok}"
+
+
+async def _deliver(db: AsyncSession, m: MusicMessage, sender: User, recipient: User, about: str, is_reply: bool):
+    from app.services import mailer
+    who = sender.display_name or "A Bazzy member"
+    link = reply_link(m)
+    head = f"{who} replied on Bazzy Music{about}" if is_reply else f"{who} sent you a message on Bazzy Music{about}"
+    text = (f"{head}:\n\n{m.text}\n\nReply here (your email stays private): {link}\n\n"
+            f"Bazzy passes messages on without showing anyone's email address. "
+            f"To change who can reach you, or how many messages a day you take, go to My music at music.bazzy.tv/library#contact.")
+    body = html.escape(m.text).replace("\n", "<br>")
+    await mailer.send(recipient.email, head, text, mailer.button_html(html.escape(head), body, "Reply privately", html.escape(link)))
+
+
 @router.get("/contact/me")
 async def my_contact(me: User = Depends(get_current_user)):
     """How people reach me from a credit on a song."""
-    return {"contact_pref": me.contact_pref or "message", "email": me.email}
+    return {"contact_pref": me.contact_pref or "message", "contact_daily_limit": _limit(me),
+            "email": me.email, "limits": list(DAILY_LIMITS)}
 
 
 @router.put("/contact/me")
 async def set_my_contact(req: ContactPrefIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    me.contact_pref = req.contact_pref
+    if req.contact_pref is not None:
+        me.contact_pref = req.contact_pref
+    if req.contact_daily_limit is not None:
+        me.contact_daily_limit = req.contact_daily_limit
     await db.commit()
-    return {"contact_pref": me.contact_pref, "email": me.email}
+    return await my_contact(me)
 
 
 @router.get("/members/{user_id}/contact")
-async def member_contact(user_id: str, db: AsyncSession = Depends(get_db)):
-    """What a credit link offers: a Bazzy message (email kept private), their email, or nothing."""
+async def member_contact(user_id: str, user: Optional[User] = Depends(optional_user), db: AsyncSession = Depends(get_db)):
+    """What a credit link offers: a private Bazzy message, their email (only if they chose to show it), or
+    nothing. `open` is false when they've had all the new messages they take today, or you've already
+    written to them today."""
     u = await _member(db, user_id)
     via = u.contact_pref if u.contact_pref in CONTACT_PREFS else "message"
     a = (await db.execute(select(MusicArtist).where(MusicArtist.user_id == u.id, MusicArtist.is_published.is_(True)))).scalar_one_or_none()
     d = {"member_id": u.id, "name": u.display_name or (a.name if a else "Bazzy member"), "via": via,
-         "artist_slug": a.slug if a else None}
+         "artist_slug": a.slug if a else None, "open": via != "none", "reason": None}
     if via == "email":
         d["email"] = u.email
+    if via != "none":
+        since = _day_ago()
+        if await _new_contacts(db, since, recipient=u.id) >= _limit(u):
+            d["open"], d["reason"] = False, "busy"
+        elif user and await _new_contacts(db, since, sender=user.id, recipient=u.id) >= PAIR_DAILY:
+            d["open"], d["reason"] = False, "sent_today"
     return d
 
 
 @router.post("/members/{user_id}/message", status_code=202)
 async def message_member(user_id: str, req: MemberMessageIn, me: User = Depends(get_current_user),
                          db: AsyncSession = Depends(get_db)):
-    """Send a Bazzy member a message from a song's credits. Bazzy delivers it to their inbox, so their
-    address stays private; they get the sender's name and email to write back."""
-    from app.services import mailer
+    """Start a conversation with someone credited on a song. Bazzy delivers it; neither email is shown."""
     u = await _member(db, user_id)
+    who = u.display_name or "This member"
     if u.id == me.id:
         raise HTTPException(400, "That's you.")
     if u.contact_pref == "none":
-        raise HTTPException(403, f"{u.display_name or 'This member'} isn't taking messages right now.")
-    now = time.time()
-    recent = [x for x in _sent.get(me.id, []) if now - x < 3600]
-    if len(recent) >= MESSAGES_PER_HOUR:
-        raise HTTPException(429, "You've sent a lot of messages this hour. Try again a little later.")
-    _sent[me.id] = recent + [now]
+        raise HTTPException(403, f"{who} isn't taking messages right now.")
+    since = _day_ago()
+    if await _new_contacts(db, since, sender=me.id, recipient=u.id) >= PAIR_DAILY:
+        raise HTTPException(429, f"You've already written to {who} today. If they reply, you can keep talking.")
+    if await _new_contacts(db, since, recipient=u.id) >= _limit(u):
+        raise HTTPException(429, f"{who} has had all the messages they take today. Try again tomorrow.")
+    if await _new_contacts(db, since, sender=me.id) >= SENDER_DAILY:
+        raise HTTPException(429, f"You can start {SENDER_DAILY} conversations a day. Try again tomorrow.")
     about = ""
-    if req.track_id:
-        t = await db.get(MusicTrack, req.track_id)
-        if t:
-            about = f" about “{t.title}”"
-    sender = me.display_name or me.email.split("@")[0]
-    text = (f"{sender} sent you a message on Bazzy Music{about}:\n\n{req.text.strip()}\n\n"
-            f"Write back to {sender} at {me.email}.\n\n"
-            f"You got this because you're credited on a song at music.bazzy.tv. "
-            f"To change how people reach you, open your studio at music.bazzy.tv/studio.")
-    await mailer.send(u.email, f"{sender} messaged you on Bazzy Music{about}", text)
+    t = await db.get(MusicTrack, req.track_id) if req.track_id else None
+    if t:
+        about = f" about “{t.title}”"
+    m = MusicMessage(id=str(uuid.uuid4()), sender_id=me.id, recipient_id=u.id, track_id=t.id if t else None,
+                     text=req.text.strip())
+    db.add(m)
+    await db.commit()
+    await _deliver(db, m, me, u, about, is_reply=False)
     return {"status": "sent", "to": u.display_name or "Bazzy member"}
+
+
+async def _from_reply_token(db: AsyncSession, token: str) -> tuple[MusicMessage, User, User]:
+    """The message a reply link answers, who is answering (it was sent to them) and who gets the reply."""
+    try:
+        p = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+    except JWTError:
+        raise HTTPException(400, "This reply link has expired. Ask them to write again.")
+    if p.get("typ") != REPLY_TYP or not p.get("mid"):
+        raise HTTPException(400, "This reply link isn't valid.")
+    m = await db.get(MusicMessage, p["mid"])
+    if not m or m.recipient_id != p.get("sub"):
+        raise HTTPException(404, "This conversation is gone.")
+    me, them = await db.get(User, m.recipient_id), await db.get(User, m.sender_id)
+    if not me or not them or not me.is_active or not them.is_active:
+        raise HTTPException(404, "That person isn't on Bazzy anymore.")
+    return m, me, them
+
+
+@router.get("/reply")
+async def reply_view(t: str, db: AsyncSession = Depends(get_db)):
+    """What the reply page shows: who wrote, what they said, and the song it's about."""
+    m, me, them = await _from_reply_token(db, t)
+    track = await db.get(MusicTrack, m.track_id) if m.track_id else None
+    return {"from_name": them.display_name or "A Bazzy member", "to_name": me.display_name or "", "text": m.text,
+            "track_title": track.title if track else None,
+            "sent_at": m.created_at.isoformat() if m.created_at else None}
+
+
+@router.post("/reply", status_code=202)
+async def reply_send(t: str, req: ReplyIn, db: AsyncSession = Depends(get_db)):
+    """Answer a message from its reply link. Replies aren't new contacts, so the daily limits don't apply;
+    a short burst limit keeps a leaked link from being used to flood someone."""
+    m, me, them = await _from_reply_token(db, t)
+    recent = (await db.execute(select(func.count()).select_from(MusicMessage).where(
+        MusicMessage.sender_id == me.id, MusicMessage.recipient_id == them.id,
+        MusicMessage.created_at >= datetime.now(timezone.utc) - timedelta(hours=1)))).scalar_one()
+    if recent >= 20:
+        raise HTTPException(429, "That's a lot of messages in an hour. Give it a little time.")
+    track = await db.get(MusicTrack, m.track_id) if m.track_id else None
+    r = MusicMessage(id=str(uuid.uuid4()), sender_id=me.id, recipient_id=them.id, track_id=m.track_id,
+                     reply_to_id=m.id, text=req.text.strip())
+    db.add(r)
+    await db.commit()
+    await _deliver(db, r, me, them, f" about “{track.title}”" if track else "", is_reply=True)
+    return {"status": "sent", "to": them.display_name or "Bazzy member"}
 
 
 # ── Listener playlists ─────────────────────────────────────────────────────────────────────────────────
