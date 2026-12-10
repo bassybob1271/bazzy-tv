@@ -56,7 +56,7 @@ presigned links. Without B2 keys they go to `MUSIC_LOCAL_DIR` and play from sign
 
 1. Merge to `main`. Auto-update rebuilds everything because `docker-compose.yml` changed, which starts `music-web` on port **3003**.
 2. In `apps/video/.env`: `MUSIC_SITE_URL=https://music.bazzy.tv` (compose sets this by default).
-3. Cloudflare tunnel: add `music.bazzy.tv → http://localhost:3003`, and the DNS record (`cloudflared tunnel route dns <tunnel> music.bazzy.tv`).
+3. Cloudflare tunnel: on the mini run `curl -fsSL https://raw.githubusercontent.com/bassybob1271/bazzy-tv/main/apps/video/deploy/mac-mini/music-on-bazzy-tv.sh | bash` (adds `music.bazzy.tv → :3003` and its DNS record).
 4. In `apps/hub/index.html`, flip `music.open` to `true` so the homepage door says **Open**.
 
 ## Not done yet
