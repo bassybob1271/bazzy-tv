@@ -88,6 +88,10 @@ async def lifespan(app: FastAPI):
     await hide_placeholder_replays()
     from app.services.replay_service import resume_replays
     await resume_replays()
+    # Bazzy Music demo artists: generated audio and artwork upload in the background, so startup doesn't wait.
+    import asyncio
+    from app.seed_music import seed_music_demo
+    _music_seed = asyncio.create_task(seed_music_demo())  # noqa: F841 (kept alive by the event loop)
     logger.info("bazzy_video.startup", version=settings.APP_VERSION)
     yield
     await engine.dispose()
