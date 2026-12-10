@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { SocialSignIn } from "@/components/auth/SocialSignIn";
+import { PhotoBackdrop } from "@/components/music/Hero";
 
 function LoginForm() {
   const router = useRouter();
@@ -33,8 +34,13 @@ function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-[#0A0C14]">
-      <div className="w-full max-w-md fade-up">
+    <div className="relative min-h-screen flex items-center justify-center px-4 bg-[#0A0C14]">
+      <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+        <PhotoBackdrop n={2} />
+        <div className="absolute inset-0 bg-[#0A0C14]/75" />
+        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-b from-transparent to-[#0A0C14]" />
+      </div>
+      <div className="relative w-full max-w-md fade-up">
         {/* Logo */}
         <Link href="/" className="flex items-center justify-center gap-2 mb-10">
           <span className="text-3xl font-black text-white">BAZZY<span className="text-[#E8629A]">MUSIC</span></span>

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ArtistCard } from "@/lib/api";
+import { PageHero } from "@/components/music/Hero";
 
 export default function Artists() {
   const [q, setQ] = useState("");
@@ -11,12 +12,12 @@ export default function Artists() {
     return () => clearTimeout(id);
   }, [q]);
   return (
-    <div className="max-w-6xl mx-auto px-4 md:px-8 pt-12">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-        <h1 className="text-3xl font-black">Artists</h1>
+    <div>
+      <PageHero photo={2} eyebrow="Bazzy Music" title="Artists" lede="Every artist, every credit. Tap one for their music, team, reviews and shows.">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search artists" aria-label="Search artists"
-               className="w-full sm:w-72 rounded-full bg-[#12151E] border border-white/10 px-4 py-2 text-sm focus:outline-none focus:border-[#E8629A]" />
-      </div>
+               className="w-full sm:w-80 rounded-full bg-black/50 backdrop-blur border border-white/20 px-5 py-2.5 text-sm focus:outline-none focus:border-[#E8629A]" />
+      </PageHero>
+      <div className="max-w-6xl mx-auto px-4 md:px-8">
       {list && list.length === 0 && <p className="text-[#5A607A]">No artists found.</p>}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
         {(list ?? []).map((a) => (
@@ -30,6 +31,7 @@ export default function Artists() {
             <div className="text-xs text-[#5A607A]">{[a.genres.join(", "), a.hometown].filter(Boolean).join(" · ")}</div>
           </Link>
         ))}
+      </div>
       </div>
     </div>
   );

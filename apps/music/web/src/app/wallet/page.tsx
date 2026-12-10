@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, WalletInfo, CreditTier } from "@/lib/api";
 import { useStore } from "@/store/useStore";
+import { PageHero } from "@/components/music/Hero";
 
 export default function WalletPage() {
   const router = useRouter();
@@ -61,9 +62,10 @@ export default function WalletPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-12 fade-up">
-      <h1 className="text-3xl font-black mb-2">Wallet</h1>
-      <p className="text-[#A0A8C0] mb-10">One wallet for every Bazzy app: films, live-show tickets, BazzyBox storage, Bazzy Chat and every song on Bazzy Music.</p>
+    <div>
+      <PageHero photo={1} eyebrow="Credits" title="Wallet"
+        lede="One wallet for every Bazzy app: films, live-show tickets, BazzyBox storage, Bazzy Chat and every song on Bazzy Music." />
+      <div className="max-w-6xl mx-auto px-4 md:px-8 pb-12 fade-up">
 
       {/* Balance card */}
       {wallet && (
@@ -151,6 +153,7 @@ export default function WalletPage() {
           </div>
         )}
       </section>
+      </div>
     </div>
   );
 }

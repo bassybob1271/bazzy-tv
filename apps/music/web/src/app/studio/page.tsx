@@ -6,6 +6,7 @@ import { useStore } from "@/store/useStore";
 import { ProfileEditor } from "@/components/studio/ProfileEditor";
 import { ReleasesEditor } from "@/components/studio/ReleasesEditor";
 import { PressEditor } from "@/components/studio/PressEditor";
+import { Backdrop, Hero, PhotoBackdrop } from "@/components/music/Hero";
 
 const TV = (process.env.NEXT_PUBLIC_BAZZY_TV_URL || "https://video.bazzy.tv").replace(/\/$/, "");
 type Tab = "releases" | "profile" | "press";
@@ -45,23 +46,26 @@ export default function Studio() {
   if (artist === undefined || !cfg) return <div className="h-[70vh] grid place-items-center text-[#5A607A]">Loading your studio…</div>;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 md:px-8 pt-12">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-[#E8629A]">Artist studio</p>
-          <h1 className="text-3xl md:text-4xl font-black">{artist ? artist.name : "Release your music"}</h1>
-          <p className="text-sm text-[#A0A8C0] mt-1 max-w-xl">
-            Fans pay with Bazzy credits. You keep 80% after the 3% + 7% fees, the same as Bazzy TV filmmakers, paid to your earnings (or your split) the moment they play.
-          </p>
-        </div>
-        {artist && (
-          <div className="rounded-2xl border border-white/8 bg-[#12151E] px-5 py-4 text-right">
-            <div className="text-xs text-[#A0A8C0]">Paid out from your songs</div>
-            <div className="text-2xl font-black font-mono text-[#3DCC7E]">◈ {earned.toLocaleString()}</div>
-            <a href={`${TV}/filmmaker`} className="text-xs text-[#A0A8C0] underline hover:text-white">Earnings & cash out on Bazzy TV</a>
+    <div>
+      <Hero short backdrop={artist?.banner_url ? <Backdrop banner={artist.banner_url} genres={artist.genres} seedText={artist.slug} /> : <PhotoBackdrop n={6} />}>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div>
+            <p className="text-xs uppercase tracking-[0.25em] text-[#E8629A] mb-3">Artist studio</p>
+            <h1 className="text-5xl md:text-7xl font-black tracking-tight leading-[0.95] drop-shadow-[0_2px_24px_rgba(0,0,0,.6)]">{artist ? artist.name : "Release your music"}</h1>
+            <p className="mt-4 max-w-xl text-[#C9CEDD]">
+              Fans pay with Bazzy credits. You keep 80% after the 3% + 7% fees, the same as Bazzy TV filmmakers, paid to your earnings (or your split) the moment they play.
+            </p>
           </div>
-        )}
-      </div>
+          {artist && (
+            <div className="rounded-2xl border border-white/15 bg-black/50 backdrop-blur px-5 py-4 md:text-right">
+              <div className="text-xs text-[#A0A8C0]">Paid out from your songs</div>
+              <div className="text-2xl font-black font-mono text-[#3DCC7E]">◈ {earned.toLocaleString()}</div>
+              <a href={`${TV}/filmmaker`} className="text-xs text-[#A0A8C0] underline hover:text-white">Earnings & cash out on Bazzy TV</a>
+            </div>
+          )}
+        </div>
+      </Hero>
+      <div className="max-w-6xl mx-auto px-4 md:px-8">
 
       {!artist ? (
         <ProfileEditor artist={null} suggested={suggested} cfg={cfg} onSaved={load} />
@@ -80,6 +84,7 @@ export default function Studio() {
           {tab === "press" && <PressEditor artist={artist} onChange={load} />}
         </>
       )}
+      </div>
     </div>
   );
 }
