@@ -125,6 +125,7 @@ class User(Base):
     # How people reach them from a credit on a song: "message" (Bazzy relays it; their email stays private),
     # "email" (show their email), or "none".
     contact_pref    = Column(String(16), default="message", nullable=False, server_default="message")
+    contact_daily_limit = Column(Integer, default=10, nullable=False, server_default="10")  # new messages a day
 
     # Credit wallet
     credit_balance    = Column(Credits, default=0, nullable=False)   # to the millicredit (0.001)
@@ -610,6 +611,22 @@ class MusicPlaylistItem(Base):
     track_id    = Column(String(36), ForeignKey("music_tracks.id", ondelete="CASCADE"), nullable=False, index=True)
     position    = Column(Integer, nullable=False, default=0)
     added_at    = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class MusicMessage(Base):
+    """A message passed between two people through a song's credits. Neither side sees the other's email:
+    Bazzy delivers it and each email carries a reply link. Kept to enforce the contact limits."""
+    __tablename__ = "music_messages"
+    __table_args__ = (Index("ix_music_messages_to_time", "recipient_id", "created_at"),
+                      Index("ix_music_messages_from_time", "sender_id", "created_at"))
+
+    id           = Column(String(36), primary_key=True, default=gen_uuid)
+    sender_id    = Column(String(36), ForeignKey("users.id"), nullable=False)
+    recipient_id = Column(String(36), ForeignKey("users.id"), nullable=False)
+    track_id     = Column(String(36), ForeignKey("music_tracks.id", ondelete="SET NULL"))
+    reply_to_id  = Column(String(36), ForeignKey("music_messages.id", ondelete="SET NULL"))   # empty = a new contact
+    text         = Column(Text, nullable=False)
+    created_at   = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class MusicAccess(Base):

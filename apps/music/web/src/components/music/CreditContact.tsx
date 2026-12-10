@@ -85,9 +85,17 @@ export function CreditContact({ credit, trackId, trackTitle }: { credit: CreditL
             </a>
           )}
 
-          {info && !itsMe && info.via !== "none" && (
+          {info && !itsMe && info.via !== "none" && !info.open && state !== "sent" && (
+            <span className="block text-xs text-[#A0A8C0]">
+              {info.reason === "sent_today"
+                ? <>You&apos;ve written to {info.name} today. If they reply, you can keep talking from the email.</>
+                : <>{info.name} has had all the messages they take today. Try again tomorrow.</>}
+            </span>
+          )}
+
+          {info && !itsMe && info.via !== "none" && (info.open || state === "sent") && (
             state === "sent" ? (
-              <span className="block text-xs text-[#3DCC7E]">Sent. {info.name} can write back to your Bazzy email.</span>
+              <span className="block text-xs text-[#3DCC7E]">Sent. When {info.name} replies, it arrives in your email. Neither of you sees the other&apos;s address.</span>
             ) : !isAuthenticated ? (
               <Link href={`/auth/login?redirect=${encodeURIComponent(back)}`}
                     className="block text-center rounded-full border border-white/20 text-sm py-2 hover:border-white/40">
@@ -99,7 +107,7 @@ export function CreditContact({ credit, trackId, trackTitle }: { credit: CreditL
                           placeholder={`Message ${info.name} on Bazzy…`} aria-label={`Message ${info.name}`}
                           className="w-full rounded-lg bg-[#0A0C14] border border-white/10 px-3 py-2 text-sm placeholder:text-[#5A607A] focus:outline-none focus:border-[#E8629A]" />
                 <span className="flex items-center justify-between mt-2">
-                  <span className="text-[10px] text-[#5A607A]">{info.via === "message" ? "Their email stays private." : "Sent through Bazzy."}</span>
+                  <span className="text-[10px] text-[#5A607A]">Private both ways · one message a day</span>
                   <button onClick={send} disabled={!text.trim() || state === "sending"}
                           className={`rounded-full px-4 py-1.5 text-sm font-bold disabled:opacity-40 ${info.via === "email" ? "border border-white/20 text-white" : "bg-[#E8629A] text-black hover:bg-[#F27DB0]"}`}>
                     {state === "sending" ? "Sending…" : "Send"}

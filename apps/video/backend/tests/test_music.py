@@ -339,13 +339,17 @@ async def test_credits_link_bazzy_members():
         r = await c.post(f"/api/v1/music/members/{PRODUCER}/message", json={"text": "Loved the horns.", "track_id": tid})
         assert r.status_code == 202
         msg = mailer.OUTBOX[n]
-        assert msg["To"] == "prod@example.com" and "Loved the horns." in msg.get_content() and "fan@example.com" in msg.get_content()
+        body = msg.get_body(("plain",)).get_content()
+        assert msg["To"] == "prod@example.com" and "Loved the horns." in body
+        assert "fan@example.com" not in body and "/reply?t=" in body        # anonymous both ways
     async with client(PRODUCER) as c:
         assert (await c.put("/api/v1/music/contact/me", json={"contact_pref": "email"})).json()["contact_pref"] == "email"
         assert (await c.get(f"/api/v1/music/members/{PRODUCER}/contact")).json()["email"] == "prod@example.com"
         await c.put("/api/v1/music/contact/me", json={"contact_pref": "none"})
     async with client(FAN) as c:
         assert (await c.post(f"/api/v1/music/members/{PRODUCER}/message", json={"text": "hi"})).status_code == 403
+    async with client(PRODUCER) as c:
+        await c.put("/api/v1/music/contact/me", json={"contact_pref": "message"})
 
 
 async def test_listener_playlists():
@@ -441,3 +445,51 @@ async def test_credit_name_matches_are_confirmed_by_the_artist():
         assert "member_id" not in cr[0]
     async with client(FAN) as c:
         assert (await c.post("/api/v1/music/credit-matches", json={"track_id": tid, "name": "x", "member_id": bj})).status_code == 404
+
+
+
+async def test_contact_limits_and_anonymous_replies():
+    """Well-known people aren't swamped: a daily cap they choose, one new message a day per sender, and
+    replies (anonymous, from the email's link) always get through."""
+    from urllib.parse import parse_qs, urlparse
+    from app.services import mailer
+    star = str(uuid.uuid4())
+    fans = [str(uuid.uuid4()) for _ in range(4)]
+    async with AsyncSessionLocal() as db:
+        db.add(User(id=star, email="star@example.com", hashed_password="x", display_name="Star", is_verified=True))
+        for i, f in enumerate(fans):
+            db.add(User(id=f, email=f"f{i}@example.com", hashed_password="x", display_name=f"Fan {i}"))
+        await db.commit()
+    async with client(star) as c:
+        assert (await c.put("/api/v1/music/contact/me", json={"contact_daily_limit": 7})).status_code == 422
+        r = (await c.put("/api/v1/music/contact/me", json={"contact_daily_limit": 3})).json()
+        assert r["contact_daily_limit"] == 3 and r["contact_pref"] == "message"
+    async with client(fans[0]) as c:
+        assert (await c.post(f"/api/v1/music/members/{star}/message", json={"text": "one"})).status_code == 202
+        r = await c.post(f"/api/v1/music/members/{star}/message", json={"text": "two"})
+        assert r.status_code == 429 and "already written" in r.json()["detail"]
+        assert (await c.get(f"/api/v1/music/members/{star}/contact")).json()["reason"] == "sent_today"
+        token = parse_qs(urlparse(mailer.OUTBOX[-1].get_body(("plain",)).get_content().split("Reply here (your email stays private): ")[1].split()[0]).query)["t"][0]
+    for f in fans[1:3]:
+        async with client(f) as c:
+            assert (await c.post(f"/api/v1/music/members/{star}/message", json={"text": "hey"})).status_code == 202
+    async with client(fans[3]) as c:
+        info = (await c.get(f"/api/v1/music/members/{star}/contact")).json()
+        assert info["open"] is False and info["reason"] == "busy"
+        r = await c.post(f"/api/v1/music/members/{star}/message", json={"text": "hey"})
+        assert r.status_code == 429 and "Try again tomorrow" in r.json()["detail"]
+    # The star answers from the email's link (no sign-in), even though their inbox is "full"
+    async with client() as c:
+        v = (await c.get(f"/api/v1/music/reply?t={token}")).json()
+        assert v["from_name"] == "Fan 0" and v["text"] == "one" and "email" not in str(v)
+        assert (await c.post(f"/api/v1/music/reply?t={token}", json={"text": "thanks!"})).status_code == 202
+        out = mailer.OUTBOX[-1]
+        body = out.get_body(("plain",)).get_content()
+        assert out["To"] == "f0@example.com" and "Star replied" in out["Subject"] and "star@example.com" not in body
+        # …and the fan can answer back the same way
+        t2 = parse_qs(urlparse(body.split("Reply here (your email stays private): ")[1].split()[0]).query)["t"][0]
+        assert (await c.post(f"/api/v1/music/reply?t={t2}", json={"text": "anytime"})).status_code == 202
+        assert mailer.OUTBOX[-1]["To"] == "star@example.com"
+        assert (await c.get("/api/v1/music/reply?t=bogus")).status_code == 400
+        # A reply link isn't a sign-in
+        assert (await c.get("/api/v1/music/playlists", headers={"Authorization": f"Bearer {token}"})).status_code == 401
