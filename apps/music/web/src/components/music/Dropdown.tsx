@@ -26,7 +26,7 @@ export function Dropdown({ label, count, children, wide }: { label: string; coun
         <span className="text-[10px]">{open ? "▴" : "▾"}</span>
       </button>
       {open && (
-        <div className={`absolute z-40 mt-2 left-0 ${wide ? "w-[min(92vw,560px)]" : "w-[min(92vw,360px)]"} rounded-xl border border-white/10 bg-[#12151E]/98 backdrop-blur-md shadow-2xl p-4 max-h-[70vh] overflow-y-auto`}>
+        <div className={`absolute z-50 mt-2 left-0 ${wide ? "w-[min(92vw,560px)]" : "w-[min(92vw,360px)]"} rounded-xl border border-white/10 bg-[#12151E] shadow-2xl p-4 max-h-[70vh] overflow-y-auto`}>
           {children}
         </div>
       )}
