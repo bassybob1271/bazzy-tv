@@ -57,7 +57,7 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
       await api.music.editTrack(track.id, {
         ...t, isrc: t.isrc.trim(), iswc: t.iswc.trim(), p_line: t.p_line.trim(), c_line: t.c_line.trim(),
         credits: credits.filter((c) => c.name.trim() && c.role.trim())
-          .map((c) => ({ name: c.name, role: c.role, email: (c.email ?? "").trim() || undefined })),
+          .map((c) => ({ name: c.name, role: c.role, email: (c.email ?? "").trim() || undefined, member_id: c.member_id })),
         publishing: pub.filter((p) => p.publisher.trim() && Number(p.percent) > 0).map((p) => ({ ...p, percent: Number(p.percent) })),
       });
       const clean = shares.filter((s) => s.email.trim()).map((s) => ({ ...s, email: s.email.trim(), percent: Number(s.percent) }));

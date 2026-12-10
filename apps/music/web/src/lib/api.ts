@@ -121,6 +121,9 @@ export const api = {
     messageMember: (memberId: string, text: string, trackId?: string) =>
       request<{ status: string; to: string }>(`/music/members/${encodeURIComponent(memberId)}/message`, {
         method: "POST", body: JSON.stringify({ text, track_id: trackId }) }),
+    creditMatches: () => request<CreditMatch[]>("/music/credit-matches"),
+    linkCreditMatch: (trackId: string, name: string, memberId: string) =>
+      request<{ linked: number }>("/music/credit-matches", { method: "POST", body: JSON.stringify({ track_id: trackId, name, member_id: memberId }) }),
     myContact: () => request<{ contact_pref: ContactPref; email: string }>("/music/contact/me"),
     setMyContact: (contact_pref: ContactPref) =>
       request<{ contact_pref: ContactPref; email: string }>("/music/contact/me", { method: "PUT", body: JSON.stringify({ contact_pref }) }),
@@ -173,6 +176,10 @@ export interface ArtistCard { id: string; name: string; slug: string; tagline?: 
 /** email: the artist's private note of who it is (only the artist sees it). member_id: they're on Bazzy. */
 export interface CreditLine { name: string; role: string; email?: string; member_id?: string; }
 export interface MemberContact { member_id: string; name: string; via: "message" | "email" | "none"; email?: string; artist_slug: string | null; }
+export interface CreditMatch {
+  name: string; songs: { track_id: string; title: string; role: string }[];
+  candidates: { member_id: string; name: string; artist_slug: string | null }[];
+}
 export type ContactPref = "message" | "email" | "none";
 export interface PlaylistCard {
   id: string; name: string; description: string; is_public: boolean; song_count: number; covers: string[];

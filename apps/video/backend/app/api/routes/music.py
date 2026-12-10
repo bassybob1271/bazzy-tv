@@ -713,6 +713,7 @@ class CreditIn(BaseModel):
     role: str = Field(..., min_length=1, max_length=80)
     # Optional and private: if it belongs to a Bazzy member, their name becomes a contact link on the song.
     email: Optional[str] = Field(None, max_length=255)
+    member_id: Optional[str] = Field(None, max_length=36)   # an existing name-confirmed link, sent back unchanged
 
 
 class PublishingIn(BaseModel):
@@ -739,8 +740,9 @@ class TrackEdit(BaseModel):
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-async def _resolve_credits(db: AsyncSession, credits: list["CreditIn"]) -> list[dict]:
-    """Keep each credit's private email and link it to the Bazzy member who owns that email, if any."""
+async def _resolve_credits(db: AsyncSession, credits: list["CreditIn"], before: list[dict] | None = None) -> list[dict]:
+    """Keep each credit's private email and link it to the Bazzy member who owns that email, if any.
+    A link the artist confirmed by name (no email) stays as long as the credit keeps that name."""
     emails = set()
     for c in credits:
         e = (c.email or "").strip().lower()
@@ -750,8 +752,10 @@ async def _resolve_credits(db: AsyncSession, credits: list["CreditIn"]) -> list[
             emails.add(e)
     members = {}
     if emails:
-        rows = (await db.execute(select(User.id, User.email).where(func.lower(User.email).in_(emails), User.is_active.is_(True)))).all()
+        rows = (await db.execute(select(User.id, User.email).where(
+            func.lower(User.email).in_(emails), User.is_active.is_(True), User.is_verified.is_(True)))).all()
         members = {em.lower(): uid for uid, em in rows}
+    kept = {(b.get("name") or "").strip().lower(): b["user_id"] for b in (before or []) if b.get("user_id") and not b.get("email")}
     out = []
     for c in credits:
         d = {"name": c.name.strip(), "role": c.role.strip()}
@@ -760,6 +764,8 @@ async def _resolve_credits(db: AsyncSession, credits: list["CreditIn"]) -> list[
             d["email"] = e
             if e in members:
                 d["user_id"] = members[e]
+        elif c.member_id and kept.get(d["name"].lower()) == c.member_id:
+            d["user_id"] = c.member_id
         out.append(d)
     return out
 
@@ -782,7 +788,7 @@ async def edit_track(track_id: str, req: TrackEdit, me: User = Depends(get_curre
         if getattr(req, f) is not None:
             setattr(t, f, getattr(req, f))
     if req.credits is not None:
-        t.credits = await _resolve_credits(db, req.credits)
+        t.credits = await _resolve_credits(db, req.credits, t.credits)
     if req.publishing is not None:
         total = round(sum(p.percent for p in req.publishing), 2)
         if req.publishing and total > 100:
@@ -1206,3 +1212,74 @@ async def remove_from_playlist(playlist_id: str, track_id: str, me: User = Depen
         await db.delete(item)
         p.updated_at = datetime.now(timezone.utc)
         await db.commit()
+
+
+# ── Matching credits to members by name ────────────────────────────────────────────────────────────────
+# A credit saved without an email can still become a link: when someone with that name is on Bazzy, the
+# artist sees them as a suggestion and confirms it's the same person. Names alone are never linked
+# automatically (two people can share a name). Once linked, the link stands in for their email.
+
+def _norm(name: str) -> str:
+    return re.sub(r"\s+", " ", (name or "").strip().lower())
+
+
+class CreditMatchIn(BaseModel):
+    track_id: str = Field(..., max_length=36)
+    name: str = Field(..., min_length=1, max_length=200)
+    member_id: str = Field(..., max_length=36)
+
+
+@router.get("/credit-matches")
+async def credit_matches(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """People on Bazzy whose name matches an unlinked credit on my songs: one entry per name, with the
+    songs it's on and who it might be (a verified member, or the member behind a published artist page)."""
+    a = (await db.execute(select(MusicArtist).where(MusicArtist.user_id == me.id))).scalar_one_or_none()
+    if not a:
+        return []
+    tracks = (await db.execute(select(MusicTrack).where(MusicTrack.artist_id == a.id))).scalars().all()
+    wanted: dict[str, dict] = {}
+    for t in tracks:
+        for c in t.credits or []:
+            n = _norm(c.get("name"))
+            if n and not c.get("user_id") and not c.get("email") and n != _norm(a.name):
+                w = wanted.setdefault(n, {"name": c["name"].strip(), "songs": []})
+                if not any(s["track_id"] == t.id for s in w["songs"]):
+                    w["songs"].append({"track_id": t.id, "title": t.title, "role": c.get("role", "")})
+    if not wanted:
+        return []
+    names = list(wanted)
+    people: dict[str, dict[str, dict]] = {n: {} for n in names}
+    users = (await db.execute(select(User).where(func.lower(func.trim(User.display_name)).in_(names),
+                                                 User.is_active.is_(True), User.is_verified.is_(True),
+                                                 User.id != me.id))).scalars().all()
+    for u in users:
+        people[_norm(u.display_name)][u.id] = {"member_id": u.id, "name": u.display_name, "artist_slug": None}
+    arts = (await db.execute(select(MusicArtist, User).join(User, MusicArtist.user_id == User.id)
+                             .where(func.lower(func.trim(MusicArtist.name)).in_(names), MusicArtist.is_published.is_(True),
+                                    User.is_active.is_(True), User.id != me.id))).all()
+    for art, u in arts:
+        people[_norm(art.name)].setdefault(u.id, {"member_id": u.id, "name": art.name, "artist_slug": None})["artist_slug"] = art.slug
+    return [wanted[n] | {"candidates": list(people[n].values())} for n in names if people[n]]
+
+
+@router.post("/credit-matches")
+async def link_credit_match(req: CreditMatchIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """The artist confirms a match: every unlinked credit with this name on that song links to the member."""
+    from sqlalchemy.orm.attributes import flag_modified
+    a, t = await _own_track(db, me, req.track_id)
+    u = await db.get(User, req.member_id)
+    if not u or not u.is_active or u.id == me.id:
+        raise HTTPException(404, "That person isn't on Bazzy.")
+    n, credits, linked = _norm(req.name), [], 0
+    for c in t.credits or []:
+        c = dict(c)
+        if _norm(c.get("name")) == n and not c.get("user_id"):
+            c["user_id"] = u.id
+            linked += 1
+        credits.append(c)
+    if not linked:
+        raise HTTPException(404, f"No unlinked credit named {req.name.strip()} on this song.")
+    t.credits = credits
+    flag_modified(t, "credits")
+    await db.commit()
+    return {"linked": linked, "credits": _credits_view(t.credits, owner=True)}

@@ -6,6 +6,7 @@ import { useStore } from "@/store/useStore";
 import { ProfileEditor } from "@/components/studio/ProfileEditor";
 import { ReleasesEditor } from "@/components/studio/ReleasesEditor";
 import { PressEditor } from "@/components/studio/PressEditor";
+import { CreditMatches } from "@/components/studio/CreditMatches";
 import { Backdrop, Hero, PhotoBackdrop } from "@/components/music/Hero";
 
 const TV = (process.env.NEXT_PUBLIC_BAZZY_TV_URL || "https://video.bazzy.tv").replace(/\/$/, "");
@@ -79,6 +80,7 @@ export default function Studio() {
               </button>
             ))}
           </div>
+          {tab === "releases" && <CreditMatches onLinked={load} />}
           {tab === "releases" && <ReleasesEditor artist={artist} sheets={sheets} onChange={load} />}
           {tab === "profile" && <ProfileEditor key={artist.id} artist={artist} cfg={cfg} onSaved={load} />}
           {tab === "press" && <PressEditor artist={artist} onChange={load} />}

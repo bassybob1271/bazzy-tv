@@ -525,7 +525,7 @@ async def test_invite_signup_confirm_and_get_paid():
         mail = [m for m in mailer.OUTBOX if m["To"] == "newbie@example.com" and "Confirm" in m["Subject"]][-1]
         link = mail.get_body(("plain",)).get_content().split("/auth/verify?token=")[1].split()[0]
         r = await c.post("/api/v1/auth/verify-email", json={"token": link})
-        assert r.json() == {"verified": True, "claimed_credits": 180}
+        assert r.json() == {"verified": True, "claimed_credits": 180, "linked_credits": 0}
         dash = (await c.get("/api/v1/filmmaker/dashboard", headers={"authorization": f"Bearer {token}"})).json()
         assert dash["unsettled_credits"] == 180
         # The link can't be used as a sign-in.

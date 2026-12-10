@@ -382,3 +382,62 @@ async def test_listener_playlists():
         assert (await c.get(f"/api/v1/music/playlists/{pid}")).json()["song_count"] == 0
         assert (await c.delete(f"/api/v1/music/playlists/{pid}")).status_code == 204
         assert (await c.get("/api/v1/music/playlists")).json() == []
+
+
+async def test_credit_links_when_colleague_joins_later():
+    """Credited by email before joining: signing up and confirming the email turns the credit into a link."""
+    from urllib.parse import parse_qs, urlparse
+    from app.api.routes.auth import verify_link
+    from app.services.music_links import link_member_credits
+    tid = state["track"]
+    async with client(ARTIST) as c:
+        r = await c.patch(f"/api/v1/music/tracks/{tid}", json={"credits": [
+            {"name": "Max Bien-Kahn", "role": "Guitar", "email": "Max@Later.com"},
+            {"name": "Barnabus Johnson", "role": "Trombone"}]})
+        assert "member_id" not in r.json()["credits"][0]
+    # Joins Bazzy, but hasn't confirmed the address yet: no link
+    async with client() as c:
+        r = await c.post("/api/v1/auth/register", json={"email": "max@later.com", "password": "pw-12345678", "display_name": "Max"})
+        assert r.status_code == 201, r.text
+        max_id = r.json()["user_id"]
+        page = (await c.get("/api/v1/music/artists/tuba-skinny")).json()
+        assert "member_id" not in page["releases"][0]["tracks"][0]["credits"][0]
+        async with AsyncSessionLocal() as db:
+            u = await db.get(User, max_id)
+            assert await link_member_credits(db, u) == 0
+            token = parse_qs(urlparse(verify_link(u)).query)["token"][0]
+        r = await c.post("/api/v1/auth/verify-email", json={"token": token})
+        assert r.json()["linked_credits"] == 1
+        cr = (await c.get("/api/v1/music/artists/tuba-skinny")).json()["releases"][0]["tracks"][0]["credits"]
+        assert cr[0] == {"name": "Max Bien-Kahn", "role": "Guitar", "member_id": max_id}
+        assert (await c.get(f"/api/v1/music/members/{max_id}/contact")).json()["via"] == "message"
+
+
+async def test_credit_name_matches_are_confirmed_by_the_artist():
+    tid = state["track"]
+    async with AsyncSessionLocal() as db:
+        db.add(User(id=(bj := str(uuid.uuid4())), email="bj@example.com", hashed_password="x", display_name=" barnabus johnson", is_verified=True))
+        db.add(User(email="bj2@example.com", hashed_password="x", display_name="Barnabus Johnson", is_verified=False))  # unconfirmed: never suggested
+        await db.commit()
+    async with client(FAN) as c:
+        assert (await c.get("/api/v1/music/credit-matches")).json() == []          # not an artist
+    async with client(ARTIST) as c:
+        m = (await c.get("/api/v1/music/credit-matches")).json()
+        assert len(m) == 1 and m[0]["name"] == "Barnabus Johnson" and m[0]["songs"][0]["track_id"] == tid
+        assert [x["member_id"] for x in m[0]["candidates"]] == [bj]
+        # Nothing is linked until the artist confirms
+        cr = (await c.get("/api/v1/music/artists/tuba-skinny")).json()["releases"][0]["tracks"][0]["credits"]
+        assert "member_id" not in cr[1]
+        r = await c.post("/api/v1/music/credit-matches", json={"track_id": tid, "name": "barnabus johnson", "member_id": bj})
+        assert r.status_code == 200 and r.json()["linked"] == 1
+        assert (await c.get("/api/v1/music/credit-matches")).json() == []
+        # Saving the song again (the studio sends the link back) keeps it; renaming the credit drops it
+        cr = (await c.patch(f"/api/v1/music/tracks/{tid}", json={"credits": [
+            {"name": "Max Bien-Kahn", "role": "Guitar", "email": "max@later.com"},
+            {"name": "Barnabus Johnson", "role": "Trombone", "member_id": bj}]})).json()["credits"]
+        assert cr[1]["member_id"] == bj
+        cr = (await c.patch(f"/api/v1/music/tracks/{tid}", json={"credits": [
+            {"name": "Someone Else", "role": "Trombone", "member_id": bj}]})).json()["credits"]
+        assert "member_id" not in cr[0]
+    async with client(FAN) as c:
+        assert (await c.post("/api/v1/music/credit-matches", json={"track_id": tid, "name": "x", "member_id": bj})).status_code == 404

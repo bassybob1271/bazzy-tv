@@ -29,6 +29,11 @@ the song's **Credits** dropdown becomes a link. It opens a card to reach them th
 address stays private and they get the sender's email to write back), their email shown, or no contact. Fans
 never see the email a credit was saved with. A message needs a sign-in; 10 an hour per sender.
 
+Colleagues who join later: a credit saved with someone's email turns into a link by itself as soon as they sign up
+and confirm that address (or sign in with Google/Apple). A credit with only a name is matched to Bazzy members with
+that name, but never linked automatically: the artist sees "People from your credits are on Bazzy" in the studio
+and confirms "That's them" (or "Not them"). Either way the link stands in for the colleague's email.
+
 ## Listener playlists
 
 Anyone signed in can make playlists: **+** next to any song (release pages, My music, other people's playlists),

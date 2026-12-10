@@ -321,6 +321,8 @@ async def callback(provider: str, request: Request, db: AsyncSession = Depends(g
         verified = claims.get("email_verified") in (True, "true")
         user = await link_or_create(db, provider, str(claims["sub"]), claims.get("email"), verified, name, claims.get("picture"))
         await db.commit()
+        from app.services.music_links import link_member_credits
+        await link_member_credits(db, user)   # credits saved with this email become links to them
     except HTTPException as e:
         await db.rollback()
         return _to_site(error=str(e.detail)[:200], site=site)

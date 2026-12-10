@@ -96,8 +96,10 @@ async def verify_email(req: VerifyRequest, db: AsyncSession = Depends(get_db)):
     user.is_verified = True
     await db.commit()
     from app.services.splits import claim_held
+    from app.services.music_links import link_member_credits
     claimed = await claim_held(db, user)
-    return {"verified": True, "claimed_credits": claimed}
+    linked = await link_member_credits(db, user)
+    return {"verified": True, "claimed_credits": claimed, "linked_credits": linked}
 
 
 @router.post("/verify-email/resend", status_code=202)
