@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api, LibraryItem } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { usePlayer, fmtTime } from "@/store/usePlayer";
+import { PageHero } from "@/components/music/Hero";
 
 export default function Library() {
   const router = useRouter();
@@ -20,9 +21,10 @@ export default function Library() {
 
   const queue = (items ?? []).map((i) => ({ track: i.track, artist: i.artist, artwork: i.release.artwork_url, releaseTitle: i.release.title }));
   return (
-    <div className="max-w-4xl mx-auto px-4 md:px-8 pt-12">
-      <h1 className="text-3xl font-black mb-2">My music</h1>
-      <p className="text-sm text-[#A0A8C0] mb-8">Songs you own, and songs you&apos;ve played in the last 24 hours (replays are free).</p>
+    <div>
+      <PageHero photo={4} eyebrow="Your library" title="My music"
+        lede={<>Songs you own, and songs you&apos;ve played in the last 24 hours (replays are free).</>} />
+      <div className="max-w-6xl mx-auto px-4 md:px-8">
       {items && items.length === 0 && <p className="text-[#5A607A]">Nothing yet. <Link href="/artists" className="underline">Find something to play.</Link></p>}
       <ol className="divide-y divide-white/5 rounded-xl border border-white/8 bg-[#12151E]/60">
         {(items ?? []).map((i, n) => (
@@ -41,6 +43,7 @@ export default function Library() {
           </li>
         ))}
       </ol>
+      </div>
     </div>
   );
 }

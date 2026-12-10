@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, Video } from "@/lib/api";
 import { VideoStage, VideoThumb } from "@/components/music/VideoPlayer";
+import { PageHero } from "@/components/music/Hero";
 
 export default function Videos() {
   const [shows, setShows] = useState<Video[]>([]);
@@ -19,9 +20,10 @@ export default function Videos() {
 
   const list = tab === "live" ? shows : tab === "videos" ? videos : [...shows, ...videos];
   return (
-    <div className="max-w-6xl mx-auto px-4 md:px-8 pt-12">
-      <h1 className="text-3xl font-black mb-2">Music videos & concerts</h1>
-      <p className="text-[#A0A8C0] text-sm mb-6">Artists&apos; music videos, plus shows from BazzyLive: free previews while they&apos;re on air, replays after.</p>
+    <div>
+      <PageHero photo={3} eyebrow="Watch" title={<>Videos &amp; concerts</>}
+        lede={<>Artists&apos; music videos, plus shows from BazzyLive: free previews while they&apos;re on air, replays after.</>} />
+      <div className="max-w-6xl mx-auto px-4 md:px-8">
       <VideoStage video={cur} />
       <div className="mt-8 flex gap-2 mb-5" role="tablist">
         {([["all", "All"], ["live", "BazzyLive shows"], ["videos", "Music videos"]] as const).map(([k, l]) => (
@@ -36,6 +38,7 @@ export default function Videos() {
           {list.map((v) => <VideoThumb key={v.id} video={v} active={cur?.id === v.id} onClick={() => { setCur(v); window.scrollTo({ top: 0, behavior: "smooth" }); }} />)}
         </div>
       )}
+      </div>
     </div>
   );
 }
