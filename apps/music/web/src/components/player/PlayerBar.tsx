@@ -69,8 +69,7 @@ export function PlayerBar() {
             <h2 className="text-lg font-black mb-2">Listen with credits</h2>
             <p className="text-sm text-[#A0A8C0] mb-4">
               <span className="text-white font-semibold">{pendingCharge.item.track.title}</span> costs{" "}
-              <span className="font-mono text-[#F5C842]">◈ {pendingCharge.item.track.play_credits}</span> (
-              {(pendingCharge.item.track.play_credits / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}).
+              <span className="font-mono text-[#F5C842]">◈ {pendingCharge.item.track.play_credits}</span> ({+pendingCharge.item.track.play_credits.toFixed(3)}¢).
               Each song charges once; replays are free for 24 hours. The artist&apos;s share is paid the moment you press play.
             </p>
             <label className="flex items-center gap-2 text-sm text-[#A0A8C0] mb-5">

@@ -6,6 +6,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.db.database import Base
+from app.services.money import Credits
 import enum
 import uuid
 
@@ -123,8 +124,8 @@ class User(Base):
     stripe_customer_id = Column(String(100), unique=True)
 
     # Credit wallet
-    credit_balance    = Column(BigInteger, default=0, nullable=False)
-    lifetime_credits  = Column(BigInteger, default=0)
+    credit_balance    = Column(Credits, default=0, nullable=False)   # to the millicredit (0.001)
+    lifetime_credits  = Column(Credits, default=0)
 
     # Co-op governance
     fan_units         = Column(Integer, default=0)
@@ -157,7 +158,7 @@ class FilmmakerProfile(Base):
     stripe_connect_id     = Column(String(100), unique=True)
     stripe_kyc_verified   = Column(Boolean, default=False)
     payout_threshold_usd  = Column(Float, default=25.0)
-    total_earned_credits  = Column(BigInteger, default=0)
+    total_earned_credits  = Column(Credits, default=0)
     total_paid_out_usd    = Column(Float, default=0.0)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -264,7 +265,7 @@ class CreditTransaction(Base):
     user_id         = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
     title_id        = Column(String(36), ForeignKey("titles.id"), nullable=True)
     transaction_type= Column(Enum(TransactionType), nullable=False, index=True)
-    credits_delta   = Column(BigInteger, nullable=False)   # +/- credits
+    credits_delta   = Column(Credits, nullable=False)   # +/- credits, to the millicredit
     usd_equivalent  = Column(Float)
     stripe_payment_id = Column(String(100))
     description     = Column(String(500))
@@ -284,7 +285,7 @@ class AppWalletEntry(Base):
     id         = Column(String(200), primary_key=True)
     client_id  = Column(String(64), nullable=False)
     user_id    = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
-    credits    = Column(BigInteger, nullable=False)
+    credits    = Column(Credits, nullable=False)
     txn_id     = Column(String(36), ForeignKey("credit_transactions.id"), nullable=True)
     applied    = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -336,7 +337,7 @@ class SplitPayment(Base):
     role       = Column(String(60), nullable=False)
     user_id    = Column(String(36), ForeignKey("users.id"), nullable=True, index=True)
     earning_id = Column(String(36), ForeignKey("filmmaker_earnings.id"), nullable=True)
-    credits    = Column(BigInteger, nullable=False)
+    credits    = Column(Credits, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 
 
@@ -347,7 +348,7 @@ class FilmmakerEarning(Base):
     filmmaker_id    = Column(String(36), ForeignKey("filmmaker_profiles.id"), index=True)
     title_id        = Column(String(36), ForeignKey("titles.id"))
     source_txn_id   = Column(String(36), ForeignKey("credit_transactions.id"))
-    credits_earned  = Column(BigInteger, nullable=False)
+    credits_earned  = Column(Credits, nullable=False)
     usd_equivalent  = Column(Float)
     settled         = Column(Boolean, default=False)
     payout_id       = Column(String(36), ForeignKey("payouts.id"), nullable=True)
@@ -392,7 +393,7 @@ class ViewingHistory(Base):
     session_id        = Column(String(36), index=True)  # for watermark trace
     watch_position_s  = Column(Integer, default=0)       # seconds watched
     completed         = Column(Boolean, default=False)
-    credits_debited   = Column(BigInteger, default=0)
+    credits_debited   = Column(Credits, default=0)
     started_at        = Column(DateTime(timezone=True), server_default=func.now())
     last_active_at    = Column(DateTime(timezone=True), onupdate=func.now())
 
@@ -535,15 +536,15 @@ class MusicTrack(Base):
     p_line        = Column(String(300))                   # ℗ sound recording: "2026 Tuba Skinny"
     c_line        = Column(String(300))                   # © composition: "2026 Skinny Songs (BMI)"
     explicit      = Column(Boolean, default=False, nullable=False)
-    play_credits  = Column(Integer, nullable=False, default=3)    # one listen (replays free for 24 hours)
-    buy_credits   = Column(Integer, nullable=False, default=99)   # keep it forever
+    play_credits  = Column(Credits, nullable=False, default=3)    # one listen (replays free for 24 hours); fractions allowed
+    buy_credits   = Column(Credits, nullable=False, default=99)   # keep it forever
     credits       = Column(JSON, default=list)            # [{"name","role"}] musicians, producers, engineers, writers…
     publishing    = Column(JSON, default=list)            # [{"publisher","company","pro","ipi","percent"}]
     plays         = Column(BigInteger, nullable=False, default=0)
-    # Fees and the 80% creator share are worked out on the running total, so a 3-credit listen doesn't
-    # lose its fraction to rounding: every whole credit owed is paid the moment it's earned.
-    gross_credits = Column(BigInteger, nullable=False, default=0)
-    paid_credits  = Column(BigInteger, nullable=False, default=0)
+    # Fees and the 80% creator share are worked out on the running total and paid to the millicredit the
+    # moment a fan plays (a 3-credit listen pays 2.16), so nothing is lost to rounding over time.
+    gross_credits = Column(Credits, nullable=False, default=0)
+    paid_credits  = Column(Credits, nullable=False, default=0)
     created_at    = Column(DateTime(timezone=True), server_default=func.now())
 
     release = relationship("MusicRelease", back_populates="tracks")
@@ -590,6 +591,6 @@ class MusicAccess(Base):
     user_id    = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
     track_id   = Column(String(36), ForeignKey("music_tracks.id", ondelete="CASCADE"), nullable=False)
     kind       = Column(String(8), nullable=False)               # play | buy
-    credits    = Column(Integer, nullable=False)
+    credits    = Column(Credits, nullable=False)
     expires_at = Column(DateTime(timezone=True))                 # empty = forever
     created_at = Column(DateTime(timezone=True), server_default=func.now())

@@ -13,6 +13,8 @@ from app.models.models import (
 )
 from datetime import datetime, timedelta, timezone
 import uuid
+from decimal import Decimal
+from app.services.money import from_milli, mc, num, to_milli, usd, whole
 
 try:
     import stripe
@@ -21,14 +23,15 @@ except Exception:
     stripe = None
 
 
-def creator_share(gross_credits: int) -> int:
-    """What a creator gets from a sale: the same for a film rental or a concert ticket.
-    3% processing + 7% delivery come off the top, then the creator keeps 80% of what's left."""
-    # Whole numbers in basis points: float math (1 - 0.03 - 0.07 = 0.8999…) shaved a credit off creators.
+def creator_share(gross_credits) -> Decimal:
+    """What a creator gets from a sale: the same for a film rental, a concert ticket or a song.
+    3% processing + 7% delivery come off the top, then the creator keeps 80% of what's left, to the
+    millicredit: a 3-credit listen pays 2.16. Worked in whole millicredits and basis points so nothing
+    drifts; any part of a millicredit stays with the platform."""
     fees_bp = round((settings.PLATFORM_PROCESSING_FEE_PCT + settings.PLATFORM_DELIVERY_FEE_PCT) * 10_000)
     share_bp = round(settings.FILMMAKER_SHARE_PCT * 10_000)
-    net = gross_credits * (10_000 - fees_bp) // 10_000
-    return net * share_bp // 10_000
+    m = to_milli(gross_credits)
+    return from_milli(m * (10_000 - fees_bp) * share_bp // 100_000_000)
 
 
 class CreditService:
@@ -197,7 +200,7 @@ class CreditService:
             title.rent_credits if access_type == AccessType.RENT else title.buy_credits
         )
         if user.credit_balance < credits_cost:
-            raise HTTPException(402, f"Need {credits_cost} credits, have {user.credit_balance}")
+            raise HTTPException(402, f"Need {credits_cost} credits, have {num(user.credit_balance)}")
 
         user.credit_balance -= credits_cost
 
@@ -259,7 +262,7 @@ class CreditService:
             filmmaker_id=title.filmmaker_id,
             title_id=title_id,
             credits_earned=fm_credits,
-            usd_equivalent=fm_credits / settings.CREDITS_PER_DOLLAR,
+            usd_equivalent=usd(fm_credits),
         )
         db.add(earning)
 
@@ -275,24 +278,24 @@ class CreditService:
     # in their Bazzy wallet, the one balance that rents films, buys Bazzy Live tickets and pays for
     # BazzyBox storage. Moving is one-way: moved credits are no longer part of a bank payout.
 
-    async def unsettled_earnings(self, db: AsyncSession, filmmaker_id: str) -> int:
+    async def unsettled_earnings(self, db: AsyncSession, filmmaker_id: str) -> Decimal:
         from sqlalchemy import func as sqlfunc
         r = await db.execute(select(sqlfunc.coalesce(sqlfunc.sum(FilmmakerEarning.credits_earned), 0))
                              .where(FilmmakerEarning.filmmaker_id == filmmaker_id, FilmmakerEarning.settled == False))  # noqa: E712
-        return int(r.scalar() or 0)
+        return mc(r.scalar() or 0)
 
-    async def earnings_to_wallet(self, db: AsyncSession, user: User, filmmaker_id: str, credits: int | None = None) -> dict:
+    async def earnings_to_wallet(self, db: AsyncSession, user: User, filmmaker_id: str, credits=None) -> dict:
         rows = (await db.execute(
             select(FilmmakerEarning)
             .where(FilmmakerEarning.filmmaker_id == filmmaker_id, FilmmakerEarning.settled == False)  # noqa: E712
             .order_by(FilmmakerEarning.created_at, FilmmakerEarning.id)
         )).scalars().all()
-        available = sum(r.credits_earned for r in rows)
-        amount = available if credits is None else credits
+        available = mc(sum((r.credits_earned for r in rows), Decimal(0)))
+        amount = available if credits is None else mc(credits)
         if amount <= 0 or amount > available:
-            raise HTTPException(400, f"You have {available:,} earned credits to move.")
+            raise HTTPException(400, f"You have {num(available):,} earned credits to move.")
 
-        moved, left = 0, amount
+        moved, left = Decimal(0), amount
         for r in rows:
             if left <= 0:
                 break
@@ -302,13 +305,13 @@ class CreditService:
                 db.add(FilmmakerEarning(
                     id=str(uuid.uuid4()), filmmaker_id=r.filmmaker_id, title_id=r.title_id,
                     source_txn_id=r.source_txn_id, credits_earned=r.credits_earned - take,
-                    usd_equivalent=(r.credits_earned - take) / settings.CREDITS_PER_DOLLAR, settled=False,
+                    usd_equivalent=usd(r.credits_earned - take), settled=False,
                 ))
             # Settle only if nobody else (a payout, another move) got there first.
             res = await db.execute(
                 update(FilmmakerEarning)
                 .where(FilmmakerEarning.id == r.id, FilmmakerEarning.settled == False)  # noqa: E712
-                .values(settled=True, credits_earned=take, usd_equivalent=take / settings.CREDITS_PER_DOLLAR)
+                .values(settled=True, credits_earned=take, usd_equivalent=usd(take))
             )
             if res.rowcount != 1:
                 await db.rollback()
@@ -319,14 +322,14 @@ class CreditService:
         await db.execute(update(User).where(User.id == user.id).values(credit_balance=User.credit_balance + moved))
         db.add(CreditTransaction(
             id=str(uuid.uuid4()), user_id=user.id, transaction_type=TransactionType.FILMMAKER_CREDIT,
-            credits_delta=moved, usd_equivalent=moved / settings.CREDITS_PER_DOLLAR,
-            description=f"Moved {moved:,} earned credits to your wallet",
+            credits_delta=moved, usd_equivalent=usd(moved),
+            description=f"Moved {moved.normalize():,f} earned credits to your wallet",
         ))
         await db.commit()
         bal = (await db.execute(select(User.credit_balance).where(User.id == user.id))).scalar_one()
         return {"moved_credits": moved, "credit_balance": bal, "earnings_left": available - moved}
 
-    async def add_earning(self, db: AsyncSession, user_id: str, credits: int, title_id: str | None = None) -> str:
+    async def add_earning(self, db: AsyncSession, user_id: str, credits, title_id: str | None = None) -> str:
         """`credits` is the creator's share, already split (see creator_share). Returns the earning id."""
         """Earnings that come from another Bazzy app (a musician's share of Bazzy Live tickets).
         Gives the member a creator profile if they don't have one; it doesn't change what they can upload."""
@@ -337,7 +340,7 @@ class CreditService:
             await db.flush()
         earning_id = str(uuid.uuid4())
         db.add(FilmmakerEarning(id=earning_id, filmmaker_id=fm.id, title_id=title_id, credits_earned=credits,
-                                usd_equivalent=credits / settings.CREDITS_PER_DOLLAR))
+                                usd_equivalent=usd(credits)))
         await db.execute(update(FilmmakerProfile).where(FilmmakerProfile.id == fm.id)
                          .values(total_earned_credits=FilmmakerProfile.total_earned_credits + credits))
         return earning_id
@@ -347,13 +350,17 @@ class CreditService:
     async def trigger_payout(self, db: AsyncSession, filmmaker_id: str) -> dict:
         from sqlalchemy import func as sqlfunc
         result = await db.execute(
-            select(sqlfunc.sum(FilmmakerEarning.usd_equivalent))
+            select(sqlfunc.sum(FilmmakerEarning.credits_earned))
             .where(
                 FilmmakerEarning.filmmaker_id == filmmaker_id,
                 FilmmakerEarning.settled == False,
             )
         )
-        total_usd = result.scalar() or 0.0
+        earned = mc(result.scalar() or 0)
+        # Banks move whole cents: pay the whole credits (1 credit = 1¢), keep the fraction for next time.
+        cents = whole(earned) * 100 // settings.CREDITS_PER_DOLLAR
+        paid_credits = mc(Decimal(cents) * settings.CREDITS_PER_DOLLAR / 100)
+        total_usd = cents / 100
 
         if total_usd < settings.MIN_PAYOUT_USD:
             raise HTTPException(400, f"Minimum payout is ${settings.MIN_PAYOUT_USD}. Balance: ${total_usd:.2f}")
@@ -377,7 +384,7 @@ class CreditService:
             raise HTTPException(400, "Finish setting up payouts first: Stripe still needs some details from you.")
 
         transfer = stripe.Transfer.create(
-            amount=int(total_usd * 100),
+            amount=cents,
             currency="usd",
             destination=fm.stripe_connect_id,
             description=f"Bazzy payout — {filmmaker_id[:8]}",
@@ -393,12 +400,25 @@ class CreditService:
         )
         db.add(payout)
 
-        await db.execute(
-            update(FilmmakerEarning)
-            .where(FilmmakerEarning.filmmaker_id == filmmaker_id,
-                   FilmmakerEarning.settled == False)
-            .values(settled=True, payout_id=payout.id)
-        )
+        # Settle exactly what was paid, oldest first; the row that crosses the line is split so the
+        # leftover fraction of a cent stays payable as its own row.
+        rows = (await db.execute(
+            select(FilmmakerEarning)
+            .where(FilmmakerEarning.filmmaker_id == filmmaker_id, FilmmakerEarning.settled == False)  # noqa: E712
+            .order_by(FilmmakerEarning.created_at, FilmmakerEarning.id)
+        )).scalars().all()
+        left = paid_credits
+        for r in rows:
+            if left <= 0:
+                break
+            take = min(left, mc(r.credits_earned))
+            if take < r.credits_earned:
+                db.add(FilmmakerEarning(id=str(uuid.uuid4()), filmmaker_id=r.filmmaker_id, title_id=r.title_id,
+                                        source_txn_id=r.source_txn_id, credits_earned=mc(r.credits_earned) - take,
+                                        usd_equivalent=usd(mc(r.credits_earned) - take), settled=False))
+                r.credits_earned, r.usd_equivalent = take, usd(take)
+            r.settled, r.payout_id = True, payout.id
+            left -= take
         await db.execute(
             update(FilmmakerProfile)
             .where(FilmmakerProfile.id == filmmaker_id)

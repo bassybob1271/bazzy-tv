@@ -65,6 +65,23 @@ async def lifespan(app: FastAPI):
                   END IF;
                 END $$;
             """))
+            # Credits to the millicredit: whole-credit integer columns become NUMERIC(20,3). Values are kept
+            # exactly (1000 stays 1000.000); runs once, then finds every column already numeric.
+            await conn.execute(text("""
+                DO $$ DECLARE c record; BEGIN
+                  FOR c IN SELECT table_name, column_name FROM information_schema.columns
+                           WHERE table_schema = current_schema() AND data_type IN ('integer', 'bigint') AND (table_name, column_name) IN (
+                             ('users','credit_balance'), ('users','lifetime_credits'),
+                             ('filmmaker_profiles','total_earned_credits'), ('credit_transactions','credits_delta'),
+                             ('filmmaker_earnings','credits_earned'), ('viewing_history','credits_debited'),
+                             ('app_wallet_entries','credits'), ('split_payments','credits'),
+                             ('music_tracks','play_credits'), ('music_tracks','buy_credits'),
+                             ('music_tracks','gross_credits'), ('music_tracks','paid_credits'), ('music_access','credits'))
+                  LOOP
+                    EXECUTE format('ALTER TABLE %I ALTER COLUMN %I TYPE NUMERIC(20,3)', c.table_name, c.column_name);
+                  END LOOP;
+                END $$;
+            """))
         await conn.run_sync(Base.metadata.create_all)
     await seed_demo_catalog()
     await seed_live_shows()
