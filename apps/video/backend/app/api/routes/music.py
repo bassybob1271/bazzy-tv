@@ -41,7 +41,7 @@ from app.core.config import settings
 from app.core.security import get_current_user
 from app.db.database import AsyncSessionLocal, get_db
 from app.models.models import (ContentStatus, CreditTransaction, FilmmakerProfile, LiveState, MusicAccess,
-                               MusicArtist, MusicRelease, MusicReview, MusicTrack, MusicVideo,
+                               MusicArtist, MusicPlaylist, MusicPlaylistItem, MusicRelease, MusicReview, MusicTrack, MusicVideo,
                                SplitSheet, Title, TransactionType, User)
 from app.services import storage
 from app.services.credit_service import CreditService, creator_share
@@ -196,12 +196,26 @@ def _split_view(sheet: Optional[SplitSheet]) -> list[dict]:
     return [{"name": s.name or s.email.split("@")[0], "role": s.role, "percent": s.bp / 100} for s in sheet.shares]
 
 
+def _credits_view(credits: list[dict], owner: bool) -> list[dict]:
+    """A credit's email is private: the artist sees it in the studio; fans only see that the person is on
+    Bazzy (member_id), and reach them through /music/members/{id}/contact."""
+    out = []
+    for c in credits or []:
+        d = {"name": c.get("name", ""), "role": c.get("role", "")}
+        if c.get("user_id"):
+            d["member_id"] = c["user_id"]
+        if owner and c.get("email"):
+            d["email"] = c["email"]
+        out.append(d)
+    return out
+
+
 def track_out(t: MusicTrack, sheet: Optional[SplitSheet] = None, access: Optional[dict] = None, owner: bool = False) -> dict:
     d = {"id": t.id, "release_id": t.release_id, "position": t.position, "title": t.title,
          "duration_sec": t.duration_sec, "isrc": t.isrc, "iswc": t.iswc, "p_line": t.p_line, "c_line": t.c_line,
          "explicit": t.explicit,
          "play_credits": t.play_credits, "buy_credits": t.buy_credits,
-         "credits": t.credits or [], "publishing": t.publishing or [], "splits": _split_view(sheet),
+         "credits": _credits_view(t.credits, owner), "publishing": t.publishing or [], "splits": _split_view(sheet),
          "has_audio": bool(t.audio_key), "plays": t.plays,
          "access": access or {"kind": "owner" if owner else None}}
     if owner:
@@ -697,6 +711,9 @@ def _duration(path: Path) -> Optional[int]:
 class CreditIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     role: str = Field(..., min_length=1, max_length=80)
+    # Optional and private: if it belongs to a Bazzy member, their name becomes a contact link on the song.
+    email: Optional[str] = Field(None, max_length=255)
+    member_id: Optional[str] = Field(None, max_length=36)   # an existing name-confirmed link, sent back unchanged
 
 
 class PublishingIn(BaseModel):
@@ -720,6 +737,39 @@ class TrackEdit(BaseModel):
     publishing: Optional[list[PublishingIn]] = Field(None, max_length=30)
 
 
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+async def _resolve_credits(db: AsyncSession, credits: list["CreditIn"], before: list[dict] | None = None) -> list[dict]:
+    """Keep each credit's private email and link it to the Bazzy member who owns that email, if any.
+    A link the artist confirmed by name (no email) stays as long as the credit keeps that name."""
+    emails = set()
+    for c in credits:
+        e = (c.email or "").strip().lower()
+        if e and not EMAIL_RE.match(e):
+            raise HTTPException(400, f"“{c.email}” (credit for {c.name.strip()}) isn't an email address.")
+        if e:
+            emails.add(e)
+    members = {}
+    if emails:
+        rows = (await db.execute(select(User.id, User.email).where(
+            func.lower(User.email).in_(emails), User.is_active.is_(True), User.is_verified.is_(True)))).all()
+        members = {em.lower(): uid for uid, em in rows}
+    kept = {(b.get("name") or "").strip().lower(): b["user_id"] for b in (before or []) if b.get("user_id") and not b.get("email")}
+    out = []
+    for c in credits:
+        d = {"name": c.name.strip(), "role": c.role.strip()}
+        e = (c.email or "").strip().lower()
+        if e:
+            d["email"] = e
+            if e in members:
+                d["user_id"] = members[e]
+        elif c.member_id and kept.get(d["name"].lower()) == c.member_id:
+            d["user_id"] = c.member_id
+        out.append(d)
+    return out
+
+
 @router.patch("/tracks/{track_id}")
 async def edit_track(track_id: str, req: TrackEdit, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     a, t = await _own_track(db, me, track_id)
@@ -738,7 +788,7 @@ async def edit_track(track_id: str, req: TrackEdit, me: User = Depends(get_curre
         if getattr(req, f) is not None:
             setattr(t, f, getattr(req, f))
     if req.credits is not None:
-        t.credits = [{"name": c.name.strip(), "role": c.role.strip()} for c in req.credits]
+        t.credits = await _resolve_credits(db, req.credits, t.credits)
     if req.publishing is not None:
         total = round(sum(p.percent for p in req.publishing), 2)
         if req.publishing and total > 100:
@@ -918,3 +968,318 @@ async def _copy_mazzy(release_id: str, artist_id: str, base: str, token: str, ro
             r.status = "draft"
             r.description = ((r.description or "") + f"\n[Mazzy import stopped: {type(e).__name__}]").strip()
         await db.commit()
+
+
+# ── Reaching someone from a song's credits ─────────────────────────────────────────────────────────────────
+
+CONTACT_PREFS = ("message", "email", "none")
+MESSAGES_PER_HOUR = 10
+_sent: dict[str, list[float]] = {}   # sender id → send times in the last hour (per server process)
+
+
+class ContactPrefIn(BaseModel):
+    contact_pref: Literal["message", "email", "none"]
+
+
+class MemberMessageIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2000)
+    track_id: Optional[str] = Field(None, max_length=36)
+
+
+async def _member(db: AsyncSession, user_id: str) -> User:
+    u = await db.get(User, user_id)
+    if not u or not u.is_active:
+        raise HTTPException(404, "That person isn't on Bazzy anymore.")
+    return u
+
+
+@router.get("/contact/me")
+async def my_contact(me: User = Depends(get_current_user)):
+    """How people reach me from a credit on a song."""
+    return {"contact_pref": me.contact_pref or "message", "email": me.email}
+
+
+@router.put("/contact/me")
+async def set_my_contact(req: ContactPrefIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    me.contact_pref = req.contact_pref
+    await db.commit()
+    return {"contact_pref": me.contact_pref, "email": me.email}
+
+
+@router.get("/members/{user_id}/contact")
+async def member_contact(user_id: str, db: AsyncSession = Depends(get_db)):
+    """What a credit link offers: a Bazzy message (email kept private), their email, or nothing."""
+    u = await _member(db, user_id)
+    via = u.contact_pref if u.contact_pref in CONTACT_PREFS else "message"
+    a = (await db.execute(select(MusicArtist).where(MusicArtist.user_id == u.id, MusicArtist.is_published.is_(True)))).scalar_one_or_none()
+    d = {"member_id": u.id, "name": u.display_name or (a.name if a else "Bazzy member"), "via": via,
+         "artist_slug": a.slug if a else None}
+    if via == "email":
+        d["email"] = u.email
+    return d
+
+
+@router.post("/members/{user_id}/message", status_code=202)
+async def message_member(user_id: str, req: MemberMessageIn, me: User = Depends(get_current_user),
+                         db: AsyncSession = Depends(get_db)):
+    """Send a Bazzy member a message from a song's credits. Bazzy delivers it to their inbox, so their
+    address stays private; they get the sender's name and email to write back."""
+    from app.services import mailer
+    u = await _member(db, user_id)
+    if u.id == me.id:
+        raise HTTPException(400, "That's you.")
+    if u.contact_pref == "none":
+        raise HTTPException(403, f"{u.display_name or 'This member'} isn't taking messages right now.")
+    now = time.time()
+    recent = [x for x in _sent.get(me.id, []) if now - x < 3600]
+    if len(recent) >= MESSAGES_PER_HOUR:
+        raise HTTPException(429, "You've sent a lot of messages this hour. Try again a little later.")
+    _sent[me.id] = recent + [now]
+    about = ""
+    if req.track_id:
+        t = await db.get(MusicTrack, req.track_id)
+        if t:
+            about = f" about “{t.title}”"
+    sender = me.display_name or me.email.split("@")[0]
+    text = (f"{sender} sent you a message on Bazzy Music{about}:\n\n{req.text.strip()}\n\n"
+            f"Write back to {sender} at {me.email}.\n\n"
+            f"You got this because you're credited on a song at music.bazzy.tv. "
+            f"To change how people reach you, open your studio at music.bazzy.tv/studio.")
+    await mailer.send(u.email, f"{sender} messaged you on Bazzy Music{about}", text)
+    return {"status": "sent", "to": u.display_name or "Bazzy member"}
+
+
+# ── Listener playlists ─────────────────────────────────────────────────────────────────────────────────
+# Anyone signed in can make playlists of published songs. A playlist only collects songs: each listen is
+# still charged and paid to the artist exactly as anywhere else on Bazzy Music.
+
+MAX_PLAYLISTS = 200
+MAX_PLAYLIST_SONGS = 1000
+
+
+class PlaylistIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    description: str = Field("", max_length=1000)
+    is_public: bool = False
+    track_ids: list[str] = Field(default_factory=list, max_length=MAX_PLAYLIST_SONGS)
+
+
+class PlaylistEdit(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=120)
+    description: Optional[str] = Field(None, max_length=1000)
+    is_public: Optional[bool] = None
+    track_order: Optional[list[str]] = Field(None, max_length=MAX_PLAYLIST_SONGS)   # every song id, in the new order
+
+
+class PlaylistAdd(BaseModel):
+    track_id: str = Field(..., min_length=1, max_length=36)
+
+
+async def _published_tracks(db: AsyncSession, ids: list[str]) -> dict[str, tuple[MusicTrack, MusicRelease, MusicArtist]]:
+    """The songs among `ids` a listener can add or see: on a published release by a published artist."""
+    if not ids:
+        return {}
+    rows = (await db.execute(
+        select(MusicTrack, MusicRelease, MusicArtist)
+        .join(MusicRelease, MusicTrack.release_id == MusicRelease.id)
+        .join(MusicArtist, MusicTrack.artist_id == MusicArtist.id)
+        .where(MusicTrack.id.in_(ids), MusicRelease.status == "published", MusicArtist.is_published.is_(True)))).all()
+    return {t.id: (t, r, a) for t, r, a in rows}
+
+
+async def _playlist(db: AsyncSession, pid: str, me: Optional[User], need_owner: bool = False) -> MusicPlaylist:
+    p = await db.get(MusicPlaylist, pid)
+    mine = bool(p and me and p.user_id == me.id)
+    if not p or not (mine or (p.is_public and not need_owner)):
+        raise HTTPException(404, "No such playlist")
+    return p
+
+
+def _playlist_card(p: MusicPlaylist, covers: list[Optional[str]], owner_name: Optional[str] = None, mine: bool = False) -> dict:
+    return {"id": p.id, "name": p.name, "description": p.description or "", "is_public": p.is_public,
+            "song_count": len(p.items), "covers": [c for c in covers if c][:4], "mine": mine,
+            "owner_name": owner_name, "updated_at": p.updated_at.isoformat() if p.updated_at else None}
+
+
+async def _playlist_full(db: AsyncSession, p: MusicPlaylist, me: Optional[User]) -> dict:
+    ids = [i.track_id for i in p.items]
+    found = await _published_tracks(db, ids)
+    live = [tid for tid in ids if tid in found]          # songs later unpublished just drop out of view
+    acc = await _access(db, me, live)
+    owner = await db.get(User, p.user_id)
+    items = []
+    for tid in live:
+        t, r, a = found[tid]
+        mine = bool(me and a.user_id == me.id)
+        items.append({"track": track_out(t, access=acc.get(tid), owner=mine), "artist": artist_card(a),
+                      "release": {"id": r.id, "title": r.title, "artwork_url": file_url(r.artwork_key)}})
+    covers = list(dict.fromkeys(i["release"]["artwork_url"] for i in items if i["release"]["artwork_url"]))
+    mine = bool(me and p.user_id == me.id)
+    return _playlist_card(p, covers, owner.display_name if owner else None, mine) | {
+        "song_count": len(items), "items": items,
+        "minutes": round(sum((i["track"]["duration_sec"] or 0) for i in items) / 60)}
+
+
+@router.get("/playlists")
+async def my_playlists(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """My playlists, newest change first, each with up to four covers. `has` lists which hold a song."""
+    ps = (await db.execute(select(MusicPlaylist).where(MusicPlaylist.user_id == me.id)
+                           .order_by(MusicPlaylist.updated_at.desc()))).scalars().all()
+    first = {p.id: [i.track_id for i in p.items[:8]] for p in ps}
+    found = await _published_tracks(db, [t for ids in first.values() for t in ids])
+    out = []
+    for p in ps:
+        covers = list(dict.fromkeys(file_url(found[t][1].artwork_key) for t in first[p.id] if t in found))
+        out.append(_playlist_card(p, covers, me.display_name, True) | {"track_ids": [i.track_id for i in p.items]})
+    return out
+
+
+@router.post("/playlists", status_code=201)
+async def create_playlist(req: PlaylistIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    n = (await db.execute(select(func.count()).select_from(MusicPlaylist).where(MusicPlaylist.user_id == me.id))).scalar_one()
+    if n >= MAX_PLAYLISTS:
+        raise HTTPException(400, f"You have {MAX_PLAYLISTS} playlists. Delete one to make another.")
+    ids = list(dict.fromkeys(req.track_ids))
+    found = await _published_tracks(db, ids)
+    p = MusicPlaylist(id=str(uuid.uuid4()), user_id=me.id, name=req.name.strip(),
+                      description=req.description.strip() or None, is_public=req.is_public)
+    p.items = [MusicPlaylistItem(track_id=t, position=i) for i, t in enumerate(x for x in ids if x in found)]
+    db.add(p)
+    await db.commit()
+    await db.refresh(p)
+    return await _playlist_full(db, p, me)
+
+
+@router.get("/playlists/{playlist_id}")
+async def get_playlist(playlist_id: str, user: Optional[User] = Depends(optional_user), db: AsyncSession = Depends(get_db)):
+    """A playlist: its owner always sees it; anyone can open it once it's shared."""
+    return await _playlist_full(db, await _playlist(db, playlist_id, user), user)
+
+
+@router.patch("/playlists/{playlist_id}")
+async def edit_playlist(playlist_id: str, req: PlaylistEdit, me: User = Depends(get_current_user),
+                        db: AsyncSession = Depends(get_db)):
+    p = await _playlist(db, playlist_id, me, need_owner=True)
+    if req.name is not None:
+        p.name = req.name.strip()
+    if req.description is not None:
+        p.description = req.description.strip() or None
+    if req.is_public is not None:
+        p.is_public = req.is_public
+    if req.track_order is not None:
+        have = {i.track_id: i for i in p.items}
+        if sorted(req.track_order) != sorted(have):
+            raise HTTPException(400, "Send every song on the playlist, in the new order.")
+        for pos, tid in enumerate(req.track_order):
+            have[tid].position = pos
+    p.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(p)
+    return await _playlist_full(db, p, me)
+
+
+@router.delete("/playlists/{playlist_id}", status_code=204)
+async def delete_playlist(playlist_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    p = await _playlist(db, playlist_id, me, need_owner=True)
+    await db.delete(p)
+    await db.commit()
+
+
+@router.post("/playlists/{playlist_id}/tracks", status_code=201)
+async def add_to_playlist(playlist_id: str, req: PlaylistAdd, me: User = Depends(get_current_user),
+                          db: AsyncSession = Depends(get_db)):
+    """Add a song at the end. Adding a song that's already there changes nothing."""
+    p = await _playlist(db, playlist_id, me, need_owner=True)
+    if any(i.track_id == req.track_id for i in p.items):
+        return {"status": "already_there", "song_count": len(p.items)}
+    if len(p.items) >= MAX_PLAYLIST_SONGS:
+        raise HTTPException(400, f"A playlist holds up to {MAX_PLAYLIST_SONGS} songs.")
+    if req.track_id not in await _published_tracks(db, [req.track_id]):
+        raise HTTPException(404, "No such song")
+    pos = max((i.position for i in p.items), default=-1) + 1
+    db.add(MusicPlaylistItem(playlist_id=p.id, track_id=req.track_id, position=pos))
+    p.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    return {"status": "added", "song_count": len(p.items) + 1}
+
+
+@router.delete("/playlists/{playlist_id}/tracks/{track_id}", status_code=204)
+async def remove_from_playlist(playlist_id: str, track_id: str, me: User = Depends(get_current_user),
+                               db: AsyncSession = Depends(get_db)):
+    p = await _playlist(db, playlist_id, me, need_owner=True)
+    item = next((i for i in p.items if i.track_id == track_id), None)
+    if item:
+        await db.delete(item)
+        p.updated_at = datetime.now(timezone.utc)
+        await db.commit()
+
+
+# ── Matching credits to members by name ────────────────────────────────────────────────────────────────
+# A credit saved without an email can still become a link: when someone with that name is on Bazzy, the
+# artist sees them as a suggestion and confirms it's the same person. Names alone are never linked
+# automatically (two people can share a name). Once linked, the link stands in for their email.
+
+def _norm(name: str) -> str:
+    return re.sub(r"\s+", " ", (name or "").strip().lower())
+
+
+class CreditMatchIn(BaseModel):
+    track_id: str = Field(..., max_length=36)
+    name: str = Field(..., min_length=1, max_length=200)
+    member_id: str = Field(..., max_length=36)
+
+
+@router.get("/credit-matches")
+async def credit_matches(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """People on Bazzy whose name matches an unlinked credit on my songs: one entry per name, with the
+    songs it's on and who it might be (a verified member, or the member behind a published artist page)."""
+    a = (await db.execute(select(MusicArtist).where(MusicArtist.user_id == me.id))).scalar_one_or_none()
+    if not a:
+        return []
+    tracks = (await db.execute(select(MusicTrack).where(MusicTrack.artist_id == a.id))).scalars().all()
+    wanted: dict[str, dict] = {}
+    for t in tracks:
+        for c in t.credits or []:
+            n = _norm(c.get("name"))
+            if n and not c.get("user_id") and not c.get("email") and n != _norm(a.name):
+                w = wanted.setdefault(n, {"name": c["name"].strip(), "songs": []})
+                if not any(s["track_id"] == t.id for s in w["songs"]):
+                    w["songs"].append({"track_id": t.id, "title": t.title, "role": c.get("role", "")})
+    if not wanted:
+        return []
+    names = list(wanted)
+    people: dict[str, dict[str, dict]] = {n: {} for n in names}
+    users = (await db.execute(select(User).where(func.lower(func.trim(User.display_name)).in_(names),
+                                                 User.is_active.is_(True), User.is_verified.is_(True),
+                                                 User.id != me.id))).scalars().all()
+    for u in users:
+        people[_norm(u.display_name)][u.id] = {"member_id": u.id, "name": u.display_name, "artist_slug": None}
+    arts = (await db.execute(select(MusicArtist, User).join(User, MusicArtist.user_id == User.id)
+                             .where(func.lower(func.trim(MusicArtist.name)).in_(names), MusicArtist.is_published.is_(True),
+                                    User.is_active.is_(True), User.id != me.id))).all()
+    for art, u in arts:
+        people[_norm(art.name)].setdefault(u.id, {"member_id": u.id, "name": art.name, "artist_slug": None})["artist_slug"] = art.slug
+    return [wanted[n] | {"candidates": list(people[n].values())} for n in names if people[n]]
+
+
+@router.post("/credit-matches")
+async def link_credit_match(req: CreditMatchIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """The artist confirms a match: every unlinked credit with this name on that song links to the member."""
+    from sqlalchemy.orm.attributes import flag_modified
+    a, t = await _own_track(db, me, req.track_id)
+    u = await db.get(User, req.member_id)
+    if not u or not u.is_active or u.id == me.id:
+        raise HTTPException(404, "That person isn't on Bazzy.")
+    n, credits, linked = _norm(req.name), [], 0
+    for c in t.credits or []:
+        c = dict(c)
+        if _norm(c.get("name")) == n and not c.get("user_id"):
+            c["user_id"] = u.id
+            linked += 1
+        credits.append(c)
+    if not linked:
+        raise HTTPException(404, f"No unlinked credit named {req.name.strip()} on this song.")
+    t.credits = credits
+    flag_modified(t, "credits")
+    await db.commit()
+    return {"linked": linked, "credits": _credits_view(t.credits, owner=True)}

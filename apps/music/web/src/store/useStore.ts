@@ -4,6 +4,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { api, WalletInfo } from "@/lib/api";
+import { usePlaylists } from "@/store/usePlaylists";
 
 interface AuthState {
   token: string | null;
@@ -53,6 +54,7 @@ export const useStore = create<BazzyStore>()(
       logout: () => {
         localStorage.removeItem("bm_token");
         setMemberMarker(false);
+        usePlaylists.getState().clear();
         set({ token: null, userId: null, role: null, isAuthenticated: false, wallet: null });
       },
 

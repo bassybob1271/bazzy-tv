@@ -1,5 +1,6 @@
 "use client";
 import { CreditLine, Track } from "@/lib/api";
+import { CreditContact } from "./CreditContact";
 
 const GROUPS: { key: string; label: string; test: (r: string) => boolean }[] = [
   { key: "artists", label: "Artists", test: (r) => /primary|featur|artist/.test(r) },
@@ -32,7 +33,12 @@ export function SongCredits({ track }: { track: Track }) {
               <h6 className="text-[11px] uppercase tracking-wider text-[#E8629A] mb-2">{label}</h6>
               <ul className="space-y-1">
                 {g[k].map((c, i) => (
-                  <li key={i}><span className="font-medium">{c.name}</span> <span className="text-[#5A607A]">— {c.role}</span></li>
+                  <li key={i}>
+                    {c.member_id
+                      ? <CreditContact credit={c} trackId={track.id} trackTitle={track.title} />
+                      : <span className="font-medium">{c.name}</span>}{" "}
+                    <span className="text-[#5A607A]">— {c.role}</span>
+                  </li>
                 ))}
               </ul>
             </div>
@@ -52,6 +58,12 @@ export function SongCredits({ track }: { track: Track }) {
           </div>
         )}
       </div>
+      {track.credits.some((c) => c.member_id) && (
+        <p className="mt-4 text-[11px] text-[#5A607A]">
+          <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#E8629A] align-middle mr-1.5" aria-hidden />
+          On Bazzy: tap a name to get in touch.
+        </p>
+      )}
 
       {track.publishing.length > 0 && (
         <div className="mt-6">

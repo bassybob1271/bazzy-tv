@@ -56,7 +56,8 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
     try {
       await api.music.editTrack(track.id, {
         ...t, isrc: t.isrc.trim(), iswc: t.iswc.trim(), p_line: t.p_line.trim(), c_line: t.c_line.trim(),
-        credits: credits.filter((c) => c.name.trim() && c.role.trim()),
+        credits: credits.filter((c) => c.name.trim() && c.role.trim())
+          .map((c) => ({ name: c.name, role: c.role, email: (c.email ?? "").trim() || undefined, member_id: c.member_id })),
         publishing: pub.filter((p) => p.publisher.trim() && Number(p.percent) > 0).map((p) => ({ ...p, percent: Number(p.percent) })),
       });
       const clean = shares.filter((s) => s.email.trim()).map((s) => ({ ...s, email: s.email.trim(), percent: Number(s.percent) }));
@@ -105,9 +106,15 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
         )}
       </Section>
 
-      <Section n={3} title="Credits" help="Everyone who played, produced, engineered or wrote it. Fans see these under the song's Credits dropdown.">
-        <RowsEditor<CreditLine> rows={credits} setRows={setCredits} blank={{ name: "", role: "" }} addLabel="Add a credit"
-          cols={[{ key: "name", placeholder: "Name" }, { key: "role", placeholder: "Role (pick or type)", list: "credit-roles", width: "md:w-56" }]} />
+      <Section n={3} title="Credits" help="Everyone who played, produced, engineered or wrote it. Fans see these under the song's Credits dropdown. Add someone's email (optional, never shown) and if they're on Bazzy their name becomes a link fans can use to reach them.">
+        <RowsEditor<CreditLine> rows={credits} setRows={setCredits} blank={{ name: "", role: "", email: "" }} addLabel="Add a credit"
+          cols={[{ key: "name", placeholder: "Name" }, { key: "role", placeholder: "Role (pick or type)", list: "credit-roles", width: "md:w-56" },
+                 { key: "email", placeholder: "Email (private, optional)", type: "email", width: "md:w-60" }]} />
+        {credits.some((c) => c.member_id) && (
+          <p className="text-[11px] text-[#5A607A] mt-2">
+            On Bazzy: {credits.filter((c) => c.member_id).map((c) => c.name).join(", ")}
+          </p>
+        )}
       </Section>
 
       <Section n={4} title="Publishing" badge={total(pubTotal, false)}

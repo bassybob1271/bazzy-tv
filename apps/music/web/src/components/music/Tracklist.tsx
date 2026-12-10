@@ -4,6 +4,7 @@ import { api, ArtistCard, Release, Track } from "@/lib/api";
 import { usePlayer, fmtTime, QueueItem } from "@/store/usePlayer";
 import { useStore } from "@/store/useStore";
 import { SongCredits } from "./SongCredits";
+import { AddToPlaylist } from "./AddToPlaylist";
 
 const PINK = "#E8629A";
 
@@ -81,6 +82,7 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
               >
                 Credits {open === t.id ? "▴" : "▾"}
               </button>
+              {t.has_audio && release.status === "published" && <AddToPlaylist trackId={t.id} trackTitle={t.title} />}
               <AccessTag t={t} />
               <span className="w-11 text-right text-xs font-mono text-[#5A607A] flex-shrink-0">{fmtTime(t.duration_sec)}</span>
               {!t.access?.kind || t.access.kind === "play" ? (

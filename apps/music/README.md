@@ -21,6 +21,27 @@ BazzyBox and Bazzy Chat.
 - **Videos & concerts**: music videos (YouTube, Vimeo, .mp4, .m3u8), plus the artist's Bazzy Live shows, added on their own
   (a free preview while on air, then tickets or the replay on Bazzy Live)
 
+## Credits link to people on Bazzy
+
+In the studio, each credit can carry an email (optional, private). If it belongs to a Bazzy member, their name in
+the song's **Credits** dropdown becomes a link. It opens a card to reach them the way they chose under
+**My music → When you're in a song's credits**: a Bazzy message (the default; Bazzy emails it to them, so their
+address stays private and they get the sender's email to write back), their email shown, or no contact. Fans
+never see the email a credit was saved with. A message needs a sign-in; 10 an hour per sender.
+
+Colleagues who join later: a credit saved with someone's email turns into a link by itself as soon as they sign up
+and confirm that address (or sign in with Google/Apple). A credit with only a name is matched to Bazzy members with
+that name, but never linked automatically: the artist sees "People from your credits are on Bazzy" in the studio
+and confirms "That's them" (or "Not them"). Either way the link stands in for the colleague's email.
+
+## Listener playlists
+
+Anyone signed in can make playlists: **+** next to any song (release pages, My music, other people's playlists),
+or **My music → Your playlists**. A playlist is private until its owner taps **Share**, which makes it open to anyone
+with the link (`music.bazzy.tv/p/<id>`). Owners rename, describe, reorder, remove songs and delete. Playing from a
+playlist charges and pays exactly like playing the song anywhere else; songs that get unpublished drop out of view.
+Up to 200 playlists of 1,000 songs each.
+
 ## Money
 
 One wallet, 1 credit = $0.01. Nothing renews.
