@@ -125,13 +125,13 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
                  { key: "role", placeholder: "Role", list: "credit-roles", width: "md:w-40" }, { key: "percent", placeholder: "%", type: "number", width: "md:w-20" }]} />
       </Section>
 
-      <Section n={6} title="Price" help="What a fan pays from their wallet. 1 credit = 1¢. You keep 80% after the 3% + 7% fees.">
+      <Section n={6} title="Price" help="What a fan pays from their wallet. 1 credit = 1¢, to the thousandth. You keep 80% after the 3% + 7% fees, paid to the millicredit.">
         <div className="grid grid-cols-2 gap-3 max-w-md">
-          <Field label="Listen (replays free 24 h)" hint={`$${(t.play_credits / 100).toFixed(2)} a listen`}>
-            <input type="number" min={0} max={100} className={inputCls} value={t.play_credits} onChange={(e) => setT({ ...t, play_credits: Number(e.target.value) })} />
+          <Field label="Listen (replays free 24 h)" hint={`${+t.play_credits.toFixed(3)}¢ a listen · fractions OK, e.g. 1.5`}>
+            <input type="number" min={0} max={100} step={0.001} className={inputCls} value={t.play_credits} onChange={(e) => setT({ ...t, play_credits: Number(e.target.value) })} />
           </Field>
           <Field label="Keep it forever" hint={`$${(t.buy_credits / 100).toFixed(2)}`}>
-            <input type="number" min={0} max={5000} className={inputCls} value={t.buy_credits} onChange={(e) => setT({ ...t, buy_credits: Number(e.target.value) })} />
+            <input type="number" min={0} max={5000} step={0.001} className={inputCls} value={t.buy_credits} onChange={(e) => setT({ ...t, buy_credits: Number(e.target.value) })} />
           </Field>
         </div>
       </Section>

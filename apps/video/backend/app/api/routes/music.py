@@ -24,6 +24,7 @@ import tempfile
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal, Optional
 from urllib.parse import quote, urlparse
@@ -45,6 +46,7 @@ from app.models.models import (ContentStatus, CreditTransaction, FilmmakerProfil
 from app.services import storage
 from app.services.credit_service import CreditService, creator_share
 from app.services.splits import pay_sale, sheet_for
+from app.services.money import num
 
 router = APIRouter(prefix="/music", tags=["music"])
 
@@ -375,9 +377,10 @@ async def preview(track_id: str, user: Optional[User] = Depends(optional_user), 
 
 # ── Selling: listens and purchases ────────────────────────────────────────────────────────────────────
 
-async def _pay_artist(db: AsyncSession, t: MusicTrack, a: MusicArtist, gross: int, sale_ref: str) -> list[dict] | int:
-    """Add the sale to the song's running total and pay every whole credit now owed: to the split sheet
-    if the song has one, otherwise to the artist's earnings. Doesn't commit."""
+async def _pay_artist(db: AsyncSession, t: MusicTrack, a: MusicArtist, gross, sale_ref: str):
+    """Pay the artist's share of this sale now, to the millicredit: to the song's split sheet if it has one,
+    otherwise to the artist's earnings. Worked on the song's running total, so the sub-millicredit
+    remainders add up over time instead of being lost. Doesn't commit."""
     row = (await db.execute(update(MusicTrack).where(MusicTrack.id == t.id)
                             .values(gross_credits=MusicTrack.gross_credits + gross)
                             .returning(MusicTrack.gross_credits, MusicTrack.paid_credits))).one()
@@ -392,7 +395,7 @@ async def _pay_artist(db: AsyncSession, t: MusicTrack, a: MusicArtist, gross: in
     return owed
 
 
-async def _charge(db: AsyncSession, user: User, credits: int, note: str, ref: str) -> int:
+async def _charge(db: AsyncSession, user: User, credits, note: str, ref: str):
     uid = user.id  # read before a rollback expires the object
     res = await db.execute(update(User).where(User.id == uid, User.credit_balance >= credits)
                            .values(credit_balance=User.credit_balance - credits).returning(User.credit_balance))
@@ -400,7 +403,7 @@ async def _charge(db: AsyncSession, user: User, credits: int, note: str, ref: st
     if bal is None:
         await db.rollback()
         have = (await db.execute(select(User.credit_balance).where(User.id == uid))).scalar_one()
-        raise HTTPException(402, detail={"error": "insufficient credits", "credits": have, "needed": credits})
+        raise HTTPException(402, detail={"error": "insufficient credits", "credits": num(have), "needed": num(credits)})
     db.add(CreditTransaction(id=str(uuid.uuid4()), user_id=uid, transaction_type=TransactionType.APP_DEBIT,
                              credits_delta=-credits, description=f"Bazzy Music · {note}",
                              extra_data={"app": "music", "ref": ref}))
@@ -708,8 +711,8 @@ class TrackEdit(BaseModel):
     p_line: Optional[str] = Field(None, max_length=300)
     c_line: Optional[str] = Field(None, max_length=300)
     explicit: Optional[bool] = None
-    play_credits: Optional[int] = Field(None, ge=0, le=100)
-    buy_credits: Optional[int] = Field(None, ge=0, le=5000)
+    play_credits: Optional[Decimal] = Field(None, ge=0, le=100, decimal_places=3)    # fractions allowed: 1.5 = 1½¢
+    buy_credits: Optional[Decimal] = Field(None, ge=0, le=5000, decimal_places=3)
     credits: Optional[list[CreditIn]] = Field(None, max_length=80)
     publishing: Optional[list[PublishingIn]] = Field(None, max_length=30)
 

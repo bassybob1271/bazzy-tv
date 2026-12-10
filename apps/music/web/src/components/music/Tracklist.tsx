@@ -30,7 +30,7 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
 
   async function buy(t: Track) {
     if (!isAuthenticated) { window.location.href = `/auth/login?redirect=${encodeURIComponent(location.pathname)}`; return; }
-    if (!confirm(`Keep "${t.title}" forever for ◈ ${t.buy_credits} credits ($${(t.buy_credits / 100).toFixed(2)})?`)) return;
+    if (!confirm(`Keep "${t.title}" forever for ◈ ${t.buy_credits} credits ($${(t.buy_credits / 100).toFixed(t.buy_credits % 1 ? 5 : 2).replace(/0+$/, "")})?`)) return;
     setBusy(t.id);
     try {
       await api.music.buy(t.id);

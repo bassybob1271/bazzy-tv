@@ -460,11 +460,14 @@ async def test_split_rules():
                          {"email": "b@x.example", "role": "venue", "percent": 33.33}, {"email": "c@x.example", "role": "producer", "percent": 33.33})
         assert ok.status_code == 201
         assert (await sheet({"email": "a@x.example", "role": "band", "percent": 100})).status_code == 409  # one split per show
-        # Rounding leftovers go to the first line, so the cuts always add up to the sale.
+        # Cuts are to the millicredit; rounding leftovers go to the first line, so the cuts always add up to the sale.
         r = await c.post(f"/api/v1/apps/wallet/{band}/earnings", headers={"authorization": LIVE_AUTH},
                          json={"gross_credits": 139, "ref": "rules-1", "source_ref": "show-rules"})
         share = r.json()["creator_credits"]
-        assert [x["credits"] for x in r.json()["split"]] == [share - 2 * (share * 3333 // 10000), share * 3333 // 10000, share * 3333 // 10000]
+        m = round(share * 1000)  # millicredits
+        cut = m * 3333 // 10000
+        assert [round(x["credits"] * 1000) for x in r.json()["split"]] == [m - 2 * cut, cut, cut]
+        assert sum(round(x["credits"] * 1000) for x in r.json()["split"]) == m
         # Only the owner edits; people not on it can't see it; a split that has paid can't be deleted.
         sid = ok.json()["id"]
         venue = await member(0, "b@x.example")
@@ -584,9 +587,9 @@ async def test_a_concert_from_scheduling_to_split_payouts():
             assert grant.expires_at.replace(tzinfo=timezone.utc) >= starts + timedelta(days=29, hours=23)
             txn = (await db.execute(select(CreditTransaction).where(CreditTransaction.user_id == fan))).scalars().all()
             assert [t.description for t in txn] == ["Ticket: Four Voices"]
-        # 200 → 144 creator share → 101 band (70% + rounding) / 43 venue.
+        # 200 → 144 creator share → 100.8 band (70%) / 43.2 venue (30%), to the millicredit.
         st = (await c.get(f"/api/v1/splits/{(await c.get('/api/v1/splits', headers=bearer(band))).json()[0]['id']}/statement", headers=bearer(band))).json()
-        assert {p["role"]: p["credits"] for p in st["people"]} == {"band": 101, "venue": 43}
+        assert {p["role"]: p["credits"] for p in st["people"]} == {"band": 100.8, "venue": 43.2}
 
         # Not on air yet: the playback endpoint says so.
         assert (await c.get(f"/api/v1/live/{show}/playback", headers=bearer(fan))).json()["live_state"] == "scheduled"

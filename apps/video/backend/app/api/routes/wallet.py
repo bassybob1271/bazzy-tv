@@ -7,6 +7,7 @@ from app.db.database import get_db
 from app.models.models import User, CreditTransaction
 from app.core.security import get_current_user
 from app.services.credit_service import CreditService
+from app.services.money import num, usd
 try:
     import stripe
 except ImportError:
@@ -27,9 +28,9 @@ class CheckoutRequest(BaseModel):
 @router.get("/")
 async def get_wallet(current_user: User = Depends(get_current_user)):
     return {
-        "credit_balance": current_user.credit_balance,
-        "lifetime_credits": current_user.lifetime_credits,
-        "usd_equivalent": round(current_user.credit_balance / settings.CREDITS_PER_DOLLAR, 2),
+        "credit_balance": num(current_user.credit_balance),
+        "lifetime_credits": num(current_user.lifetime_credits),
+        "usd_equivalent": round(usd(current_user.credit_balance), 2),
     }
 
 

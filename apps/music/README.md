@@ -28,14 +28,17 @@ One wallet, 1 credit = $0.01. Nothing renews.
 | | Default | Notes |
 |---|---|---|
 | Preview | free | first 30 seconds (`MUSIC_PREVIEW_SEC`), no account needed |
-| Listen | ◈ 3 ($0.03) | the whole song; replays free for 24 hours. Artist sets 0–100 per song |
+| Listen | ◈ 3 ($0.03) | the whole song; replays free for 24 hours. Artist sets 0–100 per song, fractions allowed |
 | Keep it | ◈ 99 ($0.99) | forever. Artist sets 0–5,000 per song |
 
-The creator share is the same as films and Bazzy Live tickets (3% + 7% fees off the top, 80% of the rest). It's
-worked out on each song's running total, so a 3-credit listen doesn't lose its fraction to rounding, and every whole
-credit owed is paid **in the same transaction as the listen**: to the song's split sheet (`app: "music"`,
-`source_ref: <song id>`) if it has one, otherwise to the artist. Cuts land in Bazzy earnings: spend them from the
-wallet or cash out with Stripe Connect on Bazzy TV. Collaborators not on Bazzy get an email and their cut waits for them.
+Credits are kept to the **millicredit** (0.001 credit, a thousandth of a cent) across the wallet, earnings
+and splits. The creator share is the same as films and Bazzy Live tickets (3% + 7% fees off the top, 80% of
+the rest): a 3-credit listen pays the artist **2.16**, in the same transaction as the listen. It goes to the
+song's split sheet (`app: "music"`, `source_ref: <song id>`) if it has one, otherwise to the artist; a ten-way
+split pays 0.216 to each person. Artists can price a listen in fractions too (1.5 = 1½¢). Cuts land in Bazzy
+earnings: spend them from the wallet, or cash out with Stripe Connect on Bazzy TV. Payouts move whole cents;
+the fraction of a cent stays in earnings until it adds up. Collaborators not on Bazzy get an email and their
+cut waits for them.
 
 ## Pushing a release from Mazzy
 

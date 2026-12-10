@@ -22,6 +22,7 @@ the app, so an app can only touch wallets of people who signed in to it with Baz
 """
 import secrets
 import uuid
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -34,6 +35,7 @@ from app.db.database import get_db
 from app.models.models import AppWalletEntry, CreditTransaction, TransactionType, User
 from app.services.credit_service import CreditService, creator_share
 from app.services.splits import pay_sale, sheet_for
+from app.services.money import num
 
 # Split sheets name the app they belong to by a short name, not the OAuth client id.
 APP_OF = {"bazzylive": "live", "bazzybox": "box"}
@@ -59,18 +61,20 @@ async def _member(db: AsyncSession, sub: str) -> User:
 
 
 class Entry(BaseModel):
-    credits: int = Field(..., ne=0, ge=-10_000_000, le=10_000_000)
+    credits: Decimal = Field(..., ge=-10_000_000, le=10_000_000, decimal_places=3)   # whole credits, or to the millicredit
     ref: str = Field(..., min_length=1, max_length=120)
     note: str = Field("", max_length=300)
 
 
 @router.get("/{sub}")
 async def balance(sub: str, c: dict = Depends(wallet_client), db: AsyncSession = Depends(get_db)):
-    return {"credits": (await _member(db, sub)).credit_balance}
+    return {"credits": num((await _member(db, sub)).credit_balance)}
 
 
 @router.post("/{sub}/entries")
 async def entry(sub: str, e: Entry, c: dict = Depends(wallet_client), db: AsyncSession = Depends(get_db)):
+    if e.credits == 0:
+        raise HTTPException(422, "credits can't be 0")
     await _member(db, sub)
     app_name = c.get("name") or c["client_id"]
     key = f"{c['client_id']}:{e.ref}"
@@ -80,7 +84,7 @@ async def entry(sub: str, e: Entry, c: dict = Depends(wallet_client), db: AsyncS
         bal = (await db.execute(select(User.credit_balance).where(User.id == sub))).scalar_one()
         if prior.user_id != sub or prior.credits != e.credits:
             raise HTTPException(409, "this ref was already used for a different entry")
-        return {"applied": False, "accepted": prior.applied, "credits": bal}
+        return {"applied": False, "accepted": prior.applied, "credits": num(bal)}
 
     # Charge only if the balance covers it, in the same statement that checks it.
     res = await db.execute(
@@ -93,7 +97,7 @@ async def entry(sub: str, e: Entry, c: dict = Depends(wallet_client), db: AsyncS
     if new_bal is None:
         await db.rollback()
         bal = (await db.execute(select(User.credit_balance).where(User.id == sub))).scalar_one()
-        raise HTTPException(402, detail={"error": "insufficient credits", "credits": bal})
+        raise HTTPException(402, detail={"error": "insufficient credits", "credits": num(bal)})
 
     txn = CreditTransaction(
         id=str(uuid.uuid4()),
@@ -112,12 +116,12 @@ async def entry(sub: str, e: Entry, c: dict = Depends(wallet_client), db: AsyncS
         # Same ref raced in from a retry: theirs won, ours rolls back whole.
         await db.rollback()
         bal = (await db.execute(select(User.credit_balance).where(User.id == sub))).scalar_one()
-        return {"applied": False, "accepted": True, "credits": bal}
-    return {"applied": True, "accepted": True, "credits": new_bal}
+        return {"applied": False, "accepted": True, "credits": num(bal)}
+    return {"applied": True, "accepted": True, "credits": num(new_bal)}
 
 
 class Earning(BaseModel):
-    gross_credits: int = Field(..., gt=0, le=10_000_000)
+    gross_credits: Decimal = Field(..., gt=0, le=10_000_000, decimal_places=3)
     source_ref: str | None = Field(None, max_length=120)
     ref: str = Field(..., min_length=1, max_length=120)
     note: str = Field("", max_length=300)
@@ -129,7 +133,7 @@ async def earning(sub: str, e: Earning, c: dict = Depends(wallet_client), db: As
     key = f"{c['client_id']}:earn:{e.ref}"
     share = creator_share(e.gross_credits)
     if await db.get(AppWalletEntry, key):
-        return {"applied": False, "creator_credits": share}
+        return {"applied": False, "creator_credits": num(share)}
     sheet = await sheet_for(db, sub, APP_OF.get(c["client_id"], c["client_id"]), e.source_ref) if e.source_ref else None
     split = None
     if sheet:
@@ -141,5 +145,5 @@ async def earning(sub: str, e: Earning, c: dict = Depends(wallet_client), db: As
         await db.commit()
     except IntegrityError:
         await db.rollback()
-        return {"applied": False, "creator_credits": share}
-    return {"applied": True, "creator_credits": share, "split": split}
+        return {"applied": False, "creator_credits": num(share)}
+    return {"applied": True, "creator_credits": num(share), "split": split}

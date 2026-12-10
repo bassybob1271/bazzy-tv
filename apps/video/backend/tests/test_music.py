@@ -1,5 +1,6 @@
 """Bazzy Music: artist pages, releases, credits/publishing/splits, and fans paying credits to listen."""
 import io
+from decimal import ROUND_DOWN, Decimal
 import os
 import struct
 import tempfile
@@ -159,8 +160,8 @@ async def test_listen_charges_fan_and_pays_artist_at_once():
         # Replays within 24 hours are free
         assert (await c.post(f"/api/v1/music/tracks/{state['track']}/play")).json()["charged"] == 0
     assert await balance(FAN) == 997
-    assert await earnings(ARTIST) == creator_share(3)
-    # Running total: three listens earn exactly what 9 credits would, nothing lost to rounding
+    assert await earnings(ARTIST) == creator_share(3) == Decimal("2.16")
+    # Paid to the millicredit: a 3-credit listen pays the artist 2.16
     async with AsyncSessionLocal() as db:
         t = await db.get(MusicTrack, state["track"])
         assert t.gross_credits == 3 and t.paid_credits == creator_share(3) and t.plays == 2
@@ -193,7 +194,7 @@ async def test_split_sheet_divides_a_purchase():
         assert lib[0]["track"]["access"]["kind"] == "buy"
     owed = creator_share(3 + 99) - creator_share(3)
     prod = await earnings(PRODUCER)
-    assert prod == owed * 2500 // 10000
+    assert prod == (owed * 2500 / 10000).quantize(Decimal("0.001"), rounding=ROUND_DOWN)
     assert (await earnings(ARTIST)) - before_band + prod == owed
     async with client() as c:  # splits show names and roles, never emails
         page = (await c.get("/api/v1/music/artists/tuba-skinny")).json()
@@ -253,3 +254,59 @@ async def test_mazzy_playlist_becomes_a_draft_release(monkeypatch):
     rel = next(x for x in page["releases"] if x["title"] == "Live at Greenhouse")
     assert rel["status"] == "draft" and rel["artwork_url"]
     assert [t["title"] for t in rel["tracks"]] == ["Basin Street", "Panama"]
+
+
+def test_millicredits():
+    from app.services.money import mc, num
+    from app.services.splits import allocate
+
+    class S:  # a split line
+        def __init__(self, bp): self.bp = bp
+    # A 3-credit listen split ten ways: exactly 0.216 each of the 2.16 creator share
+    cuts = allocate(creator_share(3), [S(1000)] * 10)
+    assert cuts == [Decimal("0.216")] * 10 and sum(cuts) == Decimal("2.16")
+    # Thirds: leftovers go to the first line, total is exact
+    cuts = allocate(Decimal("1"), [S(3334), S(3333), S(3333)])
+    assert cuts == [Decimal("0.334"), Decimal("0.333"), Decimal("0.333")]
+    assert mc(0.1) == Decimal("0.100") and num(Decimal("5.000")) == 5 and num(Decimal("2.160")) == 2.16
+
+
+async def test_fractional_price_and_payout_keeps_the_fraction(monkeypatch):
+    from app.services import credit_service as cs
+    from app.models.models import FilmmakerEarning, Payout
+
+    async with client(ARTIST) as c:
+        page = (await c.get("/api/v1/music/me")).json()["artist"]
+        tid = page["releases"][0]["tracks"][0]["id"]
+        r = await c.patch(f"/api/v1/music/tracks/{tid}", json={"play_credits": 1.5})
+        assert r.status_code == 200 and r.json()["play_credits"] == 1.5
+
+    # Earnings of 12.345 credits pay out 12¢ by bank; 0.345 stays payable.
+    async with AsyncSessionLocal() as db:
+        fm = (await db.execute(select(FilmmakerProfile).where(FilmmakerProfile.user_id == PRODUCER))).scalar_one()
+        for e in (await db.execute(select(FilmmakerEarning).where(FilmmakerEarning.filmmaker_id == fm.id))).scalars():
+            e.settled = True
+        db.add(FilmmakerEarning(filmmaker_id=fm.id, credits_earned=Decimal("12.345"), usd_equivalent=0.12345, settled=False))
+        fm.stripe_connect_id = "acct_test"
+        await db.commit()
+        fid = fm.id
+    sent = {}
+
+    class FakeStripe:
+        class StripeError(Exception): ...
+        class Transfer:
+            @staticmethod
+            def create(**kw):
+                sent.update(kw)
+                return type("T", (), {"id": "tr_1"})()
+    monkeypatch.setattr(cs, "stripe", FakeStripe)
+    monkeypatch.setattr(cs.settings, "MIN_PAYOUT_USD", 0.10)
+    import app.services.stripe_connect as sc
+    monkeypatch.setattr(sc, "transfers_status", lambda acct: "active")
+    async with AsyncSessionLocal() as db:
+        out = await cs.CreditService().trigger_payout(db, fid)
+    assert sent["amount"] == 12 and out["amount_usd"] == 0.12
+    async with AsyncSessionLocal() as db:
+        left = (await db.execute(select(FilmmakerEarning).where(FilmmakerEarning.filmmaker_id == fid,
+                                                                FilmmakerEarning.settled == False))).scalars().all()  # noqa: E712
+        assert [e.credits_earned for e in left] == [Decimal("0.345")]

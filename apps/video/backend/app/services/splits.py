@@ -6,11 +6,14 @@ it: the venue, producers, engineers, openers, the rest of the band. The creator 
 earnings: spend it from the Bazzy wallet, or cash it out. Someone who isn't on Bazzy yet has their cut
 held under their email and claimed the moment they sign in with that email verified.
 
-Money is whole credits. Each cut is rounded down; the credits left over by rounding go to the first
-person on the sheet (put the band first), so the cuts always add up to the sale.
+Money is kept to the millicredit (0.001 credit): a 3-credit listen split ten ways pays 0.3 to each. Each
+cut is rounded down to the millicredit; the few millicredits left over by rounding go to the first person
+on the sheet (put the band first), so the cuts always add up to the sale exactly.
 """
 import uuid
 from decimal import Decimal, InvalidOperation
+
+from app.services.money import from_milli, to_milli
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
@@ -20,7 +23,7 @@ from app.models.models import FilmmakerProfile, SplitPayment, SplitShare, SplitS
 from app.services.credit_service import CreditService
 
 FULL = 10_000  # basis points in 100%
-MAX_SHARES = 50
+MAX_SHARES = 500   # a film's full crew: cast, crew, post, music, investors
 
 
 def percent_to_bp(p) -> int:
@@ -57,10 +60,11 @@ def validate_shares(shares: list[dict]) -> list[dict]:
     return out
 
 
-def allocate(credits: int, shares: list[SplitShare]) -> list[int]:
-    cuts = [credits * s.bp // FULL for s in shares]
-    cuts[0] += credits - sum(cuts)
-    return cuts
+def allocate(credits, shares: list[SplitShare]) -> list[Decimal]:
+    m = to_milli(credits)
+    cuts = [m * s.bp // FULL for s in shares]
+    cuts[0] += m - sum(cuts)
+    return [from_milli(c) for c in cuts]
 
 
 async def sheet_for(db: AsyncSession, owner_id: str, app: str, source_ref: str) -> SplitSheet | None:
@@ -73,20 +77,24 @@ async def _verified_member(db: AsyncSession, email: str) -> User | None:
     return u if u and u.is_active and u.is_verified else None
 
 
-async def pay_sale(db: AsyncSession, sheet: SplitSheet, creator_credits: int, sale_ref: str, title_id: str | None = None) -> list[dict]:
+async def pay_sale(db: AsyncSession, sheet: SplitSheet, creator_credits, sale_ref: str, title_id: str | None = None) -> list[dict]:
     """Divide one sale's creator share by the sheet. Doesn't commit."""
     svc = CreditService()
     paid = []
+    # One lookup for everyone on the sheet (a film crew can be hundreds of people)
+    emails = [s.email for s in sheet.shares]
+    members = {u.email.lower(): u for u in (await db.execute(
+        select(User).where(func.lower(User.email).in_(emails), User.is_active.is_(True), User.is_verified.is_(True)))).scalars()}
     for share, cut in zip(sheet.shares, allocate(creator_credits, sheet.shares)):
         if cut <= 0:
             continue
-        member = await _verified_member(db, share.email)
+        member = members.get(share.email)
         pay = SplitPayment(id=str(uuid.uuid4()), sheet_id=sheet.id, sale_ref=sale_ref, email=share.email, role=share.role, credits=cut)
         if member:
             pay.user_id = member.id
             pay.earning_id = await svc.add_earning(db, member.id, cut, title_id=title_id)
         db.add(pay)
-        paid.append({"email": share.email, "role": share.role, "credits": cut, "held": member is None})
+        paid.append({"email": share.email, "role": share.role, "credits": float(cut), "held": member is None})
     return paid
 
 
