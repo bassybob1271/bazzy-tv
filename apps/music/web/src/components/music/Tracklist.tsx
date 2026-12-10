@@ -23,7 +23,7 @@ function AccessTag({ t }: { t: Track }) {
 export function Tracklist({ release, artist, onChange }: { release: Release; artist: ArtistCard; onChange?: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const { queue, index, playing, playQueue } = usePlayer();
+  const { queue, index, playing, playOrToggle } = usePlayer();
   const { isAuthenticated, fetchWallet } = useStore();
   const current = queue[index]?.track.id;
   const items = queueFor(release, artist);
@@ -54,9 +54,9 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
           <li key={t.id}>
             <div className={`flex items-center gap-3 px-3 md:px-4 py-2.5 ${isCur ? "bg-white/5" : "hover:bg-white/[0.03]"}`}>
               <button
-                onClick={() => playQueue(items, i)}
+                onClick={() => playOrToggle(items, i)}
                 disabled={!t.has_audio}
-                aria-label={`Play ${t.title}`}
+                aria-label={`${isCur && playing ? "Pause" : "Play"} ${t.title}`}
                 className="w-8 h-8 flex-shrink-0 grid place-items-center rounded-full text-sm disabled:opacity-30"
                 style={isCur ? { background: PINK, color: "#000" } : { border: "1px solid rgba(255,255,255,.15)" }}
               >

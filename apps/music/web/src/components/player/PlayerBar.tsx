@@ -9,7 +9,7 @@ const PINK = "#E8629A";
 /** The bar along the bottom of every page: plays the queue, stops previews at their limit. */
 export function PlayerBar() {
   const { queue, index, src, previewSeconds, loading, playing, error, notice, pendingCharge,
-          next, prev, setPlaying, confirmCharge, cancelCharge, clearNotice, playQueue } = usePlayer();
+          next, prev, setPlaying, toggle, confirmCharge, cancelCharge, clearNotice, playQueue } = usePlayer();
   const { isAuthenticated, wallet } = useStore();
   const audio = useRef<HTMLAudioElement>(null);
   const [t, setT] = useState(0);
@@ -119,7 +119,7 @@ export function PlayerBar() {
             <div className="flex items-center gap-1 flex-shrink-0">
               <button onClick={prev} aria-label="Previous" className="w-9 h-9 grid place-items-center text-[#A0A8C0] hover:text-white">⏮</button>
               <button
-                onClick={() => (src ? setPlaying(!playing) : playQueue(queue, index))}
+                onClick={toggle}
                 aria-label={playing ? "Pause" : "Play"}
                 className="w-11 h-11 grid place-items-center rounded-full text-black text-lg font-bold"
                 style={{ background: PINK }}
