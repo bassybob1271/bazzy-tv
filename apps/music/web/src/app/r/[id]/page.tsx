@@ -2,11 +2,12 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { api, Release } from "@/lib/api";
+import { api, ArtistPage, Release, Video } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { usePlayer } from "@/store/usePlayer";
 import { Tracklist, queueFor } from "@/components/music/Tracklist";
 import { Backdrop, Hero } from "@/components/music/Hero";
+import { ArtistMenus, ArtistSidebar } from "@/components/music/ArtistExtras";
 
 export default function ReleasePage() {
   const { id } = useParams<{ id: string }>();
@@ -14,7 +15,17 @@ export default function ReleasePage() {
   const { playOrToggle, queue: pq, index: pi, playing } = usePlayer();
   const [r, setR] = useState<Release | null>(null);
   const [err, setErr] = useState("");
-  const load = useCallback(() => { api.music.release(id).then(setR).catch((e) => setErr(e.message)); }, [id]);
+  const [a, setA] = useState<ArtistPage | null>(null); // the artist's full page: reviews, team, links, videos, bio
+  const [video, setVideo] = useState<Video | null>(null);
+  const load = useCallback(() => {
+    api.music.release(id).then((rel) => {
+      setR(rel);
+      if (rel.artist) api.music.artist(rel.artist.slug).then((p) => {
+        setA(p);
+        setVideo((v) => v ?? p.videos.find((x) => x.live_state === "ON_AIR") ?? p.videos[0] ?? null);
+      }).catch(() => setA(null));
+    }).catch((e) => setErr(e.message));
+  }, [id]);
   useEffect(() => { if (hydrated) load(); }, [hydrated, isAuthenticated, load]);
 
   if (err) return <div className="max-w-xl mx-auto px-6 py-32 text-center text-[#A0A8C0]">{err}</div>;
@@ -34,24 +45,50 @@ export default function ReleasePage() {
             <h1 className="text-5xl md:text-7xl font-black tracking-tight leading-[0.95] mt-2 drop-shadow-[0_2px_24px_rgba(0,0,0,.6)]">{r.title}</h1>
             <p className="mt-3 text-[#C9CEDD] md:text-lg">
               <Link href={`/a/${r.artist.slug}`} className="text-white font-bold hover:underline">{r.artist.name}</Link>
-              {" · "}{r.tracks.length} songs{total ? `, ${Math.round(total / 60)} min` : ""}
+              {" · "}{r.tracks.length} {r.tracks.length === 1 ? "song" : "songs"}{total ? `, ${Math.round(total / 60)} min` : ""}
             </p>
             {r.description && <p className="mt-3 max-w-xl text-sm text-[#A0A8C0] whitespace-pre-line">{r.description}</p>}
+            <div className="mt-6 flex flex-wrap items-center gap-2">
             <button onClick={() => {
               const q = queueFor(r, r.artist!);
               const at = q.findIndex((x) => x.track.id === pq[pi]?.track.id);
               playOrToggle(q, at >= 0 ? at : 0);
-            }} className="mt-6 rounded-full bg-[#E8629A] px-8 py-3 text-sm font-bold text-black hover:bg-[#F27DB0]">
+            }} className="rounded-full bg-[#E8629A] px-8 py-3 text-sm font-bold text-black hover:bg-[#F27DB0]">
               {mine && playing ? "❚❚ Pause" : "▶ Play"}
             </button>
+            {a && <ArtistMenus a={a} />}
+            </div>
           </div>
         </div>
       </Hero>
-      <div className="max-w-5xl mx-auto px-4 md:px-8">
+      <div className="max-w-6xl mx-auto px-4 md:px-8 grid lg:grid-cols-[1fr_380px] gap-10">
+        <div className="min-w-0 space-y-10">
+        <section>
       <Tracklist release={r} artist={r.artist} onChange={load} />
       <p className="mt-4 text-[11px] text-[#5A607A]">
         {[r.label && `℗ ${r.label}`, r.upc && `UPC ${r.upc}`].filter(Boolean).join(" · ")}
       </p>
+        </section>
+        {a && a.releases.filter((x) => x.id !== r.id && x.status === "published").length > 0 && (
+          <section>
+            <h2 className="text-xl font-black mb-4">More from {a.name}</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
+              {a.releases.filter((x) => x.id !== r.id && x.status === "published").map((x) => (
+                <Link key={x.id} href={`/r/${x.id}`} className="group">
+                  <div className="aspect-square rounded-lg overflow-hidden bg-[#1A1D2E]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {x.artwork_url && <img src={x.artwork_url} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />}
+                  </div>
+                  <div className="mt-2 text-sm font-semibold line-clamp-1">{x.title}</div>
+                  <div className="text-xs text-[#A0A8C0]">{x.kind === "ep" ? "EP" : x.kind}{x.release_date ? ` · ${x.release_date.slice(0, 4)}` : ""}</div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+        <Link href={`/a/${r.artist.slug}`} className="inline-block text-sm text-[#A0A8C0] hover:text-white">Go to {r.artist.name}&apos;s page →</Link>
+        </div>
+        {a && <ArtistSidebar a={a} video={video} setVideo={setVideo} />}
       </div>
     </div>
   );

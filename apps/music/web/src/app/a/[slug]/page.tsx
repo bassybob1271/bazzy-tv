@@ -5,15 +5,9 @@ import { useParams } from "next/navigation";
 import { api, ArtistPage, Video } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { usePlayer } from "@/store/usePlayer";
-import { Dropdown } from "@/components/music/Dropdown";
 import { Tracklist, queueFor } from "@/components/music/Tracklist";
-import { VideoStage, VideoThumb } from "@/components/music/VideoPlayer";
+import { ArtistMenus, ArtistSidebar } from "@/components/music/ArtistExtras";
 import { Backdrop, Hero } from "@/components/music/Hero";
-
-const SOCIAL_LABEL: Record<string, string> = {
-  instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", x: "X", facebook: "Facebook", threads: "Threads",
-  spotify: "Spotify", apple_music: "Apple Music", bandcamp: "Bandcamp", soundcloud: "SoundCloud", website: "Website",
-};
 
 function kindLabel(k: string) {
   return k === "ep" ? "EP" : k.charAt(0).toUpperCase() + k.slice(1);
@@ -41,8 +35,6 @@ export default function ArtistPageView() {
 
   const card = { id: a.id, name: a.name, slug: a.slug, genres: a.genres, photo_url: a.photo_url };
   const latest = a.releases.find((r) => r.status === "published" && r.tracks.some((t) => t.has_audio));
-  const socials = Object.entries(a.socials);
-  const titleOf = (rid: string | null) => a.releases.find((r) => r.id === rid)?.title;
 
   return (
     <div>
@@ -69,59 +61,7 @@ export default function ArtistPageView() {
                   {playing && latest.tracks.some((t) => t.id === pq[pi]?.track.id) ? "❚❚ Pause" : `▶ Play ${latest.title}`}
                 </button>
               )}
-              <Dropdown label="Reviews" count={a.reviews.length} wide>
-                {a.reviews.length === 0 ? <p className="text-sm text-[#5A607A]">No reviews yet.</p> : (
-                  <ul className="space-y-4">
-                    {a.reviews.map((r) => (
-                      <li key={r.id} className="border-b border-white/5 pb-4 last:border-0 last:pb-0">
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="text-xs uppercase tracking-wider text-[#E8629A] font-semibold">{r.outlet}</span>
-                          <span className="text-[11px] text-[#5A607A]">
-                            {r.rating && <span className="font-mono text-[#F5C842] mr-2">{r.rating}</span>}
-                            {r.published_on}
-                          </span>
-                        </div>
-                        {r.headline && <p className="font-semibold mt-1">{r.headline}</p>}
-                        {r.excerpt && <p className="text-sm text-[#A0A8C0] mt-1">&ldquo;{r.excerpt}&rdquo;</p>}
-                        <p className="text-[11px] text-[#5A607A] mt-1">
-                          {[r.author, titleOf(r.release_id) && `on ${titleOf(r.release_id)}`].filter(Boolean).join(" · ")}
-                          {r.url && <> · <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-white">Read the review ↗</a></>}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Dropdown>
-              <Dropdown label="Team" count={a.representation.length}>
-                {a.representation.length === 0 ? <p className="text-sm text-[#5A607A]">No team listed.</p> : (
-                  <ul className="space-y-3">
-                    {a.representation.map((r, i) => (
-                      <li key={i}>
-                        <div className="text-[11px] uppercase tracking-wider text-[#E8629A]">{r.role}{r.territory ? ` · ${r.territory}` : ""}</div>
-                        <div className="font-semibold">{r.name}{r.company ? <span className="font-normal text-[#A0A8C0]"> — {r.company}</span> : null}</div>
-                        <div className="text-xs text-[#A0A8C0] flex flex-wrap gap-x-3">
-                          {r.email && <a href={`mailto:${r.email}`} className="hover:text-white underline">{r.email}</a>}
-                          {r.phone && <a href={`tel:${r.phone}`} className="hover:text-white">{r.phone}</a>}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Dropdown>
-              <Dropdown label="Links" count={socials.length}>
-                {socials.length === 0 ? <p className="text-sm text-[#5A607A]">No links yet.</p> : (
-                  <ul className="grid grid-cols-2 gap-2">
-                    {socials.map(([k, url]) => (
-                      <li key={k}>
-                        <a href={url} target="_blank" rel="noopener noreferrer"
-                           className="block rounded-lg border border-white/10 px-3 py-2 text-sm hover:border-[#E8629A] hover:text-[#E8629A]">
-                          {SOCIAL_LABEL[k] ?? k} ↗
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Dropdown>
+              <ArtistMenus a={a} />
               {a.owner && <Link href="/studio" className="rounded-full border border-white/20 px-4 py-2 text-sm text-[#A0A8C0] hover:text-white">Edit in studio</Link>}
             </div>
           </div>
@@ -153,42 +93,7 @@ export default function ArtistPageView() {
         </div>
 
         {/* Videos, concerts, bio */}
-        <aside className="space-y-8 lg:sticky lg:top-20 self-start">
-          {a.videos.length > 0 && (
-            <section>
-              <h2 className="text-sm uppercase tracking-wider text-[#A0A8C0] mb-3">Videos & concerts</h2>
-              <VideoStage video={video} />
-              {a.videos.length > 1 && (
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  {a.videos.map((v) => <VideoThumb key={v.id} video={v} active={video?.id === v.id} onClick={() => setVideo(v)} />)}
-                </div>
-              )}
-            </section>
-          )}
-          {a.representation.length > 0 && (
-            <section>
-              <h2 className="text-sm uppercase tracking-wider text-[#A0A8C0] mb-3">Team</h2>
-              <ul className="rounded-xl border border-white/8 bg-[#12151E] divide-y divide-white/5">
-                {a.representation.map((r, i) => (
-                  <li key={i} className="px-4 py-3">
-                    <div className="text-[11px] uppercase tracking-wider text-[#E8629A]">{r.role}{r.territory ? ` · ${r.territory}` : ""}</div>
-                    <div className="font-semibold text-sm">{r.name}{r.company ? <span className="font-normal text-[#A0A8C0]"> — {r.company}</span> : null}</div>
-                    <div className="text-xs text-[#A0A8C0] flex flex-wrap gap-x-3">
-                      {r.email && <a href={`mailto:${r.email}`} className="hover:text-white underline">{r.email}</a>}
-                      {r.phone && <a href={`tel:${r.phone}`} className="hover:text-white">{r.phone}</a>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {a.bio && (
-            <section>
-              <h2 className="text-sm uppercase tracking-wider text-[#A0A8C0] mb-3">About</h2>
-              <p className="text-sm text-[#C8CDE0] whitespace-pre-line leading-relaxed">{a.bio}</p>
-            </section>
-          )}
-        </aside>
+        <ArtistSidebar a={a} video={video} setVideo={setVideo} />
       </div>
     </div>
   );
