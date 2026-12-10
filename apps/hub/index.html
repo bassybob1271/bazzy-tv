@@ -40,7 +40,7 @@ window.BAZZY_APPS = {
    IDEA: a Brooklyn club marquee at night: the waveform is the house sound, three lit doors lead to three rooms.
    PICTURE: the Bazzy waveform running edge to edge behind the title, with three tall door-cards beneath it.
    COLOUR and TYPE: black stage, Bazzy crimson #850B1E brand mark, door accents from the waveform (orange, magenta, violet); Archivo for display, Inter for text.
-   LAYOUT: logo bar, full-bleed hero (title over the wave), three equal doors in one row that stack on phones, a short "one account" band, footer. */
+   LAYOUT: logo bar, full-bleed hero (title over the wave), five doors in one row (a swipeable row on tablets and phones), a short "one account" band, footer. */
 :root{color-scheme:dark;--bg:#07070a;--panel:#111118;--ink:#fff;--ink2:#b9bdd0;--mute:#7a7f96;--line:rgba(255,255,255,.09);--brand:#850B1E;--video:#ff8a3d;--live:#ff3d7f;--box:#a77bff;--chat:#f5c842;--music:#e8629a}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -78,7 +78,8 @@ h1{font:900 clamp(52px,9vw,118px)/.92 Archivo,Inter,sans-serif;letter-spacing:-.
 .btn.ghost{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px)}.btn.ghost:hover{background:rgba(255,255,255,.16)}
 .btn:active{transform:scale(.97)}
 .doors{position:relative;z-index:2;margin-top:-56px;padding-bottom:28px}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.doors .wrap{max-width:1480px}
 .door{--c:#fff;position:relative;display:flex;flex-direction:column;min-height:400px;padding:28px;border-radius:22px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 14%,var(--panel)),var(--panel) 55%);border:1px solid color-mix(in srgb,var(--c) 30%,transparent);overflow:hidden;transition:transform .25s,border-color .25s,box-shadow .25s}
 .door:hover{transform:translateY(-6px);border-color:color-mix(in srgb,var(--c) 70%,transparent);box-shadow:0 30px 70px -30px color-mix(in srgb,var(--c) 60%,transparent)}
 .door.video{--c:var(--video)}.door.live{--c:var(--live)}.door.box{--c:var(--box)}.door.chat{--c:var(--chat)}.door.music{--c:var(--music)}
@@ -127,9 +128,16 @@ h1{font:900 clamp(52px,9vw,118px)/.92 Archivo,Inter,sans-serif;letter-spacing:-.
 footer{border-top:1px solid var(--line);padding-block:30px 40px;color:var(--mute);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
 footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
-@media(max-width:1180px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* five doors, one line: compact cards on desktop, a swipeable row below 1100px */
+.doors .door{min-height:440px;padding:22px}
+.doors .door svg.icon{width:100%;height:84px;margin:34px 0 18px}
+.doors .status{top:16px;right:16px;font-size:11px;padding:4px 9px}
+.doors .door h2{font-size:clamp(22px,1.9vw,28px)}
+.doors .door p{font-size:14px;line-height:1.5}
+@media(max-width:1100px){.doors .grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:10px;scrollbar-width:thin;scroll-padding-inline:max(5vw,18px)}
+  .doors .door{flex:0 0 min(78vw,300px);scroll-snap-align:start}}
 @media(max-width:980px){.door{min-height:0}.door svg.icon{height:96px}.one .wrap{grid-template-columns:1fr}}
-@media(max-width:600px){.grid{grid-template-columns:1fr}.famgrid{grid-template-columns:1fr}.bar nav>a{display:none}.hero{min-height:620px}.hero .wrap{padding-block:110px 90px}.doors{margin-top:-40px}.facts{grid-template-columns:1fr}}
+@media(max-width:600px){.famgrid{grid-template-columns:1fr}.bar nav>a{display:none}.hero{min-height:620px}.hero .wrap{padding-block:110px 90px}.doors{margin-top:-40px}.facts{grid-template-columns:1fr}}
 @media(max-width:600px){.hero .echo{width:96vw;right:-34vw;top:40%}.hero .echo i:first-child{opacity:.21}}
 @media(prefers-reduced-motion:reduce){.hero .wave,.kick i,.hero .echo i{animation:none}.door,.btn{transition:none}}
 </style>
@@ -155,8 +163,8 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
   <div class="wrap">
       <div class="kick"><i></i>Brooklyn, NY · owned by the people who make it</div>
       <h1>Bazzy TV</h1>
-      <p class="lede">Four apps, one account. Watch independent films, catch live shows from Brooklyn, keep your work safe in BazzyBox, and meet face to face on Bazzy <span class="gold">CHAT</span>. No subscriptions: fill your wallet with credits and go. 80% of what you spend goes to the artist.</p>
-      <div class="cta"><a class="btn solid" data-link="video" href="#">Watch films</a><a class="btn ghost" data-link="live" href="#">Watch live</a><a class="btn ghost" data-link="box" href="#">Store your work</a><a class="btn goldline" data-link="chat" href="#">Start a meeting</a></div>
+      <p class="lede">Five apps, one account. Watch independent films, catch live shows from Brooklyn, keep your work safe in BazzyBox, meet face to face on Bazzy <span class="gold">CHAT</span>, and release your music on Bazzy Music. No subscriptions: fill your wallet with credits and go. 80% of what you spend goes to the artist.</p>
+      <div class="cta"><a class="btn solid" data-link="video" href="#">Watch films</a><a class="btn ghost" data-link="live" href="#">Watch live</a><a class="btn ghost" data-link="box" href="#">Store your work</a><a class="btn goldline" data-link="chat" href="#">Start a meeting</a><a class="btn ghost" data-link="music" href="#">Listen to music</a></div>
   </div>
 </section>
 
@@ -191,6 +199,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
     <h2>BazzyBox</h2>
     <p>Storage for filmmakers and musicians, from 1 TB for $4.99. Mazzy plays your songs and video and turns them into playlists for demos and dailies. Change plans any day and take every file with you.</p>
     <div class="go"><span data-host="box"></span><b>→</b></div>
+  </a>
   <a class="door chat" data-link="chat" href="#">
     <span class="status" data-status="chat"></span>
     <svg class="icon" viewBox="0 0 320 120" aria-hidden="true">
@@ -219,7 +228,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
 
 <section class="one"><div class="wrap">
   <div>
-    <h3>One account. One wallet. Four apps.</h3>
+    <h3>One account. One wallet. Five apps.</h3>
     <p class="sub">No subscriptions. Fill your wallet, buy credits and go.</p>
   </div>
   <div class="facts">
