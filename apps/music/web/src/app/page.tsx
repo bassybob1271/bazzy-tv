@@ -51,7 +51,7 @@ export default function Home() {
           <span aria-hidden="true" className="block font-black text-[#E8629A] text-7xl md:text-8xl leading-none -mb-6 md:-mb-8">&ldquo;</span>
           <blockquote className="text-2xl md:text-4xl font-black tracking-tight leading-snug">
             Bazzy Music is amazing. It combines the best parts of Wikipedia, LinkedIn and Apple Music without all the tech bro
-            extraction bull$41T. <span className="text-[#E8629A]">No subscription. No scraping. Artists get paid in real time.</span> Bazzy Music can&apos;t be beat.
+            extraction bull$41T. <span className="text-[#E8629A]"><em>No subscription. No scraping.</em> Artists get paid in real time.</span> Bazzy Music can&apos;t be beat.
           </blockquote>
           <figcaption className="mt-6 text-sm uppercase tracking-[0.2em] text-[#A0A8C0]">— An artist on Bazzy Music</figcaption>
         </figure>
