@@ -50,3 +50,6 @@ ssl/
 # OS
 .DS_Store
 Thumbs.db
+
+# Demo artist banner loops (small, owner-supplied Greenhouse BK footage)
+!backend/app/demo_media/banners/*.mp4

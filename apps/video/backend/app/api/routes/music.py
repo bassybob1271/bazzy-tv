@@ -53,6 +53,8 @@ router = APIRouter(prefix="/music", tags=["music"])
 PLAY_HOURS = 24
 AUDIO_EXT = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".aif", ".aiff", ".ogg", ".opus"}
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+LOOP_EXT = {".mp4", ".webm"}  # a short muted loop can stand in for the banner photo
+MAX_LOOP_BYTES = 40 * 1024 * 1024
 MAX_AUDIO_BYTES = 600 * 1024 * 1024
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
 REP_ROLES = ["Booking agent", "Management", "Lawyer", "Touring agent", "Publicist", "Label", "Business manager", "Publisher"]
@@ -548,7 +550,8 @@ async def save_artist(req: ArtistIn, me: User = Depends(get_current_user), db: A
 async def artist_image(which: Literal["photo", "banner"], file: UploadFile = File(...),
                        me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     a = await my_artist(db, me)
-    tmp, ext = await _save_upload(file, IMAGE_EXT, MAX_IMAGE_BYTES)
+    is_loop = which == "banner" and os.path.splitext(file.filename or "")[1].lower() in LOOP_EXT
+    tmp, ext = await _save_upload(file, LOOP_EXT if is_loop else IMAGE_EXT, MAX_LOOP_BYTES if is_loop else MAX_IMAGE_BYTES)
     try:
         key = _store(tmp, f"music/{a.id}/{which}-{uuid.uuid4().hex[:8]}{ext}")
     finally:

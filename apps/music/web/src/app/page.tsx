@@ -4,6 +4,7 @@ import Link from "next/link";
 import { api, MusicHome, Video } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { VideoStage, VideoThumb } from "@/components/music/VideoPlayer";
+import { RotatingScenes } from "@/components/music/ConcertScene";
 
 export default function Home() {
   const { isAuthenticated } = useStore();
@@ -22,16 +23,18 @@ export default function Home() {
   return (
     <div>
       {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,#E8629A40,transparent_55%),radial-gradient(ellipse_at_90%_60%,#4F8EF730,transparent_55%)]" />
-        <div className="relative max-w-6xl mx-auto px-4 md:px-8 pt-20 md:pt-28 pb-14">
+      <section className="relative overflow-hidden min-h-[min(78vh,640px)] flex items-end">
+        <RotatingScenes />
+        <div className="absolute inset-0 z-[1] bg-[linear-gradient(transparent_0%,rgba(10,12,20,.75)_45%,#0A0C14_100%)] md:bg-[linear-gradient(90deg,rgba(10,12,20,.92)_0%,rgba(10,12,20,.55)_55%,rgba(10,12,20,.1)_100%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-1/2 z-[1] bg-gradient-to-b from-transparent to-[#0A0C14]" />
+        <div className="relative z-[2] w-full max-w-6xl mx-auto px-4 md:px-8 pt-20 md:pt-28 pb-14">
           <p className="text-xs uppercase tracking-[0.25em] text-[#E8629A] mb-4 bz-fade-in">music.bazzy.tv</p>
           <h1 className="text-4xl md:text-6xl font-black tracking-tight max-w-3xl bz-slide-up">
             Every credit. Every split. <span className="text-[#E8629A]">Paid the moment you press play.</span>
           </h1>
           <p className="mt-5 max-w-2xl text-[#A0A8C0] md:text-lg bz-fade-in">
-            Artists release finished music with full credits, publishing and splits. Fans listen with their Bazzy wallet: a few
-            cents a song, replays free for a day, and the artist&apos;s share lands in their account right away. No subscription.
+            Artists release finished music with full credits, publishing and splits. Fans listen with their Bazzy wallet: 3 credits a
+            song, replays free for a day, and the artist&apos;s share lands in their account right away. No subscription.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/artists" className="rounded-full bg-[#E8629A] px-6 py-3 text-sm font-bold text-black hover:bg-[#F27DB0]">Start listening</Link>
@@ -106,7 +109,7 @@ export default function Home() {
         {/* How it pays */}
         <section className="grid md:grid-cols-3 gap-4">
           {[
-            ["For fans", "Fill your Bazzy wallet once and listen everywhere. A song is a few cents; replays are free for 24 hours, or keep it for good. The same credits rent films, buy BazzyLive tickets and pay for BazzyBox."],
+            ["For fans", "Fill your Bazzy wallet once and listen everywhere. A song is 3 credits; replays are free for 24 hours, or keep it for good. The same credits rent films, buy BazzyLive tickets and pay for BazzyBox."],
             ["For artists", "Push a finished Mazzy playlist from BazzyBox, or upload masters and artwork. Add credits, publishing and your team. Keep 80% after fees, the same deal as Bazzy TV filmmakers."],
             ["For everyone on the record", "Each song has its own split. Producers, players, engineers and writers get their cut of every listen the moment it happens, even if they join Bazzy later."],
           ].map(([t, d]) => (
