@@ -32,7 +32,7 @@ async def test_demo_catalog():
         slugs = [a["slug"] for a in ARTISTS]
         demo = (await db.execute(select(MusicArtist).where(MusicArtist.slug.in_(slugs)))).scalars().all()
         assert len(demo) == 10
-        assert all(a.photo_key.endswith("photo-demo-v2.jpg") and "banner-demo-" in (a.banner_key or "") for a in demo)  # ring sleeves + Greenhouse BK loops
+        assert all("photo-demo-gh-" in a.photo_key and "banner-demo-" in (a.banner_key or "") for a in demo)  # ring sleeves + Greenhouse BK loops
         ids = [a.id for a in demo]
         tracks = (await db.execute(select(MusicTrack).where(MusicTrack.artist_id.in_(ids)))).scalars().all()
         assert len(tracks) == sum(len(s) for a in ARTISTS for *_, s in a["releases"])

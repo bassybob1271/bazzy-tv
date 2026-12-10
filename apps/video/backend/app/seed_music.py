@@ -320,24 +320,34 @@ DEMO_MEDIA = Path(__file__).parent / "demo_media" / "banners"  # <slug>.mp4 (mut
 
 
 async def _demo_banners(store) -> int:
-    """Put the owner's own stage photos / loops behind the demo artists. Only replaces empty or demo banners."""
+    """Put the owner's Greenhouse BK media on the demo artists: <slug>.mp4/.jpg behind the header and
+    <slug>-thumb.jpg as the artist photo. Only replaces empty or demo media, never what a real artist set."""
     if not DEMO_MEDIA.is_dir():
         return 0
     done = 0
     for spec in ARTISTS:
-        files = [DEMO_MEDIA / f"{spec['slug']}{e}" for e in (".mp4", ".jpg")]
-        src = next((f for f in files if f.is_file()), None)
-        if not src:
-            continue
-        tag = hashlib.sha1(src.read_bytes()).hexdigest()[:8]
+        slug = spec["slug"]
+        banner = next((f for f in (DEMO_MEDIA / f"{slug}.mp4", DEMO_MEDIA / f"{slug}.jpg") if f.is_file()), None)
+        thumb = DEMO_MEDIA / f"{slug}-thumb.jpg"
         async with AsyncSessionLocal() as db:
-            a = (await db.execute(select(MusicArtist).where(MusicArtist.slug == spec["slug"]))).scalar_one_or_none()
-            if not a or (a.banner_key and "banner-demo" not in a.banner_key) or (a.banner_key or "").endswith(f"{tag}{src.suffix}"):
-                continue  # gone, the artist set a real banner, or already up to date
-            a.banner_key = store(src, f"music/{a.id}/banner-demo-{tag}{src.suffix}")
-            await db.commit()
-            done += 1
-    return done  # bump to redraw the demo artwork on running sites
+            a = (await db.execute(select(MusicArtist).where(MusicArtist.slug == slug))).scalar_one_or_none()
+            if not a:
+                continue
+            changed = False
+            if banner and (not a.banner_key or "banner-demo" in a.banner_key):
+                tag = hashlib.sha1(banner.read_bytes()).hexdigest()[:8]
+                if not (a.banner_key or "").endswith(f"{tag}{banner.suffix}"):
+                    a.banner_key = store(banner, f"music/{a.id}/banner-demo-{tag}{banner.suffix}")
+                    changed = True
+            if thumb.is_file() and (not a.photo_key or "photo-demo" in a.photo_key):
+                tag = hashlib.sha1(thumb.read_bytes()).hexdigest()[:8]
+                if not (a.photo_key or "").endswith(f"photo-demo-gh-{tag}.jpg"):
+                    a.photo_key = store(thumb, f"music/{a.id}/photo-demo-gh-{tag}.jpg")
+                    changed = True
+            if changed:
+                await db.commit()
+                done += 1
+    return done
 
 
 async def _refresh_demo_art(store) -> int:
