@@ -368,9 +368,9 @@ export default function SwitcherPage() {
             ))}
           </div>
         )}
-        {phones && (
+        {(phones || hy) && (
           <select
-            value={state.show?.id ?? ""}
+            value={state.show?.id ?? hy?.showId ?? ""}
             onChange={(e) => e.target.value && send({ type: "show", id: e.target.value })}
             onFocus={() => reloadLists.current()}
             onPointerDown={() => reloadLists.current()}

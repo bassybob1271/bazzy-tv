@@ -462,6 +462,9 @@ function hybridSwitcher(base, onChange) {
             return;
           }
           return base.exec(cmd);
+        case 'show':   // the show picker on the ATEM tab: the phones bridge mixes that show (QR codes follow)
+          tell(cmd); onChange();
+          return;
         case 'style':
           tell({ type: 'style', style: cmd.style === 1 ? 1 : 0 });
           return base.exec(cmd);
