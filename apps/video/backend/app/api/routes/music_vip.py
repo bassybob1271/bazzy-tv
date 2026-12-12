@@ -294,7 +294,7 @@ def _code_out(c: MusicVipCode) -> dict:
 
 @router.post("/codes", status_code=201)
 async def make_codes(req: CodeIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     exp = _now() + timedelta(days=req.days) if req.days else None
     made = []
     for _ in range(1 if req.kind == "shared" else req.count):
@@ -316,7 +316,7 @@ async def make_codes(req: CodeIn, me: User = Depends(get_current_user), db: Asyn
 
 @router.get("/codes")
 async def list_codes(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     rows = (await db.execute(select(MusicVipCode).where(MusicVipCode.artist_id == a.id).order_by(MusicVipCode.created_at.desc()).limit(500))).scalars()
     return [_code_out(c) for c in rows]
 
@@ -324,7 +324,7 @@ async def list_codes(me: User = Depends(get_current_user), db: AsyncSession = De
 @router.delete("/codes/{code_id}")
 async def revoke_code(code_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Stop a code working. People already in stay VIPs."""
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     c = await db.get(MusicVipCode, code_id)
     if not c or c.artist_id != a.id:
         raise HTTPException(404, "No such code")
@@ -344,7 +344,7 @@ async def _spent(db: AsyncSession, artist_id: str, user_ids: Optional[list[str]]
 @router.get("/members")
 async def list_vips(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """My VIPs: first name, city, how they got in, what they've spent on my music. No emails."""
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     rows = (await db.execute(select(MusicVip, User.display_name, MusicVipCode.label).join(User, User.id == MusicVip.user_id)
                              .outerjoin(MusicVipCode, MusicVipCode.id == MusicVip.code_id)
                              .where(MusicVip.artist_id == a.id, MusicVip.status == "active").order_by(MusicVip.created_at.desc()))).all()
@@ -362,7 +362,7 @@ class VipEdit(BaseModel):
 
 @router.patch("/members/{vip_id}")
 async def edit_vip(vip_id: str, req: VipEdit, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     v = await db.get(MusicVip, vip_id)
     if not v or v.artist_id != a.id:
         raise HTTPException(404, "No such VIP")
@@ -380,7 +380,7 @@ class PauseIn(BaseModel):
 
 @router.put("/pause")
 async def pause(req: PauseIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     a.vip_paused = req.paused
     await db.commit()
     return {"paused": a.vip_paused}
@@ -389,7 +389,7 @@ async def pause(req: PauseIn, me: User = Depends(get_current_user), db: AsyncSes
 @router.get("/suggestions")
 async def superfans(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Fans who've spent the most on my music and aren't VIPs yet. I approve each one."""
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     already = {u for (u,) in (await db.execute(select(MusicVip.user_id).where(MusicVip.artist_id == a.id))).all()}
     spent = await _spent(db, a.id)
     top = sorted(((uid, sp, city) for uid, (sp, city) in spent.items() if uid not in already and uid != a.user_id and sp >= SUPERFAN_MIN),
@@ -404,7 +404,7 @@ class ApproveIn(BaseModel):
 
 @router.post("/suggestions/approve", status_code=201)
 async def approve_superfan(req: ApproveIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     spent = (await _spent(db, a.id, [req.member_id])).get(req.member_id)
     if not spent or spent[0] < SUPERFAN_MIN:
         raise HTTPException(404, "Not one of your superfans")
@@ -433,7 +433,7 @@ def _night_out(n: Optional[MusicShowNight]) -> Optional[dict]:
 
 @router.post("/show", status_code=201)
 async def start_show(req: ShowIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     n = await _tonight(db, a.id)
     if not n:
         n = MusicShowNight(id=str(uuid.uuid4()), artist_id=a.id, title=req.title.strip() or None,
@@ -451,7 +451,7 @@ class ShowEdit(BaseModel):
 
 @router.patch("/show")
 async def edit_show(req: ShowEdit, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     n = await _tonight(db, a.id)
     if not n:
         raise HTTPException(404, "Show mode isn't on")
@@ -469,7 +469,7 @@ async def edit_show(req: ShowEdit, me: User = Depends(get_current_user), db: Asy
 async def stage(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """The stage screen: tonight's requests stacked by song (most asked first, with who asked first), and
     who wants to meet after. The site polls it every few seconds."""
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     n = await _tonight(db, a.id)
     if not n:
         return {"show": None, "requests": [], "meet": [], "vips": 0}
@@ -509,7 +509,7 @@ class SongDoneIn(BaseModel):
 @router.post("/stage/song")
 async def song_done(req: SongDoneIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Played, or not tonight: every VIP who asked for it hears back."""
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     n = await _tonight(db, a.id)
     if not n:
         raise HTTPException(404, "Show mode isn't on")
@@ -530,7 +530,7 @@ class MeetDecideIn(BaseModel):
 
 @router.post("/stage/meet/{meet_id}")
 async def decide_meet(meet_id: str, req: MeetDecideIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     m = await db.get(MusicMeetRequest, meet_id)
     n = await db.get(MusicShowNight, m.night_id) if m else None
     if not m or n.artist_id != a.id or n.ended_at is not None:

@@ -79,6 +79,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       MUSIC_SITE_URL: ${MUSIC_SITE_URL:-https://music.bazzy.tv}
+      BAZZY_STAFF_EMAILS: ${BAZZY_STAFF_EMAILS:-}   # Bazzy staff: Admin on every artist + platform overview
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SEED_DEMO: ${SEED_DEMO:-true}   # loads demo catalog into an empty database
     ports:

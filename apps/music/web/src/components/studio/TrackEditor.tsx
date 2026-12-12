@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { api, CreditLine, PublishingLine, SplitSheet, SplitShareIn, Track } from "@/lib/api";
 import { Btn, Field, inputCls, RowsEditor } from "./ui";
+import { useStudioAccess } from "./access";
 
 type PubRow = Omit<PublishingLine, "percent"> & { percent: number | "" };
 type ShareRow = Omit<SplitShareIn, "percent"> & { percent: number | "" };
@@ -44,6 +45,7 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
   const [master, setMaster] = useState({ owner: track.master?.owner ?? "", email: track.master?.email ?? "", percent: track.master?.percent ?? 50 });
   const [pubShare, setPubShare] = useState<number>(track.publishing_share ?? 15);
   const [busy, setBusy] = useState(false);
+  const isOwner = useStudioAccess() === "owner";   // splits are the artist's alone
   const [msg, setMsg] = useState("");
 
   const pubTotal = pub.reduce((s, p) => s + (Number(p.percent) || 0), 0);
@@ -66,7 +68,7 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
         publishing_share: Number(pubShare),
       });
       const clean = shares.filter((s) => s.email.trim()).map((s) => ({ ...s, email: s.email.trim(), percent: Number(s.percent) }));
-      if (clean.length) {
+      if (clean.length && isOwner) {
         if (sheet) await api.splits.edit(sheet.id, { name: t.title, shares: clean });
         else await api.splits.create({ name: t.title, app: "music", source_ref: track.id, shares: clean });
       }
@@ -165,12 +167,14 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
         )}
       </Section>
 
+{isOwner && (
       <Section n={6} title="Splits" badge={total(splitTotal, true)}
                help="The master side: who gets paid from every listen and sale after the publishers, by email, adding up to 100%. Paid the moment a fan plays. People not on Bazzy get an email and their cut waits for them. No split: it all goes to you.">
         <RowsEditor<ShareRow> rows={shares} setRows={setShares} blank={{ email: "", name: "", role: "", percent: "" }} addLabel="Add someone to the split"
           cols={[{ key: "email", placeholder: "Email", type: "email" }, { key: "name", placeholder: "Name" },
                  { key: "role", placeholder: "Role", list: "credit-roles", width: "md:w-40" }, { key: "percent", placeholder: "%", type: "number", width: "md:w-20" }]} />
       </Section>
+      )}
 
       <Section n={7} title="Price" help="What a fan pays from their wallet. 1 credit = 1¢, to the thousandth. You keep 80% after the 3% + 7% fees, paid to the millicredit.">
         <div className="grid grid-cols-2 gap-3 max-w-md">

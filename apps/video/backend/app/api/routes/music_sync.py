@@ -29,7 +29,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from app.api.routes.music import _charge, _publishing_view, file_url, sync_missing, DEMO_MAIL_DOMAIN
+from app.api.routes.music import _charge, _publishing_view, file_url, sync_missing, team_access, DEMO_MAIL_DOMAIN
 from app.core.config import settings
 from app.core.security import get_current_user
 from app.db.database import get_db
@@ -89,8 +89,9 @@ def _log(d: MusicSyncDeal, by: str, event: str, fee=None, note: str = ""):
     d.history = list(d.history or []) + [entry]
 
 
-def _role(d: MusicSyncDeal, me: User, artist: MusicArtist) -> str:
-    if artist.user_id == me.id:
+def _role(d: MusicSyncDeal, me: User, artist: MusicArtist, team: Optional[str] = None) -> str:
+    """team: this person's team access to the artist (from team_access). Full or sync access acts as the artist."""
+    if artist.user_id == me.id or team in ("full", "sync", "staff"):
         return "artist"
     if d.client_id == me.id:
         return "client"
@@ -139,7 +140,7 @@ async def _load(db: AsyncSession, deal_id: str, me: User) -> tuple[MusicSyncDeal
     if not d:
         raise HTTPException(404, "No such sync request")
     t, a = await db.get(MusicTrack, d.track_id), await db.get(MusicArtist, d.artist_id)
-    role = _role(d, me, a)
+    role = _role(d, me, a, await team_access(db, me, a))
     if not role:
         raise HTTPException(404, "No such sync request")
     return d, t, a, role
@@ -501,10 +502,13 @@ def _license(d: MusicSyncDeal, t: MusicTrack, a: MusicArtist, r: Optional[MusicR
 @router.get("/deals")
 async def my_deals(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Every sync request I'm part of: ones I asked for, ones about my songs, and ones waiting on my approval."""
-    mine = (await db.execute(select(MusicArtist.id).where(MusicArtist.user_id == me.id))).scalar_one_or_none()
+    from app.models.models import MusicTeamMember
+    mine = [i for (i,) in (await db.execute(select(MusicArtist.id).where(MusicArtist.user_id == me.id))).all()]
+    mine += [i for (i,) in (await db.execute(select(MusicTeamMember.artist_id).where(
+        MusicTeamMember.user_id == me.id, MusicTeamMember.status == "active", MusicTeamMember.access.in_(("full", "sync"))))).all()]
     conds = [MusicSyncDeal.client_id == me.id]
     if mine:
-        conds.append(MusicSyncDeal.artist_id == mine)
+        conds.append(MusicSyncDeal.artist_id.in_(mine))
     deals = list((await db.execute(select(MusicSyncDeal).where(or_(*conds)).order_by(MusicSyncDeal.updated_at.desc()).limit(300))).scalars())
     # deals waiting on my approval (JSON search kept simple: recent accepted/licensed deals, filtered here)
     extra = (await db.execute(select(MusicSyncDeal).where(MusicSyncDeal.status.in_(("accepted", "licensed", "declined")))
@@ -515,7 +519,7 @@ async def my_deals(me: User = Depends(get_current_user), db: AsyncSession = Depe
     for d in deals:
         t, a = await db.get(MusicTrack, d.track_id), await db.get(MusicArtist, d.artist_id)
         if t and a:
-            out.append(await _full(db, d, t, a, _role(d, me, a)))
+            out.append(await _full(db, d, t, a, _role(d, me, a, await team_access(db, me, a))))
     return out
 
 

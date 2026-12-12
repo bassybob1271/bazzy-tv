@@ -171,3 +171,16 @@ Fans are anonymous by default; the artist lets VIPs in (Studio → **VIP & shows
   song with **Played / Not tonight** (requesters hear back) and lists meet requests. An accepted VIP gets a
   **one-night QR pass** (`/pass/<token>`); the door scans it and admits with tonight's 4-digit door code (on the
   stage screen). Passes stop working when the show ends. All free.
+
+## Admin: artists, their teams, and Bazzy staff
+
+**Admin** in the menu shows only for industry. Fans never see it.
+
+- **The artist** (owns the page): everything, plus the **Team** tab.
+- **Their team**: the artist adds people by email with a role and access. **Full admin**: everything but the team,
+  splits and payouts. **Shows & fans**: heat map, fan messages, presales, VIP, stage screen. **Sync**: heat map
+  and sync deals. The invite links itself when they sign up or sign in with that email confirmed (Google/Apple
+  count). Someone working for several artists picks which one at the top of Admin.
+- **Bazzy staff** (the upper-level team): accounts with the admin role, or emails in `BAZZY_STAFF_EMAILS` on the
+  server (comma-separated, set in the server's `.env`, never in the repo). They get a **Platform** overview (every
+  artist's numbers and the totals) and can open any artist's back end.

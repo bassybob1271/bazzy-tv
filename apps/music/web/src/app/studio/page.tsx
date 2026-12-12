@@ -1,12 +1,15 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, ArtistPage, MusicConfig, SplitSheet } from "@/lib/api";
+import { api, ArtistPage, MusicConfig, SplitSheet, TeamAccess, TeamOf } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { ProfileEditor } from "@/components/studio/ProfileEditor";
 import { ReleasesEditor, type FromMazzy } from "@/components/studio/ReleasesEditor";
 import { PressEditor } from "@/components/studio/PressEditor";
 import { VipStudio } from "@/components/studio/VipStudio";
+import { TeamEditor } from "@/components/studio/TeamEditor";
+import { PlatformOverview } from "@/components/studio/PlatformOverview";
+import { StudioAccess } from "@/components/studio/access";
 import { CreditMatches } from "@/components/studio/CreditMatches";
 import { Backdrop, Hero, PhotoBackdrop } from "@/components/music/Hero";
 import dynamic from "next/dynamic";
@@ -17,7 +20,17 @@ const FanMap = dynamic(() => import("@/components/studio/FanMap").then((m) => m.
 });
 
 const TV = (process.env.NEXT_PUBLIC_BAZZY_TV_URL || "https://video.bazzy.tv").replace(/\/$/, "");
-type Tab = "releases" | "fans" | "vip" | "profile" | "press";
+type Tab = "releases" | "fans" | "vip" | "profile" | "press" | "team" | "platform";
+// Which tabs each kind of access sees. The artist (owner) sees them all, the team tab included.
+const TABS: [Tab, string][] = [["releases", "Releases"], ["fans", "Fans & tours"], ["vip", "VIP & shows"], ["profile", "Profile & links"],
+  ["press", "Reviews & videos"], ["team", "Team"], ["platform", "Platform"]];
+const ALLOWED: Record<TeamAccess, Tab[]> = {
+  owner: ["releases", "fans", "vip", "profile", "press", "team"],
+  full: ["releases", "fans", "vip", "profile", "press"],
+  shows: ["fans", "vip"],
+  sync: ["fans"],
+  staff: ["fans", "vip", "releases", "profile", "press"],
+};
 
 /** BazzyBox's "Send to Bazzy Music" opens /studio?mazzy=<share link>&title=…&kind=single|ep|album. */
 function readFromMazzy(): FromMazzy | null {
@@ -38,6 +51,15 @@ export default function Studio() {
   const [cfg, setCfg] = useState<MusicConfig | null>(null);
   const [sheets, setSheets] = useState<SplitSheet[]>([]);
   const [tab, setTab] = useState<Tab>("releases");
+  const [access, setAccess] = useState<TeamAccess>("owner");
+  const [teams, setTeams] = useState<TeamOf[]>([]);
+  const [staff, setStaff] = useState(false);
+  const [allArtists, setAllArtists] = useState<{ slug: string; name: string }[]>([]);
+  const openArtist = (slug: string) => {
+    try { slug ? localStorage.setItem("bm_artist", slug) : localStorage.removeItem("bm_artist"); } catch {}
+    window.location.hash = slug ? "#fans" : "";
+    window.location.reload();
+  };
   // #fans (Admin in the menu) and #vip open those tabs, also when you're already in the studio
   useEffect(() => {
     const go = () => {
@@ -57,6 +79,14 @@ export default function Studio() {
   const load = useCallback(async () => {
     const [s, c, sp] = await Promise.all([api.music.studio(), api.music.config(), api.splits.mine().catch(() => [])]);
     setArtist(s.artist);
+    setAccess(s.access ?? "owner");
+    setTeams(s.teams ?? []);
+    setStaff(!!s.staff);
+    if (s.staff) {
+      api.team.platform().then((p) => setAllArtists(p.artists.map((r) => ({ slug: r.artist.slug, name: r.artist.name })))).catch(() => {});
+      if (!s.artist) setTab("platform");
+    }
+    if (s.access && s.access !== "owner") setTab((t) => (ALLOWED[s.access!].includes(t) ? t : ALLOWED[s.access!][0]));
     setSuggested(s.suggested_name ?? "");
     setEarned(s.earned_credits ?? 0);
     setCfg(c);
@@ -79,17 +109,29 @@ export default function Studio() {
   if (artist === undefined || !cfg) return <div className="h-[70vh] grid place-items-center text-[#5A607A]">Loading your studio…</div>;
 
   return (
+    <StudioAccess.Provider value={access}>
     <div>
       <Hero short backdrop={artist?.banner_url ? <Backdrop banner={artist.banner_url} genres={artist.genres} seedText={artist.slug} /> : <PhotoBackdrop n={6} />}>
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
-            <p className="text-xs uppercase tracking-[0.25em] text-[#E8629A] mb-3">Artist studio</p>
-            <h1 className="text-5xl md:text-7xl font-black tracking-tight leading-[0.95] drop-shadow-[0_2px_24px_rgba(0,0,0,.6)]">{artist ? artist.name : "Release your music"}</h1>
+            <p className="text-xs uppercase tracking-[0.25em] text-[#E8629A] mb-3">
+              {!artist && staff ? "Bazzy admin" : access === "owner" ? "Artist studio" : access === "staff" ? "Bazzy admin" : `Admin · ${teams.find((t) => t.artist.slug === artist?.slug)?.role ?? "Team"}`}
+            </p>
+            {(teams.length > 0 || staff) && (
+              // Working for one or more artists (or Bazzy staff): pick which back end to open
+              <select aria-label="Working for" className="mb-3 rounded-full bg-black/50 border border-white/20 px-3 py-1.5 text-sm"
+                      value={access === "owner" || !artist ? "" : artist.slug} onChange={(e) => openArtist(e.target.value)}>
+                <option value="">{staff ? "Platform overview / my own page" : "My own page"}</option>
+                {teams.map((t) => <option key={t.artist.slug} value={t.artist.slug}>{t.artist.name} · {t.role}</option>)}
+                {staff && allArtists.filter((x) => !teams.some((t) => t.artist.slug === x.slug)).map((x) => <option key={x.slug} value={x.slug}>{x.name}</option>)}
+              </select>
+            )}
+            <h1 className="text-5xl md:text-7xl font-black tracking-tight leading-[0.95] drop-shadow-[0_2px_24px_rgba(0,0,0,.6)]">{artist ? artist.name : staff ? "Platform" : "Release your music"}</h1>
             <p className="mt-4 max-w-xl text-[#C9CEDD]">
               Fans pay with Bazzy credits. You keep 80% after the 3% + 7% fees, the same as Bazzy TV filmmakers, paid to your earnings (or your split) the moment they play.
             </p>
           </div>
-          {artist && (
+          {artist && access === "owner" && (
             <div className="rounded-2xl border border-white/15 bg-black/50 backdrop-blur px-5 py-4 md:text-right">
               <div className="text-xs text-[#A0A8C0]">Paid out from your songs</div>
               <div className="text-2xl font-black font-mono text-[#3DCC7E]">◈ {earned.toLocaleString()}</div>
@@ -100,12 +142,14 @@ export default function Studio() {
       </Hero>
       <div className="max-w-6xl mx-auto px-4 md:px-8">
 
-      {!artist ? (
+      {!artist && staff ? (
+        <PlatformOverview onOpen={openArtist} />
+      ) : !artist ? (
         <ProfileEditor artist={null} suggested={suggested} cfg={cfg} onSaved={load} />
       ) : (
         <>
           <div className="flex gap-2 mb-6 border-b border-white/8 overflow-x-auto" role="tablist">
-            {([["releases", "Releases"], ["fans", "Fans & tours"], ["vip", "VIP & shows"], ["profile", "Profile, team & links"], ["press", "Reviews & videos"]] as const).map(([k, l]) => (
+            {TABS.filter(([k]) => ALLOWED[access].includes(k) || (k === "platform" && staff)).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
                       className={`px-4 py-2.5 text-sm -mb-px border-b-2 whitespace-nowrap ${tab === k ? "border-[#E8629A] text-white font-semibold" : "border-transparent text-[#A0A8C0] hover:text-white"}`}>
                 {l}
@@ -118,9 +162,12 @@ export default function Studio() {
           {tab === "vip" && <VipStudio />}
           {tab === "profile" && <ProfileEditor key={artist.id} artist={artist} cfg={cfg} onSaved={load} />}
           {tab === "press" && <PressEditor artist={artist} onChange={load} />}
+          {tab === "team" && access === "owner" && <TeamEditor />}
+          {tab === "platform" && staff && <PlatformOverview onOpen={openArtist} />}
         </>
       )}
       </div>
     </div>
+    </StudioAccess.Provider>
   );
 }
