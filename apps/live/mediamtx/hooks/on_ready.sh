@@ -8,7 +8,7 @@ wget -q -O /dev/null --post-data= \
 
 exec ffmpeg -nostdin -loglevel error \
   -i "rtmp://127.0.0.1:1935/${MTX_PATH}?internal=${MEDIAMTX_HOOK_SECRET}" \
-  -map 0:v:0 -map "0:a:0?" -c:a aac -b:a 96k -ar 44100 -ac 2 \
+  -map 0:v:0 -map "0:a:0?" -c:a aac -b:a 192k -ar 48000 -ac 2 \
   -vf "scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=15" \
   -c:v libx264 -preset veryfast -tune zerolatency \
   -b:v 800k -maxrate 1000k -bufsize 2000k -g 30 \

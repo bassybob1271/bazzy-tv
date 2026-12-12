@@ -165,8 +165,19 @@ export const api = {
       request(`/admin/users/${userId}/grant-credits?credits=${credits}&reason=${encodeURIComponent(reason)}`, {
         method: "POST",
       }),
+    /** Past livestreams, oldest first: showing on the site, or (removed) taken off it */
+    replays: (removed = false) => request<OldClip[]>(`/admin/replays?removed=${removed}`),
+    removeReplays: (ids: string[]) =>
+      request<{ removed: number }>("/admin/replays/remove", { method: "POST", body: JSON.stringify({ ids }) }),
+    restoreReplays: (ids: string[]) =>
+      request<{ restored: number }>("/admin/replays/restore", { method: "POST", body: JSON.stringify({ ids }) }),
   },
 };
+
+export interface OldClip {
+  id: string; title: string; slug: string; performer_name?: string | null; poster_url?: string | null;
+  starts_at?: string | null; ended_at?: string | null; minutes?: number | null; views: number; status: string;
+}
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 export interface Title {

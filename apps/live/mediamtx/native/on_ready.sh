@@ -12,7 +12,7 @@ done
 [ $i -lt 5 ] && echo "$(date '+%Y/%m/%d %H:%M:%S') INF hook: ${MTX_PATH} is ON AIR in Bazzy" >> "$LOG"
 for f in /opt/homebrew/bin/ffmpeg /usr/local/bin/ffmpeg; do [ -x "$f" ] && FF=$f && break; done
 if [ -n "${FF:-}" ]; then
-  exec "$FF" -nostdin -loglevel error -i "rtmp://127.0.0.1:1935/${MTX_PATH}?internal=$SECRET" -map 0:v:0 -map "0:a:0?" -c:a aac -b:a 96k -ar 44100 -ac 2 \
+  exec "$FF" -nostdin -loglevel error -i "rtmp://127.0.0.1:1935/${MTX_PATH}?internal=$SECRET" -map 0:v:0 -map "0:a:0?" -c:a aac -b:a 192k -ar 48000 -ac 2 \
     -vf "scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=15" \
     -c:v libx264 -preset veryfast -tune zerolatency -b:v 800k -maxrate 1000k -bufsize 2000k -g 30 \
     -f flv "rtmp://127.0.0.1:1935/${MTX_PATH}_preview?internal=$SECRET"
