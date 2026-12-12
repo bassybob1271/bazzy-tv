@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from typing import Optional
 from app.db.database import get_db
 from app.models.models import (
-    Title, ContentStatus, User, FilmmakerProfile,
+    Title, ContentStatus, LiveState, User, FilmmakerProfile,
     CreditTransaction, FilmmakerEarning, ViewingHistory
 )
 from app.core.security import get_admin_user
@@ -63,6 +63,57 @@ async def reject_title(
     )
     await db.commit()
     return {"rejected": title_id, "reason": reason}
+
+
+# ── Old clips: past livestreams (replays) ─────────────────────────────────────
+# "Remove" takes a replay off every page (home, Discover, search, watch) by setting it to TAKEDOWN.
+# Nothing is erased: tickets, payouts and the recording stay, and "Restore" puts it back.
+
+class IdList(BaseModel):
+    ids: list[str]
+
+
+@router.get("/replays")
+async def list_replays(
+    removed: bool = False,
+    current_user=Depends(get_admin_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Every past livestream, oldest first: the ones showing, or (removed=true) the ones taken down."""
+    want = ContentStatus.TAKEDOWN if removed else ContentStatus.LIVE
+    rows = (await db.execute(
+        select(Title).where(Title.live_state == LiveState.ENDED, Title.status == want)
+        .order_by(Title.starts_at.asc().nulls_first(), Title.created_at.asc())
+    )).scalars().all()
+    return [{
+        "id": t.id, "title": t.title, "slug": t.slug, "performer_name": t.performer_name,
+        "poster_url": t.poster_url, "starts_at": t.starts_at, "ended_at": t.ended_at,
+        "minutes": (round((t.ended_at - t.starts_at).total_seconds() / 60)
+                    if t.ended_at and t.starts_at else t.runtime_minutes),
+        "views": t.view_count or 0, "status": t.status,
+    } for t in rows]
+
+
+async def _set_replay_status(db: AsyncSession, ids: list[str], status: ContentStatus) -> int:
+    if not ids:
+        return 0
+    res = await db.execute(
+        update(Title).where(Title.id.in_(ids), Title.live_state == LiveState.ENDED).values(status=status)
+    )
+    await db.commit()
+    return res.rowcount or 0
+
+
+@router.post("/replays/remove")
+async def remove_replays(body: IdList, current_user=Depends(get_admin_user), db: AsyncSession = Depends(get_db)):
+    """Take these past livestreams off the site (reversible with /replays/restore)."""
+    return {"removed": await _set_replay_status(db, body.ids, ContentStatus.TAKEDOWN)}
+
+
+@router.post("/replays/restore")
+async def restore_replays(body: IdList, current_user=Depends(get_admin_user), db: AsyncSession = Depends(get_db)):
+    """Put removed past livestreams back on the site."""
+    return {"restored": await _set_replay_status(db, body.ids, ContentStatus.LIVE)}
 
 
 @router.post("/content/{title_id}/editorial-score")

@@ -128,10 +128,10 @@ else
   LIVE_V=(-c:v libx264 -preset veryfast -tune zerolatency -b:v 500k -maxrate 600k -bufsize 1200k -g 48 -keyint_min 48 -sc_threshold 0)
 fi
 VF="scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=24,format=yuv420p"
-SHAPE=169a  # in the clip file names, so older clips (4:3, or silent) are re-made once
+SHAPE=169hq # in the clip file names, so older clips (4:3, or silent) are re-made once
 FP="${FF%ffmpeg}ffprobe"; [ -x "$FP" ] || FP=""
 # Clips keep their sound (AAC stereo); a video with no sound gets a silent track so every clip matches.
-AUD=(-c:a aac -b:a 96k -ar 44100 -ac 2)
+AUD=(-c:a aac -b:a 192k -ar 48000 -ac 2)   # music matters: full-quality stereo
 safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-80; }
 
 # Each clip carries its artist's name, lower left, taken from the video's file name
@@ -183,7 +183,7 @@ prepare_next() {
     local vf; vf=$(clip_vf "$name")
     local amap=(-map 0:v:0 -map 0:a:0) extra=()
     if [ -z "$FP" ] || ! "$FP" -v error ${hdr[@]+"${hdr[@]}"} -select_streams a -show_entries stream=index -of csv=p=0 "$src" < /dev/null 2>/dev/null | grep -q .; then
-      amap=(-map 0:v:0 -map 1:a:0 -shortest); extra=(-f lavfi -i anullsrc=r=44100:cl=stereo)
+      amap=(-map 0:v:0 -map 1:a:0 -shortest); extra=(-f lavfi -i anullsrc=r=48000:cl=stereo)
     fi
     # A clip from START_SEC in; if the video is shorter than that, from the top.
     if { "$FF" -nostdin -loglevel error -y -ss "$START_SEC" ${hdr[@]+"${hdr[@]}"} -i "$src" ${extra[@]+"${extra[@]}"} -t "$MAX_SEC" "${amap[@]}" -vf "$vf" "${PREP_V[@]}" "${AUD[@]}" -movflags +faststart "$out.part.mp4" < /dev/null && [ "$(stat -f%z "$out.part.mp4" 2>/dev/null || echo 0)" -gt 2000 ]; } ||

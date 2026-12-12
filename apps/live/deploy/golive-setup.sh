@@ -6,7 +6,7 @@
 # On the Mac mini (the one that receives the stream): sets the stream server address that the
 # Live dashboard hands out (its studio IP for the ATEM, its .local name for other Macs) and restarts the API.
 # On every Mac with OBS: adds an OBS profile "Bazzy Live" with the server and good settings
-# (Apple hardware encoder, 1080p30, 5,000 kbps, keyframe every 2 s, AAC 160 kbps).
+# (Apple hardware encoder, 1080p30, 5,000 kbps, keyframe every 2 s, AAC 320 kbps, ATEM 256 kbps).
 # On every Mac with ATEM Software Control: writes "Bazzy Live" ATEM streaming file to the Desktop, pointing
 # the ATEM at the mini by IP (the ATEM can't use .local names): ATEM → Mac mini → live.bazzy.tv, same as the mini.
 # Each show has its own stream key: paste it in OBS → Settings → Stream when you go live.
@@ -80,8 +80,8 @@ if [ -d "/Applications/Blackmagic ATEM Switchers" ] || ls /Applications | grep -
   if [ -n "$MINI_IP" ]; then
     X="$HOME/Desktop/BazzyLive-Streaming.xml"
     prof() { printf '        <profile>\n          <name>%s</name>\n' "$1"
-      printf '          <config resolution="1080p" fps="60">\n            <bitrate>%s</bitrate>\n            <audio-bitrate>128000</audio-bitrate>\n            <keyframe-interval>2</keyframe-interval>\n          </config>\n' "$2"
-      printf '          <config resolution="1080p" fps="30">\n            <bitrate>%s</bitrate>\n            <audio-bitrate>128000</audio-bitrate>\n            <keyframe-interval>2</keyframe-interval>\n          </config>\n        </profile>\n' "$3"; }
+      printf '          <config resolution="1080p" fps="60">\n            <bitrate>%s</bitrate>\n            <audio-bitrate>256000</audio-bitrate>\n            <keyframe-interval>2</keyframe-interval>\n          </config>\n' "$2"
+      printf '          <config resolution="1080p" fps="30">\n            <bitrate>%s</bitrate>\n            <audio-bitrate>256000</audio-bitrate>\n            <keyframe-interval>2</keyframe-interval>\n          </config>\n        </profile>\n' "$3"; }
     { printf '<?xml version="1.0" encoding="UTF-8"?>\n<streaming>\n  <service>\n    <name>Bazzy Live</name>\n    <servers>\n      <server>\n        <name>Studio</name>\n        <url>rtmp://%s/live</url>\n      </server>\n    </servers>\n    <profiles>\n' "$MINI_IP"
       prof "Streaming High" 9000000 6000000; prof "Streaming Medium" 6000000 4500000; prof "Streaming Low" 4500000 3000000
       printf '    </profiles>\n  </service>\n</streaming>\n'; } > "$X"
@@ -114,7 +114,7 @@ Mode=Advanced
 
 [AdvOut]
 Encoder=com.apple.videotoolbox.videoencoder.ave.avc
-Track1Bitrate=160
+Track1Bitrate=320
 ApplyServiceSettings=false
 
 [Video]

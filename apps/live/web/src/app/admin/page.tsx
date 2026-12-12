@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, PlatformMetrics } from "@/lib/api";
+import { api, PlatformMetrics, OldClip } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 
-type Tab = "queue" | "metrics" | "ledger";
+type Tab = "queue" | "clips" | "metrics" | "ledger";
 
 export default function AdminPage() {
   const router = useRouter();
@@ -70,17 +70,19 @@ export default function AdminPage() {
 
       {/* Tabs */}
       <div className="flex gap-2 mb-8 border-b border-white/8 pb-0">
-        {(["queue", "metrics", "ledger"] as Tab[]).map((t) => (
+        {(["queue", "clips", "metrics", "ledger"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={`px-5 py-3 text-sm font-semibold capitalize transition-all border-b-2 -mb-px
               ${tab === t ? "border-[#4F8EF7] text-white" : "border-transparent text-[#5A607A] hover:text-[#A0A8C0]"}`}
           >
-            {t === "queue" ? `Queue (${queue.length})` : t.charAt(0).toUpperCase() + t.slice(1)}
+            {t === "queue" ? `Queue (${queue.length})` : t === "clips" ? "Old clips" : t.charAt(0).toUpperCase() + t.slice(1)}
           </button>
         ))}
       </div>
+
+      {tab === "clips" && <OldClips />}
 
       {/* Content Queue */}
       {tab === "queue" && (
@@ -218,6 +220,110 @@ export default function AdminPage() {
               </table>
             </div>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Old clips: every past livestream, oldest first. Tick the ones you don't want and press Remove.
+ * Removing only takes them off the site (home, Discover, search); "Removed" lists them and Restore
+ * brings any back. Quick picks select test streams (under 5 minutes) or anything older than 90 days.
+ */
+function OldClips() {
+  const [removedView, setRemovedView] = useState(false);
+  const [clips, setClips] = useState<OldClip[] | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+
+  const load = async (removed = removedView) => {
+    setClips(null);
+    setPicked(new Set());
+    try { setClips(await api.admin.replays(removed)); } catch (e: any) { setNote(e.message ?? "Couldn't load"); setClips([]); }
+  };
+  useEffect(() => { load(removedView); }, [removedView]);
+
+  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const pickWhere = (f: (c: OldClip) => boolean) => setPicked(new Set((clips ?? []).filter(f).map((c) => c.id)));
+  const ageDays = (c: OldClip) => (c.starts_at ? (Date.now() - new Date(c.starts_at).getTime()) / 864e5 : Infinity);
+
+  async function act(ids: string[]) {
+    if (!ids.length) return;
+    if (!removedView && !window.confirm(`Remove ${ids.length} clip${ids.length > 1 ? "s" : ""} from the site? You can restore them later from "Removed".`)) return;
+    setBusy(true);
+    try {
+      if (removedView) { const r = await api.admin.restoreReplays(ids); setNote(`Restored ${r.restored}.`); }
+      else { const r = await api.admin.removeReplays(ids); setNote(`Removed ${r.removed}. They're under "Removed" if you change your mind.`); }
+      await load();
+    } catch (e: any) { setNote(e.message ?? "Something went wrong"); }
+    finally { setBusy(false); }
+  }
+
+  const fmt = (d?: string | null) => (d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—");
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h2 className="text-lg font-bold">Old clips · past livestreams</h2>
+        <div className="flex rounded-full border border-white/10 p-1 text-xs font-semibold">
+          {[false, true].map((r) => (
+            <button key={String(r)} onClick={() => setRemovedView(r)}
+              className={`px-4 py-1.5 rounded-full ${removedView === r ? "bg-white text-black" : "text-[#A0A8C0] hover:text-white"}`}>
+              {r ? "Removed" : "On the site"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {note && <p className="mb-4 text-sm text-[#3DCC7E]">{note}</p>}
+
+      {clips && clips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 mb-4 text-xs">
+          <span className="text-[#5A607A] mr-1">Select:</span>
+          <button onClick={() => pickWhere(() => true)} className="px-3 py-1.5 rounded-full border border-white/15 hover:border-white/40">All</button>
+          <button onClick={() => pickWhere((c) => (c.minutes ?? 0) < 5)} className="px-3 py-1.5 rounded-full border border-white/15 hover:border-white/40">Test streams (under 5 min)</button>
+          <button onClick={() => pickWhere((c) => ageDays(c) > 90)} className="px-3 py-1.5 rounded-full border border-white/15 hover:border-white/40">Older than 90 days</button>
+          <button onClick={() => setPicked(new Set())} className="px-3 py-1.5 rounded-full border border-white/15 hover:border-white/40">None</button>
+          <button
+            disabled={!picked.size || busy}
+            onClick={() => act([...picked])}
+            className={`ml-auto px-4 py-2 rounded-full text-sm font-bold disabled:opacity-40 ${
+              removedView ? "bg-[#3DCC7E] text-black" : "bg-[#E05252] text-white"}`}
+          >
+            {busy ? "Working…" : `${removedView ? "Restore" : "Remove"} ${picked.size || ""} selected`}
+          </button>
+        </div>
+      )}
+
+      {!clips && <p className="text-[#5A607A] py-10 text-center">Loading…</p>}
+      {clips && clips.length === 0 && (
+        <p className="text-[#5A607A] py-16 text-center">{removedView ? "Nothing removed." : "No past livestreams on the site."}</p>
+      )}
+
+      {clips && clips.length > 0 && (
+        <div className="rounded-xl border border-white/8 overflow-hidden divide-y divide-white/5">
+          {clips.map((c) => (
+            <label key={c.id} className={`flex items-center gap-4 px-4 py-3 cursor-pointer ${picked.has(c.id) ? "bg-white/5" : "hover:bg-white/[0.03]"}`}>
+              <input type="checkbox" checked={picked.has(c.id)} onChange={() => toggle(c.id)} className="w-4 h-4 accent-[#E05252]" />
+              {c.poster_url
+                ? <img src={c.poster_url} alt="" className="w-16 h-9 rounded object-cover bg-white/5 flex-none" />
+                : <div className="w-16 h-9 rounded bg-white/5 flex-none" />}
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-semibold text-white truncate">{c.performer_name || c.title}</span>
+                <span className="block text-xs text-[#5A607A] truncate">{c.performer_name ? c.title : ""}</span>
+              </span>
+              <span className="hidden sm:block w-28 text-xs text-[#A0A8C0] text-right">{fmt(c.starts_at)}</span>
+              <span className="w-16 text-xs text-right tabular-nums text-[#A0A8C0]">{c.minutes != null ? `${c.minutes} min` : "—"}</span>
+              <span className="hidden sm:block w-16 text-xs text-right tabular-nums text-[#5A607A]">{c.views} views</span>
+              <button type="button" onClick={(e) => { e.preventDefault(); act([c.id]); }}
+                className={`text-xs font-semibold px-3 py-1.5 rounded-full border ${
+                  removedView ? "border-[#3DCC7E]/50 text-[#3DCC7E]" : "border-[#E05252]/50 text-[#E05252]"}`}>
+                {removedView ? "Restore" : "Remove"}
+              </button>
+            </label>
+          ))}
         </div>
       )}
     </div>

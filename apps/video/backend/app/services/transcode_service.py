@@ -16,10 +16,10 @@ from app.services import storage
 
 BITRATE_LADDER = [
     {"name": "4k",    "width": 3840, "height": 2160, "bitrate": "15000k", "maxrate": "16000k", "audio": "320k", "bw": 15500000},
-    {"name": "1080p", "width": 1920, "height": 1080, "bitrate": "5000k",  "maxrate": "5350k",  "audio": "192k", "bw": 5400000},
-    {"name": "720p",  "width": 1280, "height": 720,  "bitrate": "2800k",  "maxrate": "3000k",  "audio": "128k", "bw": 3000000},
-    {"name": "480p",  "width": 854,  "height": 480,  "bitrate": "1400k",  "maxrate": "1500k",  "audio": "128k", "bw": 1550000},
-    {"name": "360p",  "width": 640,  "height": 360,  "bitrate": "800k",   "maxrate": "856k",   "audio": "96k",  "bw": 900000},
+    {"name": "1080p", "width": 1920, "height": 1080, "bitrate": "5000k",  "maxrate": "5350k",  "audio": "320k", "bw": 5530000},
+    {"name": "720p",  "width": 1280, "height": 720,  "bitrate": "2800k",  "maxrate": "3000k",  "audio": "256k", "bw": 3130000},
+    {"name": "480p",  "width": 854,  "height": 480,  "bitrate": "1400k",  "maxrate": "1500k",  "audio": "192k", "bw": 1620000},
+    {"name": "360p",  "width": 640,  "height": 360,  "bitrate": "800k",   "maxrate": "856k",   "audio": "160k", "bw": 970000},
 ]
 
 
@@ -100,7 +100,8 @@ class TranscodeService:
             "-b:v", rung["bitrate"], "-maxrate", rung["maxrate"], "-bufsize", rung["maxrate"],
             "-g", "48", "-keyint_min", "48", "-sc_threshold", "0",   # aligned keyframes across rungs
         ]
-        cmd += ["-c:a", "aac", "-b:a", rung["audio"], "-ac", "2"] if has_audio else ["-an"]
+        # Music is half of what Bazzy sells: high-bitrate 48 kHz stereo on every rung
+        cmd += ["-c:a", "aac", "-b:a", rung["audio"], "-ar", "48000", "-ac", "2"] if has_audio else ["-an"]
         cmd += ["-hls_time", "6", "-hls_playlist_type", "vod",
                 "-hls_segment_filename", str(out_dir / "seg%05d.ts"), str(out_dir / "index.m3u8")]
         subprocess.run(cmd, check=True, capture_output=True)
