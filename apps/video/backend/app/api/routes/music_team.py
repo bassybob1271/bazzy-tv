@@ -204,3 +204,72 @@ async def platform(me: User = Depends(get_current_user), db: AsyncSession = Depe
         "gross_credits": num(sum((r["gross_credits"] for r in rows), 0)), "paid_credits": num(sum((r["paid_credits"] for r in rows), 0)),
         "plays": sum(r["plays"] for r in rows), "sync_credits": num(sum((r["sync_credits"] for r in rows), 0)),
         "today_listens": today[0], "today_credits": num(today[1])}}
+
+
+@router.get("/platform/map")
+async def platform_map(days: int = 30, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Every artist's listeners on one global map: cities with listeners, listens, what fans spent and what it
+    paid out, and the artist with the most listeners there. Staff only."""
+    if not is_staff(me):
+        raise HTTPException(403, "For the Bazzy team only.")
+    from datetime import datetime, timedelta, timezone
+    since = datetime.now(timezone.utc) - timedelta(days=max(1, min(days, 3650)))
+    rows = (await db.execute(
+        select(MusicListen.city, MusicListen.region, MusicListen.country, func.avg(MusicListen.lat), func.avg(MusicListen.lng),
+               func.count(func.distinct(MusicListen.user_id)), func.count(), func.coalesce(func.sum(MusicListen.credits), 0),
+               func.coalesce(func.sum(MusicListen.earned), 0), func.count(func.distinct(MusicListen.artist_id)))
+        .where(MusicListen.created_at >= since, MusicListen.city.is_not(None))
+        .group_by(MusicListen.city, MusicListen.region, MusicListen.country))).all()
+    top = {}
+    for city, country, aid, n in (await db.execute(
+            select(MusicListen.city, MusicListen.country, MusicListen.artist_id, func.count(func.distinct(MusicListen.user_id)))
+            .where(MusicListen.created_at >= since, MusicListen.city.is_not(None))
+            .group_by(MusicListen.city, MusicListen.country, MusicListen.artist_id))).all():
+        if (city, country) not in top or n > top[(city, country)][1]:
+            top[(city, country)] = (aid, n)
+    names = dict((await db.execute(select(MusicArtist.id, MusicArtist.name))).all())
+    cities = [{"city": c, "region": r, "country": co, "lat": round(float(la), 2), "lng": round(float(ln), 2), "listeners": p, "listens": n,
+               "credits": num(cr), "earned": num(ea), "artists": na, "top_artist": names.get(top.get((c, co), (None,))[0])}
+              for c, r, co, la, ln, p, n, cr, ea, na in rows]
+    cities.sort(key=lambda x: -x["listeners"])
+    countries: dict[str, dict] = {}
+    for c in cities:
+        k = c["country"] or "??"
+        x = countries.setdefault(k, {"country": k, "listeners": 0, "listens": 0, "credits": 0})
+        x["listeners"] += c["listeners"]
+        x["listens"] += c["listens"]
+        x["credits"] = num(float(x["credits"]) + float(c["credits"]))
+    return {"days": days, "cities": cities, "countries": sorted(countries.values(), key=lambda x: -x["listeners"]),
+            "totals": {"cities": len(cities), "countries": len(countries), "listeners": sum(c["listeners"] for c in cities),
+                       "listens": sum(c["listens"] for c in cities), "credits": num(sum(float(c["credits"]) for c in cities)),
+                       "earned": num(sum(float(c["earned"]) for c in cities))}}
+
+
+@router.get("/platform/live")
+async def platform_live(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """What's playing right now across Bazzy Music (the last 10 minutes: song, artist, city) and all revenue,
+    live. The site polls it every few seconds. Staff only. Listeners are never named."""
+    if not is_staff(me):
+        raise HTTPException(403, "For the Bazzy team only.")
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    gross, paid, plays = (await db.execute(select(func.coalesce(func.sum(MusicTrack.gross_credits), 0),
+                                                  func.coalesce(func.sum(MusicTrack.paid_credits), 0),
+                                                  func.coalesce(func.sum(MusicTrack.plays), 0)))).one()
+    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    t_cr, t_ea, t_n = (await db.execute(select(func.coalesce(func.sum(MusicListen.credits), 0), func.coalesce(func.sum(MusicListen.earned), 0),
+                                               func.count()).where(MusicListen.created_at >= day))).one()
+    sync_today = (await db.execute(select(func.coalesce(func.sum(MusicSyncDeal.fee_credits), 0)).where(
+        MusicSyncDeal.status == "licensed", MusicSyncDeal.licensed_at >= day))).scalar_one()
+    recent = (await db.execute(select(MusicListen, MusicTrack.title, MusicArtist.name, MusicArtist.slug)
+                               .join(MusicTrack, MusicTrack.id == MusicListen.track_id).join(MusicArtist, MusicArtist.id == MusicListen.artist_id)
+                               .where(MusicListen.created_at >= now - timedelta(minutes=10))
+                               .order_by(MusicListen.created_at.desc()).limit(60))).all()
+    now_playing = [{"song": title, "artist": name, "artist_slug": slug, "city": l.city, "country": l.country,
+                    "lat": l.lat, "lng": l.lng, "credits": num(l.credits),
+                    "at": (l.created_at if l.created_at.tzinfo else l.created_at.replace(tzinfo=timezone.utc)).isoformat()}
+                   for l, title, name, slug in recent]
+    return {"gross_credits": num(gross), "paid_credits": num(paid), "plays": int(plays),
+            "today": {"credits": num(t_cr), "earned": num(t_ea), "listens": t_n, "sync_credits": num(sync_today)},
+            "listening_now": len({(p["song"], p["city"]) for p in now_playing if p["at"] >= (now - timedelta(minutes=5)).isoformat()}),
+            "now_playing": now_playing[:30], "at": now.isoformat()}
