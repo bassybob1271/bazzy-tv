@@ -31,7 +31,7 @@ from typing import Literal, Optional
 from urllib.parse import quote, urlparse
 
 from fastapi import (APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query,
-                     UploadFile)
+                     Request, UploadFile)
 from fastapi.responses import FileResponse
 from jose import JWTError, jwt
 from pydantic import BaseModel, Field
@@ -42,12 +42,12 @@ from app.core.config import settings
 from app.core.security import create_access_token, get_current_user
 from app.db.database import AsyncSessionLocal, get_db
 from app.models.models import (ContentStatus, CreditTransaction, FilmmakerProfile, LiveState, MusicAccess,
-                               MusicArtist, MusicMessage, MusicPlaylist, MusicPlaylistItem, MusicRelease, MusicReview, MusicTrack, MusicVideo,
-                               SplitSheet, Title, TransactionType, User)
+                               MusicArtist, MusicListen, MusicMessage, MusicPlaylist, MusicPlaylistItem, MusicRelease, MusicReview, MusicTrack, MusicVideo,
+                               SplitShare, SplitSheet, Title, TransactionType, User)
 from app.services import storage
 from app.services.credit_service import CreditService, creator_share
 from app.services.splits import pay_sale, sheet_for
-from app.services.money import num
+from app.services.money import from_milli, num, to_milli
 
 router = APIRouter(prefix="/music", tags=["music"])
 
@@ -211,15 +211,50 @@ def _credits_view(credits: list[dict], owner: bool) -> list[dict]:
     return out
 
 
+def _publishing_view(pub: list[dict], owner: bool) -> list[dict]:
+    """Publishers' approval emails are private, like credit emails: only the artist sees them."""
+    return [p if owner else {k: v for k, v in p.items() if k != "email"} for p in (pub or [])]
+
+
+def _master_view(m: Optional[dict], owner: bool) -> dict:
+    m = m or {}
+    if not m.get("owner"):
+        return {}
+    d = {"owner": m["owner"], "percent": m.get("percent", 50)}
+    if owner and m.get("email"):
+        d["email"] = m["email"]
+    return d
+
+
+def sync_missing(t: MusicTrack) -> list[str]:
+    """What a song still needs before it can be licensed for sync: the master owner, the ISRC, and publishing
+    that adds up to 100% with an email for each publisher (every rights holder approves a deal and is paid)."""
+    missing = []
+    if not (t.master or {}).get("owner"):
+        missing.append("master owner")
+    if not t.isrc:
+        missing.append("ISRC")
+    pub = t.publishing or []
+    if not pub or round(sum(float(p.get("percent") or 0) for p in pub), 2) != 100:
+        missing.append("publishing adding up to 100%")
+    elif any(not p.get("email") for p in pub):
+        missing.append("an email for each publisher")
+    return missing
+
+
 def track_out(t: MusicTrack, sheet: Optional[SplitSheet] = None, access: Optional[dict] = None, owner: bool = False) -> dict:
     d = {"id": t.id, "release_id": t.release_id, "position": t.position, "title": t.title,
          "duration_sec": t.duration_sec, "isrc": t.isrc, "iswc": t.iswc, "p_line": t.p_line, "c_line": t.c_line,
          "explicit": t.explicit,
          "play_credits": t.play_credits, "buy_credits": t.buy_credits,
-         "credits": _credits_view(t.credits, owner), "publishing": t.publishing or [], "splits": _split_view(sheet),
+         "credits": _credits_view(t.credits, owner), "publishing": _publishing_view(t.publishing, owner),
+         "master": _master_view(t.master, owner), "sync_ready": not sync_missing(t), "splits": _split_view(sheet),
          "has_audio": bool(t.audio_key), "plays": t.plays,
          "access": access or {"kind": "owner" if owner else None}}
     if owner:
+        d["sync_missing"] = sync_missing(t)
+        d["publishing_share"] = (t.pub_share_bp if t.pub_share_bp is not None else 1500) / 100
+        d["publishers_paid"] = publishers_payable(t)
         d["earned_credits"] = t.paid_credits
         d["gross_credits"] = t.gross_credits
     return d
@@ -394,10 +429,45 @@ async def preview(track_id: str, user: Optional[User] = Depends(optional_user), 
 
 # ── Selling: listens and purchases ────────────────────────────────────────────────────────────────────
 
+def publishers_payable(t: MusicTrack) -> bool:
+    """Every publisher has an email to be paid at and the shares add up to 100%."""
+    pub = t.publishing or []
+    return bool(pub) and all(p.get("email") for p in pub) and round(sum(float(p.get("percent") or 0) for p in pub), 2) == 100
+
+
+async def rebuild_publishing_sheet(db: AsyncSession, t: MusicTrack, artist_user_id: str) -> Optional[SplitSheet]:
+    """The song's publishing split ("music-pub"), rebuilt from its publishing lines whenever they change. A
+    publisher who isn't on Bazzy yet has their cut held under their email until they join."""
+    sheet = await sheet_for(db, artist_user_id, "music-pub", t.id)
+    if not publishers_payable(t):
+        if sheet:
+            await db.delete(sheet)
+        return None
+    pubs = t.publishing
+    bps = [int(round(float(p["percent"]) * 100)) for p in pubs]
+    merged: dict[str, list] = {}
+    for p, bp in zip(pubs, bps):
+        m = merged.setdefault(p["email"], [p.get("publisher") or p["email"], 0])
+        m[1] += bp
+    items = list(merged.items())
+    items[0][1][1] += 10_000 - sum(m[1] for _, m in items)
+    if not sheet:
+        sheet = SplitSheet(id=str(uuid.uuid4()), owner_id=artist_user_id, name=f"Publishing · {t.title}",
+                           app="music-pub", source_ref=t.id)
+        db.add(sheet)
+        await db.flush()
+        await db.refresh(sheet, ["shares"])
+    sheet.shares = [SplitShare(id=str(uuid.uuid4()), sheet_id=sheet.id, position=i, email=e, name=m[0],
+                               role="publishing", bp=m[1]) for i, (e, m) in enumerate(items)]
+    await db.flush()
+    return sheet
+
+
 async def _pay_artist(db: AsyncSession, t: MusicTrack, a: MusicArtist, gross, sale_ref: str):
-    """Pay the artist's share of this sale now, to the millicredit: to the song's split sheet if it has one,
-    otherwise to the artist's earnings. Worked on the song's running total, so the sub-millicredit
-    remainders add up over time instead of being lost. Doesn't commit."""
+    """Pay this sale's creator share now, to the millicredit, rights holders first: the publishing side
+    (pub_share_bp of it) goes to the song's publishers, then the master side to the song's split sheet if it
+    has one, otherwise to the artist's earnings. No one holds anyone else's money. Worked on the song's
+    running total, so the sub-millicredit remainders add up over time instead of being lost. Doesn't commit."""
     row = (await db.execute(update(MusicTrack).where(MusicTrack.id == t.id)
                             .values(gross_credits=MusicTrack.gross_credits + gross)
                             .returning(MusicTrack.gross_credits, MusicTrack.paid_credits))).one()
@@ -405,11 +475,26 @@ async def _pay_artist(db: AsyncSession, t: MusicTrack, a: MusicArtist, gross, sa
     if owed <= 0:
         return 0
     await db.execute(update(MusicTrack).where(MusicTrack.id == t.id).values(paid_credits=MusicTrack.paid_credits + owed))
+    paid: list[dict] = []
+    pub_bp = t.pub_share_bp if t.pub_share_bp is not None else 1500
+    pub_sheet = await sheet_for(db, a.user_id, "music-pub", t.id) if pub_bp > 0 else None
+    if pub_sheet and pub_sheet.shares:
+        pub_cut = from_milli(to_milli(owed) * pub_bp // 10_000)
+        if pub_cut > 0:
+            paid += await pay_sale(db, pub_sheet, pub_cut, sale_ref + ":pub")
+            owed -= pub_cut
     sheet = await sheet_for(db, a.user_id, "music", t.id)
     if sheet:
-        return await pay_sale(db, sheet, owed, sale_ref)
+        return paid + await pay_sale(db, sheet, owed, sale_ref)
     await CreditService().add_earning(db, a.user_id, owed)
-    return owed
+    return paid + [{"email": None, "role": "artist", "credits": float(owed), "held": False}] if paid else owed
+
+
+def _sum_paid(paid) -> Decimal:
+    """_pay_artist returns the credits paid, or pay_sale's list of cuts."""
+    if isinstance(paid, list):
+        return sum((Decimal(str(p["credits"])) for p in paid), Decimal(0))
+    return Decimal(str(paid or 0))
 
 
 async def _charge(db: AsyncSession, user: User, credits, note: str, ref: str):
@@ -427,8 +512,31 @@ async def _charge(db: AsyncSession, user: User, credits, note: str, ref: str):
     return bal
 
 
+def listen_place(request: Optional[Request]) -> dict:
+    """Where a listen came from, by city: the visitor-location headers Cloudflare adds in front of Bazzy
+    (Rules → Managed Transforms → "Add visitor location headers"). Rounded to a tenth of a degree, about
+    10 km, so it marks a city, never an address. Empty when the headers aren't there (local dev)."""
+    if request is None:
+        return {}
+    h = request.headers
+
+    def coord(name: str) -> Optional[float]:
+        try:
+            return round(float(h.get(name, "")), 1)
+        except ValueError:
+            return None
+    lat, lng = coord("cf-iplatitude"), coord("cf-iplongitude")
+    city = (h.get("cf-ipcity") or "").strip()[:120] or None
+    country = (h.get("cf-ipcountry") or "").strip().upper()[:2] or None
+    if country in ("XX", "T1"):   # unknown, Tor
+        country = None
+    if lat is None or lng is None or not city:
+        return {"country": country} if country else {}
+    return {"city": city, "region": (h.get("cf-region") or "").strip()[:120] or None, "country": country, "lat": lat, "lng": lng}
+
+
 @router.post("/tracks/{track_id}/play")
-async def play(track_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def play(track_id: str, request: Request = None, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Listen to the whole song. Charges the song's price unless the fan already has it (bought, or
     listened in the last 24 hours); the artist's share is paid in the same transaction."""
     t, a, owner = await _listenable(db, track_id, me)
@@ -441,9 +549,12 @@ async def play(track_id: str, me: User = Depends(get_current_user), db: AsyncSes
             balance = await _charge(db, me, price, f"{t.title} — {a.name}", ref)
         until = datetime.now(timezone.utc) + timedelta(hours=PLAY_HOURS)
         db.add(MusicAccess(user_id=me.id, track_id=t.id, kind="play", credits=price, expires_at=until))
+        earned = 0
         if price:
-            await _pay_artist(db, t, a, price, ref)
+            earned = await _pay_artist(db, t, a, price, ref)
         charged = price
+        db.add(MusicListen(track_id=t.id, artist_id=a.id, user_id=me.id, credits=price,
+                           earned=_sum_paid(earned), **listen_place(request)))
     if not owner:
         await db.execute(update(MusicTrack).where(MusicTrack.id == t.id).values(plays=MusicTrack.plays + 1))
     await db.commit()
@@ -723,6 +834,13 @@ class PublishingIn(BaseModel):
     pro: str = Field("", max_length=40)                         # ASCAP, BMI, SESAC, GMR, PRS, SOCAN…
     ipi: str = Field("", max_length=20)
     percent: float = Field(..., gt=0, le=100)
+    email: Optional[str] = Field(None, max_length=255)          # private: approves sync deals and is paid
+
+
+class MasterIn(BaseModel):
+    owner: str = Field("", max_length=200)                      # who owns the recording; empty clears it
+    email: Optional[str] = Field(None, max_length=255)          # private approver (empty = the artist's account)
+    percent: float = Field(50, ge=0, le=100)                    # master side's share of a sync fee
 
 
 class TrackEdit(BaseModel):
@@ -736,6 +854,8 @@ class TrackEdit(BaseModel):
     buy_credits: Optional[Decimal] = Field(None, ge=0, le=5000, decimal_places=3)
     credits: Optional[list[CreditIn]] = Field(None, max_length=80)
     publishing: Optional[list[PublishingIn]] = Field(None, max_length=30)
+    master: Optional[MasterIn] = None
+    publishing_share: Optional[float] = Field(None, ge=0, le=100)   # % of each listen/purchase paid to publishers first
 
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -794,7 +914,28 @@ async def edit_track(track_id: str, req: TrackEdit, me: User = Depends(get_curre
         total = round(sum(p.percent for p in req.publishing), 2)
         if req.publishing and total > 100:
             raise HTTPException(400, f"Publishing adds up to {total:g}%. It can't be more than 100%.")
-        t.publishing = [p.model_dump() | {"publisher": p.publisher.strip()} for p in req.publishing]
+        pubs = []
+        for p in req.publishing:
+            d = p.model_dump() | {"publisher": p.publisher.strip()}
+            e = (p.email or "").strip().lower()
+            if e and not EMAIL_RE.match(e):
+                raise HTTPException(400, f"“{p.email}” (publishing for {d['publisher']}) isn't an email address.")
+            if e:
+                d["email"] = e
+            else:
+                d.pop("email", None)
+            pubs.append(d)
+        t.publishing = pubs
+    if req.master is not None:
+        e = (req.master.email or "").strip().lower()
+        if e and not EMAIL_RE.match(e):
+            raise HTTPException(400, f"“{req.master.email}” (master owner) isn't an email address.")
+        owner_name = req.master.owner.strip()
+        t.master = ({"owner": owner_name, "percent": req.master.percent} | ({"email": e} if e else {})) if owner_name else {}
+    if req.publishing_share is not None:
+        t.pub_share_bp = int(round(req.publishing_share * 100))
+    if req.publishing is not None or req.title is not None:
+        await rebuild_publishing_sheet(db, t, a.user_id)
     await db.commit()
     sheet = await sheet_for(db, a.user_id, "music", t.id)
     return track_out(t, sheet, owner=True) | {"split_sheet_id": sheet.id if sheet else None}
@@ -991,6 +1132,7 @@ REPLY_DAYS = 60
 class ContactPrefIn(BaseModel):
     contact_pref: Optional[Literal["message", "email", "none"]] = None
     contact_daily_limit: Optional[Literal[3, 10, 25]] = None
+    artist_messages: Optional[bool] = None   # hellos and tour questions from artists they listen to
 
 
 class MemberMessageIn(BaseModel):
@@ -1063,7 +1205,8 @@ async def _deliver(db: AsyncSession, m: MusicMessage, sender: User, recipient: U
 async def my_contact(me: User = Depends(get_current_user)):
     """How people reach me from a credit on a song."""
     return {"contact_pref": me.contact_pref or "message", "contact_daily_limit": _limit(me),
-            "email": me.email, "limits": list(DAILY_LIMITS)}
+            "email": me.email, "limits": list(DAILY_LIMITS),
+            "artist_messages": me.artist_messages is not False}
 
 
 @router.put("/contact/me")
@@ -1072,6 +1215,8 @@ async def set_my_contact(req: ContactPrefIn, me: User = Depends(get_current_user
         me.contact_pref = req.contact_pref
     if req.contact_daily_limit is not None:
         me.contact_daily_limit = req.contact_daily_limit
+    if req.artist_messages is not None:
+        me.artist_messages = req.artist_messages
     await db.commit()
     return await my_contact(me)
 
