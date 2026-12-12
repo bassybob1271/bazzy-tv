@@ -7,11 +7,14 @@ import { Btn, Card, Field, inputCls } from "./ui";
 
 const BOX = process.env.NEXT_PUBLIC_BAZZYBOX_URL ?? "https://box.bazzy.tv";
 
-function NewRelease({ onDone }: { onDone: () => void }) {
+/** What BazzyBox's "Send to Bazzy Music" button passes in the studio link (?mazzy=&title=&kind=). */
+export type FromMazzy = { link: string; title: string; kind: string };
+
+function NewRelease({ onDone, fromMazzy, onSent }: { onDone: () => void; fromMazzy?: FromMazzy | null; onSent?: () => void }) {
   const [mode, setMode] = useState<"mazzy" | "upload">("mazzy");
-  const [title, setTitle] = useState("");
-  const [kind, setKind] = useState("album");
-  const [link, setLink] = useState("");
+  const [title, setTitle] = useState(fromMazzy?.title ?? "");
+  const [kind, setKind] = useState(fromMazzy?.kind ?? "album");
+  const [link, setLink] = useState(fromMazzy?.link ?? "");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -22,6 +25,7 @@ function NewRelease({ onDone }: { onDone: () => void }) {
       if (mode === "mazzy") {
         const r = await api.music.importMazzy(link.trim(), title.trim(), kind);
         setMsg(`Copying ${r.songs} songs from Mazzy… they appear below as they land.`);
+        onSent?.();
       } else {
         await api.music.createRelease({ title: title.trim(), kind });
         setMsg("");
@@ -38,6 +42,11 @@ function NewRelease({ onDone }: { onDone: () => void }) {
 
   return (
     <Card title="New release" sub="Push a finished Mazzy playlist from BazzyBox, or start one and upload the masters here.">
+      {fromMazzy && link === fromMazzy.link && (
+        <p className="mb-4 rounded-xl border border-[#E8629A]/40 bg-[#E8629A]/10 px-4 py-3 text-sm text-[#F3C2D7]">
+          Sent from Mazzy. Check the title and type, then tap <b>Bring it over</b>.
+        </p>
+      )}
       <div className="flex gap-2 mb-4" role="tablist">
         {([["mazzy", "From Mazzy"], ["upload", "Upload files"]] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)}
@@ -193,10 +202,10 @@ function ReleaseCard({ r, sheets, artistName, onChange }: { r: Release; sheets: 
   );
 }
 
-export function ReleasesEditor({ artist, sheets, onChange }: { artist: ArtistPage; sheets: SplitSheet[]; onChange: () => void }) {
+export function ReleasesEditor({ artist, sheets, onChange, fromMazzy, onSent }: { artist: ArtistPage; sheets: SplitSheet[]; onChange: () => void; fromMazzy?: FromMazzy | null; onSent?: () => void }) {
   return (
     <div className="space-y-6">
-      <NewRelease onDone={onChange} />
+      <NewRelease onDone={onChange} fromMazzy={fromMazzy} onSent={onSent} />
       {artist.releases.map((r) => <ReleaseCard key={`${r.id}-${r.tracks.length}-${r.status}`} r={r} sheets={sheets} artistName={artist.name} onChange={onChange} />)}
     </div>
   );
