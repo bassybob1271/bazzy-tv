@@ -398,6 +398,49 @@ async def seed_music_demo() -> None:
         await _seed()
     except Exception as e:  # a demo must never take the site down
         logger.warning("bazzy_music.demo_seed_failed", error=f"{type(e).__name__}: {e}")
+    try:
+        ready = await _demo_sync_ready()
+        if ready:
+            logger.info("bazzy_music.demo_sync_ready", songs=ready)
+    except Exception as e:
+        logger.warning("bazzy_music.demo_sync_ready_failed", error=f"{type(e).__name__}: {e}")
+
+
+async def _demo_sync_ready() -> int:
+    """Every demo artist's songs open for sync: the master owned by the release's label (or the artist), with the
+    artist's account approving, and an @demo.bazzy.tv email on each publisher. Only touches demo artists (their
+    account is @demo.bazzy.tv), fills in only what's missing, and runs on every start (nothing to do the 2nd time)."""
+    from sqlalchemy.orm.attributes import flag_modified
+    from app.api.routes.music import rebuild_publishing_sheet, sync_missing
+    done = 0
+    async with AsyncSessionLocal() as db:
+        rows = (await db.execute(
+            select(MusicTrack, MusicArtist, MusicRelease)
+            .join(MusicArtist, MusicArtist.id == MusicTrack.artist_id)
+            .join(MusicRelease, MusicRelease.id == MusicTrack.release_id)
+            .join(User, User.id == MusicArtist.user_id)
+            .where(User.email.like(f"%@{DEMO_DOMAIN}"))
+        )).all()
+        for t, a, rel in rows:
+            if not sync_missing(t):
+                continue
+            if not (t.master or {}).get("owner"):
+                t.master = {"owner": rel.label or a.name, "email": None, "percent": 50}
+                flag_modified(t, "master")
+            if not t.isrc:
+                t.isrc = f"ZZBZY27{int(hashlib.sha1(t.id.encode()).hexdigest(), 16) % 100000:05d}"
+            pub = [dict(p) for p in (t.publishing or [])]
+            if not pub or round(sum(float(p.get("percent") or 0) for p in pub), 2) != 100:
+                pub = [{"publisher": a.name, "company": f"{a.name} Publishing", "pro": "BMI", "percent": 100}]
+            for p in pub:
+                if not p.get("email"):
+                    p["email"] = _e(p.get("publisher") or a.name)
+            t.publishing = pub
+            flag_modified(t, "publishing")
+            await rebuild_publishing_sheet(db, t, a.user_id)   # publishers get paid first, as on any song
+            done += 1
+        await db.commit()
+    return done
 
 
 async def _seed() -> None:

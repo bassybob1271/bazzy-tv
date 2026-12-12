@@ -48,12 +48,16 @@ async def test_demo_catalog():
             roles = " ".join(x.role for x in sh.shares)
             for r in ("band", "songwriter", "producer", "recording engineer", "mix engineer", "mastering engineer", "studio", "manager"):
                 assert r in roles, (sh.name, r)
+        # every demo song is open for sync, and its publishers are paid first like any song
+        pub = (await db.execute(select(SplitSheet).where(SplitSheet.app == "music-pub", SplitSheet.source_ref.in_([t.id for t in tracks])))).scalars().all()
+        assert len(pub) == len(tracks)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
         home = (await c.get("/api/v1/music/home")).json()
         assert sum(a["slug"] in slugs for a in home["artists"]) == 10 and len(home["releases"]) >= 10
         page = (await c.get("/api/v1/music/artists/marigny-brass-revival")).json()
         song = page["releases"][0]["tracks"][0]
         assert len(song["splits"]) >= 10 and len(song["credits"]) >= 15
+        assert all(t["sync_ready"] for r in page["releases"] for t in r["tracks"])
         assert page["representation"][0]["role"] == "Booking agent" and page["reviews"]
         p = (await c.get(f"/api/v1/music/tracks/{song['id']}/preview")).json()
         f = await c.get(p["url"])
