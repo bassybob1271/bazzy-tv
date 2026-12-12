@@ -12,16 +12,18 @@ const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 
 const usd = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** For the Bazzy team: every artist's numbers and the platform's totals. Open any artist's back end from here. */
-export function PlatformOverview({ onOpen }: { onOpen: (slug: string) => void }) {
+export function PlatformOverview({ onOpen, demoLogin = false, demoArtists = [] }: { onOpen: (slug: string) => void; demoLogin?: boolean; demoArtists?: string[] }) {
   const [p, setP] = useState<PlatformData | null>(null);
   const [err, setErr] = useState("");
-  useEffect(() => { api.team.platform().then(setP).catch((e) => setErr(e.message)); }, []);
+  useEffect(() => { if (!demoLogin) api.team.platform().then(setP).catch((e) => setErr(e.message)); }, [demoLogin]);
+  // The demo login sees the worldwide map running on simulated streams, and nothing real
+  if (demoLogin) return <div className="pb-16"><PlatformMap demoLogin artistNames={demoArtists} /></div>;
   if (err) return <p className="text-sm text-[#FF8C8C]">{err}</p>;
   if (!p) return <p className="text-sm text-[#5A607A]">Loading the platform…</p>;
   const t = p.totals;
   return (
     <div className="space-y-6 pb-16">
-      <PlatformMap />
+      <PlatformMap artistNames={p.artists.map((r) => r.artist.name)} />
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
         {[["Artists", `${t.published} / ${t.artists}`, "live / total"], ["Fans spent", `◈ ${fmt(t.gross_credits)}`, usd(t.gross_credits)],
           ["Paid to creators", `◈ ${fmt(t.paid_credits)}`, usd(t.paid_credits)], ["Plays", fmt(t.plays), "all time"],

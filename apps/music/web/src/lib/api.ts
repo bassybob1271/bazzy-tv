@@ -96,8 +96,8 @@ export const api = {
     library: () => request<LibraryItem[]>("/music/library"),
 
     // Artist studio
-    role: () => request<{ industry: boolean; artist_slug: string | null; teams: TeamOf[]; staff: boolean }>("/music/me/role"),
-    studio: () => request<{ artist: ArtistPage | null; suggested_name?: string; earned_credits?: number; access: TeamAccess | null; teams: TeamOf[]; staff?: boolean }>("/music/me"),
+    role: () => request<{ industry: boolean; artist_slug: string | null; teams: TeamOf[]; staff: boolean; demo?: boolean }>("/music/me/role"),
+    studio: () => request<{ artist: ArtistPage | null; suggested_name?: string; earned_credits?: number; access: TeamAccess | null; teams: TeamOf[]; staff?: boolean; demo?: boolean }>("/music/me"),
     saveArtist: (data: ArtistIn) => request<{ artist: ArtistPage }>("/music/me", { method: "PUT", body: JSON.stringify(data) }),
     artistImage: (which: "photo" | "banner", file: File) =>
       request<{ url: string }>(`/music/me/${which}`, { method: "POST", body: form({ file }) }),
@@ -406,7 +406,7 @@ export interface VipStage {
 }
 
 // ── Team ───────────────────────────────────────────────────────────────────
-export type TeamAccess = "owner" | "full" | "shows" | "sync" | "staff";
+export type TeamAccess = "owner" | "full" | "shows" | "sync" | "staff" | "demo";
 export interface TeamOf { artist: ArtistCard; role: string; access: TeamAccess; access_label: string; }
 export interface TeamMember { id: string; email: string; name: string | null; role: string; access: "full" | "shows" | "sync"; access_label: string; status: "invited" | "active"; }
 export interface PlatformData {

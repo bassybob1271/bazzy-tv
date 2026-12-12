@@ -1,6 +1,7 @@
 "use client";
 import "leaflet/dist/leaflet.css";
 import { createDarkMap, MAP_CSS } from "./darkMap";
+import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api, ArtistPage, FanBlast, FanCity, FanMap as FanMapData, FanReply, LiveCounter, Presale } from "@/lib/api";
@@ -10,7 +11,7 @@ const PINK = "#E8629A";
 const GOLD = "#F5C842";
 const MILE = 1609.344;
 const RADII = [100, 150, 250, 500, 1000, 2500];
-const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 3 });
+const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 3 });
 const usd = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Counts up smoothly to the latest value, so the counter under the map feels live. */
@@ -35,15 +36,27 @@ function useTicker(target: number) {
 
 /** The artist's listener heat map: glowing city blobs (hover for listener counts), a live revenue counter
  *  under it, a radius to aim a message or a tour presale at, and the presales themselves. */
-export function FanMap({ artist }: { artist: ArtistPage }) {
+export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { artist: ArtistPage; demoLogin?: boolean; canToggleDemo?: boolean }) {
   const el = useRef<HTMLDivElement>(null);
   const L = useRef<any>(null);
   const map = useRef<any>(null);
   const layer = useRef<any>(null);
   const ring = useRef<any>(null);
   const pulses = useRef<any>(null);
-  const [data, setData] = useState<FanMapData | null>(null);
-  const [live, setLive] = useState<LiveCounter | null>(null);
+  const [realData, setData] = useState<FanMapData | null>(null);
+  const [realLive, setLive] = useState<LiveCounter | null>(null);
+  // Demo: the demo login always, staff when they switch it on. Simulated in the browser; nothing real changes.
+  const [demoSwitch, setDemoSwitch] = useDemoMode();
+  const demo = demoLogin || (canToggleDemo && demoSwitch);
+  const songNames = useMemo(() => artist.releases.flatMap((r) => r.tracks.map((t) => t.title)), [artist]);
+  const sim = useDemoSim(demo, "artist", songNames);
+  const data: FanMapData | null = demo ? {
+    artist: artist, days: 90, cities: sim.cities, presales: [],
+    totals: { cities: sim.cities.length, listeners: sim.listeners, listens: sim.cities.reduce((a, c) => a + c.listens, 0),
+              credits: sim.cities.reduce((a, c) => a + c.credits, 0), earned: sim.cities.reduce((a, c) => a + c.earned, 0),
+              votes: sim.cities.reduce((a, c) => a + c.votes, 0) },
+  } : realData;
+  const live: LiveCounter | null = demo ? sim.artistLive() : realLive;
   const [days, setDays] = useState(90);
   const [track, setTrack] = useState("");
   const [center, setCenter] = useState<{ lat: number; lng: number; label: string } | null>(null);
@@ -163,7 +176,11 @@ export function FanMap({ artist }: { artist: ArtistPage }) {
           <option value="">All songs</option>
           {tracks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
         </select>
-        <span className="text-xs text-[#5A607A] ml-auto">Tap a city or anywhere on the map to aim a message or a tour.</span>
+        {demo && <span className="text-[10px] uppercase tracking-[0.2em] font-bold px-2 py-1 rounded bg-[#F5C842] text-black">{DEMO_LABEL}</span>}
+        {canToggleDemo && !demoLogin && (
+          <label className="flex items-center gap-1.5 text-xs text-[#A0A8C0]"><input type="checkbox" checked={demoSwitch} onChange={(e) => setDemoSwitch(e.target.checked)} /> Demo</label>
+        )}
+        <span className="text-xs text-[#5A607A] ml-auto">{demoLogin ? "Demo login: view only." : "Tap a city or anywhere on the map to aim a message or a tour."}</span>
       </div>
 
       <div className="rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_60px_rgba(232,98,154,.12)]">
@@ -195,12 +212,12 @@ export function FanMap({ artist }: { artist: ArtistPage }) {
         </Card>
       )}
 
-      <div className="grid lg:grid-cols-2 gap-6">
+      {!demoLogin && <div className="grid lg:grid-cols-2 gap-6">
         <MessageFans center={center} miles={miles} areaName={areaName} track={track} tracks={tracks} onSent={() => { load(); setSentKey((k) => k + 1); }} />
         <PresaleForm center={center} miles={miles} areaName={areaName} onMade={load} />
-      </div>
+      </div>}
 
-      <SentMessages key={sentKey} />
+      {!demoLogin && <SentMessages key={sentKey} />}
       {data && data.presales.length > 0 && <Presales list={data.presales} onChange={load} />}
 
       {data && data.cities.length > 0 && (
@@ -260,17 +277,17 @@ function LiveBar({ live, totals }: { live: LiveCounter | null; totals?: { listen
           <span className="relative flex w-2 h-2"><span className="absolute inline-flex w-full h-full rounded-full bg-[#3DCC7E] opacity-75 animate-ping" /><span className="relative inline-flex w-2 h-2 rounded-full bg-[#3DCC7E]" /></span>
           Fans have spent on your music
         </div>
-        <div className="text-3xl md:text-4xl font-black font-mono text-[#F5C842] tabular-nums">◈ {gross.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</div>
+        <div className="text-2xl md:text-4xl font-black font-mono text-[#F5C842] tabular-nums whitespace-nowrap">◈ {gross >= 100000 ? Math.round(gross).toLocaleString() : gross.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</div>
         <div className="text-xs text-[#5A607A]">{usd(gross)} · ◈ {fmt(live?.paid_credits ?? 0)} paid out to you and your team</div>
       </div>
       <div>
         <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">Earned today</div>
-        <div className="text-xl font-black font-mono text-[#3DCC7E] tabular-nums">◈ {today.toFixed(3)}</div>
+        <div className="text-xl font-black font-mono text-[#3DCC7E] tabular-nums whitespace-nowrap">◈ {fmt(today)}</div>
         <div className="text-[11px] text-[#5A607A]">{(live?.today.listens ?? 0).toLocaleString()} listens</div>
       </div>
       <div>
         <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">Listening now</div>
-        <div className="text-xl font-black font-mono text-[#E8629A]">{live?.listening_now ?? 0}</div>
+        <div className="text-xl font-black font-mono text-[#E8629A]">{(live?.listening_now ?? 0).toLocaleString()}</div>
         <div className="text-[11px] text-[#5A607A] truncate">{live?.last?.city ? `latest: ${live.last.city}` : "last 5 minutes"}</div>
       </div>
       <Link href="/sync" className="group rounded-lg -m-2 p-2 hover:bg-white/5">
