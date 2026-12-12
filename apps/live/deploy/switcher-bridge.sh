@@ -151,6 +151,10 @@ else
 fi
 
 # 5. Run it with launchd: starts at login, restarts if it stops
+# The API this bridge dials: this Mac, or BAZZY_API_URL from apps/video/.env when the API runs on another Mac
+API_URL="$(awk -F= '$1=="BAZZY_API_URL"{print substr($0, index($0,"=")+1)}' "$ENVF" | tail -1 | tr -d ' "')"
+API_URL="${API_URL:-http://127.0.0.1:8000}"; API_URL="${API_URL%/}"
+SWITCHER_WS="$(printf '%s' "$API_URL" | sed -e 's#^https://#wss://#' -e 's#^http://#ws://#')/api/v1/switcher/station"
 xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 cat > "$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
@@ -161,7 +165,7 @@ cat > "$PLIST" <<PL
   <key>WorkingDirectory</key><string>$(xml "$APP")</string>
   <key>EnvironmentVariables</key><dict>
     <key>ATEM_IP</key><string>$(xml "$IP")</string>
-    <key>BAZZY_SWITCHER_URL</key><string>ws://127.0.0.1:8000/api/v1/switcher/station</string>
+    <key>BAZZY_SWITCHER_URL</key><string>$(xml "$SWITCHER_WS")</string>
     <key>SWITCHER_STATION_KEY</key><string>$KEY</string>
     <key>STATION_NAME</key><string>${STATION_NAME:-$([ -n "$PHONES" ] && echo phones || echo mac-mini)}</string>
     <key>STATION_LABEL</key><string>$(xml "${STATION_LABEL:-$([ -n "$PHONES" ] && echo "Phones · Bazzy Black" || echo "Mac mini · ATEM")}")</string>
