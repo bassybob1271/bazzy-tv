@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import { CreditLine, Track } from "@/lib/api";
 import { CreditContact } from "./CreditContact";
 
@@ -21,11 +22,21 @@ function grouped(credits: CreditLine[]) {
 }
 
 /** The "Credits" dropdown under a song: who played and made it, publishing, and how sales are split. */
-export function SongCredits({ track }: { track: Track }) {
+export function SongCredits({ track, actions }: { track: Track; actions?: ReactNode }) {
   const g = grouped(track.credits);
   const labels = [...GROUPS.map((x) => [x.key, x.label]), ["other", "Other credits"]];
   return (
     <div className="px-4 md:px-6 py-5 bg-black/30 border-t border-white/5 text-sm">
+      {/* Buy and Sync, up top on the right where they're easy to find */}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-3 mb-5 pb-4 border-b border-white/5">
+          <div className="min-w-0">
+            <div className="text-[11px] uppercase tracking-wider text-[#5A607A]">Credits</div>
+            <div className="font-bold truncate">{track.title}</div>
+          </div>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>
+        </div>
+      )}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {labels.map(([k, label]) =>
           g[k]?.length ? (
