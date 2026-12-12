@@ -1,6 +1,6 @@
 "use client";
 import "leaflet/dist/leaflet.css";
-import { createDarkMap, MAP_CSS } from "./darkMap";
+import { burst, createDarkMap, MAP_CSS } from "./darkMap";
 import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -40,6 +40,8 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
   const el = useRef<HTMLDivElement>(null);
   const L = useRef<any>(null);
   const map = useRef<any>(null);
+  const burstSeen = useRef<Set<string>>(new Set());
+  const burstReady = useRef(false);
   const layer = useRef<any>(null);
   const ring = useRef<any>(null);
   const pulses = useRef<any>(null);
@@ -135,6 +137,17 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
     if (!Lf || !pulses.current || !live?.now_playing) return;
     pulses.current.clearLayers();
     const seen = new Set<string>();
+    // Fireworks for plays we haven't seen yet (at most 12 at once, so it stays smooth)
+    let fired = 0;
+    for (const p of live.now_playing) {
+      const id = `${p.song}|${p.at}|${p.lat}|${p.lng}`;
+      if (p.lat != null && p.lng != null && !burstSeen.current.has(id)) {
+        burstSeen.current.add(id);
+        if (burstReady.current && fired < 12) { burst(Lf, map.current, p.lat, p.lng); fired++; }
+      }
+    }
+    burstReady.current = true;   // the first batch only marks what's already there
+    if (burstSeen.current.size > 2000) burstSeen.current = new Set(Array.from(burstSeen.current).slice(-500));
     for (const p of live.now_playing) {
       if (p.lat == null || p.lng == null || seen.has(`${p.lat},${p.lng}`)) continue;
       seen.add(`${p.lat},${p.lng}`);

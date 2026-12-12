@@ -2,7 +2,7 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, PlatformLive, PlatformMapData } from "@/lib/api";
-import { createDarkMap, heatColor, MAP_CSS } from "./darkMap";
+import { burst, createDarkMap, heatColor, MAP_CSS } from "./darkMap";
 import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 3 });
@@ -30,6 +30,8 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
   const el = useRef<HTMLDivElement>(null);
   const L = useRef<any>(null);
   const map = useRef<any>(null);
+  const burstSeen = useRef<Set<string>>(new Set());
+  const burstReady = useRef(false);
   const heat = useRef<any>(null);
   const nowLayer = useRef<any>(null);
   const [days, setDays] = useState(30);
@@ -90,6 +92,17 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
     if (!ready || !Lf || !live) return;
     nowLayer.current.clearLayers();
     const seen = new Set<string>();
+    // Fireworks for plays we haven't seen yet (at most 12 at once, so it stays smooth)
+    let fired = 0;
+    for (const p of live.now_playing) {
+      const id = `${p.song}|${p.at}|${p.lat}|${p.lng}`;
+      if (p.lat != null && p.lng != null && !burstSeen.current.has(id)) {
+        burstSeen.current.add(id);
+        if (burstReady.current && fired < 12) { burst(Lf, map.current, p.lat, p.lng); fired++; }
+      }
+    }
+    burstReady.current = true;   // the first batch only marks what's already there
+    if (burstSeen.current.size > 2000) burstSeen.current = new Set(Array.from(burstSeen.current).slice(-500));
     for (const p of live.now_playing) {
       if (p.lat == null || p.lng == null) continue;
       const key = `${p.lat},${p.lng}`;

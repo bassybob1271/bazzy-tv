@@ -47,4 +47,25 @@ export const MAP_CSS = `.bazzy-tip{background:#12151E;border:1px solid rgba(255,
 .leaflet-bar a{background:#12151E!important;color:#E8ECF7!important;border-color:rgba(255,255,255,.1)!important}
 @keyframes bzpulse{0%{transform:scale(.6);opacity:1}100%{transform:scale(2.6);opacity:0}}
 .bz-now{width:14px;height:14px;border-radius:50%;background:#3DCC7E;box-shadow:0 0 12px #3DCC7E;position:relative}
-.bz-now:after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #3DCC7E;animation:bzpulse 1.6s ease-out infinite}`;
+.bz-now:after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #3DCC7E;animation:bzpulse 1.6s ease-out infinite}
+@keyframes bzring{0%{transform:scale(.2);opacity:1}100%{transform:scale(5);opacity:0}}
+@keyframes bzspark{0%{transform:scale(.3);opacity:1}70%{opacity:.9}100%{transform:scale(2.4);opacity:0}}
+@keyframes bzcore{0%{transform:scale(1.8);opacity:1}100%{transform:scale(.2);opacity:0}}
+.bz-burst{position:relative;width:16px;height:16px;pointer-events:none}
+.bz-burst i{position:absolute;inset:0;border-radius:50%}
+.bz-burst .r{border:2px solid var(--c);animation:bzring 1.3s ease-out forwards}
+.bz-burst .s{animation:bzspark 1.1s ease-out forwards;box-shadow:0 -18px 0 -5px var(--c),13px -13px 0 -5px #F5C842,18px 0 0 -5px var(--c),13px 13px 0 -5px #F5C842,0 18px 0 -5px var(--c),-13px 13px 0 -5px #F5C842,-18px 0 0 -5px var(--c),-13px -13px 0 -5px #F5C842}
+.bz-burst .k{background:radial-gradient(circle,#fff,var(--c) 60%,transparent 70%);animation:bzcore .9s ease-out forwards}`;
+
+
+const BURST_COLORS = ["#E8629A", "#F5C842", "#FF4D6D", "#B967FF", "#3DCC7E"];
+
+/** A firework where a play just happened: a ring, sparks and a flash, gone in about a second and a half. */
+export function burst(L: any, map: any, lat: number, lng: number) {
+  const c = BURST_COLORS[Math.floor(Math.random() * BURST_COLORS.length)];
+  const m = L.marker([lat, lng], {
+    interactive: false, keyboard: false, zIndexOffset: 2000,
+    icon: L.divIcon({ className: "", iconSize: [16, 16], html: `<div class="bz-burst" style="--c:${c}"><i class="r"></i><i class="s"></i><i class="k"></i></div>` }),
+  }).addTo(map);
+  setTimeout(() => m.remove(), 1500);
+}
