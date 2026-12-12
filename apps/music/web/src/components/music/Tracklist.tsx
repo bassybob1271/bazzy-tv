@@ -83,7 +83,6 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
               >
                 Credits {open === t.id ? "▴" : "▾"}
               </button>
-              {t.has_audio && release.status === "published" && <SyncButton track={t} artistName={artist.name} />}
               {t.has_audio && release.status === "published" && <AddToPlaylist trackId={t.id} trackTitle={t.title} />}
               <AccessTag t={t} />
               <span className="w-11 text-right text-xs font-mono text-[#5A607A] flex-shrink-0">{fmtTime(t.duration_sec)}</span>
@@ -97,6 +96,7 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
                   {busy === t.id ? "…" : `Buy ◈ ${t.buy_credits}`}
                 </button>
               ) : <span className="hidden md:block w-[74px]" />}
+              {t.has_audio && release.status === "published" && <SyncButton track={t} artistName={artist.name} />}
               <button onClick={() => setOpen(open === t.id ? null : t.id)} className="sm:hidden text-[#A0A8C0] px-1" aria-label="Credits">
                 ⓘ
               </button>
