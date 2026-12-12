@@ -167,7 +167,7 @@ export function FanMap({ artist }: { artist: ArtistPage }) {
       </div>
 
       <div className="rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_60px_rgba(232,98,154,.12)]">
-        <div ref={el} className="h-[440px] md:h-[540px] w-full" />
+        <div ref={el} className="relative z-0 isolate h-[440px] md:h-[540px] w-full" />
         <LiveBar live={live} totals={data?.totals} />
       </div>
       {err && <p className="text-sm text-[#FF8C8C]">{err}</p>}

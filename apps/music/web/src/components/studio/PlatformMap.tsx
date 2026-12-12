@@ -106,7 +106,7 @@ export function PlatformMap() {
         <span className="text-xs text-[#5A607A] ml-auto"><span className="inline-block w-2 h-2 rounded-full bg-[#3DCC7E] mr-1 align-middle" /> playing now · glow = listeners</span>
       </div>
       <div className="rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_60px_rgba(232,98,154,.12)]">
-        <div ref={el} className="h-[460px] md:h-[560px] w-full" />
+        <div ref={el} className="relative z-0 isolate h-[460px] md:h-[560px] w-full" />
         <div className="bg-[#0B0D14] border-t border-white/10 px-4 md:px-6 py-4 grid grid-cols-2 md:grid-cols-6 gap-4 items-center">
           <div className="col-span-2">
             <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-[#A0A8C0]">
