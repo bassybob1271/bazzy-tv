@@ -289,3 +289,52 @@ async def test_listener_can_turn_off_artist_messages():
     async with client(ARTIST) as c:
         a = (await c.get("/api/v1/music/fans/audience", params={"lat": 29.95, "lng": -90.07, "miles": 100})).json()
         assert a["listeners"] == 1 and a["left_this_week"] == 2
+
+
+async def test_fan_messages_are_one_way_and_replies_stay_out_of_the_inbox():
+    from app.models.models import MusicListen
+    async with AsyncSessionLocal() as db:   # Brooklyn is a superfan
+        a = (await db.execute(select(MusicListen.artist_id).limit(1))).scalar_one()
+        db.add(MusicListen(track_id=state["track"], artist_id=a, user_id=FAN_NYC, city="Brooklyn", country="US", lat=40.65, lng=-73.95,
+                           credits=250, earned=0))
+        await db.commit()
+    async with client(ARTIST) as c:
+        r = await c.post("/api/v1/music/fans/message", json={"text": "What should we open with?", "allow_replies": True})
+        assert r.status_code == 201, r.text
+        blast = r.json()["id"]
+        # The artist's own inbox isn't filled with one conversation per fan
+        assert all(x["last"]["kind"] != "fans" for x in (await c.get("/api/v1/music/inbox")).json())
+    async with client(FAN_BR) as c:
+        convo = (await c.get(f"/api/v1/music/inbox/{ARTIST}")).json()
+        assert convo["can_reply"] is False and convo["messages"][-1]["blast_id"] == blast
+        mine = (await c.get(f"/api/v1/music/fans/blasts/{blast}/mine")).json()
+        assert mine["allow_replies"] and mine["my_reaction"] is None
+        assert (await c.post(f"/api/v1/music/fans/blasts/{blast}/react", json={"emoji": "🔥"})).json()["my_reaction"] == "🔥"
+        assert (await c.post(f"/api/v1/music/fans/blasts/{blast}/react", json={"emoji": "💩"})).status_code == 400
+        assert (await c.post(f"/api/v1/music/fans/blasts/{blast}/reply", json={"text": "Do Whatcha Wanna!"})).status_code == 201
+        assert (await c.post(f"/api/v1/music/fans/blasts/{blast}/reply", json={"text": "again"})).status_code == 409
+    async with client(FAN_NYC) as c:
+        await c.post(f"/api/v1/music/fans/blasts/{blast}/react", json={"emoji": "❤️"})
+        await c.post(f"/api/v1/music/fans/blasts/{blast}/reply", json={"text": "Feel Like Funkin' It Up"})
+    async with client(QUIET) as c:   # never got it
+        assert (await c.post(f"/api/v1/music/fans/blasts/{blast}/react", json={"emoji": "❤️"})).status_code == 404
+    async with client(ARTIST) as c:
+        lst = {b["id"]: b for b in (await c.get("/api/v1/music/fans/blasts")).json()}
+        assert lst[blast]["reactions"] == {"❤️": 1, "🔥": 1, "🙌": 0} and lst[blast]["replies"] == 2
+        reps = (await c.get(f"/api/v1/music/fans/blasts/{blast}/replies")).json()
+        assert [r["text"] for r in reps["replies"]] == ["Feel Like Funkin' It Up", "Do Whatcha Wanna!"]   # superfan first
+        assert reps["replies"][0]["fan"]["superfan"] and reps["replies"][0]["fan"]["city"] == "Brooklyn"
+        assert "email" not in str(reps)
+        assert (await c.post(f"/api/v1/music/fans/replies/{reps['replies'][1]['id']}/star")).json()["starred"]
+        assert len((await c.get(f"/api/v1/music/fans/blasts/{blast}/replies", params={"starred": True})).json()["replies"]) == 1
+        assert all(x["last"]["kind"] != "fans" for x in (await c.get("/api/v1/music/inbox")).json())
+
+
+async def test_messages_without_replies_take_reactions_only():
+    async with client(ARTIST) as c:
+        r = await c.post("/api/v1/music/fans/message", json={"text": "New single Friday"})
+        assert r.status_code == 201, r.text
+        blast = r.json()["id"]
+    async with client(FAN_BR) as c:
+        assert (await c.post(f"/api/v1/music/fans/blasts/{blast}/reply", json={"text": "yay"})).status_code == 403
+        assert (await c.post(f"/api/v1/music/fans/blasts/{blast}/react", json={"emoji": "🙌"})).status_code == 200

@@ -84,6 +84,11 @@ async def lifespan(app: FastAPI):
                     ALTER TABLE music_messages ADD COLUMN IF NOT EXISTS kind VARCHAR(12) NOT NULL DEFAULT 'message';
                     ALTER TABLE music_messages ADD COLUMN IF NOT EXISTS subject VARCHAR(150);
                     ALTER TABLE music_messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
+                    ALTER TABLE music_messages ADD COLUMN IF NOT EXISTS blast_id VARCHAR(36);
+                    CREATE INDEX IF NOT EXISTS ix_music_messages_blast_id ON music_messages (blast_id);
+                  END IF;
+                  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'music_fan_blasts') THEN
+                    ALTER TABLE music_fan_blasts ADD COLUMN IF NOT EXISTS allow_replies BOOLEAN NOT NULL DEFAULT false;
                   END IF;
                   IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'chat_meetings') THEN
                     ALTER TABLE chat_meetings ADD COLUMN IF NOT EXISTS session_started_at TIMESTAMPTZ;

@@ -1,7 +1,7 @@
 "use client";
 import "leaflet/dist/leaflet.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, ArtistPage, FanCity, FanMap as FanMapData, LiveCounter, Presale } from "@/lib/api";
+import { api, ArtistPage, FanBlast, FanCity, FanMap as FanMapData, FanReply, LiveCounter, Presale } from "@/lib/api";
 import { Btn, Card, Field, inputCls } from "./ui";
 
 const PINK = "#E8629A";
@@ -46,6 +46,7 @@ export function FanMap({ artist }: { artist: ArtistPage }) {
   const [center, setCenter] = useState<{ lat: number; lng: number; label: string } | null>(null);
   const [miles, setMiles] = useState<number>(100);
   const [err, setErr] = useState("");
+  const [sentKey, setSentKey] = useState(0);
 
   const tracks = useMemo(() => artist.releases.flatMap((r) => r.tracks.map((t) => ({ id: t.id, title: t.title }))), [artist]);
 
@@ -182,10 +183,11 @@ export function FanMap({ artist }: { artist: ArtistPage }) {
       )}
 
       <div className="grid lg:grid-cols-2 gap-6">
-        <MessageFans center={center} miles={miles} areaName={areaName} track={track} tracks={tracks} onSent={load} />
+        <MessageFans center={center} miles={miles} areaName={areaName} track={track} tracks={tracks} onSent={() => { load(); setSentKey((k) => k + 1); }} />
         <PresaleForm center={center} miles={miles} areaName={areaName} onMade={load} />
       </div>
 
+      <SentMessages key={sentKey} />
       {data && data.presales.length > 0 && <Presales list={data.presales} onChange={load} />}
 
       {data && data.cities.length > 0 && (
@@ -257,6 +259,7 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent }: {
 }) {
   const [text, setText] = useState("");
   const [askTour, setAskTour] = useState(true);
+  const [allowReplies, setAllowReplies] = useState(false);
   const [aud, setAud] = useState<{ listeners: number; left_this_week: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -271,7 +274,7 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent }: {
     setBusy(true);
     setMsg("");
     try {
-      const r = await api.fans.message({ text, ask_tour: askTour, track_id: track || undefined, area: center ? `around ${areaName}` : "",
+      const r = await api.fans.message({ text, ask_tour: askTour, allow_replies: allowReplies, track_id: track || undefined, area: center ? `around ${areaName}` : "",
         ...(center ? { lat: center.lat, lng: center.lng, miles } : {}) });
       setMsg(`Sent to ${r.recipients.toLocaleString()} listeners.`);
       setText("");
@@ -286,6 +289,11 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent }: {
       <label className="mt-3 flex items-start gap-2 text-sm text-[#C8CDE0]">
         <input type="checkbox" className="mt-1" checked={askTour} onChange={(e) => setAskTour(e.target.checked)} />
         <span>Ask “Should I tour your city?” It adds a one-tap <span className="text-[#F5C842]">Come to my city</span> button.</span>
+      </label>
+      <label className="mt-2 flex items-start gap-2 text-sm text-[#C8CDE0]">
+        <input type="checkbox" className="mt-1" checked={allowReplies} onChange={(e) => setAllowReplies(e.target.checked)} />
+        <span>Let fans reply, once each, in 300 characters. Replies go to your Fan replies folder below, superfans first, never your inbox.
+          Otherwise fans answer with a reaction (❤️ 🔥 🙌).</span>
       </label>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Btn onClick={send} disabled={busy || text.trim().length < 2 || !aud?.listeners || !aud.left_this_week}>
@@ -382,5 +390,74 @@ function Presales({ list, onChange }: { list: Presale[]; onChange: () => void })
         })}
       </div>
     </Card>
+  );
+}
+
+/** What I've sent my listeners and how they answered: reaction totals, show votes and the Fan replies folder. */
+function SentMessages() {
+  const [list, setList] = useState<FanBlast[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => { api.fans.blasts().then(setList).catch(() => setList([])); }, []);
+  if (!list || list.length === 0) return null;
+  return (
+    <Card title="Sent to your listeners" sub="Fan messages are one-way: fans react, or reply once when you ask. None of it lands in your inbox.">
+      <div className="divide-y divide-white/5">
+        {list.map((b) => (
+          <div key={b.id} className="py-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="flex-1 min-w-[200px] text-sm truncate">{b.text}</p>
+              <span className="text-xs text-[#5A607A]">{b.recipients.toLocaleString()} fans{b.area ? ` · ${b.area}` : ""}</span>
+              <span className="text-sm font-mono">{Object.entries(b.reactions).map(([e, n]) => `${e} ${n.toLocaleString()}`).join("  ")}</span>
+              {b.ask_tour && <span className="text-xs font-mono text-[#F5C842]">★ {b.votes.toLocaleString()}</span>}
+              {b.allow_replies && (
+                <button onClick={() => setOpen(open === b.id ? null : b.id)} className="text-xs px-3 py-1 rounded-full border border-[#E8629A]/40 text-[#E8629A]">
+                  {b.replies.toLocaleString()} replies {open === b.id ? "▴" : "▾"}
+                </button>
+              )}
+            </div>
+            {open === b.id && <Replies blastId={b.id} />}
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function Replies({ blastId }: { blastId: string }) {
+  const [rows, setRows] = useState<FanReply[]>([]);
+  const [total, setTotal] = useState(0);
+  const [starred, setStarred] = useState(false);
+  const load = useCallback((offset = 0, keep: FanReply[] = []) =>
+    api.fans.replies(blastId, { offset, starred }).then((r) => { setRows([...keep, ...r.replies]); setTotal(r.total); }).catch(() => {}), [blastId, starred]);
+  useEffect(() => { load(); }, [load]);
+  async function star(r: FanReply) {
+    const s = await api.fans.star(r.id, !r.starred);
+    setRows((x) => x.map((y) => (y.id === r.id ? { ...y, starred: s.starred } : y)));
+  }
+  return (
+    <div className="mt-3 rounded-xl bg-black/30 border border-white/5 p-3">
+      <div className="flex items-center gap-3 mb-2 text-xs text-[#A0A8C0]">
+        <span>Superfans first · {total.toLocaleString()} replies</span>
+        <label className="ml-auto flex items-center gap-1.5"><input type="checkbox" checked={starred} onChange={(e) => setStarred(e.target.checked)} /> Starred only</label>
+      </div>
+      <ul className="space-y-2 max-h-[420px] overflow-y-auto">
+        {rows.map((r) => (
+          <li key={r.id} className="flex gap-3 text-sm">
+            <button onClick={() => star(r)} aria-label={r.starred ? "Unstar" : "Star"} className={r.starred ? "text-[#F5C842]" : "text-[#5A607A] hover:text-white"}>★</button>
+            <div className="min-w-0">
+              <div className="text-[11px] text-[#5A607A]">
+                <span className="text-[#C8CDE0] font-semibold">{r.fan.first_name}</span>{r.fan.city ? ` · ${r.fan.city}` : ""}
+                {r.fan.superfan && <span className="ml-1.5 text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-[#E8629A]/15 text-[#E8629A]">Superfan</span>}
+                <span className="ml-1.5">◈ {fmt(r.fan.spent)} on your music</span>
+              </div>
+              <p className="text-[#E8ECF7]">{r.text}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {rows.length < total && !starred && (
+        <button onClick={() => load(rows.length, rows)} className="mt-2 text-xs text-[#E8629A] hover:underline">Show more</button>
+      )}
+    </div>
   );
 }

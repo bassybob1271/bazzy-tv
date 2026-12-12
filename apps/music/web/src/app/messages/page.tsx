@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, Conversation, InboxItem } from "@/lib/api";
+import { FanMessageActions } from "@/components/music/FanMessageActions";
 import { useStore } from "@/store/useStore";
 
 const BLUE = "#5B9BFF";
@@ -167,6 +168,7 @@ function Messages() {
                       )}
                       {m.from_me && m.subject && <div className="font-semibold mb-1">{m.kind === "hire" ? "Work inquiry · " : ""}{m.subject}</div>}
                       <div className="whitespace-pre-wrap"><Linked text={m.text} /></div>
+                      {m.kind === "fans" && m.blast_id && !m.from_me && <FanMessageActions blastId={m.blast_id} />}
                       <div className={`text-[10px] mt-1 ${m.from_me ? "text-black/60" : "text-[#5A607A]"}`}>
                         {when(m.at)}{m.track_title ? ` · about “${m.track_title}”` : ""}
                       </div>

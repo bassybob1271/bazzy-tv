@@ -1343,7 +1343,7 @@ async def _artist_slugs(db: AsyncSession, ids: set[str]) -> dict[str, str]:
 
 
 def _msg_out(m: MusicMessage, me_id: str, titles: dict[str, str]) -> dict:
-    return {"id": m.id, "from_me": m.sender_id == me_id, "text": m.text, "kind": m.kind or "message",
+    return {"id": m.id, "from_me": m.sender_id == me_id, "text": m.text, "kind": m.kind or "message", "blast_id": m.blast_id,
             "subject": m.subject, "track_id": m.track_id, "track_title": titles.get(m.track_id or ""),
             "at": m.created_at.isoformat() if m.created_at else None, "read": bool(m.read_at) or m.sender_id == me_id}
 
@@ -1352,7 +1352,10 @@ def _msg_out(m: MusicMessage, me_id: str, titles: dict[str, str]) -> dict:
 async def inbox(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """My conversations, newest first: who, the last message, how many I haven't read, and whether any of it
     is a work inquiry."""
-    msgs = (await db.execute(select(MusicMessage).where(or_(MusicMessage.sender_id == me.id, MusicMessage.recipient_id == me.id))
+    # An artist's messages to their listeners (one per fan) aren't conversations: they'd bury the artist's inbox.
+    # They show in the studio under Fans & tours instead; the fans see them here.
+    mine_out = (MusicMessage.sender_id == me.id) & (MusicMessage.kind != "fans")
+    msgs = (await db.execute(select(MusicMessage).where(or_(mine_out, MusicMessage.recipient_id == me.id))
                              .order_by(MusicMessage.created_at.desc()).limit(2000))).scalars().all()
     convos: dict[str, dict] = {}
     for m in msgs:
@@ -1397,7 +1400,8 @@ async def conversation(member_id: str, me: User = Depends(get_current_user), db:
             m.read_at = now
     await db.commit()
     contact = await member_contact(member_id, me, db) if other.is_active else None
-    started_by_them = any(m.sender_id == member_id for m in msgs)
+    # A broadcast from an artist is one-way: it doesn't open a conversation (react or reply on the message)
+    started_by_them = any(m.sender_id == member_id and m.kind != "fans" for m in msgs)
     return {"with": _person(other, await _artist_slugs(db, {other.id})), "messages": out,
             "can_reply": bool(started_by_them and other.is_active),
             "contact": contact}
@@ -1411,8 +1415,9 @@ async def send_in_inbox(member_id: str, req: InboxSendIn, me: User = Depends(get
     them = await _member(db, member_id)
     if them.id == me.id:
         raise HTTPException(400, "That's you.")
+    # Their messages to all their listeners don't count: writing back to one goes through the usual limits
     last_theirs = (await db.execute(select(MusicMessage).where(
-        MusicMessage.sender_id == them.id, MusicMessage.recipient_id == me.id)
+        MusicMessage.sender_id == them.id, MusicMessage.recipient_id == me.id, MusicMessage.kind != "fans")
         .order_by(MusicMessage.created_at.desc()).limit(1))).scalar_one_or_none()
     if not last_theirs:
         await message_member(member_id, MemberMessageIn(text=req.text, track_id=req.track_id, kind=req.kind, subject=req.subject), me, db)
