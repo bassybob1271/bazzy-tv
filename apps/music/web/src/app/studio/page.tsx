@@ -6,6 +6,7 @@ import { useStore } from "@/store/useStore";
 import { ProfileEditor } from "@/components/studio/ProfileEditor";
 import { ReleasesEditor, type FromMazzy } from "@/components/studio/ReleasesEditor";
 import { PressEditor } from "@/components/studio/PressEditor";
+import { VipStudio } from "@/components/studio/VipStudio";
 import { CreditMatches } from "@/components/studio/CreditMatches";
 import { Backdrop, Hero, PhotoBackdrop } from "@/components/music/Hero";
 import dynamic from "next/dynamic";
@@ -16,7 +17,7 @@ const FanMap = dynamic(() => import("@/components/studio/FanMap").then((m) => m.
 });
 
 const TV = (process.env.NEXT_PUBLIC_BAZZY_TV_URL || "https://video.bazzy.tv").replace(/\/$/, "");
-type Tab = "releases" | "fans" | "profile" | "press";
+type Tab = "releases" | "fans" | "vip" | "profile" | "press";
 
 /** BazzyBox's "Send to Bazzy Music" opens /studio?mazzy=<share link>&title=…&kind=single|ep|album. */
 function readFromMazzy(): FromMazzy | null {
@@ -37,7 +38,11 @@ export default function Studio() {
   const [cfg, setCfg] = useState<MusicConfig | null>(null);
   const [sheets, setSheets] = useState<SplitSheet[]>([]);
   const [tab, setTab] = useState<Tab>("releases");
-  useEffect(() => { if (window.location.hash === "#fans") setTab("fans"); }, []);
+  useEffect(() => {
+    const h = window.location.hash;
+    if (h === "#fans") setTab("fans");
+    if (h === "#vip") setTab("vip");
+  }, []);
   const [fromMazzy, setFromMazzy] = useState<FromMazzy | null>(null);
   useEffect(() => setFromMazzy(readFromMazzy()), []);
   // Once the release is on its way, drop the link from the address bar so a reload doesn't fill the form again.
@@ -94,7 +99,7 @@ export default function Studio() {
       ) : (
         <>
           <div className="flex gap-2 mb-6 border-b border-white/8 overflow-x-auto" role="tablist">
-            {([["releases", "Releases"], ["fans", "Fans & tours"], ["profile", "Profile, team & links"], ["press", "Reviews & videos"]] as const).map(([k, l]) => (
+            {([["releases", "Releases"], ["fans", "Fans & tours"], ["vip", "VIP & shows"], ["profile", "Profile, team & links"], ["press", "Reviews & videos"]] as const).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
                       className={`px-4 py-2.5 text-sm -mb-px border-b-2 whitespace-nowrap ${tab === k ? "border-[#E8629A] text-white font-semibold" : "border-transparent text-[#A0A8C0] hover:text-white"}`}>
                 {l}
@@ -104,6 +109,7 @@ export default function Studio() {
           {tab === "releases" && <CreditMatches onLinked={load} />}
           {tab === "releases" && <ReleasesEditor key={fromMazzy?.link ?? "new"} artist={artist} sheets={sheets} onChange={load} fromMazzy={fromMazzy} onSent={sent} />}
           {tab === "fans" && <FanMap artist={artist} />}
+          {tab === "vip" && <VipStudio />}
           {tab === "profile" && <ProfileEditor key={artist.id} artist={artist} cfg={cfg} onSaved={load} />}
           {tab === "press" && <PressEditor artist={artist} onChange={load} />}
         </>
