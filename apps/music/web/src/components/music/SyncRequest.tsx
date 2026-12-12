@@ -13,7 +13,7 @@ const USES = [
 ];
 
 /** The "Sync this song" button. Only shown on songs whose master and publishing rights are set. */
-export function SyncButton({ track, artistName, compact }: { track: Track; artistName: string; compact?: boolean }) {
+export function SyncButton({ track, artistName, compact, big }: { track: Track; artistName: string; compact?: boolean; big?: boolean }) {
   const [open, setOpen] = useState(false);
   const { isAuthenticated } = useStore();
   if (!track.sync_ready || track.access?.kind === "owner") return null;
@@ -25,9 +25,10 @@ export function SyncButton({ track, artistName, compact }: { track: Track; artis
           setOpen(true);
         }}
         title="License this song for film, TV, ads, games…"
-        className={`${compact ? "" : "hidden sm:inline-flex"} text-[11px] px-2.5 py-1 rounded-full border border-[#F5C842]/40 text-[#F5C842] hover:bg-[#F5C842]/10 whitespace-nowrap`}
+        className={big ? "inline-flex items-center gap-1.5 text-sm font-bold px-4 py-2 rounded-full border-2 border-[#F5C842] text-[#F5C842] hover:bg-[#F5C842] hover:text-black transition-colors whitespace-nowrap"
+                       : `${compact ? "" : "hidden sm:inline-flex"} text-[11px] px-2.5 py-1 rounded-full border border-[#F5C842]/40 text-[#F5C842] hover:bg-[#F5C842]/10 whitespace-nowrap`}
       >
-        Sync this song
+        {big ? "🎬 Sync this song" : "Sync this song"}
       </button>
       {open && <SyncDialog track={track} artistName={artistName} onClose={() => setOpen(false)} />}
     </>
