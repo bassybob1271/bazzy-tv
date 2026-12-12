@@ -108,3 +108,38 @@ presigned links. Without B2 keys they go to `MUSIC_LOCAL_DIR` and play from sign
 - Songs stream as the uploaded file (WAV/FLAC can be large). A transcode to AAC/Opus for streaming, keeping the master, is the next step.
 - BazzyBox's Mazzy could get a **Send to Bazzy Music** button that opens the studio with the link filled in (Stowage repo).
 - BazzyBox's header (Stowage repo) needs the Music link (`https://music.bazzy.tv`, label "Music").
+
+## Rights holders are paid first
+
+Every listen and purchase pays the song's rights holders directly, at the moment of the sale, with nobody in
+the middle: the **publishing side** (15% of the creator share by default; the artist sets it per song in the
+studio) goes to the song's publishers by their percentages, then the **master side** goes to the song's split
+sheet (or the artist). Publishers are paid automatically once each has an email and the shares add up to 100%;
+anyone not on Bazzy yet has their cut held under their email until they join. A song the artist wrote and
+publishes keeps it all.
+
+## Sync licensing ("Sync this song")
+
+The button shows on songs with the master owner, ISRC and publishing (with emails) filled in.
+`music.bazzy.tv/sync` lists every request; `/sync/<id>` is one deal.
+
+1. **Query:** the client says what it's for (project, use, media, territory, term). No price.
+2. **Response:** the artist says they're interested, or passes.
+3. **Offer:** the client offers a fee in credits, **held** from their wallet. The artist can counter; the client accepts or offers again.
+4. **Approvals:** once a price is agreed, every master and publishing holder approves (the artist already has).
+5. **Licensed:** the fee's creator share is paid out (master side 50% by default, by the song's split; publishing side by
+   the publishing shares). The client gets the license (printable), the cue sheet and the master download.
+
+Anyone can walk away before it's licensed; held credits go straight back. API: `app/api/routes/music_sync.py`.
+
+## Fans & tours (artist studio → Fans & tours)
+
+- **Heat map:** listens by city, with listener counts on hover, what each city has earned, and "want a show" votes;
+  a live counter of credits under the map. Locations come from Cloudflare's visitor-location headers, rounded to the
+  city: turn on **Rules → Settings → Managed Transforms → "Add visitor location headers"** for bazzy.tv in Cloudflare,
+  or no cities show up.
+- **Message your listeners:** pick a radius (100 miles and up) or everywhere, or one song's listeners. Goes to their
+  Bazzy inbox only (never email), three a week. Listeners can turn these off in My music.
+- **"Should I tour your city?":** a one-tap "Come to my city" vote (`/tour/<id>`).
+- **Tour presales:** fans commit credits (held). Goal met by the deadline: the show is on and the artist is paid.
+  Missed: everyone is refunded automatically (`/presale/<id>`). API: `app/api/routes/music_fans.py`.

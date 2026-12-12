@@ -8,9 +8,15 @@ import { ReleasesEditor } from "@/components/studio/ReleasesEditor";
 import { PressEditor } from "@/components/studio/PressEditor";
 import { CreditMatches } from "@/components/studio/CreditMatches";
 import { Backdrop, Hero, PhotoBackdrop } from "@/components/music/Hero";
+import dynamic from "next/dynamic";
+
+// The map needs the browser (Leaflet), so it loads on the client only
+const FanMap = dynamic(() => import("@/components/studio/FanMap").then((m) => m.FanMap), {
+  ssr: false, loading: () => <div className="h-[540px] rounded-2xl bg-[#0B0D14] grid place-items-center text-[#5A607A]">Loading your map…</div>,
+});
 
 const TV = (process.env.NEXT_PUBLIC_BAZZY_TV_URL || "https://video.bazzy.tv").replace(/\/$/, "");
-type Tab = "releases" | "profile" | "press";
+type Tab = "releases" | "fans" | "profile" | "press";
 
 export default function Studio() {
   const router = useRouter();
@@ -21,6 +27,7 @@ export default function Studio() {
   const [cfg, setCfg] = useState<MusicConfig | null>(null);
   const [sheets, setSheets] = useState<SplitSheet[]>([]);
   const [tab, setTab] = useState<Tab>("releases");
+  useEffect(() => { if (window.location.hash === "#fans") setTab("fans"); }, []);
 
   const load = useCallback(async () => {
     const [s, c, sp] = await Promise.all([api.music.studio(), api.music.config(), api.splits.mine().catch(() => [])]);
@@ -72,16 +79,17 @@ export default function Studio() {
         <ProfileEditor artist={null} suggested={suggested} cfg={cfg} onSaved={load} />
       ) : (
         <>
-          <div className="flex gap-2 mb-6 border-b border-white/8" role="tablist">
-            {([["releases", "Releases"], ["profile", "Profile, team & links"], ["press", "Reviews & videos"]] as const).map(([k, l]) => (
+          <div className="flex gap-2 mb-6 border-b border-white/8 overflow-x-auto" role="tablist">
+            {([["releases", "Releases"], ["fans", "Fans & tours"], ["profile", "Profile, team & links"], ["press", "Reviews & videos"]] as const).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                      className={`px-4 py-2.5 text-sm -mb-px border-b-2 ${tab === k ? "border-[#E8629A] text-white font-semibold" : "border-transparent text-[#A0A8C0] hover:text-white"}`}>
+                      className={`px-4 py-2.5 text-sm -mb-px border-b-2 whitespace-nowrap ${tab === k ? "border-[#E8629A] text-white font-semibold" : "border-transparent text-[#A0A8C0] hover:text-white"}`}>
                 {l}
               </button>
             ))}
           </div>
           {tab === "releases" && <CreditMatches onLinked={load} />}
           {tab === "releases" && <ReleasesEditor artist={artist} sheets={sheets} onChange={load} />}
+          {tab === "fans" && <FanMap artist={artist} />}
           {tab === "profile" && <ProfileEditor key={artist.id} artist={artist} cfg={cfg} onSaved={load} />}
           {tab === "press" && <PressEditor artist={artist} onChange={load} />}
         </>

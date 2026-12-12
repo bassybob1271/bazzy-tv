@@ -8,6 +8,8 @@ import { usePlayer } from "@/store/usePlayer";
 import { Tracklist, queueFor } from "@/components/music/Tracklist";
 import { ArtistMenus, ArtistSidebar } from "@/components/music/ArtistExtras";
 import { Backdrop, Hero } from "@/components/music/Hero";
+import { PresaleCard } from "@/components/music/PresaleCard";
+import { Presale } from "@/lib/api";
 
 function kindLabel(k: string) {
   return k === "ep" ? "EP" : k.charAt(0).toUpperCase() + k.slice(1);
@@ -20,12 +22,14 @@ export default function ArtistPageView() {
   const [a, setA] = useState<ArtistPage | null>(null);
   const [err, setErr] = useState("");
   const [video, setVideo] = useState<Video | null>(null);
+  const [presales, setPresales] = useState<Presale[]>([]);
 
   const load = useCallback(() => {
     api.music.artist(slug).then((p) => {
       setA(p);
       setVideo((v) => v ?? p.videos.find((x) => x.live_state === "ON_AIR") ?? p.videos[0] ?? null);
     }).catch((e) => setErr(e.message));
+    api.fans.artistPresales(slug).then(setPresales).catch(() => setPresales([]));
   }, [slug]);
 
   useEffect(() => { if (hydrated) load(); }, [hydrated, isAuthenticated, load]);
@@ -71,6 +75,9 @@ export default function ArtistPageView() {
       <div className="max-w-6xl mx-auto px-4 md:px-8 grid lg:grid-cols-[1fr_380px] gap-10">
         {/* Music */}
         <div className="space-y-10 min-w-0">
+          {presales.length > 0 && (
+            <div className="grid md:grid-cols-2 gap-4">{presales.map((p) => <PresaleCard key={p.id} p={p} />)}</div>
+          )}
           {a.releases.length === 0 && <p className="text-[#5A607A]">No releases yet.</p>}
           {a.releases.map((r) => (
             <section key={r.id} id={`r-${r.id}`}>

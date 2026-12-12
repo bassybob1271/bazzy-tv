@@ -5,6 +5,7 @@ import { usePlayer, fmtTime, QueueItem } from "@/store/usePlayer";
 import { useStore } from "@/store/useStore";
 import { SongCredits } from "./SongCredits";
 import { AddToPlaylist } from "./AddToPlaylist";
+import { SyncButton } from "./SyncRequest";
 
 const PINK = "#E8629A";
 
@@ -82,6 +83,7 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
               >
                 Credits {open === t.id ? "▴" : "▾"}
               </button>
+              {t.has_audio && release.status === "published" && <SyncButton track={t} artistName={artist.name} />}
               {t.has_audio && release.status === "published" && <AddToPlaylist trackId={t.id} trackTitle={t.title} />}
               <AccessTag t={t} />
               <span className="w-11 text-right text-xs font-mono text-[#5A607A] flex-shrink-0">{fmtTime(t.duration_sec)}</span>
@@ -100,6 +102,9 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
               </button>
             </div>
             {open === t.id && <SongCredits track={t} />}
+            {open === t.id && t.sync_ready && t.access?.kind !== "owner" && release.status === "published" && (
+              <div className="sm:hidden px-4 pb-3"><SyncButton track={t} artistName={artist.name} compact /></div>
+            )}
           </li>
         );
       })}

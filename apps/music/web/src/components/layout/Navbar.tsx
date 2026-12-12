@@ -11,6 +11,7 @@ const NAV_LINKS = [
   { href: "/videos", label: "Videos & concerts" },
   { href: "/library", label: "My music" },
   { href: "/messages", label: "Messages" },
+  { href: "/sync", label: "Sync" },
 ];
 
 // The other Bazzy apps, shown in every header and in the ☰ menu (set at build time; empty hides a link).

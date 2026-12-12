@@ -130,7 +130,7 @@ export const api = {
     linkCreditMatch: (trackId: string, name: string, memberId: string) =>
       request<{ linked: number }>("/music/credit-matches", { method: "POST", body: JSON.stringify({ track_id: trackId, name, member_id: memberId }) }),
     myContact: () => request<MyContact>("/music/contact/me"),
-    setMyContact: (data: Partial<Pick<MyContact, "contact_pref" | "contact_daily_limit">>) =>
+    setMyContact: (data: Partial<Pick<MyContact, "contact_pref" | "contact_daily_limit" | "artist_messages">>) =>
       request<MyContact>("/music/contact/me", { method: "PUT", body: JSON.stringify(data) }),
     replyView: (token: string) => request<ReplyView>(`/music/reply?t=${encodeURIComponent(token)}`),
     reply: (token: string, text: string) =>
@@ -147,6 +147,43 @@ export const api = {
     addToPlaylist: (id: string, trackId: string) =>
       request<{ status: string; song_count: number }>(`/music/playlists/${id}/tracks`, { method: "POST", body: JSON.stringify({ track_id: trackId }) }),
     removeFromPlaylist: (id: string, trackId: string) => request<void>(`/music/playlists/${id}/tracks/${trackId}`, { method: "DELETE" }),
+  },
+
+  // ── Sync licensing ─────────────────────────────────────────────────────────
+  sync: {
+    config: () => request<{ use_types: { value: string; label: string }[] }>("/music/sync/config"),
+    ask: (trackId: string, data: SyncQueryIn) =>
+      request<SyncDeal>(`/music/sync/tracks/${encodeURIComponent(trackId)}`, { method: "POST", body: JSON.stringify(data) }),
+    deals: () => request<SyncDeal[]>("/music/sync/deals"),
+    deal: (id: string) => request<SyncDeal>(`/music/sync/deals/${encodeURIComponent(id)}`),
+    act: (id: string, action: "respond" | "offer" | "counter" | "accept" | "decline" | "withdraw" | "approve", body: Record<string, any> = {}) =>
+      request<SyncDeal>(`/music/sync/deals/${encodeURIComponent(id)}/${action}`, { method: "POST", body: JSON.stringify(body) }),
+    download: (id: string) => request<{ url: string; type?: string; filename: string }>(`/music/sync/deals/${encodeURIComponent(id)}/download`),
+  },
+
+  // ── Fans: heat map, messages, tour presales ─────────────────────────────
+  fans: {
+    map: (p: { days?: number; track_id?: string; lat?: number; lng?: number; miles?: number } = {}) => {
+      const q = new URLSearchParams(Object.entries(p).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
+      return request<FanMap>(`/music/fans/map?${q}`);
+    },
+    live: () => request<LiveCounter>("/music/fans/live"),
+    audience: (p: { track_id?: string; lat?: number; lng?: number; miles?: number }) => {
+      const q = new URLSearchParams(Object.entries(p).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
+      return request<{ listeners: number; sent_this_week: number; left_this_week: number }>(`/music/fans/audience?${q}`);
+    },
+    message: (data: { text: string; track_id?: string; lat?: number; lng?: number; miles?: number; area?: string; ask_tour: boolean }) =>
+      request<{ id: string; recipients: number; tour_url: string | null }>("/music/fans/message", { method: "POST", body: JSON.stringify(data) }),
+    tour: (blastId: string) => request<TourPage>(`/music/tour/${encodeURIComponent(blastId)}`),
+    vote: (blastId: string) => request<{ voted: boolean; city: string | null }>(`/music/tour/${encodeURIComponent(blastId)}/vote`, { method: "POST" }),
+    createPresale: (data: PresaleIn) => request<Presale>("/music/fans/presales", { method: "POST", body: JSON.stringify(data) }),
+    presale: (id: string) => request<Presale>(`/music/presales/${encodeURIComponent(id)}`),
+    artistPresales: (slug: string) => request<Presale[]>(`/music/artists/${encodeURIComponent(slug)}/presales`),
+    commit: (id: string, tickets: number) =>
+      request<Presale & { charged: number; credits: number }>(`/music/presales/${encodeURIComponent(id)}/commit`, { method: "POST", body: JSON.stringify({ tickets }) }),
+    release: (id: string) => request<Presale>(`/music/presales/${encodeURIComponent(id)}/release`, { method: "POST" }),
+    confirm: (id: string) => request<Presale>(`/music/fans/presales/${encodeURIComponent(id)}/confirm`, { method: "POST" }),
+    cancel: (id: string) => request<Presale>(`/music/fans/presales/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
   },
 
   // ── Split sheets (shared with Bazzy TV and Bazzy Live) ────────────────────
@@ -185,10 +222,10 @@ export interface ArtistCard { id: string; name: string; slug: string; tagline?: 
 export interface CreditLine { name: string; role: string; email?: string; member_id?: string; }
 export interface MemberContact { member_id: string; name: string; via: "message" | "email" | "none"; email?: string; artist_slug: string | null; open: boolean; reason: "busy" | "sent_today" | null; }
 export interface InboxPerson { member_id: string; name: string; artist_slug: string | null; demo: boolean; }
-export interface InboxMessage { id: string; from_me: boolean; text: string; kind: "message" | "hire"; subject: string | null; track_id: string | null; track_title: string | null; at: string | null; read: boolean; }
+export interface InboxMessage { id: string; from_me: boolean; text: string; kind: "message" | "hire" | "sync" | "fans"; subject: string | null; track_id: string | null; track_title: string | null; at: string | null; read: boolean; }
 export interface InboxItem { with: InboxPerson; last: InboxMessage; unread: number; hire: boolean; track_title: string | null; }
 export interface Conversation { with: InboxPerson; messages: InboxMessage[]; can_reply: boolean; contact: MemberContact | null; }
-export interface MyContact { contact_pref: ContactPref; contact_daily_limit: number; email: string; limits: number[]; }
+export interface MyContact { contact_pref: ContactPref; contact_daily_limit: number; email: string; limits: number[]; artist_messages: boolean; }
 export interface ReplyView { from_name: string; to_name: string; text: string; track_title: string | null; sent_at: string | null; }
 export interface CreditMatch {
   name: string; songs: { track_id: string; title: string; role: string }[];
@@ -200,7 +237,9 @@ export interface PlaylistCard {
   mine: boolean; owner_name: string | null; updated_at: string | null; track_ids?: string[];
 }
 export interface Playlist extends PlaylistCard { items: LibraryItem[]; minutes: number; }
-export interface PublishingLine { publisher: string; company?: string; pro?: string; ipi?: string; percent: number; }
+export interface PublishingLine { publisher: string; company?: string; pro?: string; ipi?: string; percent: number; email?: string; }
+/** Who owns the recording. email is private (who approves sync deals); percent is the master side of a sync fee. */
+export interface MasterRights { owner?: string; email?: string; percent?: number; }
 export interface SplitLine { name: string; role: string; percent: number; }
 export interface Track {
   id: string; release_id: string; position: number; title: string; duration_sec: number | null; isrc: string | null;
@@ -208,6 +247,9 @@ export interface Track {
   play_credits: number; buy_credits: number; credits: CreditLine[]; publishing: PublishingLine[]; splits: SplitLine[];
   has_audio: boolean; plays: number; access: { kind: "owner" | "buy" | "play" | null; expires_at?: string };
   earned_credits?: number; gross_credits?: number;
+  master: MasterRights; sync_ready: boolean;
+  // artist only
+  sync_missing?: string[]; publishing_share?: number; publishers_paid?: boolean;
 }
 export interface Release {
   id: string; title: string; kind: string; release_date: string | null; description?: string | null; label?: string | null; upc?: string | null;
@@ -231,6 +273,48 @@ export interface ArtistIn {
   name: string; slug?: string; tagline: string; bio: string; hometown: string; genres: string[];
   socials: Record<string, string>; representation: Rep[]; is_published: boolean;
 }
-export interface TrackEdit { title: string; isrc: string; iswc: string; p_line: string; c_line: string; explicit: boolean; play_credits: number; buy_credits: number; credits: CreditLine[]; publishing: PublishingLine[]; }
+export interface TrackEdit { title: string; isrc: string; iswc: string; p_line: string; c_line: string; explicit: boolean; play_credits: number; buy_credits: number; credits: CreditLine[]; publishing: PublishingLine[]; master: { owner: string; email?: string; percent: number }; publishing_share: number; }
 export interface SplitShareIn { email: string; name?: string; role: string; percent: number; }
 export interface SplitSheet { id: string; name: string; app: string; source_ref: string; owner: boolean; shares: SplitShareIn[]; }
+
+// ── Sync licensing ─────────────────────────────────────────────────────────
+export interface SyncQueryIn { project: string; company?: string; use_type: string; use_detail?: string; media?: string; territory?: string; term?: string; note?: string; }
+export type SyncStatus = "query" | "open" | "passed" | "offered" | "countered" | "accepted" | "licensed" | "declined" | "withdrawn";
+export interface SyncLicense {
+  number: string; date: string;
+  licensor: { artist: string; master_owner: string | null; publishers: { publisher: string; company?: string; pro?: string; ipi?: string; percent: number }[] };
+  licensee: { name: string; company: string | null };
+  song: { title: string; artist: string; release: string | null; isrc: string | null; iswc: string | null; p_line: string | null; c_line: string | null; duration_sec: number | null; writers: { name: string; role: string }[] };
+  grant: { project: string; use: string; use_detail: string | null; media: string | null; territory: string; term: string };
+  fee_credits: number; fee_usd: number; rights: string; approved_by: { side: string; name: string; at: string | null }[];
+}
+export interface SyncDeal {
+  id: string; number: string; status: SyncStatus; role: "client" | "artist" | "approver";
+  song: { id: string; title: string; isrc: string | null; artwork_url: string | null; release_title: string | null };
+  artist: { name: string; slug: string }; client: { name: string; company: string | null };
+  project: string; use_type: string; use_label: string; use_detail: string | null; media: string | null; territory: string; term: string;
+  fee_credits: number | null; offer_by: "client" | "artist" | null; held_credits?: number;
+  approvals: { side: "master" | "publishing"; name: string; state: "waiting" | "approved" | "declined"; mine: boolean }[];
+  history: { at: string; by: string; event: string; fee?: number; note?: string }[];
+  created_at: string | null; licensed_at: string | null; license?: SyncLicense; actions: string[];
+}
+
+// ── Fans ───────────────────────────────────────────────────────────────────
+export interface FanCity { city: string; region: string | null; country: string | null; lat: number; lng: number; listeners: number; listens: number; credits: number; earned: number; votes: number; }
+export interface FanTotals { cities: number; listeners: number; listens: number; credits: number; earned: number; votes: number; }
+export interface FanMap {
+  artist: ArtistCard; days: number; cities: FanCity[]; totals: FanTotals;
+  area?: FanTotals & { lat: number; lng: number; miles: number; reachable: number };
+  presales: Presale[];
+}
+export interface LiveCounter {
+  gross_credits: number; paid_credits: number; plays: number; today: { credits: number; earned: number; listens: number };
+  listening_now: number; last: { city: string | null; at: string } | null; at: string;
+}
+export interface PresaleIn { city: string; venue?: string; show_date?: string; lat: number; lng: number; miles: number; price_credits: number; goal: number; capacity?: number | null; days: number; note?: string; }
+export interface Presale {
+  id: string; city: string; venue: string | null; show_date: string | null; lat: number | null; lng: number | null; miles: number;
+  price_credits: number; goal: number; capacity: number | null; committed: number; deadline: string;
+  status: "open" | "confirmed" | "refunded" | "cancelled"; note: string | null; artist: ArtistCard; url: string; my_tickets?: number;
+}
+export interface TourPage { artist: ArtistCard; text: string; area: string | null; voted: boolean; voted_city: string | null; votes: number; presales: Presale[]; }
