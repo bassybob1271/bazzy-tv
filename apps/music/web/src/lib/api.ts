@@ -18,12 +18,15 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = typeof window !== "undefined" ? localStorage.getItem("bm_token") : null;
+  // A team member working for an artist: which one (their slug), picked in the studio
+  const actingFor = typeof window !== "undefined" ? localStorage.getItem("bm_artist") : null;
   const isForm = typeof FormData !== "undefined" && init?.body instanceof FormData;
   const res = await fetch(`${BASE}${path}`, {
     ...init,
     headers: {
       ...(isForm ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(actingFor ? { "X-Bazzy-Artist": actingFor } : {}),
       ...(init?.headers ?? {}),
     },
   });
@@ -93,8 +96,8 @@ export const api = {
     library: () => request<LibraryItem[]>("/music/library"),
 
     // Artist studio
-    role: () => request<{ industry: boolean; artist_slug: string | null }>("/music/me/role"),
-    studio: () => request<{ artist: ArtistPage | null; suggested_name?: string; earned_credits?: number }>("/music/me"),
+    role: () => request<{ industry: boolean; artist_slug: string | null; teams: TeamOf[]; staff: boolean }>("/music/me/role"),
+    studio: () => request<{ artist: ArtistPage | null; suggested_name?: string; earned_credits?: number; access: TeamAccess | null; teams: TeamOf[]; staff?: boolean }>("/music/me"),
     saveArtist: (data: ArtistIn) => request<{ artist: ArtistPage }>("/music/me", { method: "PUT", body: JSON.stringify(data) }),
     artistImage: (which: "photo" | "banner", file: File) =>
       request<{ url: string }>(`/music/me/${which}`, { method: "POST", body: form({ file }) }),
@@ -225,6 +228,18 @@ export const api = {
       request<{ updated: number }>("/music/vip/stage/song", { method: "POST", body: JSON.stringify({ song_key, state }) }),
     decideMeet: (id: string, accept: boolean) =>
       request<{ id: string; state: string }>(`/music/vip/stage/meet/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ accept }) }),
+  },
+
+  // ── An artist's team (managers, crew) ─────────────────────────────────────
+  team: {
+    config: () => request<{ roles: string[]; access: { value: string; label: string }[]; defaults: Record<string, string> }>("/music/team/config"),
+    list: () => request<TeamMember[]>("/music/team"),
+    invite: (data: { email: string; name?: string; role: string; access?: string }) =>
+      request<TeamMember>("/music/team", { method: "POST", body: JSON.stringify(data) }),
+    edit: (id: string, data: { role?: string; access?: string }) =>
+      request<TeamMember>(`/music/team/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
+    remove: (id: string) => request<void>(`/music/team/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    platform: () => request<PlatformData>("/music/team/platform"),
   },
 
   // ── Split sheets (shared with Bazzy TV and Bazzy Live) ────────────────────
@@ -385,4 +400,13 @@ export interface VipStage {
   requests: { song_key: string; title: string; count: number; first: { first_name: string; city: string | null } | null; notes: string[]; on_bazzy: boolean }[];
   done?: { song_key: string; title: string; state: "played" | "skipped" }[];
   meet: { id: string; first_name: string; city: string | null; spent: number; note: string | null; state: string }[];
+}
+
+// ── Team ───────────────────────────────────────────────────────────────────
+export type TeamAccess = "owner" | "full" | "shows" | "sync" | "staff";
+export interface TeamOf { artist: ArtistCard; role: string; access: TeamAccess; access_label: string; }
+export interface TeamMember { id: string; email: string; name: string | null; role: string; access: "full" | "shows" | "sync"; access_label: string; status: "invited" | "active"; }
+export interface PlatformData {
+  artists: { artist: ArtistCard; published: boolean; gross_credits: number; paid_credits: number; plays: number; listeners: number; vips: number; sync_credits: number }[];
+  totals: { artists: number; published: number; gross_credits: number; paid_credits: number; plays: number; sync_credits: number; today_listens: number; today_credits: number };
 }

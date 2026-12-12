@@ -182,6 +182,7 @@ async def test_removed_vip_loses_the_line():
 
 async def test_menu_role_industry_or_fan():
     async with client(ARTIST) as c:
-        assert (await c.get("/api/v1/music/me/role")).json() == {"industry": True, "artist_slug": "tank-and-the-bangas"}
+        r = (await c.get("/api/v1/music/me/role")).json()
+        assert r["industry"] is True and r["artist_slug"] == "tank-and-the-bangas"
     async with client(KIRA) as c:
         assert (await c.get("/api/v1/music/me/role")).json()["industry"] is False

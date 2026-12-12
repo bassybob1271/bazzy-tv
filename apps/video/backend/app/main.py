@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.db.database import engine, Base
 from app.seed import seed_demo_catalog
 from app.seed_live import seed_live_shows, hide_placeholder_replays
-from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_sync, music_fans, music_vip
+from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_sync, music_fans, music_vip, music_team
 import structlog, os
 
 logger = structlog.get_logger()
@@ -147,6 +147,17 @@ app = FastAPI(
     redoc_url="/api/redoc",
 )
 
+@app.middleware("http")
+async def acting_artist(request, call_next):
+    """Bazzy Music: which artist a team member is working for (their slug), from the X-Bazzy-Artist header."""
+    from app.api.routes.music import acting_artist_slug
+    tok = acting_artist_slug.set((request.headers.get("x-bazzy-artist") or "").strip()[:120] or None)
+    try:
+        return await call_next(request)
+    finally:
+        acting_artist_slug.reset(tok)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,
@@ -174,6 +185,7 @@ app.include_router(music.router,      prefix="/api/v1")
 app.include_router(music_sync.router, prefix="/api/v1")
 app.include_router(music_fans.router, prefix="/api/v1")
 app.include_router(music_vip.router,  prefix="/api/v1")
+app.include_router(music_team.router, prefix="/api/v1")
 
 
 @app.get("/health")

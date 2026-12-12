@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     CHAT_SITE_URL: str = "http://localhost:3002"
     # Bazzy Music (music.bazzy.tv): sign-ins started there return there.
     MUSIC_SITE_URL: str = "http://localhost:3003"
+    # Bazzy staff (the upper-level team): Admin on every artist's back end plus the platform overview.
+    # Accounts with the admin role count too. Comma-separated emails, set on the server, never in the repo.
+    BAZZY_STAFF_EMAILS: str = ""
     MUSIC_PLAY_CREDITS: int = 3            # default price of one listen ($0.03); replays free for 24 hours
     MUSIC_BUY_CREDITS: int = 99            # default price to keep a song
     MUSIC_PREVIEW_SEC: int = 30            # free preview for anyone, before paying

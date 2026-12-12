@@ -151,11 +151,71 @@ async def optional_user(authorization: str | None = Header(None), db: AsyncSessi
     return u if u and u.is_active else None
 
 
-async def my_artist(db: AsyncSession, me: User) -> MusicArtist:
+# ── Who's acting: the artist, or someone on their team ──────────────────────────────────────────────────
+# A team member (manager, tour manager…) works in an artist's back end with the access the artist gave them.
+# The site says which artist with the X-Bazzy-Artist header (their slug) when someone works for several.
+
+import contextvars
+
+acting_artist_slug: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("acting_artist_slug", default=None)
+ACCESS_COVERS = {"full": {"full", "shows", "sync", "insights"}, "staff": {"full", "shows", "sync", "insights"},
+                 "shows": {"shows", "insights"}, "sync": {"sync", "insights"}}
+
+
+def is_staff(user: Optional[User]) -> bool:
+    """Bazzy's own team: the admin role, or an email in BAZZY_STAFF_EMAILS (confirmed)."""
+    if not user:
+        return False
+    role = getattr(user.role, "value", user.role)
+    if role == "admin":
+        return True
+    staff = {e.strip().lower() for e in (settings.BAZZY_STAFF_EMAILS or "").split(",") if e.strip()}
+    return bool(user.is_verified) and user.email.lower() in staff
+
+
+async def team_access(db: AsyncSession, user: Optional[User], a: MusicArtist) -> Optional[str]:
+    """owner, full, shows, sync, or None."""
+    if not user:
+        return None
+    if a.user_id == user.id:
+        return "owner"
+    from app.models.models import MusicTeamMember
+    acc = (await db.execute(select(MusicTeamMember.access).where(MusicTeamMember.artist_id == a.id, MusicTeamMember.user_id == user.id,
+                                                                MusicTeamMember.status == "active"))).scalar_one_or_none()
+    return "staff" if is_staff(user) and acc != "full" else acc
+
+
+def covers(access: Optional[str], need: str) -> bool:
+    return access == "owner" or need in ACCESS_COVERS.get(access or "", set())
+
+
+async def my_artist(db: AsyncSession, me: User, need: str = "full") -> MusicArtist:
+    """The artist page this person is working on: their own, or one whose team they're on with access that
+    covers `need` (full: releases and profile; shows: fans, VIP, stage; sync; insights: the heat map)."""
+    from app.models.models import MusicTeamMember
+    slug = acting_artist_slug.get()
+    if slug:
+        a = (await db.execute(select(MusicArtist).where(MusicArtist.slug == slug))).scalar_one_or_none()
+        if a:
+            acc = await team_access(db, me, a)
+            if covers(acc, need):
+                return a
+            if acc:
+                raise HTTPException(403, "Your team access doesn't cover this. Ask the artist.")
     a = (await db.execute(select(MusicArtist).where(MusicArtist.user_id == me.id))).scalar_one_or_none()
-    if not a:
-        raise HTTPException(404, "Set up your artist page first.")
-    return a
+    if a:
+        return a
+    rows = (await db.execute(select(MusicArtist, MusicTeamMember.access).join(MusicTeamMember, MusicTeamMember.artist_id == MusicArtist.id)
+                             .where(MusicTeamMember.user_id == me.id, MusicTeamMember.status == "active")
+                             .order_by(MusicTeamMember.created_at))).all()
+    for a, acc in rows:
+        if covers(acc, need):
+            return a
+    if rows:
+        raise HTTPException(403, "Your team access doesn't cover this. Ask the artist.")
+    if is_staff(me):
+        raise HTTPException(404, "Pick an artist to open their back end.")
+    raise HTTPException(404, "Set up your artist page first.")
 
 
 async def _own_release(db: AsyncSession, me: User, release_id: str) -> tuple[MusicArtist, MusicRelease]:
@@ -371,7 +431,8 @@ async def list_artists(q: str = "", db: AsyncSession = Depends(get_db)):
 @router.get("/artists/{slug}")
 async def artist_page(slug: str, user: Optional[User] = Depends(optional_user), db: AsyncSession = Depends(get_db)):
     a = (await db.execute(select(MusicArtist).where(MusicArtist.slug == slug))).scalar_one_or_none()
-    owner = bool(user and a and a.user_id == user.id)
+    # The artist, or a team member with full access, sees it as its owner (drafts, private emails)
+    owner = bool(a and covers(await team_access(db, user, a), "full"))
     if not a or not (a.is_published or owner):
         raise HTTPException(404, "No such artist")
     q = select(MusicRelease).where(MusicRelease.artist_id == a.id)
@@ -642,19 +703,31 @@ def _clean_url(u: str) -> str:
 async def my_role(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Light check for the menu: is this account industry (an artist page of its own) or a fan.
     Industry gets the Admin link (heat map, analytics, credit counter); fans don't."""
+    from app.api.routes.music_team import claim_invites, my_teams
+    await claim_invites(db, me)   # an invite to someone's team links itself at sign-in
     a = (await db.execute(select(MusicArtist.slug).where(MusicArtist.user_id == me.id))).scalar_one_or_none()
-    return {"industry": a is not None, "artist_slug": a}
+    teams = await my_teams(db, me)
+    staff = is_staff(me)
+    return {"industry": a is not None or bool(teams) or staff, "artist_slug": a, "teams": teams, "staff": staff}
 
 
 @router.get("/me")
 async def studio(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    """Everything for the artist studio. `artist` is null until they set up a page."""
-    a = (await db.execute(select(MusicArtist).where(MusicArtist.user_id == me.id))).scalar_one_or_none()
+    """Everything for the artist studio. `artist` is null until they set up a page. A team member gets the
+    artist they work for, with `access` saying what they can do there; `teams` lists every artist they work for."""
+    from app.api.routes.music_team import claim_invites, my_teams
+    await claim_invites(db, me)
+    teams = await my_teams(db, me)
+    try:
+        a = await my_artist(db, me, "insights")
+    except HTTPException:
+        a = None
     if not a:
-        return {"artist": None, "suggested_name": me.display_name or ""}
+        return {"artist": None, "suggested_name": me.display_name or "", "teams": teams, "access": None, "staff": is_staff(me)}
+    acc = await team_access(db, me, a)
     page = await artist_page(a.slug, me, db)
-    earned = sum(t["earned_credits"] for r in page["releases"] for t in r["tracks"])
-    return {"artist": page, "earned_credits": earned}
+    earned = sum(t.get("earned_credits", 0) for r in page["releases"] for t in r["tracks"])
+    return {"artist": page, "earned_credits": earned, "access": acc, "teams": teams, "staff": is_staff(me)}
 
 
 @router.put("/me")

@@ -70,7 +70,7 @@ async def heat_map(days: int = 90, track_id: Optional[str] = None, lat: Optional
                    miles: Optional[int] = None, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """My listeners by city: how many people, how many listens, what they paid and what it paid me, and how
     many asked me to come play. With a center and a radius, also the totals inside it."""
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "insights")
     since = _now() - timedelta(days=max(1, min(days, 3650)))
     q = (select(MusicListen.city, MusicListen.region, MusicListen.country,
                 func.avg(MusicListen.lat), func.avg(MusicListen.lng),
@@ -107,7 +107,7 @@ async def heat_map(days: int = 90, track_id: Optional[str] = None, lat: Optional
 async def live_counter(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """The live counter under the map: credits fans have spent on my music and what it has paid out, all time
     and today, and how many listens in the last five minutes. The site polls it every few seconds."""
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "insights")
     gross, paid, plays = (await db.execute(select(func.coalesce(func.sum(MusicTrack.gross_credits), 0),
                                                   func.coalesce(func.sum(MusicTrack.paid_credits), 0),
                                                   func.coalesce(func.sum(MusicTrack.plays), 0))
@@ -160,7 +160,7 @@ async def _audience(db: AsyncSession, a: MusicArtist, track_id: Optional[str], l
 @router.get("/fans/audience")
 async def audience(track_id: Optional[str] = None, lat: Optional[float] = None, lng: Optional[float] = None,
                    miles: Optional[int] = None, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     sent = await _blasts_this_week(db, a)
     return {"listeners": await _audience(db, a, track_id, lat, lng, miles, count_only=True),
             "sent_this_week": sent, "left_this_week": max(0, BLASTS_A_WEEK - sent)}
@@ -179,7 +179,7 @@ def tour_url(blast_id: str) -> str:
 async def message_fans(req: BlastIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Say hello to my listeners in an area (or everywhere, or one song's listeners). It lands in their Bazzy
     inbox; it isn't emailed. Three a week."""
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     if (req.lat is None) != (req.lng is None) or (req.miles and req.lat is None):
         raise HTTPException(400, "Pick a center on the map for the area, or send to everyone.")
     if await _blasts_this_week(db, a) >= BLASTS_A_WEEK:
@@ -337,7 +337,7 @@ async def fan_reply(blast_id: str, req: FanReplyIn, me: User = Depends(get_curre
 @router.get("/fans/blasts")
 async def my_blasts(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """My messages to my listeners, newest first, with how fans answered: reaction totals, replies, show votes."""
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     rows = (await db.execute(select(MusicFanBlast).where(MusicFanBlast.artist_id == a.id)
                              .order_by(MusicFanBlast.created_at.desc()).limit(50))).scalars().all()
     counts = await _counts(db, [b.id for b in rows])
@@ -353,7 +353,7 @@ async def blast_replies(blast_id: str, offset: int = 0, limit: int = 100, starre
                         me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Fan replies to one message, superfans first: the fans who've spent the most on my music lead the list.
     Each shows a first name and a city, never an email."""
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     b = await db.get(MusicFanBlast, blast_id)
     if not b or b.artist_id != a.id:
         raise HTTPException(404, "Not found")
@@ -386,7 +386,7 @@ async def blast_replies(blast_id: str, offset: int = 0, limit: int = 100, starre
 @router.post("/fans/replies/{reply_id}/star")
 async def star_reply(reply_id: str, on: bool = True, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Mark a reply worth answering (or done)."""
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     r = await db.get(MusicFanReply, reply_id)
     if not r or r.artist_id != a.id:
         raise HTTPException(404, "Not found")
@@ -487,7 +487,7 @@ async def _settle(db: AsyncSession, p: MusicTourPresale, a: MusicArtist):
 
 @router.post("/fans/presales", status_code=201)
 async def create_presale(req: PresaleIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     if req.capacity and req.capacity < req.goal:
         raise HTTPException(400, "Capacity can't be less than the goal.")
     p = MusicTourPresale(id=str(uuid.uuid4()), artist_id=a.id, city=req.city.strip(), venue=req.venue.strip() or None,
@@ -561,7 +561,7 @@ async def release(presale_id: str, me: User = Depends(get_current_user), db: Asy
 @router.post("/fans/presales/{presale_id}/confirm")
 async def confirm(presale_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Call the show on early, once the goal is met."""
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     p = await db.get(MusicTourPresale, presale_id)
     if not p or p.artist_id != a.id:
         raise HTTPException(404, "No such presale")
@@ -577,7 +577,7 @@ async def confirm(presale_id: str, me: User = Depends(get_current_user), db: Asy
 
 @router.post("/fans/presales/{presale_id}/cancel")
 async def cancel(presale_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "shows")
     p = await db.get(MusicTourPresale, presale_id)
     if not p or p.artist_id != a.id:
         raise HTTPException(404, "No such presale")

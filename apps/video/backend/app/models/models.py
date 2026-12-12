@@ -886,3 +886,22 @@ class MusicMeetRequest(Base):
     pass_token = Column(String(40), unique=True)
     admitted_at = Column(DateTime(timezone=True))
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicTeamMember(Base):
+    """Someone on an artist's team (manager, tour manager, booking agent, lawyer, assistant) with admin access
+    to the artist's back end. Invited by email; the invite links itself when they sign up or sign in with that
+    email confirmed. access: full (everything the artist can do but the team, splits and payouts), shows (the
+    heat map, fan messages, presales, VIP and the stage screen) or sync (the heat map and sync deals)."""
+    __tablename__ = "music_team_members"
+    __table_args__ = (UniqueConstraint("artist_id", "email", name="uq_music_team_email"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    artist_id  = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    email      = Column(String(255), nullable=False, index=True)
+    name       = Column(String(200))
+    role       = Column(String(60), nullable=False)
+    access     = Column(String(10), nullable=False, default="shows")
+    user_id    = Column(String(36), ForeignKey("users.id"), index=True)
+    status     = Column(String(10), nullable=False, default="invited")    # invited | active
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
