@@ -1,6 +1,7 @@
 "use client";
 import "leaflet/dist/leaflet.css";
-import { burst, createDarkMap, MAP_CSS } from "./darkMap";
+import { burst, createDarkMap, dotStyle, heatStyle, MAP_CSS } from "./darkMap";
+import { flyToRegion, inView, RegionPicker, useMapView, useTicker } from "./mapBits";
 import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -13,26 +14,6 @@ const MILE = 1609.344;
 const RADII = [100, 150, 250, 500, 1000, 2500];
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 3 });
 const usd = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-/** Counts up smoothly to the latest value, so the counter under the map feels live. */
-function useTicker(target: number) {
-  const [v, setV] = useState(target);
-  const from = useRef(target);
-  useEffect(() => {
-    const start = performance.now(), a = from.current, b = target;
-    if (a === b) return;
-    let raf = 0;
-    const step = (t: number) => {
-      const k = Math.min(1, (t - start) / 1200);
-      const val = a + (b - a) * (1 - Math.pow(1 - k, 3));
-      setV(val);
-      if (k < 1) raf = requestAnimationFrame(step); else from.current = b;
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [target]);
-  return v;
-}
 
 /** The artist's listener heat map: glowing city blobs (hover for listener counts), a live revenue counter
  *  under it, a radius to aim a message or a tour presale at, and the presales themselves. */
@@ -65,6 +46,9 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
   const [miles, setMiles] = useState<number>(100);
   const [err, setErr] = useState("");
   const [sentKey, setSentKey] = useState(0);
+  const [mapReady, setMapReady] = useState(false);
+  const [region, setRegion] = useState("world");
+  const view = useMapView(map.current, mapReady);
 
   const tracks = useMemo(() => artist.releases.flatMap((r) => r.tracks.map((t) => ({ id: t.id, title: t.title }))), [artist]);
 
@@ -101,9 +85,11 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
       layer.current = Lf.layerGroup().addTo(m);
       pulses.current = Lf.layerGroup().addTo(m);
       map.current = m;
+      m.on("dragstart", () => setRegion(""));   // panning by hand leaves the preset
+      setMapReady(true);
       setData((d) => (d ? { ...d } : d));   // draw whatever already loaded
     });
-    return () => { dead = true; map.current?.remove(); map.current = null; };
+    return () => { dead = true; map.current?.remove(); map.current = null; setMapReady(false); };
   }, []);
 
   // Draw the blobs
@@ -114,9 +100,8 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
     const max = Math.max(1, ...data.cities.map((c) => c.listeners));
     for (const c of data.cities) {
       const k = Math.sqrt(c.listeners / max);
-      const heat = k > 0.66 ? "#FF4D6D" : k > 0.33 ? PINK : "#B967FF";
-      Lf.circleMarker([c.lat, c.lng], { pane: "heat", radius: 14 + 46 * k, stroke: false, fillColor: heat, fillOpacity: 0.55 + 0.35 * k }).addTo(layer.current);
-      const dot = Lf.circleMarker([c.lat, c.lng], { radius: 4 + 8 * k, color: "#fff", weight: 1, opacity: 0.7, fillColor: heat, fillOpacity: 0.9 });
+      Lf.circleMarker([c.lat, c.lng], heatStyle(k)).addTo(layer.current);
+      const dot = Lf.circleMarker([c.lat, c.lng], dotStyle(k));
       dot.bindTooltip(
         `<b>${c.city}</b>${c.region ? `, ${c.region}` : ""} · <span style="color:${PINK}">${c.listeners.toLocaleString()} listener${c.listeners === 1 ? "" : "s"}</span>` +
         `<br><span style="color:#A0A8C0">${c.listens.toLocaleString()} listens · ◈ ${fmt(c.earned)} earned</span>` +
@@ -175,6 +160,11 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
     return [...data.cities].sort((a, b) => (a.lat - center.lat) ** 2 + (a.lng - center.lng) ** 2 - ((b.lat - center.lat) ** 2 + (b.lng - center.lng) ** 2))[0];
   }, [center, data]);
   const areaName = center ? (center.label || nearest?.city || `${center.lat}, ${center.lng}`) : "";
+  // What's on screen: the numbers under the map follow the region you're looking at
+  const inViewTotals = useMemo(() => {
+    const cs = (data?.cities ?? []).filter((c) => inView(view, c.lat, c.lng));
+    return { listeners: cs.reduce((a, c) => a + c.listeners, 0), cities: cs.length };
+  }, [data, view]);
 
   return (
     <div className="space-y-6 pb-16">
@@ -195,10 +185,11 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
         )}
         <span className="text-xs text-[#5A607A] ml-auto">{demoLogin ? "Demo login: view only." : "Tap a city or anywhere on the map to aim a message or a tour."}</span>
       </div>
+      <RegionPicker value={region} onPick={(r) => { setRegion(r.id); flyToRegion(map.current, r); }} />
 
       <div className="rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_60px_rgba(232,98,154,.12)]">
         <div ref={el} className="relative z-0 isolate h-[440px] md:h-[540px] w-full" />
-        <LiveBar live={live} totals={data?.totals} />
+        <LiveBar live={live} totals={inViewTotals} scoped={!!region && region !== "world" || (!region && (view?.zoom ?? 2) > 2)} />
       </div>
       {err && <p className="text-sm text-[#FF8C8C]">{err}</p>}
 
@@ -265,7 +256,7 @@ function Stat({ k, v, c }: { k: string; v: string; c?: string }) {
 }
 
 /** Under the map: credits coming in, live. */
-function LiveBar({ live, totals }: { live: LiveCounter | null; totals?: { listeners: number; cities: number } }) {
+function LiveBar({ live, totals, scoped }: { live: LiveCounter | null; totals?: { listeners: number; cities: number }; scoped?: boolean }) {
   const gross = useTicker(live?.gross_credits ?? 0);
   const today = useTicker(live?.today.earned ?? 0);
   // Sync sits with the counter: requests waiting on you, and what licensing has brought in
@@ -311,7 +302,7 @@ function LiveBar({ live, totals }: { live: LiveCounter | null; totals?: { listen
         </div>
       </Link>
       <div>
-        <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">On the map</div>
+        <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">{scoped ? "In this region" : "On the map"}</div>
         <div className="text-xl font-black font-mono">{(totals?.listeners ?? 0).toLocaleString()}</div>
         <div className="text-[11px] text-[#5A607A]">listeners in {totals?.cities ?? 0} cities</div>
       </div>

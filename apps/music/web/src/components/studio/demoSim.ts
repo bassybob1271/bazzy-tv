@@ -106,7 +106,8 @@ export function useDemoSim(on: boolean, scale: Scale, songs: string[], artists: 
     earned: Math.round(c.listens * grow * 2.16), votes: scale === "artist" ? Math.round(c.listeners / 40) : 0 })), [base, slow]); // eslint-disable-line react-hooks/exhaustive-deps
   const listeners = cities.reduce((a, c) => a + c.listeners, 0);
   const nowPlaying = recent.current.slice(0, 30);
-  const playingNow = Math.round(s.perSec * 60 * 5 / 3);
+  // Listening now drifts a little every tick, like a real crowd
+  const playingNow = Math.round(s.perSec * 60 * 5 / 3 * (1 + 0.04 * Math.sin(tick / 7) + 0.015 * Math.sin(tick / 1.3)));
   return {
     cities, listeners, countries: new Set(cities.map((c) => c.country)).size,
     platformMap: (days: number): PlatformMapData => {
