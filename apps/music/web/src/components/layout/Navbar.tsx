@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStore } from "@/store/useStore";
@@ -11,8 +11,10 @@ const NAV_LINKS = [
   { href: "/videos", label: "Videos & concerts" },
   { href: "/library", label: "My music" },
   { href: "/messages", label: "Messages" },
-  { href: "/sync", label: "Sync" },
 ];
+
+// Signed-in only: the artist back end, opened on the heat map, analytics and live credit counter
+const ADMIN = { href: "/studio#fans", label: "Admin" };
 
 // The other Bazzy apps, shown in every header and in the ☰ menu (set at build time; empty hides a link).
 // "About" in the menu bar opens this app's About page on bazzy.tv.
@@ -54,6 +56,19 @@ export function Navbar() {
   }, [isAuthenticated, pathname]);
 
   const creditBalance = wallet?.credit_balance ?? 0;
+
+  // The ◈ credits menu: wallet, sync requests, purchases. Closes on a click outside or on Escape.
+  const [creditsOpen, setCreditsOpen] = useState(false);
+  const creditsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!creditsOpen) return;
+    const away = (e: MouseEvent) => { if (!creditsRef.current?.contains(e.target as Node)) setCreditsOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setCreditsOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [creditsOpen]);
+  useEffect(() => setCreditsOpen(false), [pathname]);
 
   return (
     <header
@@ -105,6 +120,13 @@ export function Navbar() {
               )}
             </Link>
           ))}
+          {isAuthenticated && (
+            <a href={ADMIN.href}
+                  className={`px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap transition-colors ${
+                    pathname === "/studio" ? "text-white bg-white/10" : "text-[#A0A8C0] hover:text-white hover:bg-white/5"}`}>
+              {ADMIN.label}
+            </a>
+          )}
           <a
             href={ABOUT_URL}
             className="hidden md:block px-3 py-1.5 rounded text-sm font-semibold whitespace-nowrap text-white hover:bg-white/5 transition-colors"
@@ -130,10 +152,27 @@ export function Navbar() {
 
         {isAuthenticated ? (
           <div className="flex flex-shrink-0 items-center gap-3">
-            <Link href="/wallet" className="hidden md:flex items-center gap-1.5 text-sm font-mono text-[#F5C842]">
-              <span>◈</span>
-              <span>{wallet ? creditBalance.toLocaleString() : "…"}</span>
-            </Link>
+            <div className="relative hidden md:block" ref={creditsRef}>
+              <button onClick={() => setCreditsOpen(!creditsOpen)} aria-haspopup="menu" aria-expanded={creditsOpen}
+                      className="flex items-center gap-1.5 text-sm font-mono text-[#F5C842] hover:opacity-80">
+                <span>◈</span>
+                <span>{wallet ? creditBalance.toLocaleString() : "…"}</span>
+                <span className="text-[10px] text-[#A0A8C0]">▾</span>
+              </button>
+              {creditsOpen && (
+                <div role="menu" className="absolute right-0 mt-2 w-56 rounded-xl border border-white/10 bg-[#12151E] shadow-2xl py-1.5 text-sm">
+                  <Link role="menuitem" href="/wallet" onClick={() => setCreditsOpen(false)} className="block px-4 py-2 hover:bg-white/5">
+                    Wallet & top up <span className="float-right font-mono text-[#F5C842]">◈ {wallet ? creditBalance.toLocaleString() : "…"}</span>
+                  </Link>
+                  <Link role="menuitem" href="/sync" onClick={() => setCreditsOpen(false)} className="block px-4 py-2 hover:bg-white/5">
+                    Sync requests <span className="text-[11px] text-[#5A607A]">· licenses</span>
+                  </Link>
+                  <Link role="menuitem" href="/library" onClick={() => setCreditsOpen(false)} className="block px-4 py-2 hover:bg-white/5">
+                    Songs I've bought
+                  </Link>
+                </div>
+              )}
+            </div>
             <Link
               href="/studio"
               className="hidden sm:flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full font-bold text-black bg-[#E8629A] hover:bg-[#F27DB0] transition whitespace-nowrap"
@@ -194,11 +233,17 @@ export function Navbar() {
           </a>
           {isAuthenticated && (
             <>
+              <a href={ADMIN.href} onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
+                Admin <span className="text-[#5A607A] font-normal">· heat map, analytics, credits</span>
+              </a>
               <Link href="/studio" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
                 Artist studio
               </Link>
               <Link href="/wallet" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-mono text-[#F5C842] border-b border-white/5">
                 ◈ {wallet ? creditBalance.toLocaleString() : "…"} credits
+              </Link>
+              <Link href="/sync" onClick={() => setMenuOpen(false)} className="block py-2.5 pl-4 text-sm text-[#A0A8C0] border-b border-white/5">
+                Sync requests
               </Link>
               <button
                 onClick={() => { setMenuOpen(false); if (window.confirm("Sign out?")) logout(); }}

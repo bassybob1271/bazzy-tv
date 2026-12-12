@@ -38,10 +38,16 @@ export default function Studio() {
   const [cfg, setCfg] = useState<MusicConfig | null>(null);
   const [sheets, setSheets] = useState<SplitSheet[]>([]);
   const [tab, setTab] = useState<Tab>("releases");
+  // #fans (Admin in the menu) and #vip open those tabs, also when you're already in the studio
   useEffect(() => {
-    const h = window.location.hash;
-    if (h === "#fans") setTab("fans");
-    if (h === "#vip") setTab("vip");
+    const go = () => {
+      const h = window.location.hash;
+      if (h === "#fans") setTab("fans");
+      if (h === "#vip") setTab("vip");
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
   }, []);
   const [fromMazzy, setFromMazzy] = useState<FromMazzy | null>(null);
   useEffect(() => setFromMazzy(readFromMazzy()), []);
