@@ -1,10 +1,11 @@
 "use client";
 import "leaflet/dist/leaflet.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, PlatformLive, PlatformMapData } from "@/lib/api";
 import { createDarkMap, heatColor, MAP_CSS } from "./darkMap";
+import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 
-const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 3 });
+const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 3 });
 const usd = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const ago = (iso: string) => { const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000)); return s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`; };
 
@@ -25,19 +26,28 @@ function useTicker(target: number) {
 
 /** Bazzy staff: every artist's listeners on one global map, what's playing right now (green pulses), and all
  *  revenue, live. */
-export function PlatformMap() {
+export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [] }: { demoLogin?: boolean; artistNames?: string[]; songNames?: string[] }) {
   const el = useRef<HTMLDivElement>(null);
   const L = useRef<any>(null);
   const map = useRef<any>(null);
   const heat = useRef<any>(null);
   const nowLayer = useRef<any>(null);
   const [days, setDays] = useState(30);
-  const [data, setData] = useState<PlatformMapData | null>(null);
-  const [live, setLive] = useState<PlatformLive | null>(null);
+  const [realData, setData] = useState<PlatformMapData | null>(null);
+  const [realLive, setLive] = useState<PlatformLive | null>(null);
+  // Demo: the demo login always, staff when they switch it on. Simulated in the browser; nothing real changes.
+  const [demoSwitch, setDemoSwitch] = useDemoMode();
+  const demo = demoLogin || demoSwitch;
+  const sim = useDemoSim(demo, "platform", songNames.length ? songNames : ["Do Whatcha Wanna", "Casanova", "Lagos Taxi", "Rain on Royal", "Afterglow"],
+                         artistNames.length ? artistNames : ["Rebirth Brass Band", "Ayo Mensah", "Bayou Static", "Ivy Okafor"]);
+  const simMap = useMemo(() => (demo ? sim.platformMap(days) : null), [demo, sim.cities, days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const data = demo ? simMap : realData;
+  const live = demo ? sim.platformLive() : realLive;
   const [ready, setReady] = useState(false);
 
-  useEffect(() => { api.team.platformMap(days).then(setData).catch(() => {}); }, [days]);
+  useEffect(() => { if (!demoLogin) api.team.platformMap(days).then(setData).catch(() => {}); }, [days, demoLogin]);
   useEffect(() => {
+    if (demoLogin) return;
     let on = true;
     const tick = () => api.team.platformLive().then((x) => on && setLive(x)).catch(() => {});
     tick();
@@ -103,21 +113,23 @@ export function PlatformMap() {
                 className="rounded-lg bg-[#0A0C14] border border-white/10 px-3 py-1.5 text-sm">
           <option value={1}>Today</option><option value={7}>7 days</option><option value={30}>30 days</option><option value={365}>1 year</option><option value={3650}>All time</option>
         </select>
+        {demo && <span className="text-[10px] uppercase tracking-[0.2em] font-bold px-2 py-1 rounded bg-[#F5C842] text-black">{DEMO_LABEL}</span>}
+        {!demoLogin && <label className="flex items-center gap-1.5 text-xs text-[#A0A8C0]"><input type="checkbox" checked={demoSwitch} onChange={(e) => setDemoSwitch(e.target.checked)} /> Demo</label>}
         <span className="text-xs text-[#5A607A] ml-auto"><span className="inline-block w-2 h-2 rounded-full bg-[#3DCC7E] mr-1 align-middle" /> playing now · glow = listeners</span>
       </div>
       <div className="rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_60px_rgba(232,98,154,.12)]">
-        <div ref={el} className="h-[460px] md:h-[560px] w-full" />
+        <div ref={el} className="relative z-0 isolate h-[460px] md:h-[560px] w-full" />
         <div className="bg-[#0B0D14] border-t border-white/10 px-4 md:px-6 py-4 grid grid-cols-2 md:grid-cols-6 gap-4 items-center">
           <div className="col-span-2">
             <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-[#A0A8C0]">
               <span className="relative flex w-2 h-2"><span className="absolute inline-flex w-full h-full rounded-full bg-[#3DCC7E] opacity-75 animate-ping" /><span className="relative inline-flex w-2 h-2 rounded-full bg-[#3DCC7E]" /></span>
               All revenue, all artists
             </div>
-            <div className="text-3xl md:text-4xl font-black font-mono text-[#F5C842] tabular-nums">◈ {gross.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</div>
+            <div className="text-2xl md:text-4xl font-black font-mono text-[#F5C842] tabular-nums whitespace-nowrap">◈ {gross >= 100000 ? Math.round(gross).toLocaleString() : gross.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</div>
             <div className="text-xs text-[#5A607A]">{usd(gross)} · ◈ {fmt(live?.paid_credits ?? 0)} paid to creators</div>
           </div>
-          <Stat k="Today" v={`◈ ${today.toFixed(3)}`} sub={`${(live?.today.listens ?? 0).toLocaleString()} listens`} c="#3DCC7E" />
-          <Stat k="Playing now" v={String(live?.listening_now ?? 0)} sub="last 5 minutes" c="#3DCC7E" />
+          <Stat k="Today" v={`◈ ${fmt(today)}`} sub={`${(live?.today.listens ?? 0).toLocaleString()} listens`} c="#3DCC7E" />
+          <Stat k="Playing now" v={(live?.listening_now ?? 0).toLocaleString()} sub="last 5 minutes" c="#3DCC7E" />
           <Stat k="Sync today" v={`◈ ${fmt(live?.today.sync_credits ?? 0)}`} sub="licensed" c="#F5C842" />
           <Stat k="Reach" v={(data?.totals.listeners ?? 0).toLocaleString()} sub={`${data?.totals.cities ?? 0} cities · ${data?.totals.countries ?? 0} countries`} />
         </div>
@@ -147,7 +159,7 @@ export function PlatformMap() {
                   <span className="block h-full bg-gradient-to-r from-[#E8629A] to-[#F5C842]" style={{ width: `${(c.listeners / Math.max(1, data!.countries[0].listeners)) * 100}%` }} />
                 </span>
                 <span className="w-20 text-right font-mono">{c.listeners.toLocaleString()}</span>
-                <span className="w-24 text-right font-mono text-[#F5C842]">◈ {fmt(c.credits)}</span>
+                <span className="w-32 text-right font-mono text-[#F5C842] whitespace-nowrap">◈ {fmt(c.credits)}</span>
               </li>
             ))}
           </ul>
@@ -161,7 +173,7 @@ function Stat({ k, v, sub, c }: { k: string; v: string; sub: string; c?: string 
   return (
     <div>
       <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">{k}</div>
-      <div className="text-xl font-black font-mono tabular-nums" style={{ color: c }}>{v}</div>
+      <div className="text-lg md:text-xl font-black font-mono tabular-nums whitespace-nowrap" style={{ color: c }}>{v}</div>
       <div className="text-[11px] text-[#5A607A] truncate">{sub}</div>
     </div>
   );

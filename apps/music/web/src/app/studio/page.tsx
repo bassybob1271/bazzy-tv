@@ -30,6 +30,7 @@ const ALLOWED: Record<TeamAccess, Tab[]> = {
   shows: ["fans", "vip"],
   sync: ["fans"],
   staff: ["fans", "vip", "releases", "profile", "press"],
+  demo: ["fans"],
 };
 
 /** BazzyBox's "Send to Bazzy Music" opens /studio?mazzy=<share link>&title=…&kind=single|ep|album. */
@@ -54,6 +55,7 @@ export default function Studio() {
   const [access, setAccess] = useState<TeamAccess>("owner");
   const [teams, setTeams] = useState<TeamOf[]>([]);
   const [staff, setStaff] = useState(false);
+  const [demoLogin, setDemoLogin] = useState(false);
   const [allArtists, setAllArtists] = useState<{ slug: string; name: string }[]>([]);
   const openArtist = (slug: string) => {
     try { slug ? localStorage.setItem("bm_artist", slug) : localStorage.removeItem("bm_artist"); } catch {}
@@ -82,6 +84,7 @@ export default function Studio() {
     setAccess(s.access ?? "owner");
     setTeams(s.teams ?? []);
     setStaff(!!s.staff);
+    setDemoLogin(!!s.demo);
     if (s.staff) {
       api.team.platform().then((p) => setAllArtists(p.artists.map((r) => ({ slug: r.artist.slug, name: r.artist.name })))).catch(() => {});
       if (!s.artist) setTab("platform");
@@ -149,7 +152,7 @@ export default function Studio() {
       ) : (
         <>
           <div className="flex gap-2 mb-6 border-b border-white/8 overflow-x-auto" role="tablist">
-            {TABS.filter(([k]) => ALLOWED[access].includes(k) || (k === "platform" && staff)).map(([k, l]) => (
+            {TABS.filter(([k]) => ALLOWED[access].includes(k) || (k === "platform" && (staff || demoLogin))).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
                       className={`px-4 py-2.5 text-sm -mb-px border-b-2 whitespace-nowrap ${tab === k ? "border-[#E8629A] text-white font-semibold" : "border-transparent text-[#A0A8C0] hover:text-white"}`}>
                 {l}
@@ -158,12 +161,12 @@ export default function Studio() {
           </div>
           {tab === "releases" && <CreditMatches onLinked={load} />}
           {tab === "releases" && <ReleasesEditor key={fromMazzy?.link ?? "new"} artist={artist} sheets={sheets} onChange={load} fromMazzy={fromMazzy} onSent={sent} />}
-          {tab === "fans" && <FanMap artist={artist} />}
+          {tab === "fans" && <FanMap artist={artist} demoLogin={demoLogin} canToggleDemo={staff} />}
           {tab === "vip" && <VipStudio />}
           {tab === "profile" && <ProfileEditor key={artist.id} artist={artist} cfg={cfg} onSaved={load} />}
           {tab === "press" && <PressEditor artist={artist} onChange={load} />}
           {tab === "team" && access === "owner" && <TeamEditor />}
-          {tab === "platform" && staff && <PlatformOverview onOpen={openArtist} />}
+          {tab === "platform" && (staff || demoLogin) && <PlatformOverview onOpen={openArtist} demoLogin={demoLogin && !staff} demoArtists={teams.map((t) => t.artist.name)} />}
         </>
       )}
       </div>

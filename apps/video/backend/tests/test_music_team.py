@@ -164,3 +164,23 @@ async def test_platform_map_and_live_for_staff():
     async with client(ARTIST) as c:
         assert (await c.get("/api/v1/music/team/platform/map")).status_code == 403
         assert (await c.get("/api/v1/music/team/platform/live")).status_code == 403
+
+
+async def test_demo_login_sees_demo_artists_only_and_only_looks():
+    from app.models.models import MusicArtist
+    demo_owner, demo_viewer = str(uuid.uuid4()), str(uuid.uuid4())
+    async with AsyncSessionLocal() as db:
+        db.add(User(id=demo_owner, email="brass-band@demo.bazzy.tv", hashed_password="x", display_name="Demo Brass"))
+        db.add(User(id=demo_viewer, email="demo@bazzy.tv", hashed_password="x", display_name="Demo"))
+        db.add(MusicArtist(user_id=demo_owner, name="Demo Brass", slug="demo-brass", is_published=True))
+        await db.commit()
+    async with client(demo_viewer) as c:
+        role = (await c.get("/api/v1/music/me/role")).json()
+        assert role["industry"] and role["demo"] and [t["artist"]["slug"] for t in role["teams"]] == ["demo-brass"]
+        me = (await c.get("/api/v1/music/me")).json()
+        assert me["access"] == "demo" and me["artist"]["slug"] == "demo-brass"
+        assert (await c.get("/api/v1/music/fans/map")).status_code == 200
+        assert (await c.post("/api/v1/music/fans/message", json={"text": "hi there"})).status_code == 403
+        assert (await c.get("/api/v1/music/team/platform")).status_code == 403
+    async with client(demo_viewer, artist="galactic") as c:   # a real artist: nothing
+        assert (await c.get("/api/v1/music/fans/map")).json()["artist"]["slug"] == "demo-brass"
