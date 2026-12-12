@@ -6,7 +6,7 @@ export async function createDarkMap(el: HTMLElement, isDead: () => boolean): Pro
   if (isDead()) return null;
   const L = mod.default ?? mod;
   const map = L.map(el, { center: [28, -30], zoom: 2, minZoom: 2, maxZoom: 9, worldCopyJump: true, zoomControl: true, attributionControl: true });
-  map.attributionControl.addAttribution('Map: <a href="https://www.naturalearthdata.com/">Natural Earth</a>');
+  map.attributionControl.addAttribution('Map: <a href="https://www.naturalearthdata.com/">Natural Earth</a> · Cities: <a href="https://www.geonames.org/">GeoNames</a>');
   map.createPane("base");
   map.getPane("base").style.zIndex = "350";
   map.createPane("heat");
@@ -68,6 +68,8 @@ export const MAP_CSS = `.bazzy-tip{background:#12151E;border:1px solid rgba(255,
 .bz-burst i{position:absolute;inset:0;border-radius:50%}
 .bz-burst .r{border:1.5px solid var(--c);animation:bzring 1.3s ease-out forwards}
 .bz-burst .s{animation:bzspark 1.1s ease-out forwards;box-shadow:0 -14px 0 -6px var(--c),10px -10px 0 -6px #F5C842,14px 0 0 -6px var(--c),10px 10px 0 -6px #F5C842,0 14px 0 -6px var(--c),-10px 10px 0 -6px #F5C842,-14px 0 0 -6px var(--c),-10px -10px 0 -6px #F5C842}
+.bz-fan{width:7px;height:7px;border-radius:50%;background:#3DCC7E;box-shadow:0 0 0 1.5px rgba(61,204,126,.25);opacity:0;transform:scale(.2);transition:opacity .6s ease,transform .6s ease}
+.bz-fan.on{opacity:.9;transform:scale(1)}
 .bz-burst .k{inset:4px;background:radial-gradient(circle,#fff,var(--c) 55%,transparent 70%);animation:bzcore .8s ease-out forwards}`;
 
 

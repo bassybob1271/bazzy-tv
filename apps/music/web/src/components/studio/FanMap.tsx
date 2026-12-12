@@ -1,7 +1,7 @@
 "use client";
 import "leaflet/dist/leaflet.css";
 import { burst, createDarkMap, dotStyle, heatStyle, MAP_CSS } from "./darkMap";
-import { flyToRegion, inView, RegionPicker, useMapView, useTicker } from "./mapBits";
+import { CitySearch, flyToPlace, flyToRegion, inView, RegionPicker, useCrowd, useMapView, useTicker } from "./mapBits";
 import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -160,6 +160,8 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
     return [...data.cities].sort((a, b) => (a.lat - center.lat) ** 2 + (a.lng - center.lng) ** 2 - ((b.lat - center.lat) ** 2 + (b.lng - center.lng) ** 2))[0];
   }, [center, data]);
   const areaName = center ? (center.label || nearest?.city || `${center.lat}, ${center.lng}`) : "";
+  // Close up on a city: each listener a dot, coming and going
+  const crowd = useCrowd({ L: L.current, map: map.current, ready: mapReady, view, demo, cities: data?.cities ?? [], plays: live?.now_playing ?? [] });
   // What's on screen: the numbers under the map follow the region you're looking at
   const inViewTotals = useMemo(() => {
     const cs = (data?.cities ?? []).filter((c) => inView(view, c.lat, c.lng));
@@ -188,7 +190,11 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
       <RegionPicker value={region} onPick={(r) => { setRegion(r.id); flyToRegion(map.current, r); }} />
 
       <div className="rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_60px_rgba(232,98,154,.12)]">
-        <div ref={el} className="relative z-0 isolate h-[440px] md:h-[540px] w-full" />
+        <div className="relative">
+          <div ref={el} className="relative z-0 isolate h-[440px] md:h-[540px] w-full" />
+          <CitySearch onPick={(p) => { setRegion(""); flyToPlace(map.current, p); if (!demoLogin && p.kind === "city") setCenter({ lat: p.lat, lng: p.lng, label: p.name }); }} />
+          {crowd && <div className="absolute bottom-3 left-3 z-[500] rounded-md bg-[#0A0C14]/85 border border-white/10 px-2.5 py-1 text-[11px] text-[#A0A8C0]"><span className="inline-block w-1.5 h-1.5 rounded-full bg-[#3DCC7E] mr-1.5 align-middle" />Each dot is someone listening now · placed around the city, not where they are</div>}
+        </div>
         <LiveBar live={live} totals={inViewTotals} scoped={!!region && region !== "world" || (!region && (view?.zoom ?? 2) > 2)} />
       </div>
       {err && <p className="text-sm text-[#FF8C8C]">{err}</p>}

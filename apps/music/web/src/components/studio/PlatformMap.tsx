@@ -3,7 +3,7 @@ import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, PlatformLive, PlatformMapData } from "@/lib/api";
 import { burst, createDarkMap, dotStyle, heatStyle, MAP_CSS } from "./darkMap";
-import { flyToRegion, inView, RegionPicker, useMapView, useTicker } from "./mapBits";
+import { CitySearch, flyToPlace, flyToRegion, inView, RegionPicker, useCrowd, useMapView, useTicker } from "./mapBits";
 import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 3 });
@@ -114,6 +114,7 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
     return { cities: cities.length, listeners: cities.reduce((a, c) => a + c.listeners, 0),
              countries: Object.values(byC).sort((a, b) => b.listeners - a.listeners) };
   }, [data, view]);
+  const crowd = useCrowd({ L: L.current, map: map.current, ready, view, demo, cities: data?.cities ?? [], plays: live?.now_playing ?? [] });
   const playing = (live?.now_playing ?? []).filter((p) => inView(view, p.lat, p.lng));
 
   return (
@@ -131,7 +132,11 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
       </div>
       <RegionPicker value={region} onPick={(r) => { setRegion(r.id); flyToRegion(map.current, r); }} />
       <div className="rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_60px_rgba(232,98,154,.12)]">
-        <div ref={el} className="relative z-0 isolate h-[460px] md:h-[560px] w-full" />
+        <div className="relative">
+          <div ref={el} className="relative z-0 isolate h-[460px] md:h-[560px] w-full" />
+          <CitySearch onPick={(p) => { setRegion(""); flyToPlace(map.current, p); }} />
+          {crowd && <div className="absolute bottom-3 left-3 z-[500] rounded-md bg-[#0A0C14]/85 border border-white/10 px-2.5 py-1 text-[11px] text-[#A0A8C0]"><span className="inline-block w-1.5 h-1.5 rounded-full bg-[#3DCC7E] mr-1.5 align-middle" />Each dot is someone listening now · placed around the city, not where they are</div>}
+        </div>
         <div className="bg-[#0B0D14] border-t border-white/10 px-4 md:px-6 py-4 grid grid-cols-2 md:grid-cols-6 gap-4 items-center">
           <div className="col-span-2">
             <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-[#A0A8C0]">
