@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStore } from "@/store/useStore";
@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 const NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/artists", label: "Artists" },
-  { href: "/videos", label: "Videos & concerts" },
+  { href: "/videos", label: "Videos" },
   { href: "/library", label: "My music" },
   { href: "/messages", label: "Messages" },
 ];
@@ -57,6 +57,19 @@ export function Navbar() {
 
   const creditBalance = wallet?.credit_balance ?? 0;
 
+  // On narrower desktops the other Bazzy apps (and Sign out) fold into one "Bazzy apps" menu so the bar fits
+  const [appsOpen, setAppsOpen] = useState(false);
+  const appsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!appsOpen) return;
+    const away = (e: MouseEvent) => { if (!appsRef.current?.contains(e.target as Node)) setAppsOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setAppsOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [appsOpen]);
+  useEffect(() => setAppsOpen(false), [pathname]);
+
 
   // Admin is for industry (accounts with an artist page); fans don't see it. Checked once per sign-in.
   const [industry, setIndustry] = useState(false);
@@ -71,7 +84,7 @@ export function Navbar() {
         scrolled || menuOpen ? "bg-[#0A0C14]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
       }`}
     >
-      <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-6">
+      <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-3 xl:gap-6">
         {/* Bazzy logo: back to the bazzy.tv home page, on every page of every app */}
         {/* On phones and tablets the logo opens the menu with the other Bazzy apps instead. */}
         <a
@@ -100,12 +113,12 @@ export function Navbar() {
           </span>
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-1 ml-4">
+        <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 ml-1 xl:ml-4">
           {NAV_LINKS.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className={`px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap transition-colors ${
+              className={`px-2.5 xl:px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap transition-colors ${
                 pathname === l.href ? "text-white bg-white/10" : "text-[#A0A8C0] hover:text-white hover:bg-white/5"
               }`}
             >
@@ -132,7 +145,29 @@ export function Navbar() {
 
         <div className="flex-1" />
 
-        <nav aria-label="Bazzy apps" className="hidden lg:flex flex-shrink-0 items-center gap-1">
+        <div className="relative hidden lg:block 2xl:hidden flex-shrink-0" ref={appsRef}>
+          <button onClick={() => setAppsOpen(!appsOpen)} aria-haspopup="menu" aria-expanded={appsOpen}
+                  className="px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap text-[#A0A8C0] hover:text-white hover:bg-white/5">
+            Bazzy apps <span className="text-[10px]">▾</span>
+          </button>
+          {appsOpen && (
+            <div role="menu" className="absolute right-0 mt-2 w-60 rounded-xl border border-white/10 bg-[#12151E] shadow-2xl py-1.5 text-sm">
+              {SISTER_SITES.map((s) => (
+                <a key={s.label} role="menuitem" href={s.href} className="block px-4 py-2 hover:bg-white/5">
+                  {s.label} <span className="text-[11px] text-[#5A607A]">· {s.hint}</span>
+                </a>
+              ))}
+              {isAuthenticated && (
+                <button role="menuitem" onClick={() => { setAppsOpen(false); if (window.confirm("Sign out?")) logout(); }}
+                        className="w-full text-left px-4 py-2 mt-1 border-t border-white/5 text-[#A0A8C0] hover:bg-white/5 hover:text-white">
+                  Sign out
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <nav aria-label="Bazzy apps" className="hidden 2xl:flex flex-shrink-0 items-center gap-1">
           {SISTER_SITES.map((s) => (
             <a
               key={s.label}
@@ -151,15 +186,17 @@ export function Navbar() {
               <span>◈</span>
               <span>{wallet ? creditBalance.toLocaleString() : "…"}</span>
             </Link>
-            <Link
-              href="/studio"
-              className="hidden sm:flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full font-bold text-black bg-[#E8629A] hover:bg-[#F27DB0] transition whitespace-nowrap"
-            >
-              Artist studio
-            </Link>
+            {!industry && (
+              <Link
+                href="/studio"
+                className="hidden sm:flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full font-bold text-black bg-[#E8629A] hover:bg-[#F27DB0] transition whitespace-nowrap"
+              >
+                Release music
+              </Link>
+            )}
             <button
               onClick={() => { if (window.confirm("Sign out?")) logout(); }}
-              className="hidden lg:inline-flex text-xs px-3 py-1.5 rounded-full border border-white/20 bg-black/40 text-[#A0A8C0] font-semibold hover:text-white hover:border-white/40 transition-colors whitespace-nowrap"
+              className="hidden 2xl:inline-flex text-xs px-3 py-1.5 rounded-full border border-white/20 bg-black/40 text-[#A0A8C0] font-semibold hover:text-white hover:border-white/40 transition-colors whitespace-nowrap"
             >
               Sign out
             </button>
