@@ -126,6 +126,8 @@ class User(Base):
     # "email" (show their email), or "none".
     contact_pref    = Column(String(16), default="message", nullable=False, server_default="message")
     contact_daily_limit = Column(Integer, default=10, nullable=False, server_default="10")  # new messages a day
+    # Hellos and "should I tour your city?" messages from artists they listen to, in their Bazzy inbox
+    artist_messages = Column(Boolean, default=True, nullable=False, server_default="true")
 
     # Credit wallet
     credit_balance    = Column(Credits, default=0, nullable=False)   # to the millicredit (0.001)
@@ -543,7 +545,14 @@ class MusicTrack(Base):
     play_credits  = Column(Credits, nullable=False, default=3)    # one listen (replays free for 24 hours); fractions allowed
     buy_credits   = Column(Credits, nullable=False, default=99)   # keep it forever
     credits       = Column(JSON, default=list)            # [{"name","role"}] musicians, producers, engineers, writers…
-    publishing    = Column(JSON, default=list)            # [{"publisher","company","pro","ipi","percent"}]
+    publishing    = Column(JSON, default=list)            # [{"publisher","company","pro","ipi","percent","email"?}]
+    # Who owns the sound recording, for sync licenses: {"owner": "Skinny Records", "email": private approver,
+    # "percent": the master side's share of a sync fee (default 50, the rest goes to the publishing side)}
+    master        = Column(JSON, default=dict)
+    # The publishing side of every listen and purchase, paid to the publishers first (basis points of the
+    # creator share: 1500 = 15%); the rest is the master side, paid by the song's split sheet. Only taken when
+    # every publisher has an email to be paid at; a song the artist wrote and publishes keeps it all anyway.
+    pub_share_bp  = Column(Integer, nullable=False, default=1500, server_default="1500")
     plays         = Column(BigInteger, nullable=False, default=0)
     # Fees and the 80% creator share are worked out on the running total and paid to the millicredit the
     # moment a fan plays (a 3-credit listen pays 2.16), so nothing is lost to rounding over time.
@@ -644,3 +653,128 @@ class MusicAccess(Base):
     credits    = Column(Credits, nullable=False)
     expires_at = Column(DateTime(timezone=True))                 # empty = forever
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+# ── Sync licensing ─────────────────────────────────────────────────────────────────────────────────────
+# A music supervisor, filmmaker or brand asks to use a song in their project. The song's artist answers the
+# query, the client makes an offer in credits (held from their wallet), the two agree, then everyone on the
+# master and publishing side approves. Only then is the fee paid out and the song, license and cue sheet
+# delivered.
+
+class MusicSyncDeal(Base):
+    __tablename__ = "music_sync_deals"
+
+    id            = Column(String(36), primary_key=True, default=gen_uuid)
+    number        = Column(String(20), unique=True, index=True)        # BZS-2026-0001, on the license
+    track_id      = Column(String(36), ForeignKey("music_tracks.id", ondelete="CASCADE"), nullable=False, index=True)
+    artist_id     = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    client_id     = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    # query | open | passed | offered | countered | accepted | licensed | declined | withdrawn
+    status        = Column(String(12), nullable=False, default="query", index=True)
+    project       = Column(String(300), nullable=False)               # "Treme season 5, episode 3"
+    company       = Column(String(200))                                # the client's company / production
+    use_type      = Column(String(30), nullable=False)                 # film | tv | ad | trailer | game | web | podcast | other
+    use_detail    = Column(Text)                                       # scene, length of the cue, how it's used
+    media         = Column(String(300))                                # where it runs: theatrical, streaming, broadcast…
+    territory     = Column(String(120), nullable=False, default="Worldwide")
+    term          = Column(String(60), nullable=False, default="Perpetuity")
+    fee_credits   = Column(Credits)                                    # the price on the table
+    held_credits  = Column(Credits, nullable=False, default=0)          # what's held from the client's wallet now
+    offer_by      = Column(String(8))                                  # client | artist: who put the price on the table
+    approvals     = Column(JSON, default=list)                         # [{"side","name","email","user_id","state","at"}]
+    history       = Column(JSON, default=list)                         # [{"at","by","event","fee","note"}]
+    license       = Column(JSON)                                       # frozen on licensing: the terms and the rights
+    created_at    = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at    = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    licensed_at   = Column(DateTime(timezone=True))
+
+
+# ── Listener heat map, fan messages and tour presales ────────────────────────────────────────────────────
+
+class MusicListen(Base):
+    """One listen, with the city it came from (Cloudflare's visitor location, never GPS). Feeds the artist's
+    heat map. Coordinates are rounded to the city, so no one's address can be worked out."""
+    __tablename__ = "music_listens"
+    __table_args__ = (Index("ix_music_listens_artist_time", "artist_id", "created_at"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    track_id   = Column(String(36), ForeignKey("music_tracks.id", ondelete="CASCADE"), nullable=False, index=True)
+    artist_id  = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False)
+    user_id    = Column(String(36), ForeignKey("users.id"), index=True)
+    city       = Column(String(120))
+    region     = Column(String(120))
+    country    = Column(String(2))
+    lat        = Column(Float)
+    lng        = Column(Float)
+    credits    = Column(Credits, nullable=False, default=0)    # what the fan paid for this listen (0 for a replay)
+    earned     = Column(Credits, nullable=False, default=0)    # what it paid the artist side
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicFanBlast(Base):
+    """An artist's group message to their listeners in an area (or to one song's listeners)."""
+    __tablename__ = "music_fan_blasts"
+
+    id          = Column(String(36), primary_key=True, default=gen_uuid)
+    artist_id   = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    track_id    = Column(String(36), ForeignKey("music_tracks.id", ondelete="SET NULL"))
+    area        = Column(String(200))                       # "within 100 miles of New Orleans"
+    lat         = Column(Float)
+    lng         = Column(Float)
+    miles       = Column(Integer)                           # empty = everywhere
+    text        = Column(Text, nullable=False)
+    ask_tour    = Column(Boolean, nullable=False, default=False)   # carries a "Come to my city" button
+    recipients  = Column(Integer, nullable=False, default=0)
+    created_at  = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicTourVote(Base):
+    """A fan tapping "Come to my city" on an artist's message."""
+    __tablename__ = "music_tour_votes"
+    __table_args__ = (UniqueConstraint("artist_id", "user_id", name="uq_tour_vote"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    artist_id  = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id    = Column(String(36), ForeignKey("users.id"), nullable=False)
+    blast_id   = Column(String(36), ForeignKey("music_fan_blasts.id", ondelete="SET NULL"))
+    city       = Column(String(120))
+    country    = Column(String(2))
+    lat        = Column(Float)
+    lng        = Column(Float)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicTourPresale(Base):
+    """A show sold before it's booked. Fans commit credits (held); if enough commit by the deadline the artist
+    confirms and is paid, otherwise every fan gets their credits back automatically."""
+    __tablename__ = "music_tour_presales"
+
+    id             = Column(String(36), primary_key=True, default=gen_uuid)
+    artist_id      = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    city           = Column(String(200), nullable=False)          # "New Orleans, LA"
+    venue          = Column(String(200))
+    show_date      = Column(String(10))                            # YYYY-MM-DD, if known
+    lat            = Column(Float)
+    lng            = Column(Float)
+    miles          = Column(Integer, nullable=False, default=100)  # who it's offered to
+    price_credits  = Column(Credits, nullable=False)
+    goal           = Column(Integer, nullable=False)               # tickets needed to go ahead
+    capacity       = Column(Integer)                               # most tickets it can sell
+    deadline       = Column(DateTime(timezone=True), nullable=False)
+    status         = Column(String(10), nullable=False, default="open")   # open | confirmed | refunded | cancelled
+    note           = Column(Text)
+    created_at     = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    settled_at     = Column(DateTime(timezone=True))
+
+
+class MusicTourPledge(Base):
+    __tablename__ = "music_tour_pledges"
+    __table_args__ = (Index("ix_tour_pledge_presale", "presale_id", "state"),)
+
+    id          = Column(String(36), primary_key=True, default=gen_uuid)
+    presale_id  = Column(String(36), ForeignKey("music_tour_presales.id", ondelete="CASCADE"), nullable=False)
+    user_id     = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    tickets     = Column(Integer, nullable=False, default=1)
+    credits     = Column(Credits, nullable=False)
+    state       = Column(String(10), nullable=False, default="held")   # held | paid | refunded
+    created_at  = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

@@ -20,6 +20,24 @@ function Avatar({ name }: { name: string }) {
   return <div className="w-10 h-10 rounded-full grid place-items-center text-sm font-bold bg-[#5B9BFF]/20 text-[#8DB8FF] flex-shrink-0">{initials || "?"}</div>;
 }
 
+function KindTag({ kind }: { kind: string }) {
+  if (kind === "sync") return <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-[#F5C842]/15 text-[#F5C842]">Sync</span>;
+  if (kind === "fans") return <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-[#E8629A]/15 text-[#E8629A]">From the artist</span>;
+  return null;
+}
+
+/** Message text with its Bazzy links tappable (sync requests, "Come to my city", presales). */
+function Linked({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/[^\s]+)/g);
+  return <>{parts.map((p, i) => {
+    if (!/^https?:\/\//.test(p)) return <span key={i}>{p}</span>;
+    let href = p;
+    try { const u = new URL(p); if (u.hostname.startsWith("music.") || u.hostname === location.hostname) href = u.pathname + u.search; } catch {}
+    const label = href.startsWith("/sync/") ? "Open the sync request →" : href.startsWith("/tour/") ? "Come to my city →" : href.startsWith("/presale/") ? "See the presale →" : p;
+    return <a key={i} href={href} className="underline font-semibold break-all">{label}</a>;
+  })}</>;
+}
+
 function HireTag() {
   return <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-[#F5C842]/15 text-[#F5C842]">Work inquiry</span>;
 }
@@ -143,11 +161,12 @@ function Messages() {
                       {(m.kind === "hire" || m.subject || m.track_title) && !m.from_me && (
                         <div className="flex flex-wrap items-center gap-1.5 mb-1">
                           {m.kind === "hire" && <HireTag />}
+                          <KindTag kind={m.kind} />
                           {m.subject && <span className="font-semibold">{m.subject}</span>}
                         </div>
                       )}
                       {m.from_me && m.subject && <div className="font-semibold mb-1">{m.kind === "hire" ? "Work inquiry · " : ""}{m.subject}</div>}
-                      <div className="whitespace-pre-wrap">{m.text}</div>
+                      <div className="whitespace-pre-wrap"><Linked text={m.text} /></div>
                       <div className={`text-[10px] mt-1 ${m.from_me ? "text-black/60" : "text-[#5A607A]"}`}>
                         {when(m.at)}{m.track_title ? ` · about “${m.track_title}”` : ""}
                       </div>

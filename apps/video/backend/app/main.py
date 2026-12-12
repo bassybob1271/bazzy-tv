@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.db.database import engine, Base
 from app.seed import seed_demo_catalog
 from app.seed_live import seed_live_shows, hide_placeholder_replays
-from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music
+from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_sync, music_fans
 import structlog, os
 
 logger = structlog.get_logger()
@@ -74,6 +74,11 @@ async def lifespan(app: FastAPI):
                   IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'users') THEN
                     ALTER TABLE users ADD COLUMN IF NOT EXISTS contact_pref VARCHAR(16) NOT NULL DEFAULT 'message';
                     ALTER TABLE users ADD COLUMN IF NOT EXISTS contact_daily_limit INTEGER NOT NULL DEFAULT 10;
+                    ALTER TABLE users ADD COLUMN IF NOT EXISTS artist_messages BOOLEAN NOT NULL DEFAULT true;
+                  END IF;
+                  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'music_tracks') THEN
+                    ALTER TABLE music_tracks ADD COLUMN IF NOT EXISTS master JSON;
+                    ALTER TABLE music_tracks ADD COLUMN IF NOT EXISTS pub_share_bp INTEGER NOT NULL DEFAULT 1500;
                   END IF;
                   IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'music_messages') THEN
                     ALTER TABLE music_messages ADD COLUMN IF NOT EXISTS kind VARCHAR(12) NOT NULL DEFAULT 'message';
@@ -158,6 +163,8 @@ app.include_router(admin.router,      prefix="/api/v1")
 app.include_router(stream.router,     prefix="/api/v1")
 app.include_router(vault.router,      prefix="/api/v1")
 app.include_router(music.router,      prefix="/api/v1")
+app.include_router(music_sync.router, prefix="/api/v1")
+app.include_router(music_fans.router, prefix="/api/v1")
 
 
 @app.get("/health")

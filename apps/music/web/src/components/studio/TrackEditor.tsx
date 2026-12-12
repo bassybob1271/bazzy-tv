@@ -41,6 +41,8 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
   const [credits, setCredits] = useState<CreditLine[]>(track.credits);
   const [pub, setPub] = useState<PubRow[]>(track.publishing);
   const [shares, setShares] = useState<ShareRow[]>(sheet?.shares ?? []);
+  const [master, setMaster] = useState({ owner: track.master?.owner ?? "", email: track.master?.email ?? "", percent: track.master?.percent ?? 50 });
+  const [pubShare, setPubShare] = useState<number>(track.publishing_share ?? 15);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -58,7 +60,10 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
         ...t, isrc: t.isrc.trim(), iswc: t.iswc.trim(), p_line: t.p_line.trim(), c_line: t.c_line.trim(),
         credits: credits.filter((c) => c.name.trim() && c.role.trim())
           .map((c) => ({ name: c.name, role: c.role, email: (c.email ?? "").trim() || undefined, member_id: c.member_id })),
-        publishing: pub.filter((p) => p.publisher.trim() && Number(p.percent) > 0).map((p) => ({ ...p, percent: Number(p.percent) })),
+        publishing: pub.filter((p) => p.publisher.trim() && Number(p.percent) > 0)
+          .map((p) => ({ ...p, percent: Number(p.percent), email: (p.email ?? "").trim() || undefined })),
+        master: { owner: master.owner.trim(), email: master.email.trim() || undefined, percent: Number(master.percent) },
+        publishing_share: Number(pubShare),
       });
       const clean = shares.filter((s) => s.email.trim()).map((s) => ({ ...s, email: s.email.trim(), percent: Number(s.percent) }));
       if (clean.length) {
@@ -118,21 +123,56 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
       </Section>
 
       <Section n={4} title="Publishing" badge={total(pubTotal, false)}
-               help="Writers and publishers, their PRO and IPI number, and each one's share of the song.">
-        <RowsEditor<PubRow> rows={pub} setRows={setPub} blank={{ publisher: "", company: "", pro: "", ipi: "", percent: "" }} addLabel="Add a writer / publisher"
+               help="Writers and publishers, their PRO and IPI number, and each one's share of the song. Add each one's email (private) and Bazzy pays them their publishing share of every listen directly, before anything else.">
+        <RowsEditor<PubRow> rows={pub} setRows={setPub} blank={{ publisher: "", company: "", pro: "", ipi: "", percent: "", email: "" }} addLabel="Add a writer / publisher"
           cols={[{ key: "publisher", placeholder: "Writer / publisher" }, { key: "company", placeholder: "Publishing company" },
-                 { key: "pro", placeholder: "PRO", list: "pros", width: "md:w-28" }, { key: "ipi", placeholder: "IPI #", width: "md:w-32" },
+                 { key: "pro", placeholder: "PRO", list: "pros", width: "md:w-24" }, { key: "ipi", placeholder: "IPI #", width: "md:w-28" },
+                 { key: "email", placeholder: "Email (private)", type: "email", width: "md:w-52" },
                  { key: "percent", placeholder: "%", type: "number", width: "md:w-20" }]} />
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-white/8 bg-black/20 px-3 py-2.5">
+          <label className="flex items-center gap-2 text-sm text-[#A0A8C0]">
+            Publishers are paid
+            <input type="number" min={0} max={100} step={0.5} value={pubShare} onChange={(e) => setPubShare(Number(e.target.value))}
+                   className={`${inputCls} !w-20 font-mono`} aria-label="Publishing share of each listen" />
+            % of every listen and purchase, first
+          </label>
+          {track.publishers_paid
+            ? <span className="text-[11px] text-[#3DCC7E]">● Paying publishers directly</span>
+            : <span className="text-[11px] text-[#F5C842]">Add an email for every publisher (adding up to 100%) and they're paid automatically. Until then it all goes to you.</span>}
+        </div>
       </Section>
 
-      <Section n={5} title="Splits" badge={total(splitTotal, true)}
-               help="Who gets paid from every listen and sale, by email, adding up to 100%. Paid the moment a fan plays. People not on Bazzy get an email and their cut waits for them. No split: it all goes to you.">
+      <Section n={5} title="Master & sync" badge={track.sync_ready
+                 ? <span className="text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-[#3DCC7E]/15 text-[#3DCC7E]">Sync on</span>
+                 : <span className="text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-white/10 text-[#A0A8C0]">Sync off</span>}
+               help="Who owns the recording. With the master owner, the ISRC and publishing (with emails) filled in, fans see “Sync this song” and supervisors can license it. Every rights holder approves a deal before it closes.">
+        <div className="grid sm:grid-cols-[1fr_1fr_120px] gap-3">
+          <Field label="Master owner" hint="Who owns the sound recording: you, your label…">
+            <input className={inputCls} value={master.owner} placeholder={artistName} onChange={(e) => setMaster({ ...master, owner: e.target.value })} />
+          </Field>
+          <Field label="Approver email (private)" hint="Who says yes for the master. Empty: you.">
+            <input type="email" className={inputCls} value={master.email} onChange={(e) => setMaster({ ...master, email: e.target.value })} />
+          </Field>
+          <Field label="Master % of a sync fee" hint={`Publishing gets ${100 - Number(master.percent || 0)}%`}>
+            <input type="number" min={0} max={100} className={`${inputCls} font-mono`} value={master.percent} onChange={(e) => setMaster({ ...master, percent: Number(e.target.value) })} />
+          </Field>
+        </div>
+        {!master.owner && (
+          <button onClick={() => setMaster({ ...master, owner: artistName })} className="mt-2 text-xs text-[#E8629A] hover:underline">I own the master ({artistName})</button>
+        )}
+        {!track.sync_ready && (track.sync_missing?.length ?? 0) > 0 && (
+          <p className="mt-2 text-[11px] text-[#A0A8C0]">To turn sync on, add: {track.sync_missing!.join(", ")}.</p>
+        )}
+      </Section>
+
+      <Section n={6} title="Splits" badge={total(splitTotal, true)}
+               help="The master side: who gets paid from every listen and sale after the publishers, by email, adding up to 100%. Paid the moment a fan plays. People not on Bazzy get an email and their cut waits for them. No split: it all goes to you.">
         <RowsEditor<ShareRow> rows={shares} setRows={setShares} blank={{ email: "", name: "", role: "", percent: "" }} addLabel="Add someone to the split"
           cols={[{ key: "email", placeholder: "Email", type: "email" }, { key: "name", placeholder: "Name" },
                  { key: "role", placeholder: "Role", list: "credit-roles", width: "md:w-40" }, { key: "percent", placeholder: "%", type: "number", width: "md:w-20" }]} />
       </Section>
 
-      <Section n={6} title="Price" help="What a fan pays from their wallet. 1 credit = 1¢, to the thousandth. You keep 80% after the 3% + 7% fees, paid to the millicredit.">
+      <Section n={7} title="Price" help="What a fan pays from their wallet. 1 credit = 1¢, to the thousandth. You keep 80% after the 3% + 7% fees, paid to the millicredit.">
         <div className="grid grid-cols-2 gap-3 max-w-md">
           <Field label="Listen (replays free 24 h)" hint={`${+t.play_credits.toFixed(3)}¢ a listen · fractions OK, e.g. 1.5`}>
             <input type="number" min={0} max={100} step={0.001} className={inputCls} value={t.play_credits} onChange={(e) => setT({ ...t, play_credits: Number(e.target.value) })} />

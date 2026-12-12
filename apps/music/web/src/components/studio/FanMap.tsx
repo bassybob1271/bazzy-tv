@@ -1,0 +1,386 @@
+"use client";
+import "leaflet/dist/leaflet.css";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, ArtistPage, FanCity, FanMap as FanMapData, LiveCounter, Presale } from "@/lib/api";
+import { Btn, Card, Field, inputCls } from "./ui";
+
+const PINK = "#E8629A";
+const GOLD = "#F5C842";
+const MILE = 1609.344;
+const RADII = [100, 150, 250, 500, 1000, 2500];
+const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 3 });
+const usd = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Counts up smoothly to the latest value, so the counter under the map feels live. */
+function useTicker(target: number) {
+  const [v, setV] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    const start = performance.now(), a = from.current, b = target;
+    if (a === b) return;
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - start) / 1200);
+      const val = a + (b - a) * (1 - Math.pow(1 - k, 3));
+      setV(val);
+      if (k < 1) raf = requestAnimationFrame(step); else from.current = b;
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return v;
+}
+
+/** The artist's listener heat map: glowing city blobs (hover for listener counts), a live revenue counter
+ *  under it, a radius to aim a message or a tour presale at, and the presales themselves. */
+export function FanMap({ artist }: { artist: ArtistPage }) {
+  const el = useRef<HTMLDivElement>(null);
+  const L = useRef<any>(null);
+  const map = useRef<any>(null);
+  const layer = useRef<any>(null);
+  const ring = useRef<any>(null);
+  const [data, setData] = useState<FanMapData | null>(null);
+  const [live, setLive] = useState<LiveCounter | null>(null);
+  const [days, setDays] = useState(90);
+  const [track, setTrack] = useState("");
+  const [center, setCenter] = useState<{ lat: number; lng: number; label: string } | null>(null);
+  const [miles, setMiles] = useState<number>(100);
+  const [err, setErr] = useState("");
+
+  const tracks = useMemo(() => artist.releases.flatMap((r) => r.tracks.map((t) => ({ id: t.id, title: t.title }))), [artist]);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api.fans.map({ days, track_id: track || undefined, ...(center ? { lat: center.lat, lng: center.lng, miles } : {}) }));
+    } catch (e: any) { setErr(e.message); }
+  }, [days, track, center, miles]);
+  useEffect(() => { load(); }, [load]);
+
+  // The live counter: every 5 seconds
+  useEffect(() => {
+    let on = true;
+    const tick = () => api.fans.live().then((x) => on && setLive(x)).catch(() => {});
+    tick();
+    const id = setInterval(tick, 5000);
+    return () => { on = false; clearInterval(id); };
+  }, []);
+
+  // The map itself (Leaflet, loaded in the browser only)
+  useEffect(() => {
+    let dead = false;
+    import("leaflet").then((mod) => {
+      if (dead || !el.current || map.current) return;
+      const Lf = (mod as any).default ?? mod;
+      L.current = Lf;
+      const m = Lf.map(el.current, { center: [32, -40], zoom: 2, minZoom: 2, worldCopyJump: true, zoomControl: true, attributionControl: true });
+      Lf.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+        subdomains: "abcd", maxZoom: 12,
+      }).addTo(m);
+      m.createPane("heat");
+      const hp = m.getPane("heat")!;
+      hp.style.zIndex = "410";
+      hp.style.filter = "blur(14px)";
+      hp.style.mixBlendMode = "screen";
+      hp.style.pointerEvents = "none";
+      m.on("click", (e: any) => setCenter({ lat: +e.latlng.lat.toFixed(2), lng: +e.latlng.lng.toFixed(2), label: "" }));
+      layer.current = Lf.layerGroup().addTo(m);
+      map.current = m;
+      setData((d) => (d ? { ...d } : d));   // draw whatever already loaded
+    });
+    return () => { dead = true; map.current?.remove(); map.current = null; };
+  }, []);
+
+  // Draw the blobs
+  useEffect(() => {
+    const Lf = L.current, m = map.current;
+    if (!Lf || !m || !data) return;
+    layer.current.clearLayers();
+    const max = Math.max(1, ...data.cities.map((c) => c.listeners));
+    for (const c of data.cities) {
+      const k = Math.sqrt(c.listeners / max);
+      const heat = k > 0.66 ? "#FF4D6D" : k > 0.33 ? PINK : "#B967FF";
+      Lf.circleMarker([c.lat, c.lng], { pane: "heat", radius: 14 + 46 * k, stroke: false, fillColor: heat, fillOpacity: 0.55 + 0.35 * k }).addTo(layer.current);
+      const dot = Lf.circleMarker([c.lat, c.lng], { radius: 4 + 8 * k, color: "#fff", weight: 1, opacity: 0.7, fillColor: heat, fillOpacity: 0.9 });
+      dot.bindTooltip(
+        `<b>${c.city}</b>${c.region ? `, ${c.region}` : ""} · <span style="color:${PINK}">${c.listeners.toLocaleString()} listener${c.listeners === 1 ? "" : "s"}</span>` +
+        `<br><span style="color:#A0A8C0">${c.listens.toLocaleString()} listens · ◈ ${fmt(c.earned)} earned</span>` +
+        (c.votes ? `<br><span style="color:${GOLD}">${c.votes} want a show here</span>` : ""),
+        { direction: "right", offset: [10, 0], className: "bazzy-tip" });
+      dot.on("click", (e: any) => { Lf.DomEvent.stopPropagation(e); setCenter({ lat: c.lat, lng: c.lng, label: c.city }); });
+      dot.addTo(layer.current);
+    }
+    for (const p of data.presales.filter((p) => p.lat !== null && (p.status === "open" || p.status === "confirmed"))) {
+      Lf.circleMarker([p.lat, p.lng], { radius: 9, color: GOLD, weight: 2, fill: false })
+        .bindTooltip(`<b>${p.city}</b> presale · ${p.committed}/${p.goal}`, { direction: "left", className: "bazzy-tip" }).addTo(layer.current);
+    }
+  }, [data]);
+
+  // The radius ring
+  useEffect(() => {
+    const Lf = L.current, m = map.current;
+    if (!Lf || !m) return;
+    ring.current?.remove();
+    ring.current = null;
+    if (center) {
+      ring.current = Lf.circle([center.lat, center.lng], { radius: miles * MILE, color: GOLD, weight: 1.5, dashArray: "6 6", fillColor: GOLD, fillOpacity: 0.06 }).addTo(m);
+    }
+  }, [center, miles, data]);
+
+  const nearest = useMemo(() => {
+    if (!center || !data?.cities.length) return null;
+    return [...data.cities].sort((a, b) => (a.lat - center.lat) ** 2 + (a.lng - center.lng) ** 2 - ((b.lat - center.lat) ** 2 + (b.lng - center.lng) ** 2))[0];
+  }, [center, data]);
+  const areaName = center ? (center.label || nearest?.city || `${center.lat}, ${center.lng}`) : "";
+
+  return (
+    <div className="space-y-6 pb-16">
+      <style>{`.bazzy-tip{background:#12151E;border:1px solid rgba(255,255,255,.15);color:#E8ECF7;border-radius:8px;font:12px/1.4 system-ui;padding:6px 9px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+        .bazzy-tip:before{display:none}.leaflet-container{background:#07080D;font-family:inherit}
+        .leaflet-control-attribution{background:rgba(7,8,13,.7)!important;color:#5A607A!important}.leaflet-control-attribution a{color:#8A90A8!important}
+        .leaflet-bar a{background:#12151E!important;color:#E8ECF7!important;border-color:rgba(255,255,255,.1)!important}`}</style>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={`${inputCls} !w-auto`} aria-label="Time range">
+          <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option>
+          <option value={365}>Last year</option><option value={3650}>All time</option>
+        </select>
+        <select value={track} onChange={(e) => setTrack(e.target.value)} className={`${inputCls} !w-auto max-w-[260px]`} aria-label="Song">
+          <option value="">All songs</option>
+          {tracks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+        </select>
+        <span className="text-xs text-[#5A607A] ml-auto">Tap a city or anywhere on the map to aim a message or a tour.</span>
+      </div>
+
+      <div className="rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_60px_rgba(232,98,154,.12)]">
+        <div ref={el} className="h-[440px] md:h-[540px] w-full" />
+        <LiveBar live={live} totals={data?.totals} />
+      </div>
+      {err && <p className="text-sm text-[#FF8C8C]">{err}</p>}
+
+      {center && data && (
+        <Card title={`Within ${miles.toLocaleString()} miles of ${areaName}`} sub="Who's listening there, and who you can reach."
+              right={<button onClick={() => setCenter(null)} className="text-xs text-[#A0A8C0] hover:text-white">Clear ✕</button>}>
+          <div className="flex flex-wrap gap-2 mb-4">
+            {RADII.map((r) => (
+              <button key={r} onClick={() => setMiles(r)}
+                      className={`text-xs px-3 py-1 rounded-full border ${miles === r ? "border-[#F5C842] text-[#F5C842]" : "border-white/15 text-[#A0A8C0]"}`}>
+                {r.toLocaleString()} mi
+              </button>
+            ))}
+          </div>
+          {data.area && (
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+              <Stat k="Listeners" v={fmt(data.area.listeners)} />
+              <Stat k="Listens" v={fmt(data.area.listens)} />
+              <Stat k="Earned here" v={`◈ ${fmt(data.area.earned)}`} c="#3DCC7E" />
+              <Stat k="Want a show" v={fmt(data.area.votes)} c={GOLD} />
+              <Stat k="You can message" v={fmt(data.area.reachable)} c={PINK} />
+            </div>
+          )}
+        </Card>
+      )}
+
+      <div className="grid lg:grid-cols-2 gap-6">
+        <MessageFans center={center} miles={miles} areaName={areaName} track={track} tracks={tracks} onSent={load} />
+        <PresaleForm center={center} miles={miles} areaName={areaName} onMade={load} />
+      </div>
+
+      {data && data.presales.length > 0 && <Presales list={data.presales} onChange={load} />}
+
+      {data && data.cities.length > 0 && (
+        <Card title="Top cities" sub="Hover a city on the map for the same numbers.">
+          <div className="divide-y divide-white/5">
+            {data.cities.slice(0, 15).map((c: FanCity) => (
+              <button key={`${c.city}-${c.country}`} onClick={() => { setCenter({ lat: c.lat, lng: c.lng, label: c.city }); map.current?.flyTo([c.lat, c.lng], 6); }}
+                      className="w-full flex items-center gap-3 py-2 text-sm text-left hover:bg-white/[0.03] px-1">
+                <span className="flex-1 truncate">{c.city}<span className="text-[#5A607A]">{c.region ? `, ${c.region}` : ""} {c.country}</span></span>
+                <span className="font-mono text-[#E8629A] w-24 text-right">{c.listeners.toLocaleString()} ppl</span>
+                <span className="font-mono text-[#3DCC7E] w-24 text-right">◈ {fmt(c.earned)}</span>
+                <span className="font-mono text-[#F5C842] w-14 text-right">{c.votes ? `★ ${c.votes}` : ""}</span>
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
+      {data && data.cities.length === 0 && (
+        <p className="text-sm text-[#5A607A]">No listens with a location yet. Cities show up here as fans play your songs.</p>
+      )}
+    </div>
+  );
+}
+
+function Stat({ k, v, c }: { k: string; v: string; c?: string }) {
+  return (
+    <div className="rounded-xl bg-black/30 border border-white/5 px-3 py-2.5">
+      <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">{k}</div>
+      <div className="text-lg font-black font-mono" style={{ color: c }}>{v}</div>
+    </div>
+  );
+}
+
+/** Under the map: credits coming in, live. */
+function LiveBar({ live, totals }: { live: LiveCounter | null; totals?: { listeners: number; cities: number } }) {
+  const gross = useTicker(live?.gross_credits ?? 0);
+  const today = useTicker(live?.today.earned ?? 0);
+  return (
+    <div className="bg-[#0B0D14] border-t border-white/10 px-4 md:px-6 py-4 grid grid-cols-2 md:grid-cols-5 gap-4 items-center">
+      <div className="col-span-2 md:col-span-2">
+        <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-[#A0A8C0]">
+          <span className="relative flex w-2 h-2"><span className="absolute inline-flex w-full h-full rounded-full bg-[#3DCC7E] opacity-75 animate-ping" /><span className="relative inline-flex w-2 h-2 rounded-full bg-[#3DCC7E]" /></span>
+          Fans have spent on your music
+        </div>
+        <div className="text-3xl md:text-4xl font-black font-mono text-[#F5C842] tabular-nums">◈ {gross.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</div>
+        <div className="text-xs text-[#5A607A]">{usd(gross)} · ◈ {fmt(live?.paid_credits ?? 0)} paid out to you and your team</div>
+      </div>
+      <div>
+        <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">Earned today</div>
+        <div className="text-xl font-black font-mono text-[#3DCC7E] tabular-nums">◈ {today.toFixed(3)}</div>
+        <div className="text-[11px] text-[#5A607A]">{(live?.today.listens ?? 0).toLocaleString()} listens</div>
+      </div>
+      <div>
+        <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">Listening now</div>
+        <div className="text-xl font-black font-mono text-[#E8629A]">{live?.listening_now ?? 0}</div>
+        <div className="text-[11px] text-[#5A607A] truncate">{live?.last?.city ? `latest: ${live.last.city}` : "last 5 minutes"}</div>
+      </div>
+      <div>
+        <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">On the map</div>
+        <div className="text-xl font-black font-mono">{(totals?.listeners ?? 0).toLocaleString()}</div>
+        <div className="text-[11px] text-[#5A607A]">listeners in {totals?.cities ?? 0} cities</div>
+      </div>
+    </div>
+  );
+}
+
+function MessageFans({ center, miles, areaName, track, tracks, onSent }: {
+  center: { lat: number; lng: number } | null; miles: number; areaName: string; track: string; tracks: { id: string; title: string }[]; onSent: () => void;
+}) {
+  const [text, setText] = useState("");
+  const [askTour, setAskTour] = useState(true);
+  const [aud, setAud] = useState<{ listeners: number; left_this_week: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    api.fans.audience({ track_id: track || undefined, ...(center ? { lat: center.lat, lng: center.lng, miles } : {}) }).then(setAud).catch(() => setAud(null));
+  }, [center, miles, track]);
+  const where = center ? `within ${miles.toLocaleString()} mi of ${areaName}` : "everywhere";
+  const song = tracks.find((t) => t.id === track)?.title;
+
+  async function send() {
+    if (!confirm(`Send this to ${aud?.listeners ?? 0} listeners ${where}${song ? ` who played “${song}”` : ""}?`)) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      const r = await api.fans.message({ text, ask_tour: askTour, track_id: track || undefined, area: center ? `around ${areaName}` : "",
+        ...(center ? { lat: center.lat, lng: center.lng, miles } : {}) });
+      setMsg(`Sent to ${r.recipients.toLocaleString()} listeners.`);
+      setText("");
+      onSent();
+    } catch (e: any) { setMsg(e.message); } finally { setBusy(false); }
+  }
+
+  return (
+    <Card title="Message your listeners" sub={`To their Bazzy inbox, ${where}${song ? `, who played “${song}”` : ""}. Fans can turn these off.`}>
+      <textarea rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className={`${inputCls} resize-none`}
+                placeholder="Say hello, thank them for listening, tell them what's next…" />
+      <label className="mt-3 flex items-start gap-2 text-sm text-[#C8CDE0]">
+        <input type="checkbox" className="mt-1" checked={askTour} onChange={(e) => setAskTour(e.target.checked)} />
+        <span>Ask “Should I tour your city?” It adds a one-tap <span className="text-[#F5C842]">Come to my city</span> button.</span>
+      </label>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Btn onClick={send} disabled={busy || text.trim().length < 2 || !aud?.listeners || !aud.left_this_week}>
+          {busy ? "Sending…" : `Send to ${(aud?.listeners ?? 0).toLocaleString()}`}
+        </Btn>
+        <span className="text-[11px] text-[#5A607A]">{aud ? `${aud.left_this_week} of 3 left this week` : ""}</span>
+        {msg && <span className="text-sm text-[#A0A8C0]">{msg}</span>}
+      </div>
+    </Card>
+  );
+}
+
+function PresaleForm({ center, miles, areaName, onMade }: { center: { lat: number; lng: number } | null; miles: number; areaName: string; onMade: () => void }) {
+  const [f, setF] = useState({ city: "", venue: "", show_date: "", price: 2500, goal: 100, capacity: "" as number | "", days: 30, note: "" });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  useEffect(() => { if (areaName) setF((x) => ({ ...x, city: areaName })); }, [areaName]);
+
+  async function make() {
+    if (!center) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      await api.fans.createPresale({ city: f.city.trim(), venue: f.venue.trim(), show_date: f.show_date, lat: center.lat, lng: center.lng, miles,
+        price_credits: f.price, goal: f.goal, capacity: f.capacity === "" ? null : f.capacity, days: f.days, note: f.note });
+      setMsg("Presale is open.");
+      onMade();
+    } catch (e: any) { setMsg(e.message); } finally { setBusy(false); }
+  }
+
+  return (
+    <Card title="Tour presale" sub="Sell the show before you book it. Fans' credits are held; hit the goal and it's on and you're paid. Miss it and everyone's refunded automatically.">
+      {!center ? <p className="text-sm text-[#A0A8C0]">Pick a city on the map first.</p> : (
+        <div className="space-y-3">
+          <div className="grid sm:grid-cols-2 gap-3">
+            <Field label="City"><input className={inputCls} value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
+            <Field label="Venue (if you know it)"><input className={inputCls} value={f.venue} onChange={(e) => setF({ ...f, venue: e.target.value })} /></Field>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <Field label="Ticket (credits)" hint={usd(f.price)}><input type="number" min={1} className={`${inputCls} font-mono`} value={f.price} onChange={(e) => setF({ ...f, price: Number(e.target.value) })} /></Field>
+            <Field label="Goal (tickets)"><input type="number" min={1} className={`${inputCls} font-mono`} value={f.goal} onChange={(e) => setF({ ...f, goal: Number(e.target.value) })} /></Field>
+            <Field label="Capacity"><input type="number" min={1} className={`${inputCls} font-mono`} value={f.capacity} placeholder="no cap" onChange={(e) => setF({ ...f, capacity: e.target.value === "" ? "" : Number(e.target.value) })} /></Field>
+            <Field label="Days to commit"><input type="number" min={3} max={120} className={`${inputCls} font-mono`} value={f.days} onChange={(e) => setF({ ...f, days: Number(e.target.value) })} /></Field>
+          </div>
+          <div className="grid sm:grid-cols-[180px_1fr] gap-3">
+            <Field label="Show date (optional)"><input type="date" className={inputCls} value={f.show_date} onChange={(e) => setF({ ...f, show_date: e.target.value })} /></Field>
+            <Field label="Note to fans"><input className={inputCls} maxLength={2000} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Btn onClick={make} disabled={busy || f.city.trim().length < 2 || f.price <= 0 || f.goal < 1}>{busy ? "Opening…" : `Open presale · ${miles} mi`}</Btn>
+            <span className="text-[11px] text-[#5A607A]">Goal: {usd(f.price * f.goal)} gross</span>
+            {msg && <span className="text-sm text-[#A0A8C0]">{msg}</span>}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function Presales({ list, onChange }: { list: Presale[]; onChange: () => void }) {
+  async function act(p: Presale, which: "confirm" | "cancel") {
+    if (!confirm(which === "confirm" ? `Call the ${p.city} show on now? Fans' credits are paid to you.` : `Cancel the ${p.city} presale? Every fan is refunded.`)) return;
+    try { await (which === "confirm" ? api.fans.confirm(p.id) : api.fans.cancel(p.id)); onChange(); } catch (e: any) { alert(e.message); }
+  }
+  return (
+    <Card title="Your presales">
+      <div className="space-y-4">
+        {list.map((p) => {
+          const pct = Math.min(100, Math.round((p.committed / p.goal) * 100));
+          return (
+            <div key={p.id} className="rounded-xl border border-white/8 bg-black/20 p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold">{p.city}</span>
+                {p.venue && <span className="text-sm text-[#A0A8C0]">· {p.venue}</span>}
+                {p.show_date && <span className="text-sm text-[#A0A8C0]">· {p.show_date}</span>}
+                <span className={`ml-auto text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded ${
+                  p.status === "confirmed" ? "bg-[#3DCC7E]/15 text-[#3DCC7E]" : p.status === "open" ? "bg-[#F5C842]/15 text-[#F5C842]" : "bg-white/10 text-[#A0A8C0]"}`}>
+                  {p.status === "open" ? `closes ${new Date(p.deadline).toLocaleDateString()}` : p.status}
+                </span>
+              </div>
+              <div className="mt-3 h-2 rounded-full bg-white/10 overflow-hidden">
+                <div className="h-full rounded-full" style={{ width: `${pct}%`, background: pct >= 100 ? "#3DCC7E" : `linear-gradient(90deg, ${PINK}, ${GOLD})` }} />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#A0A8C0]">
+                <span><b className="text-white">{p.committed}</b> / {p.goal} tickets · ◈ {fmt(p.price_credits)} each</span>
+                <a href={p.url} className="underline hover:text-white">Fan page</a>
+                {p.status === "open" && <>
+                  <button onClick={() => act(p, "confirm")} disabled={p.committed < p.goal} className="ml-auto text-[#3DCC7E] disabled:opacity-30">It's on</button>
+                  <button onClick={() => act(p, "cancel")} className="text-[#FF8C8C]">Cancel</button>
+                </>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}

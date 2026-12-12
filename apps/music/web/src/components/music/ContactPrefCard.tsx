@@ -15,7 +15,7 @@ export function ContactPrefCard() {
 
   useEffect(() => { api.music.myContact().then(setC).catch(() => {}); }, []);
 
-  async function save(data: Partial<Pick<MyContact, "contact_pref" | "contact_daily_limit">>) {
+  async function save(data: Partial<Pick<MyContact, "contact_pref" | "contact_daily_limit" | "artist_messages">>) {
     if (!c) return;
     const was = c;
     setC({ ...c, ...data }); setMsg("");
@@ -41,6 +41,13 @@ export function ContactPrefCard() {
           </button>
         ))}
       </div>
+      <label className="mt-5 flex items-start gap-3 rounded-xl border border-white/10 p-3 cursor-pointer">
+        <input type="checkbox" className="mt-1" checked={c.artist_messages !== false} onChange={(e) => save({ artist_messages: e.target.checked })} />
+        <span>
+          <span className="block text-sm font-semibold">Messages from artists I listen to</span>
+          <span className="block text-[11px] text-[#A0A8C0] mt-0.5">A hello, a new release, or “should I tour your city?”, in your Bazzy inbox only, never email. Artists see your city, never who you are.</span>
+        </span>
+      </label>
       {c.contact_pref !== "none" && (
         <div className="mt-5">
           <div className="text-xs font-semibold text-[#A0A8C0] mb-2">New messages a day</div>
