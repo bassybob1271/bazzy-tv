@@ -4,13 +4,23 @@ import { useRouter } from "next/navigation";
 import { api, ArtistPage, MusicConfig, SplitSheet } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { ProfileEditor } from "@/components/studio/ProfileEditor";
-import { ReleasesEditor } from "@/components/studio/ReleasesEditor";
+import { ReleasesEditor, type FromMazzy } from "@/components/studio/ReleasesEditor";
 import { PressEditor } from "@/components/studio/PressEditor";
 import { CreditMatches } from "@/components/studio/CreditMatches";
 import { Backdrop, Hero, PhotoBackdrop } from "@/components/music/Hero";
 
 const TV = (process.env.NEXT_PUBLIC_BAZZY_TV_URL || "https://video.bazzy.tv").replace(/\/$/, "");
 type Tab = "releases" | "profile" | "press";
+
+/** BazzyBox's "Send to Bazzy Music" opens /studio?mazzy=<share link>&title=…&kind=single|ep|album. */
+function readFromMazzy(): FromMazzy | null {
+  if (typeof window === "undefined") return null;
+  const q = new URLSearchParams(window.location.search);
+  const link = q.get("mazzy")?.trim();
+  if (!link) return null;
+  const kind = q.get("kind") ?? "";
+  return { link, title: (q.get("title") ?? "").slice(0, 200), kind: ["single", "ep", "album"].includes(kind) ? kind : "album" };
+}
 
 export default function Studio() {
   const router = useRouter();
@@ -21,6 +31,10 @@ export default function Studio() {
   const [cfg, setCfg] = useState<MusicConfig | null>(null);
   const [sheets, setSheets] = useState<SplitSheet[]>([]);
   const [tab, setTab] = useState<Tab>("releases");
+  const [fromMazzy, setFromMazzy] = useState<FromMazzy | null>(null);
+  useEffect(() => setFromMazzy(readFromMazzy()), []);
+  // Once the release is on its way, drop the link from the address bar so a reload doesn't fill the form again.
+  const sent = useCallback(() => window.history.replaceState(null, "", "/studio"), []);
 
   const load = useCallback(async () => {
     const [s, c, sp] = await Promise.all([api.music.studio(), api.music.config(), api.splits.mine().catch(() => [])]);
@@ -33,7 +47,7 @@ export default function Studio() {
 
   useEffect(() => {
     if (!hydrated) return;
-    if (!isAuthenticated) { router.push("/auth/login?redirect=/studio"); return; }
+    if (!isAuthenticated) { router.push(`/auth/login?redirect=${encodeURIComponent("/studio" + window.location.search)}`); return; }
     load().catch(() => setArtist(null));
   }, [hydrated, isAuthenticated, load]);
 
@@ -81,7 +95,7 @@ export default function Studio() {
             ))}
           </div>
           {tab === "releases" && <CreditMatches onLinked={load} />}
-          {tab === "releases" && <ReleasesEditor artist={artist} sheets={sheets} onChange={load} />}
+          {tab === "releases" && <ReleasesEditor key={fromMazzy?.link ?? "new"} artist={artist} sheets={sheets} onChange={load} fromMazzy={fromMazzy} onSent={sent} />}
           {tab === "profile" && <ProfileEditor key={artist.id} artist={artist} cfg={cfg} onSaved={load} />}
           {tab === "press" && <PressEditor artist={artist} onChange={load} />}
         </>

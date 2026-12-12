@@ -89,6 +89,11 @@ choose **New release → From Mazzy** and paste the link. The songs (audio only;
 order, the cover becomes the artwork, and the release waits as a draft for credits, publishing and splits.
 Only links on `MAZZY_HOSTS` (box.bazzy.tv, box.bazzy.io) are accepted.
 
+Faster: in Mazzy, tick **Release ready**, then **Send to Bazzy Music**. BazzyBox turns on the share link and opens
+`music.bazzy.tv/studio?mazzy=<link>&title=<name>&kind=single|ep|album`; the studio fills in the form (signing in
+first if needed keeps the link) and the artist taps **Bring it over**. The type is BazzyBox's guess from the number
+of songs and can be changed.
+
 ## Files
 
 Songs and artwork go to Backblaze B2 (the `B2_BUCKET`, under `music/<artist>/…`) and play from short-lived
@@ -106,5 +111,4 @@ presigned links. Without B2 keys they go to `MUSIC_LOCAL_DIR` and play from sign
 - Previews stop at 30 seconds in the player, but the preview link is the full file. To lock that down, cut a
   30-second preview file at upload (ffmpeg is in the API image).
 - Songs stream as the uploaded file (WAV/FLAC can be large). A transcode to AAC/Opus for streaming, keeping the master, is the next step.
-- BazzyBox's Mazzy could get a **Send to Bazzy Music** button that opens the studio with the link filled in (Stowage repo).
 - BazzyBox's header (Stowage repo) needs the Music link (`https://music.bazzy.tv`, label "Music").
