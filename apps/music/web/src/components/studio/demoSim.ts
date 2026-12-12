@@ -65,6 +65,7 @@ export function useDemoMode(): [boolean, (on: boolean) => void] {
 }
 
 type Scale = "platform" | "artist";
+const DEMO_EPOCH = Date.UTC(2026, 0, 1);
 const SCALE = { platform: { listeners: 18_000, perSec: 120, startCredits: 48_000_000 }, artist: { listeners: 4_000, perSec: 45, startCredits: 9_800_000 } };
 
 /** Simulated listening: city heat, "playing now" pulses and counters, moving in real time. */
@@ -75,17 +76,24 @@ export function useDemoSim(on: boolean, scale: Scale, songs: string[], artists: 
     return { city, region, country, lat, lng, listeners, listens: listeners * (3 + Math.round(Math.random() * 6)), artists: 1 + Math.round(Math.random() * 40) };
   }), [scale]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tick, setTick] = useState(0);
-  const counters = useRef({ credits: s.startCredits, today: 0, streams: 0 });
+  // The counters run off the clock, not a random start: the same at any moment in every tab and after a reload,
+  // so they only ever go up
+  const counters = useRef({ credits: 0, today: 0, streams: 0 });
+  const readClock = () => {
+    const now = Date.now(), midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    const today = Math.max(60, (now - midnight.getTime()) / 1000), sinceEpoch = (now - DEMO_EPOCH) / 1000;
+    counters.current = { credits: Math.round(s.startCredits + sinceEpoch * s.perSec * 0.12 + today * s.perSec * 3),
+                         today: Math.round(today * s.perSec * 3), streams: Math.round(today * s.perSec) };
+  };
+  if (on && !counters.current.credits) readClock();
   const recent = useRef<{ song: string; artist: string; city: string; country: string; lat: number; lng: number; at: string }[]>([]);
 
   useEffect(() => {
     if (!on) return;
-    counters.current = { credits: s.startCredits + Math.round(Math.random() * 100000), today: s.perSec * 3 * 60 * 60 * 9, streams: s.perSec * 60 * 60 * 9 };
+    readClock();
     const id = setInterval(() => {
       const n = Math.max(1, Math.round(s.perSec / 2 * (0.6 + Math.random() * 0.8)));   // every half second
-      counters.current.streams += n;
-      counters.current.credits += n * 3;
-      counters.current.today += n * 3;
+      readClock();
       const now = new Date().toISOString();
       for (let i = 0; i < Math.min(n, scale === "platform" ? 4 : 3); i++) {
         const c = pickCity();

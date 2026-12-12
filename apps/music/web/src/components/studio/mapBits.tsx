@@ -1,7 +1,7 @@
 "use client";
 /** Shared pieces for the heat maps: a counter that only counts up smoothly, and region scoping
  *  (jump the map to a region; the numbers under it follow what's in view). */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 /** Counts smoothly to the latest value. Each new target starts from where the number is now, so a counter
  *  that updates faster than the animation never jumps back. */
@@ -11,6 +11,8 @@ export function useTicker(target: number) {
   useEffect(() => {
     const a = shown.current, b = target;
     if (a === b) return;
+    // First real value: show it straight away rather than counting up from zero
+    if (a === 0) { shown.current = b; setV(b); return; }
     // Big drops (a different time range, demo switched off) snap; small changes glide
     if (b < a) { shown.current = b; setV(b); return; }
     const start = performance.now();
@@ -85,4 +87,230 @@ export function inView(view: { bounds: any } | null, lat: number | null, lng: nu
   if (b.getEast() - b.getWest() >= 360) return true;
   for (const off of [0, 360, -360]) { const x = lng + off; if (x >= b.getWest() && x <= b.getEast()) return true; }
   return false;
+}
+
+// ---- City search: a gazetteer of the world's cities over 15,000 people (GeoNames, CC BY 4.0), served by this
+// site, so a search never leaves Bazzy. Loaded the first time someone uses the box.
+type CityRow = [string, string, string, number, number, number];   // name, country, US state, lat, lng, population (thousands)
+export type Place = { name: string; label: string; lat: number; lng: number; kind: "city" | "state" | "country"; bounds?: [[number, number], [number, number]] };
+let gazetteer: Promise<CityRow[]> | null = null;
+const loadCities = () => (gazetteer ??= fetch("/maps/cities-15k.json").then((r) => r.json()).catch(() => { gazetteer = null; return []; }));
+
+const US_STATES: Record<string, string> = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut",
+  DE: "Delaware", DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas",
+  KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri",
+  MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina",
+  ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota",
+  TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", PR: "Puerto Rico" };
+const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+let countryNames: Intl.DisplayNames | null = null;
+const countryName = (cc: string) => { try { countryNames ??= new Intl.DisplayNames(["en"], { type: "region" }); return countryNames.of(cc) ?? cc; } catch { return cc; } };
+
+/** Where a state's or country's cities are (the middle 96%, so a far-off island doesn't stretch it). */
+function areaOf(rows: CityRow[], test: (r: CityRow) => boolean): [[number, number], [number, number]] | null {
+  const pts = rows.filter(test);
+  if (!pts.length) return null;
+  const cut = (xs: number[]) => { xs.sort((a, b) => a - b); const k = Math.floor(xs.length * 0.02); return [xs[k], xs[xs.length - 1 - k]]; };
+  const [s, n] = cut(pts.map((r) => r[3])), [w, e] = cut(pts.map((r) => r[4]));
+  const pad = Math.max(0.3, (n - s) * 0.05);
+  return [[s - pad, w - pad], [n + pad, e + pad]];
+}
+
+let areas: { label: string; name: string; key: string; kind: "state" | "country"; test: (r: CityRow) => boolean; size: number }[] | null = null;
+function areaList(rows: CityRow[]) {
+  if (areas) return areas;
+  const size: Record<string, number> = {};
+  for (const r of rows) { size[r[1]] = (size[r[1]] ?? 0) + r[5]; if (r[2]) size["US-" + r[2]] = (size["US-" + r[2]] ?? 0) + r[5]; }
+  areas = [
+    ...Object.entries(US_STATES).map(([code, name]) => ({ label: `${name}, US`, name, key: fold(name) + " " + code.toLowerCase(), kind: "state" as const,
+      test: (r: CityRow) => r[1] === "US" && r[2] === code, size: size["US-" + code] ?? 0 })),
+    ...Object.keys(size).filter((k) => k.length === 2).map((cc) => ({ label: countryName(cc), name: countryName(cc), key: fold(countryName(cc)) + " " + cc.toLowerCase(),
+      kind: "country" as const, test: (r: CityRow) => r[1] === cc, size: size[cc] })),
+  ];
+  return areas;
+}
+
+function search(rows: CityRow[], q: string): Place[] {
+  const [rawName, ...rest] = q.split(",");
+  const name = fold(rawName), where = fold(rest.join(" "));
+  if (name.length < 2) return [];
+  // States and countries ("Ohio", "OH", "Nigeria", "NG") — only when there's no ", qualifier"
+  const regions: Place[] = [];
+  if (!where) {
+    for (const a of areaList(rows)) {
+      const words = a.key.split(" ");
+      const exact = words.includes(name) || fold(a.name) === name;
+      if (!exact && !(name.length >= 3 && fold(a.name).startsWith(name))) continue;
+      const bounds = areaOf(rows, a.test);
+      if (bounds) regions.push({ name: a.name, label: a.label, kind: a.kind, bounds, lat: (bounds[0][0] + bounds[1][0]) / 2, lng: (bounds[0][1] + bounds[1][1]) / 2,
+                                 ...{ _score: (exact ? 1e9 : 0) + a.size } } as Place);
+    }
+    regions.sort((x: any, y: any) => y._score - x._score);
+  }
+  const hits: { row: CityRow; score: number }[] = [];
+  for (const row of rows) {
+    const n = fold(row[0]);
+    if (!n.startsWith(name) && !(name.length >= 4 && n.includes(name))) continue;
+    if (where) {
+      const tags = [row[1], countryName(row[1]), row[2], US_STATES[row[2]] ?? ""].map(fold);
+      if (!tags.some((t) => t && (t === where || t.startsWith(where)))) continue;
+    }
+    hits.push({ row, score: (n === name ? 2e6 : n.startsWith(name) ? 1e6 : 0) + row[5] });
+    if (hits.length > 400) break;
+  }
+  const cities: Place[] = hits.sort((a, b) => b.score - a.score).slice(0, 8).map(({ row: [n, cc, st, lat, lng] }) => ({
+    name: n, lat, lng, kind: "city", label: [n, cc === "US" ? st : null, cc === "US" ? null : countryName(cc)].filter(Boolean).join(", ") + (cc === "US" ? ", US" : ""),
+  }));
+  return [...regions.slice(0, 3), ...cities].slice(0, 8);
+}
+
+/** Fly a map to a search result: a city close up, a state or country to fit. */
+export function flyToPlace(map: any, p: Place) {
+  if (!map) return;
+  if (p.bounds) map.flyToBounds(p.bounds, { padding: [20, 20], duration: 0.8, maxZoom: 7 });
+  else map.flyTo([p.lat, p.lng], 9, { duration: 0.8 });
+}
+
+/** "Cleveland, OH" → jump the map there. Sits in the map's top-right corner. */
+export function CitySearch({ onPick }: { onPick: (p: Place) => void }) {
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState<CityRow[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const results = useMemo(() => (rows ? search(rows, q) : []), [rows, q]);
+  const pick = (p: Place) => { onPick(p); setQ(p.label); setOpen(false); };
+  return (
+    <div className="absolute top-3 right-3 z-[500] w-[min(280px,calc(100%-90px))]">
+      <input value={q} placeholder="City, state or country" aria-label="Search a place"
+             onFocus={() => { setOpen(true); if (!rows) loadCities().then(setRows); }}
+             onBlur={() => setTimeout(() => setOpen(false), 150)}
+             onChange={(e) => { setQ(e.target.value); setHi(0); setOpen(true); }}
+             onKeyDown={(e) => {
+               if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(h + 1, results.length - 1)); }
+               else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+               else if (e.key === "Enter" && results[hi]) pick(results[hi]);
+               else if (e.key === "Escape") setOpen(false);
+             }}
+             className="w-full rounded-lg bg-[#0A0C14]/90 backdrop-blur border border-white/15 px-3 py-2 text-sm text-white placeholder:text-[#5A607A] focus:outline-none focus:border-[#E8629A]" />
+      {open && q.trim().length >= 2 && (
+        <ul className="mt-1 rounded-lg bg-[#12151E] border border-white/10 shadow-xl overflow-hidden text-sm">
+          {!rows ? <li className="px-3 py-2 text-[#5A607A]">Loading cities…</li>
+            : !results.length ? <li className="px-3 py-2 text-[#5A607A]">Nothing by that name</li>
+            : results.map((p, i) => (
+              <li key={p.label + i}>
+                <button onMouseDown={(e) => { e.preventDefault(); pick(p); }} onMouseEnter={() => setHi(i)}
+                        className={`w-full text-left px-3 py-1.5 flex items-center gap-2 ${i === hi ? "bg-white/10 text-white" : "text-[#C8CEE0]"}`}>
+                  <span className="truncate">{p.label}</span>
+                  {p.kind !== "city" && <span className="ml-auto text-[10px] uppercase tracking-wider text-[#5A607A]">{p.kind}</span>}
+                </button>
+              </li>
+            ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ---- Local crowd: zoomed in on a city, each listener is a dot that fades in when they start a song and out when
+// they stop. Dots are scattered around the city centre (never anyone's real spot: Bazzy only knows the city).
+type Anchor = { key: string; lat: number; lng: number; listeners: number };
+type Fan = { id: string; lat: number; lng: number; m?: any };
+const CROWD_ZOOM = 8;
+const MAX_FANS = 700;
+
+function scatter(lat: number, lng: number, spread: number) {
+  const a = Math.random() * Math.PI * 2, r = spread * Math.sqrt(Math.random()) * (0.25 + Math.random() * 0.75);
+  return { lat: lat + r * Math.sin(a), lng: lng + (r * Math.cos(a)) / Math.max(0.3, Math.cos((lat * Math.PI) / 180)) };
+}
+
+/** Draw the crowd. Real data: one dot per play in the last few minutes, around its city. Demo: every city in
+ *  view (any city of 15,000+ people) gets a crowd that churns as people come and go. */
+export function useCrowd({ L, map, ready, view, cities, plays, demo }: {
+  L: any; map: any; ready: boolean; view: { bounds: any; zoom: number } | null; demo: boolean;
+  cities: { city: string; lat: number; lng: number; listeners: number }[];
+  plays: { song: string; at: string; city?: string | null; lat: number | null; lng: number | null }[];
+}) {
+  const layer = useRef<any>(null);
+  const fans = useRef<Map<string, Fan[]>>(new Map());
+  const [rows, setRows] = useState<CityRow[] | null>(null);
+  const [beat, setBeat] = useState(0);
+  const close = !!view && view.zoom >= CROWD_ZOOM;
+  // Cities and plays change every half second in the demo; the crowd moves on its own beat, so read them from refs
+  const citiesRef = useRef(cities); citiesRef.current = cities;
+  const playsRef = useRef(plays); playsRef.current = plays;
+  const playsKey = demo ? "" : plays.map((p) => p.at).join("|");
+
+  useEffect(() => { if (demo && close && !rows) loadCities().then(setRows); }, [demo, close, rows]);
+  useEffect(() => {
+    if (!close) return;
+    const id = setInterval(() => setBeat((b) => b + 1), 1400);
+    return () => clearInterval(id);
+  }, [close]);
+
+  useEffect(() => {
+    if (!L || !map || !ready) return;
+    layer.current ??= L.layerGroup().addTo(map);
+    const add = (f: Fan) => {
+      f.m = L.marker([f.lat, f.lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: "", iconSize: [7, 7], html: '<div class="bz-fan"></div>' }) }).addTo(layer.current);
+      requestAnimationFrame(() => f.m?.getElement()?.firstElementChild?.classList.add("on"));
+    };
+    const drop = (f: Fan) => {
+      const m = f.m; f.m = null;
+      m?.getElement()?.firstElementChild?.classList.remove("on");
+      setTimeout(() => m?.remove(), 700);
+    };
+    if (!close) { fans.current.forEach((fs) => fs.forEach(drop)); fans.current.clear(); return; }
+
+    // Who's around right now
+    const anchors: Anchor[] = [];
+    if (demo) {
+      const seen = new Set<string>();
+      for (const c of citiesRef.current) if (inView(view, c.lat, c.lng)) { anchors.push({ key: c.city, lat: c.lat, lng: c.lng, listeners: c.listeners }); seen.add(fold(c.city)); }
+      for (const r of rows ?? []) {
+        if (anchors.length > 60) break;
+        if (!inView(view, r[3], r[4]) || seen.has(fold(r[0]))) continue;
+        anchors.push({ key: `${r[0]}|${r[3]}`, lat: r[3], lng: r[4], listeners: r[5] * 3 });
+      }
+    }
+    const want = new Map<string, number>();
+    const at = new Map<string, Anchor>();
+    if (demo) {
+      for (const a of anchors) {
+        // A share of the city listening right now, wobbling a little from beat to beat
+        const base = Math.min(45, Math.max(2, Math.round(Math.sqrt(a.listeners) / 3)));
+        want.set(a.key, Math.max(1, Math.round(base * (0.8 + Math.random() * 0.4))));
+        at.set(a.key, a);
+      }
+    }
+    // Real plays: one dot each, kept while the play is recent
+    const real = new Map<string, Fan>();
+    if (!demo) for (const p of playsRef.current) {
+      if (p.lat == null || p.lng == null || !inView(view, p.lat, p.lng)) continue;
+      real.set(`${p.song}|${p.at}|${p.lat}|${p.lng}`, { id: "", lat: p.lat, lng: p.lng });
+    }
+
+    let total = 0;
+    if (demo) {
+      for (const [key, fs] of Array.from(fans.current)) if (!want.has(key)) { fs.forEach(drop); fans.current.delete(key); }
+      for (const [key, n] of Array.from(want)) {
+        const a = at.get(key)!;
+        const fs = fans.current.get(key) ?? [];
+        // Some people stop, some start
+        for (let i = fs.length - 1; i >= 0; i--) if (Math.random() < 0.12) { drop(fs[i]); fs.splice(i, 1); }
+        while (fs.length > n) drop(fs.splice(Math.floor(Math.random() * fs.length), 1)[0]);
+        const spread = 0.05 + Math.min(0.15, Math.sqrt(a.listeners) / 2500);
+        while (fs.length < n && total + fs.length < MAX_FANS) { const f = { id: Math.random().toString(36).slice(2), ...scatter(a.lat, a.lng, spread) }; add(f); fs.push(f); }
+        fans.current.set(key, fs);
+        total += fs.length;
+      }
+    } else {
+      const fs = fans.current.get("real") ?? [];
+      const keep: Fan[] = [];
+      for (const f of fs) { if (real.has(f.id)) { keep.push(f); real.delete(f.id); } else drop(f); }
+      for (const [id, p] of Array.from(real)) { if (keep.length >= MAX_FANS) break; const f = { id, ...scatter(p.lat, p.lng, 0.06) }; add(f); keep.push(f); }
+      fans.current.set("real", keep);
+    }
+  }, [L, map, ready, view, close, beat, rows, demo, playsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return close;
 }
