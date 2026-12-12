@@ -120,10 +120,18 @@ async def live_counter(me: User = Depends(get_current_user), db: AsyncSession = 
         MusicListen.artist_id == a.id, MusicListen.created_at >= _now() - timedelta(minutes=5)))).scalar_one()
     last = (await db.execute(select(MusicListen.city, MusicListen.created_at).where(MusicListen.artist_id == a.id)
                              .order_by(MusicListen.created_at.desc()).limit(1))).first()
+    # Playing now: the last 10 minutes of listens, by song and city (never who), for the pulses on the map
+    recent = (await db.execute(select(MusicListen.city, MusicListen.country, MusicListen.lat, MusicListen.lng, MusicListen.credits,
+                                      MusicListen.created_at, MusicTrack.title)
+                               .join(MusicTrack, MusicTrack.id == MusicListen.track_id)
+                               .where(MusicListen.artist_id == a.id, MusicListen.created_at >= _now() - timedelta(minutes=10))
+                               .order_by(MusicListen.created_at.desc()).limit(40))).all()
     return {"gross_credits": num(gross), "paid_credits": num(paid), "plays": int(plays),
             "today": {"credits": num(t_credits), "earned": num(t_earned), "listens": t_listens},
             "listening_now": now_listens,
             "last": {"city": last[0], "at": _aware(last[1]).isoformat()} if last else None,
+            "now_playing": [{"song": t, "city": c, "country": co, "lat": la, "lng": ln, "credits": num(cr), "at": _aware(at).isoformat()}
+                            for c, co, la, ln, cr, at, t in recent],
             "at": _now().isoformat()}
 
 

@@ -368,6 +368,7 @@ export interface FanMap {
 export interface LiveCounter {
   gross_credits: number; paid_credits: number; plays: number; today: { credits: number; earned: number; listens: number };
   listening_now: number; last: { city: string | null; at: string } | null; at: string;
+  now_playing?: { song: string; city: string | null; country: string | null; lat: number | null; lng: number | null; credits: number; at: string }[];
 }
 export interface PresaleIn { city: string; venue?: string; show_date?: string; lat: number; lng: number; miles: number; price_credits: number; goal: number; capacity?: number | null; days: number; note?: string; }
 export interface Presale {

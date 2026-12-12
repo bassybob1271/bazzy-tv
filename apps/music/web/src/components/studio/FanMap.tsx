@@ -41,6 +41,7 @@ export function FanMap({ artist }: { artist: ArtistPage }) {
   const map = useRef<any>(null);
   const layer = useRef<any>(null);
   const ring = useRef<any>(null);
+  const pulses = useRef<any>(null);
   const [data, setData] = useState<FanMapData | null>(null);
   const [live, setLive] = useState<LiveCounter | null>(null);
   const [days, setDays] = useState(90);
@@ -57,7 +58,11 @@ export function FanMap({ artist }: { artist: ArtistPage }) {
       setData(await api.fans.map({ days, track_id: track || undefined, ...(center ? { lat: center.lat, lng: center.lng, miles } : {}) }));
     } catch (e: any) { setErr(e.message); }
   }, [days, track, center, miles]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    const id = setInterval(load, 20000);   // blobs and city totals keep up while you watch
+    return () => clearInterval(id);
+  }, [load]);
 
   // The live counter: every 5 seconds
   useEffect(() => {
@@ -79,6 +84,7 @@ export function FanMap({ artist }: { artist: ArtistPage }) {
       L.current = Lf;
       m.on("click", (e: any) => setCenter({ lat: +e.latlng.lat.toFixed(2), lng: +e.latlng.lng.toFixed(2), label: "" }));
       layer.current = Lf.layerGroup().addTo(m);
+      pulses.current = Lf.layerGroup().addTo(m);
       map.current = m;
       setData((d) => (d ? { ...d } : d));   // draw whatever already loaded
     });
@@ -109,6 +115,23 @@ export function FanMap({ artist }: { artist: ArtistPage }) {
         .bindTooltip(`<b>${p.city}</b> presale · ${p.committed}/${p.goal}`, { direction: "left", className: "bazzy-tip" }).addTo(layer.current);
     }
   }, [data]);
+
+  // Playing now: a green pulse wherever someone is listening (the last 10 minutes)
+  useEffect(() => {
+    const Lf = L.current;
+    if (!Lf || !pulses.current || !live?.now_playing) return;
+    pulses.current.clearLayers();
+    const seen = new Set<string>();
+    for (const p of live.now_playing) {
+      if (p.lat == null || p.lng == null || seen.has(`${p.lat},${p.lng}`)) continue;
+      seen.add(`${p.lat},${p.lng}`);
+      const mins = Math.max(0, Math.round((Date.now() - new Date(p.at).getTime()) / 60000));
+      Lf.marker([p.lat, p.lng], { icon: Lf.divIcon({ className: "", html: '<div class="bz-now"></div>', iconSize: [14, 14] }), zIndexOffset: 1000 })
+        .bindTooltip(`<b>♪ ${p.song}</b><br><span style="color:#A0A8C0">${p.city ?? ""} · ${mins ? `${mins}m ago` : "just now"} · ◈ ${fmt(p.credits)}</span>`,
+                     { direction: "top", className: "bazzy-tip" })
+        .addTo(pulses.current);
+    }
+  }, [live]);
 
   // The radius ring
   useEffect(() => {
