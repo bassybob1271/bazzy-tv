@@ -240,6 +240,8 @@ export const api = {
       request<TeamMember>(`/music/team/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
     remove: (id: string) => request<void>(`/music/team/${encodeURIComponent(id)}`, { method: "DELETE" }),
     platform: () => request<PlatformData>("/music/team/platform"),
+    platformMap: (days = 30) => request<PlatformMapData>(`/music/team/platform/map?days=${days}`),
+    platformLive: () => request<PlatformLive>("/music/team/platform/live"),
   },
 
   // ── Split sheets (shared with Bazzy TV and Bazzy Live) ────────────────────
@@ -409,4 +411,16 @@ export interface TeamMember { id: string; email: string; name: string | null; ro
 export interface PlatformData {
   artists: { artist: ArtistCard; published: boolean; gross_credits: number; paid_credits: number; plays: number; listeners: number; vips: number; sync_credits: number }[];
   totals: { artists: number; published: number; gross_credits: number; paid_credits: number; plays: number; sync_credits: number; today_listens: number; today_credits: number };
+}
+export interface PlatformMapData {
+  days: number;
+  cities: { city: string; region: string | null; country: string | null; lat: number; lng: number; listeners: number; listens: number; credits: number; earned: number; artists: number; top_artist: string | null }[];
+  countries: { country: string; listeners: number; listens: number; credits: number }[];
+  totals: { cities: number; countries: number; listeners: number; listens: number; credits: number; earned: number };
+}
+export interface PlatformLive {
+  gross_credits: number; paid_credits: number; plays: number;
+  today: { credits: number; earned: number; listens: number; sync_credits: number };
+  listening_now: number; at: string;
+  now_playing: { song: string; artist: string; artist_slug: string; city: string | null; country: string | null; lat: number | null; lng: number | null; credits: number; at: string }[];
 }

@@ -1,5 +1,6 @@
 "use client";
 import "leaflet/dist/leaflet.css";
+import { createDarkMap, MAP_CSS } from "./darkMap";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api, ArtistPage, FanBlast, FanCity, FanMap as FanMapData, FanReply, LiveCounter, Presale } from "@/lib/api";
@@ -70,21 +71,12 @@ export function FanMap({ artist }: { artist: ArtistPage }) {
   // The map itself (Leaflet, loaded in the browser only)
   useEffect(() => {
     let dead = false;
-    import("leaflet").then((mod) => {
-      if (dead || !el.current || map.current) return;
-      const Lf = (mod as any).default ?? mod;
+    if (!el.current || map.current) return;
+    createDarkMap(el.current, () => dead).then((r) => {
+      if (!r) return;
+      if (dead) { r.map.remove(); return; }
+      const { L: Lf, map: m } = r;
       L.current = Lf;
-      const m = Lf.map(el.current, { center: [32, -40], zoom: 2, minZoom: 2, worldCopyJump: true, zoomControl: true, attributionControl: true });
-      Lf.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
-        subdomains: "abcd", maxZoom: 12,
-      }).addTo(m);
-      m.createPane("heat");
-      const hp = m.getPane("heat")!;
-      hp.style.zIndex = "410";
-      hp.style.filter = "blur(14px)";
-      hp.style.mixBlendMode = "screen";
-      hp.style.pointerEvents = "none";
       m.on("click", (e: any) => setCenter({ lat: +e.latlng.lat.toFixed(2), lng: +e.latlng.lng.toFixed(2), label: "" }));
       layer.current = Lf.layerGroup().addTo(m);
       map.current = m;
@@ -137,10 +129,7 @@ export function FanMap({ artist }: { artist: ArtistPage }) {
 
   return (
     <div className="space-y-6 pb-16">
-      <style>{`.bazzy-tip{background:#12151E;border:1px solid rgba(255,255,255,.15);color:#E8ECF7;border-radius:8px;font:12px/1.4 system-ui;padding:6px 9px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
-        .bazzy-tip:before{display:none}.leaflet-container{background:#07080D;font-family:inherit}
-        .leaflet-control-attribution{background:rgba(7,8,13,.7)!important;color:#5A607A!important}.leaflet-control-attribution a{color:#8A90A8!important}
-        .leaflet-bar a{background:#12151E!important;color:#E8ECF7!important;border-color:rgba(255,255,255,.1)!important}`}</style>
+      <style>{MAP_CSS}</style>
 
       <div className="flex flex-wrap items-center gap-2">
         <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={`${inputCls} !w-auto`} aria-label="Time range">

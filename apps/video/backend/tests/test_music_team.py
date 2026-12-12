@@ -139,3 +139,28 @@ async def test_bazzy_staff_get_admin_on_every_artist():
         settings.BAZZY_STAFF_EMAILS = ""
     async with client(ARTIST2) as c:
         assert (await c.get("/api/v1/music/team/platform")).status_code == 403
+
+
+async def test_platform_map_and_live_for_staff():
+    from app.core.config import settings
+    from app.models.models import MusicArtist, MusicListen
+    from sqlalchemy import select
+    async with AsyncSessionLocal() as db:
+        a = (await db.execute(select(MusicArtist).where(MusicArtist.slug == "galactic"))).scalar_one()
+        for city, lat, lng, cc in (("Tokyo", 35.68, 139.69, "JP"), ("Tokyo", 35.68, 139.69, "JP"), ("Lagos", 6.52, 3.38, "NG")):
+            db.add(MusicListen(track_id=state["track"], artist_id=a.id, user_id=str(uuid.uuid4()), city=city, country=cc, lat=lat, lng=lng, credits=3, earned=2))
+        await db.commit()
+    settings.BAZZY_STAFF_EMAILS = "fan@example.com"
+    try:
+        async with client(FAN) as c:
+            m = (await c.get("/api/v1/music/team/platform/map")).json()
+            assert {x["city"]: x["listeners"] for x in m["cities"]} == {"Tokyo": 2, "Lagos": 1}
+            assert m["cities"][0]["top_artist"] == "Galactic" and m["totals"]["countries"] == 2
+            live = (await c.get("/api/v1/music/team/platform/live")).json()
+            assert live["now_playing"][0]["song"] == "Heart of Steel" and live["today"]["listens"] == 3
+            assert "user" not in str(live["now_playing"])
+    finally:
+        settings.BAZZY_STAFF_EMAILS = ""
+    async with client(ARTIST) as c:
+        assert (await c.get("/api/v1/music/team/platform/map")).status_code == 403
+        assert (await c.get("/api/v1/music/team/platform/live")).status_code == 403

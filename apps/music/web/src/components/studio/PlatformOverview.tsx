@@ -2,6 +2,11 @@
 import { useEffect, useState } from "react";
 import { api, PlatformData } from "@/lib/api";
 import { Card } from "./ui";
+import dynamic from "next/dynamic";
+
+const PlatformMap = dynamic(() => import("./PlatformMap").then((m) => m.PlatformMap), {
+  ssr: false, loading: () => <div className="h-[560px] rounded-2xl bg-[#0B0D14] grid place-items-center text-[#5A607A]">Loading the world…</div>,
+});
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 3 });
 const usd = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -16,6 +21,7 @@ export function PlatformOverview({ onOpen }: { onOpen: (slug: string) => void })
   const t = p.totals;
   return (
     <div className="space-y-6 pb-16">
+      <PlatformMap />
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
         {[["Artists", `${t.published} / ${t.artists}`, "live / total"], ["Fans spent", `◈ ${fmt(t.gross_credits)}`, usd(t.gross_credits)],
           ["Paid to creators", `◈ ${fmt(t.paid_credits)}`, usd(t.paid_credits)], ["Plays", fmt(t.plays), "all time"],
