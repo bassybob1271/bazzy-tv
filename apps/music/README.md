@@ -147,3 +147,12 @@ Anyone can walk away before it's licensed; held credits go straight back. API: `
 - **"Should I tour your city?":** a one-tap "Come to my city" vote (`/tour/<id>`).
 - **Tour presales:** fans commit credits (held). Goal met by the deadline: the show is on and the artist is paid.
   Missed: everyone is refunded automatically (`/presale/<id>`). API: `app/api/routes/music_fans.py`.
+
+### Fan messages are one-way (no inbox floods)
+
+An artist's message to their listeners works like a broadcast channel. Fans answer with a one-tap reaction
+(❤️ 🔥 🙌, shown to the artist as totals) or "Come to my city". Only when the artist ticks **Let fans reply**
+can each fan send **one** reply of up to 300 characters. Replies go to the **Fan replies** folder under
+Fans & tours, never the inbox, sorted **superfans first** (by what each fan has spent on the artist's music)
+with a star to mark the ones to answer. The artist's own broadcasts don't show in their inbox, and a fan
+writing back in the thread goes through the normal daily contact limits.

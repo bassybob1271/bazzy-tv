@@ -634,7 +634,8 @@ class MusicMessage(Base):
     recipient_id = Column(String(36), ForeignKey("users.id"), nullable=False)
     track_id     = Column(String(36), ForeignKey("music_tracks.id", ondelete="SET NULL"))
     reply_to_id  = Column(String(36), ForeignKey("music_messages.id", ondelete="SET NULL"))   # empty = a new contact
-    kind         = Column(String(12), nullable=False, default="message", server_default="message")  # message | hire
+    kind         = Column(String(12), nullable=False, default="message", server_default="message")  # message | hire | sync | fans
+    blast_id     = Column(String(36), index=True)    # an artist's message to their listeners (kind "fans"): one-way
     subject      = Column(String(150))
     text         = Column(Text, nullable=False)
     read_at      = Column(DateTime(timezone=True))                                                 # read in the inbox
@@ -724,6 +725,7 @@ class MusicFanBlast(Base):
     miles       = Column(Integer)                           # empty = everywhere
     text        = Column(Text, nullable=False)
     ask_tour    = Column(Boolean, nullable=False, default=False)   # carries a "Come to my city" button
+    allow_replies = Column(Boolean, nullable=False, default=False)  # fans may send one short reply each
     recipients  = Column(Integer, nullable=False, default=0)
     created_at  = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
@@ -778,3 +780,30 @@ class MusicTourPledge(Base):
     credits     = Column(Credits, nullable=False)
     state       = Column(String(10), nullable=False, default="held")   # held | paid | refunded
     created_at  = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicFanReaction(Base):
+    """A fan's one-tap reaction to an artist's message (❤️ 🔥 🙌). Artists see the totals, not a flood of replies."""
+    __tablename__ = "music_fan_reactions"
+    __table_args__ = (UniqueConstraint("blast_id", "user_id", name="uq_fan_reaction"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    blast_id   = Column(String(36), ForeignKey("music_fan_blasts.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id    = Column(String(36), ForeignKey("users.id"), nullable=False)
+    emoji      = Column(String(8), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicFanReply(Base):
+    """A fan's one short reply to an artist's message, when the artist allowed replies. Kept in the artist's
+    Fan replies folder, never their inbox, and sorted superfans first."""
+    __tablename__ = "music_fan_replies"
+    __table_args__ = (UniqueConstraint("blast_id", "user_id", name="uq_fan_reply"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    blast_id   = Column(String(36), ForeignKey("music_fan_blasts.id", ondelete="CASCADE"), nullable=False, index=True)
+    artist_id  = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False)
+    user_id    = Column(String(36), ForeignKey("users.id"), nullable=False)
+    text       = Column(String(300), nullable=False)
+    starred    = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

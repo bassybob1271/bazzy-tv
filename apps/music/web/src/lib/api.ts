@@ -172,8 +172,17 @@ export const api = {
       const q = new URLSearchParams(Object.entries(p).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
       return request<{ listeners: number; sent_this_week: number; left_this_week: number }>(`/music/fans/audience?${q}`);
     },
-    message: (data: { text: string; track_id?: string; lat?: number; lng?: number; miles?: number; area?: string; ask_tour: boolean }) =>
+    message: (data: { text: string; track_id?: string; lat?: number; lng?: number; miles?: number; area?: string; ask_tour: boolean; allow_replies?: boolean }) =>
       request<{ id: string; recipients: number; tour_url: string | null }>("/music/fans/message", { method: "POST", body: JSON.stringify(data) }),
+    blasts: () => request<FanBlast[]>("/music/fans/blasts"),
+    replies: (blastId: string, p: { offset?: number; starred?: boolean } = {}) =>
+      request<{ total: number; offset: number; replies: FanReply[] }>(`/music/fans/blasts/${encodeURIComponent(blastId)}/replies?offset=${p.offset ?? 0}${p.starred ? "&starred=true" : ""}`),
+    star: (replyId: string, on: boolean) => request<{ starred: boolean }>(`/music/fans/replies/${encodeURIComponent(replyId)}/star?on=${on}`, { method: "POST" }),
+    mine: (blastId: string) => request<FanMessageMine>(`/music/fans/blasts/${encodeURIComponent(blastId)}/mine`),
+    react: (blastId: string, emoji: string) =>
+      request<{ my_reaction: string | null; counts: Record<string, number> }>(`/music/fans/blasts/${encodeURIComponent(blastId)}/react`, { method: "POST", body: JSON.stringify({ emoji }) }),
+    reply: (blastId: string, text: string) =>
+      request<{ my_reply: string }>(`/music/fans/blasts/${encodeURIComponent(blastId)}/reply`, { method: "POST", body: JSON.stringify({ text }) }),
     tour: (blastId: string) => request<TourPage>(`/music/tour/${encodeURIComponent(blastId)}`),
     vote: (blastId: string) => request<{ voted: boolean; city: string | null }>(`/music/tour/${encodeURIComponent(blastId)}/vote`, { method: "POST" }),
     createPresale: (data: PresaleIn) => request<Presale>("/music/fans/presales", { method: "POST", body: JSON.stringify(data) }),
@@ -222,7 +231,7 @@ export interface ArtistCard { id: string; name: string; slug: string; tagline?: 
 export interface CreditLine { name: string; role: string; email?: string; member_id?: string; }
 export interface MemberContact { member_id: string; name: string; via: "message" | "email" | "none"; email?: string; artist_slug: string | null; open: boolean; reason: "busy" | "sent_today" | null; }
 export interface InboxPerson { member_id: string; name: string; artist_slug: string | null; demo: boolean; }
-export interface InboxMessage { id: string; from_me: boolean; text: string; kind: "message" | "hire" | "sync" | "fans"; subject: string | null; track_id: string | null; track_title: string | null; at: string | null; read: boolean; }
+export interface InboxMessage { id: string; from_me: boolean; text: string; kind: "message" | "hire" | "sync" | "fans"; subject: string | null; track_id: string | null; track_title: string | null; at: string | null; read: boolean; blast_id?: string | null; }
 export interface InboxItem { with: InboxPerson; last: InboxMessage; unread: number; hire: boolean; track_title: string | null; }
 export interface Conversation { with: InboxPerson; messages: InboxMessage[]; can_reply: boolean; contact: MemberContact | null; }
 export interface MyContact { contact_pref: ContactPref; contact_daily_limit: number; email: string; limits: number[]; artist_messages: boolean; }
@@ -318,3 +327,12 @@ export interface Presale {
   status: "open" | "confirmed" | "refunded" | "cancelled"; note: string | null; artist: ArtistCard; url: string; my_tickets?: number;
 }
 export interface TourPage { artist: ArtistCard; text: string; area: string | null; voted: boolean; voted_city: string | null; votes: number; presales: Presale[]; }
+export interface FanBlast {
+  id: string; text: string; area: string | null; miles: number | null; ask_tour: boolean; allow_replies: boolean; recipients: number; at: string | null;
+  reactions: Record<string, number>; replies: number; votes: number; unstarred_replies: number;
+}
+export interface FanReply {
+  id: string; text: string; starred: boolean; at: string | null;
+  fan: { first_name: string; city: string | null; spent: number; listens: number; superfan: boolean };
+}
+export interface FanMessageMine { blast_id: string; reactions: string[]; my_reaction: string | null; allow_replies: boolean; my_reply: string | null; reply_max: number; ask_tour: boolean; tour_url: string | null; }

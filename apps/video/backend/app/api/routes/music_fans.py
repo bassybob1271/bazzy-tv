@@ -26,7 +26,7 @@ from app.api.routes.music import _charge, artist_card, listen_place, my_artist, 
 from app.core.config import settings
 from app.core.security import get_current_user
 from app.db.database import get_db
-from app.models.models import (CreditTransaction, MusicArtist, MusicFanBlast, MusicListen, MusicMessage, MusicTourPledge,
+from app.models.models import (CreditTransaction, MusicArtist, MusicFanBlast, MusicFanReaction, MusicFanReply, MusicListen, MusicMessage, MusicTourPledge,
                                MusicTourPresale, MusicTourVote, MusicTrack, TransactionType, User)
 from app.services.credit_service import CreditService, creator_share
 from app.services.money import num
@@ -137,6 +137,7 @@ class BlastIn(BaseModel):
     miles: Optional[int] = Field(None, ge=MIN_MILES, le=MAX_MILES)
     area: str = Field("", max_length=200)                  # how the artist names it: "around New Orleans"
     ask_tour: bool = False
+    allow_replies: bool = False                            # one short reply per fan, to the Fan replies folder
 
 
 async def _audience(db: AsyncSession, a: MusicArtist, track_id: Optional[str], lat, lng, miles, count_only=False):
@@ -192,14 +193,15 @@ async def message_fans(req: BlastIn, me: User = Depends(get_current_user), db: A
         raise HTTPException(400, "No one to send to there yet.")
     ids = ids[:MAX_RECIPIENTS]
     b = MusicFanBlast(id=str(uuid.uuid4()), artist_id=a.id, track_id=req.track_id, area=req.area.strip() or None,
-                      lat=req.lat, lng=req.lng, miles=req.miles, text=req.text.strip(), ask_tour=req.ask_tour, recipients=len(ids))
+                      lat=req.lat, lng=req.lng, miles=req.miles, text=req.text.strip(), ask_tour=req.ask_tour, allow_replies=req.allow_replies,
+                      recipients=len(ids))
     db.add(b)
     await db.flush()
     text = b.text + (f"\n\nWant {a.name} to play your city? Tap here: {tour_url(b.id)}" if b.ask_tour else "")
     subject = (f"{a.name}: should I tour your city?" if b.ask_tour else f"A hello from {a.name}")[:150]
     for uid in ids:
         db.add(MusicMessage(id=str(uuid.uuid4()), sender_id=a.user_id, recipient_id=uid, track_id=req.track_id,
-                            kind="fans", subject=subject, text=text))
+                            kind="fans", subject=subject, text=text, blast_id=b.id))
     await db.commit()
     return {"id": b.id, "recipients": len(ids), "tour_url": tour_url(b.id) if b.ask_tour else None}
 
@@ -243,6 +245,154 @@ async def vote(blast_id: str, request: Request, me: User = Depends(get_current_u
     v.blast_id, v.city, v.country, v.lat, v.lng = b.id, place.get("city"), place.get("country"), place.get("lat"), place.get("lng")
     await db.commit()
     return {"voted": True, "city": v.city}
+
+
+# ── Fans answering: reactions, one short reply, superfans first ──────────────────────────────────────────
+# An artist's message to their listeners is one-way, like a broadcast channel: fans tap a reaction (the artist
+# sees totals) and, only if the artist allowed it on that message, send one short reply. Replies go to the
+# artist's Fan replies folder, never their inbox, sorted by how much each fan has supported them.
+
+REACTIONS = ("❤️", "🔥", "🙌")
+REPLY_MAX = 300
+
+
+class ReactIn(BaseModel):
+    emoji: str = Field(..., max_length=8)
+
+
+class FanReplyIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=REPLY_MAX)
+
+
+async def _received(db: AsyncSession, blast_id: str, me: User) -> MusicFanBlast:
+    """The broadcast, if it was sent to me."""
+    b = await db.get(MusicFanBlast, blast_id)
+    got = b and (await db.execute(select(MusicMessage.id).where(MusicMessage.blast_id == b.id, MusicMessage.recipient_id == me.id)
+                                  .limit(1))).first()
+    if not got:
+        raise HTTPException(404, "Not found")
+    return b
+
+
+async def _counts(db: AsyncSession, blast_ids: list[str]) -> dict[str, dict]:
+    out = {i: {"reactions": {e: 0 for e in REACTIONS}, "replies": 0, "votes": 0} for i in blast_ids}
+    if not blast_ids:
+        return out
+    for bid, emoji, n in (await db.execute(select(MusicFanReaction.blast_id, MusicFanReaction.emoji, func.count())
+                                           .where(MusicFanReaction.blast_id.in_(blast_ids))
+                                           .group_by(MusicFanReaction.blast_id, MusicFanReaction.emoji))).all():
+        out[bid]["reactions"][emoji] = n
+    for bid, n in (await db.execute(select(MusicFanReply.blast_id, func.count()).where(MusicFanReply.blast_id.in_(blast_ids))
+                                    .group_by(MusicFanReply.blast_id))).all():
+        out[bid]["replies"] = n
+    for bid, n in (await db.execute(select(MusicTourVote.blast_id, func.count()).where(MusicTourVote.blast_id.in_(blast_ids))
+                                    .group_by(MusicTourVote.blast_id))).all():
+        out[bid]["votes"] = n
+    return out
+
+
+@router.get("/fans/blasts/{blast_id}/mine")
+async def my_side(blast_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """For the fan reading it: what they can do with this message and what they've done."""
+    b = await _received(db, blast_id, me)
+    r = (await db.execute(select(MusicFanReaction.emoji).where(MusicFanReaction.blast_id == b.id, MusicFanReaction.user_id == me.id))).scalar_one_or_none()
+    rep = (await db.execute(select(MusicFanReply.text).where(MusicFanReply.blast_id == b.id, MusicFanReply.user_id == me.id))).scalar_one_or_none()
+    return {"blast_id": b.id, "reactions": list(REACTIONS), "my_reaction": r, "allow_replies": b.allow_replies,
+            "my_reply": rep, "reply_max": REPLY_MAX, "ask_tour": b.ask_tour, "tour_url": tour_url(b.id) if b.ask_tour else None}
+
+
+@router.post("/fans/blasts/{blast_id}/react")
+async def react(blast_id: str, req: ReactIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """One reaction per fan per message; tapping another one changes it, tapping the same one takes it back."""
+    b = await _received(db, blast_id, me)
+    if req.emoji not in REACTIONS:
+        raise HTTPException(400, "Pick one of " + " ".join(REACTIONS))
+    r = (await db.execute(select(MusicFanReaction).where(MusicFanReaction.blast_id == b.id, MusicFanReaction.user_id == me.id))).scalar_one_or_none()
+    if r and r.emoji == req.emoji:
+        await db.delete(r)
+        mine = None
+    else:
+        if not r:
+            r = MusicFanReaction(id=str(uuid.uuid4()), blast_id=b.id, user_id=me.id, emoji=req.emoji)
+            db.add(r)
+        r.emoji = req.emoji
+        mine = req.emoji
+    await db.commit()
+    return {"my_reaction": mine, "counts": (await _counts(db, [b.id]))[b.id]["reactions"]}
+
+
+@router.post("/fans/blasts/{blast_id}/reply", status_code=201)
+async def fan_reply(blast_id: str, req: FanReplyIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """One short reply, only on messages where the artist asked for replies."""
+    b = await _received(db, blast_id, me)
+    if not b.allow_replies:
+        raise HTTPException(403, "This message doesn't take replies. Send a reaction instead.")
+    if (await db.execute(select(MusicFanReply.id).where(MusicFanReply.blast_id == b.id, MusicFanReply.user_id == me.id))).first():
+        raise HTTPException(409, "You've already replied to this one.")
+    db.add(MusicFanReply(id=str(uuid.uuid4()), blast_id=b.id, artist_id=b.artist_id, user_id=me.id, text=req.text.strip()))
+    await db.commit()
+    return {"my_reply": req.text.strip()}
+
+
+@router.get("/fans/blasts")
+async def my_blasts(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """My messages to my listeners, newest first, with how fans answered: reaction totals, replies, show votes."""
+    a = await my_artist(db, me)
+    rows = (await db.execute(select(MusicFanBlast).where(MusicFanBlast.artist_id == a.id)
+                             .order_by(MusicFanBlast.created_at.desc()).limit(50))).scalars().all()
+    counts = await _counts(db, [b.id for b in rows])
+    unread = dict((await db.execute(select(MusicFanReply.blast_id, func.count()).where(
+        MusicFanReply.artist_id == a.id, MusicFanReply.starred.is_(False)).group_by(MusicFanReply.blast_id))).all())
+    return [{"id": b.id, "text": b.text, "area": b.area, "miles": b.miles, "ask_tour": b.ask_tour, "allow_replies": b.allow_replies,
+             "recipients": b.recipients, "at": _aware(b.created_at).isoformat() if b.created_at else None,
+             **counts[b.id], "unstarred_replies": unread.get(b.id, 0)} for b in rows]
+
+
+@router.get("/fans/blasts/{blast_id}/replies")
+async def blast_replies(blast_id: str, offset: int = 0, limit: int = 100, starred: bool = False,
+                        me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Fan replies to one message, superfans first: the fans who've spent the most on my music lead the list.
+    Each shows a first name and a city, never an email."""
+    a = await my_artist(db, me)
+    b = await db.get(MusicFanBlast, blast_id)
+    if not b or b.artist_id != a.id:
+        raise HTTPException(404, "Not found")
+    spent = (select(MusicListen.user_id.label("uid"), func.coalesce(func.sum(MusicListen.credits), 0).label("spent"),
+                    func.count().label("listens"))
+             .where(MusicListen.artist_id == a.id).group_by(MusicListen.user_id).subquery())
+    q = (select(MusicFanReply, User.display_name, spent.c.spent, spent.c.listens)
+         .join(User, User.id == MusicFanReply.user_id)
+         .outerjoin(spent, spent.c.uid == MusicFanReply.user_id)
+         .where(MusicFanReply.blast_id == b.id))
+    if starred:
+        q = q.where(MusicFanReply.starred.is_(True))
+    total = (await db.execute(select(func.count()).select_from(MusicFanReply).where(MusicFanReply.blast_id == b.id))).scalar_one()
+    rows = (await db.execute(q.order_by(func.coalesce(spent.c.spent, 0).desc(), MusicFanReply.created_at)
+                             .offset(max(0, offset)).limit(max(1, min(limit, 200))))).all()
+    cities = {}
+    uids = [r[0].user_id for r in rows]
+    if uids:
+        for uid, city, at in (await db.execute(select(MusicListen.user_id, MusicListen.city, MusicListen.created_at)
+                                               .where(MusicListen.artist_id == a.id, MusicListen.user_id.in_(uids), MusicListen.city.is_not(None)))).all():
+            if uid not in cities or _aware(at) > cities[uid][1]:
+                cities[uid] = (city, _aware(at))
+    return {"total": total, "offset": offset, "replies": [
+        {"id": r.id, "text": r.text, "starred": r.starred, "at": _aware(r.created_at).isoformat() if r.created_at else None,
+         "fan": {"first_name": ((name or "A fan").split() or ["A fan"])[0], "city": cities.get(r.user_id, (None,))[0],
+                 "spent": num(sp or 0), "listens": ls or 0, "superfan": bool(sp and Decimal(str(sp)) >= 100)}}
+        for r, name, sp, ls in rows]}
+
+
+@router.post("/fans/replies/{reply_id}/star")
+async def star_reply(reply_id: str, on: bool = True, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Mark a reply worth answering (or done)."""
+    a = await my_artist(db, me)
+    r = await db.get(MusicFanReply, reply_id)
+    if not r or r.artist_id != a.id:
+        raise HTTPException(404, "Not found")
+    r.starred = on
+    await db.commit()
+    return {"starred": r.starred}
 
 
 # ── Tour presales ──────────────────────────────────────────────────────────────────────────────────────
