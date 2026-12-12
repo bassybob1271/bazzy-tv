@@ -498,6 +498,7 @@ class MusicArtist(Base):
     socials        = Column(JSON, default=dict)            # {"instagram": url, "tiktok": url, ...}
     representation = Column(JSON, default=list)            # [{"role","name","company","email","phone","territory"}]
     is_published   = Column(Boolean, default=False, nullable=False)
+    vip_paused     = Column(Boolean, default=False, nullable=False, server_default="false")   # VIP messages on hold
     created_at     = Column(DateTime(timezone=True), server_default=func.now())
     updated_at     = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -806,4 +807,82 @@ class MusicFanReply(Base):
     user_id    = Column(String(36), ForeignKey("users.id"), nullable=False)
     text       = Column(String(300), nullable=False)
     starred    = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+# ── VIP: an artist's besties ───────────────────────────────────────────────────────────────────────────
+# Fans are anonymous by default. An artist hands out VIP codes (one shared code for a group, or single-use
+# personal codes), or approves superfans the site suggests. VIPs can message the artist directly (a VIP tab
+# in the inbox), request songs during a show (the artist's stage screen), and ask to meet after the show
+# (a one-night QR pass the door scans). Emails stay private throughout.
+
+class MusicVipCode(Base):
+    __tablename__ = "music_vip_codes"
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    artist_id  = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    code       = Column(String(40), nullable=False, unique=True, index=True)   # stored upper-case
+    kind       = Column(String(10), nullable=False, default="personal")        # personal (one use) | shared
+    label      = Column(String(120))                                           # "Greenhouse show", "Kira"
+    max_uses   = Column(Integer)                                                # empty = no cap (shared)
+    uses       = Column(Integer, nullable=False, default=0)
+    expires_at = Column(DateTime(timezone=True))
+    revoked    = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicVip(Base):
+    __tablename__ = "music_vips"
+    __table_args__ = (UniqueConstraint("artist_id", "user_id", name="uq_music_vip"),)
+
+    id          = Column(String(36), primary_key=True, default=gen_uuid)
+    artist_id   = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id     = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    code_id     = Column(String(36), ForeignKey("music_vip_codes.id", ondelete="SET NULL"))
+    source      = Column(String(10), nullable=False, default="code")      # code | superfan
+    status      = Column(String(10), nullable=False, default="active")    # active | removed
+    daily_limit = Column(Integer, nullable=False, default=5)              # messages a day to the artist
+    created_at  = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicShowNight(Base):
+    """Show mode: while it's on, VIPs can request songs and ask to meet after the show."""
+    __tablename__ = "music_show_nights"
+
+    id            = Column(String(36), primary_key=True, default=gen_uuid)
+    artist_id     = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    title         = Column(String(200))                                    # "The Greenhouse, Brooklyn"
+    requests_open = Column(Boolean, nullable=False, default=True)
+    meet_open     = Column(Boolean, nullable=False, default=True)
+    door_code     = Column(String(8), nullable=False)                      # security enters it once to admit passes
+    started_at    = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    ended_at      = Column(DateTime(timezone=True))
+
+
+class MusicSongRequest(Base):
+    __tablename__ = "music_song_requests"
+    __table_args__ = (Index("ix_song_requests_night", "night_id", "state"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    night_id   = Column(String(36), ForeignKey("music_show_nights.id", ondelete="CASCADE"), nullable=False)
+    user_id    = Column(String(36), ForeignKey("users.id"), nullable=False)
+    track_id   = Column(String(36), ForeignKey("music_tracks.id", ondelete="SET NULL"))
+    song_key   = Column(String(200), nullable=False)          # the track id, or the typed title lower-cased
+    song_title = Column(String(200), nullable=False)
+    note       = Column(String(200))
+    state      = Column(String(10), nullable=False, default="open")    # open | played | skipped
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicMeetRequest(Base):
+    __tablename__ = "music_meet_requests"
+    __table_args__ = (UniqueConstraint("night_id", "user_id", name="uq_meet_request"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    night_id   = Column(String(36), ForeignKey("music_show_nights.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id    = Column(String(36), ForeignKey("users.id"), nullable=False)
+    note       = Column(String(200))
+    state      = Column(String(10), nullable=False, default="pending")  # pending | accepted | declined | admitted
+    pass_token = Column(String(40), unique=True)
+    admitted_at = Column(DateTime(timezone=True))
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

@@ -9,6 +9,7 @@ import { Tracklist, queueFor } from "@/components/music/Tracklist";
 import { ArtistMenus, ArtistSidebar } from "@/components/music/ArtistExtras";
 import { Backdrop, Hero } from "@/components/music/Hero";
 import { PresaleCard } from "@/components/music/PresaleCard";
+import { VipBox } from "@/components/music/VipBox";
 import { Presale } from "@/lib/api";
 
 function kindLabel(k: string) {
@@ -75,6 +76,7 @@ export default function ArtistPageView() {
       <div className="max-w-6xl mx-auto px-4 md:px-8 grid lg:grid-cols-[1fr_380px] gap-10">
         {/* Music */}
         <div className="space-y-10 min-w-0">
+          <VipBox slug={a.slug} artistName={a.name} owner={a.owner} />
           {presales.length > 0 && (
             <div className="grid md:grid-cols-2 gap-4">{presales.map((p) => <PresaleCard key={p.id} p={p} />)}</div>
           )}

@@ -195,6 +195,37 @@ export const api = {
     cancel: (id: string) => request<Presale>(`/music/fans/presales/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
   },
 
+  // ── VIP: an artist's besties ──────────────────────────────────────────────
+  vip: {
+    redeem: (code: string) => request<{ vip: boolean; artist: ArtistCard; already: boolean }>("/music/vip/redeem", { method: "POST", body: JSON.stringify({ code }) }),
+    mine: (slug: string) => request<VipMine>(`/music/vip/artists/${encodeURIComponent(slug)}`),
+    message: (slug: string, text: string) => request<{ status: string }>(`/music/vip/artists/${encodeURIComponent(slug)}/message`, { method: "POST", body: JSON.stringify({ text }) }),
+    request: (slug: string, data: { track_id?: string; title?: string; note?: string }) =>
+      request<{ status: string; song_title: string }>(`/music/vip/artists/${encodeURIComponent(slug)}/request`, { method: "POST", body: JSON.stringify(data) }),
+    meet: (slug: string, note = "") => request<{ status: string }>(`/music/vip/artists/${encodeURIComponent(slug)}/meet`, { method: "POST", body: JSON.stringify({ note }) }),
+    pass: (token: string) => request<VipPass>(`/music/vip/pass/${encodeURIComponent(token)}`),
+    admit: (token: string, door_code: string) => request<VipPass>(`/music/vip/pass/${encodeURIComponent(token)}/admit`, { method: "POST", body: JSON.stringify({ door_code }) }),
+    // artist
+    codes: () => request<VipCode[]>("/music/vip/codes"),
+    makeCodes: (data: { kind: "personal" | "shared"; label?: string; count?: number; code?: string; max_uses?: number | null; days?: number | null }) =>
+      request<VipCode[]>("/music/vip/codes", { method: "POST", body: JSON.stringify(data) }),
+    revoke: (id: string) => request<VipCode>(`/music/vip/codes/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    members: () => request<{ paused: boolean; members: VipMember[] }>("/music/vip/members"),
+    editMember: (id: string, data: { daily_limit?: number; remove?: boolean }) =>
+      request<{ id: string; status: string; daily_limit: number }>(`/music/vip/members/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
+    pause: (paused: boolean) => request<{ paused: boolean }>("/music/vip/pause", { method: "PUT", body: JSON.stringify({ paused }) }),
+    suggestions: () => request<{ member_id: string; first_name: string; city: string | null; spent: number }[]>("/music/vip/suggestions"),
+    approve: (member_id: string) => request<{ status: string }>("/music/vip/suggestions/approve", { method: "POST", body: JSON.stringify({ member_id }) }),
+    startShow: (title: string) => request<VipShow>("/music/vip/show", { method: "POST", body: JSON.stringify({ title }) }),
+    editShow: (data: { requests_open?: boolean; meet_open?: boolean; end?: boolean }) =>
+      request<VipShow | null>("/music/vip/show", { method: "PATCH", body: JSON.stringify(data) }),
+    stage: () => request<VipStage>("/music/vip/stage"),
+    songDone: (song_key: string, state: "played" | "skipped") =>
+      request<{ updated: number }>("/music/vip/stage/song", { method: "POST", body: JSON.stringify({ song_key, state }) }),
+    decideMeet: (id: string, accept: boolean) =>
+      request<{ id: string; state: string }>(`/music/vip/stage/meet/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ accept }) }),
+  },
+
   // ── Split sheets (shared with Bazzy TV and Bazzy Live) ────────────────────
   splits: {
     mine: () => request<SplitSheet[]>("/splits"),
@@ -231,9 +262,9 @@ export interface ArtistCard { id: string; name: string; slug: string; tagline?: 
 export interface CreditLine { name: string; role: string; email?: string; member_id?: string; }
 export interface MemberContact { member_id: string; name: string; via: "message" | "email" | "none"; email?: string; artist_slug: string | null; open: boolean; reason: "busy" | "sent_today" | null; }
 export interface InboxPerson { member_id: string; name: string; artist_slug: string | null; demo: boolean; }
-export interface InboxMessage { id: string; from_me: boolean; text: string; kind: "message" | "hire" | "sync" | "fans"; subject: string | null; track_id: string | null; track_title: string | null; at: string | null; read: boolean; blast_id?: string | null; }
-export interface InboxItem { with: InboxPerson; last: InboxMessage; unread: number; hire: boolean; track_title: string | null; }
-export interface Conversation { with: InboxPerson; messages: InboxMessage[]; can_reply: boolean; contact: MemberContact | null; }
+export interface InboxMessage { id: string; from_me: boolean; text: string; kind: "message" | "hire" | "sync" | "fans" | "vip"; subject: string | null; track_id: string | null; track_title: string | null; at: string | null; read: boolean; blast_id?: string | null; }
+export interface InboxItem { with: InboxPerson; last: InboxMessage; unread: number; hire: boolean; vip?: boolean; track_title: string | null; }
+export interface Conversation { with: InboxPerson; messages: InboxMessage[]; can_reply: boolean; contact: MemberContact | null; vip?: boolean; }
 export interface MyContact { contact_pref: ContactPref; contact_daily_limit: number; email: string; limits: number[]; artist_messages: boolean; }
 export interface ReplyView { from_name: string; to_name: string; text: string; track_title: string | null; sent_at: string | null; }
 export interface CreditMatch {
@@ -336,3 +367,21 @@ export interface FanReply {
   fan: { first_name: string; city: string | null; spent: number; listens: number; superfan: boolean };
 }
 export interface FanMessageMine { blast_id: string; reactions: string[]; my_reaction: string | null; allow_replies: boolean; my_reply: string | null; reply_max: number; ask_tour: boolean; tour_url: string | null; }
+
+// ── VIP ────────────────────────────────────────────────────────────────────
+export interface VipShow { id: string; title: string | null; requests_open: boolean; meet_open: boolean; door_code: string; started_at: string | null; }
+export interface VipMine {
+  artist: ArtistCard; vip: boolean; paused?: boolean; daily_limit?: number; artist_member_id?: string;
+  show: null | { id: string; title: string | null; requests_open: boolean; meet_open: boolean; songs: { id: string; title: string }[];
+    my_requests: { id: string; song_title: string; state: "open" | "played" | "skipped" }[];
+    meet: { state: "pending" | "accepted" | "declined" | "admitted"; pass_url: string | null } | null };
+}
+export interface VipPass { artist: ArtistCard; show: string | null; first_name: string; state: string; valid: boolean; expired: boolean; admitted_at: string | null; }
+export interface VipCode { id: string; code: string; kind: "personal" | "shared"; label: string | null; max_uses: number | null; uses: number; expires_at: string | null; revoked: boolean; live: boolean; }
+export interface VipMember { id: string; member_id: string; first_name: string; city: string | null; spent: number; source: "code" | "superfan"; code_label: string | null; daily_limit: number; since: string | null; }
+export interface VipStage {
+  show: VipShow | null; vips: number;
+  requests: { song_key: string; title: string; count: number; first: { first_name: string; city: string | null } | null; notes: string[]; on_bazzy: boolean }[];
+  done?: { song_key: string; title: string; state: "played" | "skipped" }[];
+  meet: { id: string; first_name: string; city: string | null; spent: number; note: string | null; state: string }[];
+}

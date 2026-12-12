@@ -1348,6 +1348,13 @@ def _msg_out(m: MusicMessage, me_id: str, titles: dict[str, str]) -> dict:
             "at": m.created_at.isoformat() if m.created_at else None, "read": bool(m.read_at) or m.sender_id == me_id}
 
 
+async def _my_vip_artist(db: AsyncSession, my_id: str, their_user_id: str) -> Optional[MusicArtist]:
+    """Their artist page, if I'm one of their VIPs."""
+    from app.models.models import MusicVip
+    return (await db.execute(select(MusicArtist).join(MusicVip, MusicVip.artist_id == MusicArtist.id).where(
+        MusicArtist.user_id == their_user_id, MusicVip.user_id == my_id, MusicVip.status == "active"))).scalar_one_or_none()
+
+
 @router.get("/inbox")
 async def inbox(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """My conversations, newest first: who, the last message, how many I haven't read, and whether any of it
@@ -1360,7 +1367,8 @@ async def inbox(me: User = Depends(get_current_user), db: AsyncSession = Depends
     convos: dict[str, dict] = {}
     for m in msgs:
         other = m.recipient_id if m.sender_id == me.id else m.sender_id
-        c = convos.setdefault(other, {"last": m, "unread": 0, "hire": False, "track_id": None})
+        c = convos.setdefault(other, {"last": m, "unread": 0, "hire": False, "track_id": None, "vip": False})
+        c["vip"] = c["vip"] or m.kind == "vip"
         if m.recipient_id == me.id and not m.read_at:
             c["unread"] += 1
         c["hire"] = c["hire"] or m.kind == "hire"
@@ -1370,7 +1378,7 @@ async def inbox(me: User = Depends(get_current_user), db: AsyncSession = Depends
     tids = {c["track_id"] for c in convos.values() if c["track_id"]}
     titles = dict((await db.execute(select(MusicTrack.id, MusicTrack.title).where(MusicTrack.id.in_(tids)))).all()) if tids else {}
     return [{"with": _person(people[o], slugs), "last": _msg_out(c["last"], me.id, titles), "unread": c["unread"],
-             "hire": c["hire"], "track_title": titles.get(c["track_id"] or "")}
+             "hire": c["hire"], "vip": c["vip"], "track_title": titles.get(c["track_id"] or "")}
             for o, c in convos.items() if o in people]
 
 
@@ -1402,8 +1410,9 @@ async def conversation(member_id: str, me: User = Depends(get_current_user), db:
     contact = await member_contact(member_id, me, db) if other.is_active else None
     # A broadcast from an artist is one-way: it doesn't open a conversation (react or reply on the message)
     started_by_them = any(m.sender_id == member_id and m.kind != "fans" for m in msgs)
+    vip_of_them = await _my_vip_artist(db, me.id, member_id)
     return {"with": _person(other, await _artist_slugs(db, {other.id})), "messages": out,
-            "can_reply": bool(started_by_them and other.is_active),
+            "can_reply": bool((started_by_them or vip_of_them) and other.is_active), "vip": bool(vip_of_them),
             "contact": contact}
 
 
@@ -1419,6 +1428,15 @@ async def send_in_inbox(member_id: str, req: InboxSendIn, me: User = Depends(get
     last_theirs = (await db.execute(select(MusicMessage).where(
         MusicMessage.sender_id == them.id, MusicMessage.recipient_id == me.id, MusicMessage.kind != "fans")
         .order_by(MusicMessage.created_at.desc()).limit(1))).scalar_one_or_none()
+    vip_artist = await _my_vip_artist(db, me.id, them.id)
+    if vip_artist:
+        # I'm one of their VIPs: a direct line, within my daily limit and while they take VIP messages
+        from app.api.routes.music_vip import guard_vip_message
+        await guard_vip_message(db, them.id, me)
+        db.add(MusicMessage(id=str(uuid.uuid4()), sender_id=me.id, recipient_id=them.id, kind="vip", subject="VIP",
+                            reply_to_id=last_theirs.id if last_theirs else None, text=req.text.strip()))
+        await db.commit()
+        return {"status": "sent"}
     if not last_theirs:
         await message_member(member_id, MemberMessageIn(text=req.text, track_id=req.track_id, kind=req.kind, subject=req.subject), me, db)
         return {"status": "sent"}

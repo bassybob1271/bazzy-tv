@@ -156,3 +156,18 @@ can each fan send **one** reply of up to 300 characters. Replies go to the **Fan
 Fans & tours, never the inbox, sorted **superfans first** (by what each fan has spent on the artist's music)
 with a star to mark the ones to answer. The artist's own broadcasts don't show in their inbox, and a fan
 writing back in the thread goes through the normal daily contact limits.
+
+## VIP (an artist's besties)
+
+Fans are anonymous by default; the artist lets VIPs in (Studio → **VIP & shows**):
+
+- **Codes:** personal codes (one use, `VIP-XXXX-XXXX`) or a shared code for a group (`GREENHOUSE-7K2Q`, with a cap and
+  an expiry). Fans enter them on the artist's page. **Superfans** (who've spent ◈100+ on the artist) are suggested;
+  the artist taps **Make VIP**.
+- **A direct line:** VIPs message the artist straight from their page or the inbox (a **★ VIP** tab), two-way, emails
+  private. Up to 5 a day each (artist can change it), **Pause VIP messages**, **Remove**.
+- **Show mode:** the artist starts it at the show. VIPs **request songs** (from the catalog or typed) and ask to
+  **meet after the show**. The **stage screen** (`/stage`, for a phone or iPad by the monitors) stacks requests by
+  song with **Played / Not tonight** (requesters hear back) and lists meet requests. An accepted VIP gets a
+  **one-night QR pass** (`/pass/<token>`); the door scans it and admits with tonight's 4-digit door code (on the
+  stage screen). Passes stop working when the show ends. All free.

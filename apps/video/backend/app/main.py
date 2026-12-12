@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.db.database import engine, Base
 from app.seed import seed_demo_catalog
 from app.seed_live import seed_live_shows, hide_placeholder_replays
-from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_sync, music_fans
+from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_sync, music_fans, music_vip
 import structlog, os
 
 logger = structlog.get_logger()
@@ -86,6 +86,9 @@ async def lifespan(app: FastAPI):
                     ALTER TABLE music_messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
                     ALTER TABLE music_messages ADD COLUMN IF NOT EXISTS blast_id VARCHAR(36);
                     CREATE INDEX IF NOT EXISTS ix_music_messages_blast_id ON music_messages (blast_id);
+                  END IF;
+                  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'music_artists') THEN
+                    ALTER TABLE music_artists ADD COLUMN IF NOT EXISTS vip_paused BOOLEAN NOT NULL DEFAULT false;
                   END IF;
                   IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'music_fan_blasts') THEN
                     ALTER TABLE music_fan_blasts ADD COLUMN IF NOT EXISTS allow_replies BOOLEAN NOT NULL DEFAULT false;
@@ -170,6 +173,7 @@ app.include_router(vault.router,      prefix="/api/v1")
 app.include_router(music.router,      prefix="/api/v1")
 app.include_router(music_sync.router, prefix="/api/v1")
 app.include_router(music_fans.router, prefix="/api/v1")
+app.include_router(music_vip.router,  prefix="/api/v1")
 
 
 @app.get("/health")

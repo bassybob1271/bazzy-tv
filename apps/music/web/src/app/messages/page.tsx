@@ -23,6 +23,7 @@ function Avatar({ name }: { name: string }) {
 
 function KindTag({ kind }: { kind: string }) {
   if (kind === "sync") return <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-[#F5C842]/15 text-[#F5C842]">Sync</span>;
+  if (kind === "vip") return <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-[#F5C842] text-black">VIP</span>;
   if (kind === "fans") return <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-[#E8629A]/15 text-[#E8629A]">From the artist</span>;
   return null;
 }
@@ -34,7 +35,7 @@ function Linked({ text }: { text: string }) {
     if (!/^https?:\/\//.test(p)) return <span key={i}>{p}</span>;
     let href = p;
     try { const u = new URL(p); if (u.hostname.startsWith("music.") || u.hostname === location.hostname) href = u.pathname + u.search; } catch {}
-    const label = href.startsWith("/sync/") ? "Open the sync request →" : href.startsWith("/tour/") ? "Come to my city →" : href.startsWith("/presale/") ? "See the presale →" : p;
+    const label = href.startsWith("/sync/") ? "Open the sync request →" : href.startsWith("/tour/") ? "Come to my city →" : href.startsWith("/presale/") ? "See the presale →" : href.startsWith("/pass/") ? "🎟 Show my backstage pass →" : href.startsWith("/a/") ? "Open their page →" : p;
     return <a key={i} href={href} className="underline font-semibold break-all">{label}</a>;
   })}</>;
 }
@@ -50,6 +51,7 @@ function Messages() {
   const open = params.get("with");
   const { hydrated, isAuthenticated } = useStore();
   const [list, setList] = useState<InboxItem[] | null>(null);
+  const [tab, setTab] = useState<"all" | "vip">("all");
   const [convo, setConvo] = useState<Conversation | null>(null);
   const [text, setText] = useState("");
   const [err, setErr] = useState("");
@@ -102,6 +104,16 @@ function Messages() {
       <div className="grid md:grid-cols-[340px_1fr] rounded-2xl border border-white/8 bg-[#12151E] overflow-hidden min-h-[60vh]">
         {/* Conversations */}
         <aside className={`border-r border-white/8 ${open ? "hidden md:block" : ""}`}>
+          {list && list.some((c) => c.vip) && (
+            <div className="flex gap-1 p-2 border-b border-white/8" role="tablist">
+              {(["all", "vip"] as const).map((t) => (
+                <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+                        className={`flex-1 text-xs py-1.5 rounded-full ${tab === t ? "bg-white/10 text-white font-semibold" : "text-[#A0A8C0]"}`}>
+                  {t === "all" ? "All" : `★ VIP (${list.filter((c) => c.vip).length})`}
+                </button>
+              ))}
+            </div>
+          )}
           {list === null && <div className="p-6 text-sm text-[#5A607A]">Loading…</div>}
           {list && list.length === 0 && (
             <div className="p-6 text-sm text-[#A0A8C0]">
@@ -109,7 +121,7 @@ function Messages() {
             </div>
           )}
           <ul>
-            {(list ?? []).map((c) => {
+            {(list ?? []).filter((c) => tab === "all" || c.vip).map((c) => {
               const active = c.with.member_id === open;
               return (
                 <li key={c.with.member_id}>
@@ -123,6 +135,7 @@ function Messages() {
                       </div>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         {c.hire && <HireTag />}
+                        {c.vip && <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-[#F5C842] text-black">VIP</span>}
                         {c.with.demo && <span className="text-[9px] uppercase tracking-wider text-[#5A607A]">demo</span>}
                       </div>
                       <div className={`text-xs truncate mt-0.5 ${c.unread ? "text-white" : "text-[#A0A8C0]"}`}>
