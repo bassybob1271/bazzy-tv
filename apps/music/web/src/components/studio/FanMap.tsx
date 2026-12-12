@@ -1,6 +1,7 @@
 "use client";
 import "leaflet/dist/leaflet.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { api, ArtistPage, FanBlast, FanCity, FanMap as FanMapData, FanReply, LiveCounter, Presale } from "@/lib/api";
 import { Btn, Card, Field, inputCls } from "./ui";
 
@@ -225,8 +226,23 @@ function Stat({ k, v, c }: { k: string; v: string; c?: string }) {
 function LiveBar({ live, totals }: { live: LiveCounter | null; totals?: { listeners: number; cities: number } }) {
   const gross = useTicker(live?.gross_credits ?? 0);
   const today = useTicker(live?.today.earned ?? 0);
+  // Sync sits with the counter: requests waiting on you, and what licensing has brought in
+  const [sync, setSync] = useState<{ waiting: number; open: number; licensed: number } | null>(null);
+  useEffect(() => {
+    const tick = () => api.sync.deals().then((ds) => {
+      const mine = ds.filter((d) => d.role === "artist" || d.role === "approver");
+      setSync({
+        waiting: mine.filter((d) => d.actions.some((x) => ["respond", "accept", "approve", "counter"].includes(x))).length,
+        open: mine.filter((d) => ["query", "open", "offered", "countered", "accepted"].includes(d.status)).length,
+        licensed: mine.filter((d) => d.status === "licensed").reduce((n, d) => n + (d.fee_credits ?? 0), 0),
+      });
+    }).catch(() => {});
+    tick();
+    const id = setInterval(tick, 30000);
+    return () => clearInterval(id);
+  }, []);
   return (
-    <div className="bg-[#0B0D14] border-t border-white/10 px-4 md:px-6 py-4 grid grid-cols-2 md:grid-cols-5 gap-4 items-center">
+    <div className="bg-[#0B0D14] border-t border-white/10 px-4 md:px-6 py-4 grid grid-cols-2 md:grid-cols-6 gap-4 items-center">
       <div className="col-span-2 md:col-span-2">
         <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-[#A0A8C0]">
           <span className="relative flex w-2 h-2"><span className="absolute inline-flex w-full h-full rounded-full bg-[#3DCC7E] opacity-75 animate-ping" /><span className="relative inline-flex w-2 h-2 rounded-full bg-[#3DCC7E]" /></span>
@@ -245,6 +261,13 @@ function LiveBar({ live, totals }: { live: LiveCounter | null; totals?: { listen
         <div className="text-xl font-black font-mono text-[#E8629A]">{live?.listening_now ?? 0}</div>
         <div className="text-[11px] text-[#5A607A] truncate">{live?.last?.city ? `latest: ${live.last.city}` : "last 5 minutes"}</div>
       </div>
+      <Link href="/sync" className="group rounded-lg -m-2 p-2 hover:bg-white/5">
+        <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">Sync <span className="group-hover:text-[#F5C842]">→</span></div>
+        <div className="text-xl font-black font-mono text-[#F5C842]">◈ {fmt(sync?.licensed ?? 0)}</div>
+        <div className="text-[11px] text-[#5A607A]">
+          {sync?.waiting ? <span className="text-[#F5C842] font-semibold">{sync.waiting} waiting on you</span> : `${sync?.open ?? 0} open request${sync?.open === 1 ? "" : "s"}`}
+        </div>
+      </Link>
       <div>
         <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">On the map</div>
         <div className="text-xl font-black font-mono">{(totals?.listeners ?? 0).toLocaleString()}</div>

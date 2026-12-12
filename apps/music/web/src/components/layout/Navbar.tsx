@@ -11,8 +11,10 @@ const NAV_LINKS = [
   { href: "/videos", label: "Videos & concerts" },
   { href: "/library", label: "My music" },
   { href: "/messages", label: "Messages" },
-  { href: "/sync", label: "Sync" },
 ];
+
+// Industry only (an artist page of their own): the artist back end, opened on the heat map, analytics and live credit counter
+const ADMIN = { href: "/studio#fans", label: "Admin" };
 
 // The other Bazzy apps, shown in every header and in the ☰ menu (set at build time; empty hides a link).
 // "About" in the menu bar opens this app's About page on bazzy.tv.
@@ -54,6 +56,14 @@ export function Navbar() {
   }, [isAuthenticated, pathname]);
 
   const creditBalance = wallet?.credit_balance ?? 0;
+
+
+  // Admin is for industry (accounts with an artist page); fans don't see it. Checked once per sign-in.
+  const [industry, setIndustry] = useState(false);
+  useEffect(() => {
+    if (!isAuthenticated) { setIndustry(false); return; }
+    api.music.role().then((r) => setIndustry(r.industry)).catch(() => setIndustry(false));
+  }, [isAuthenticated]);
 
   return (
     <header
@@ -105,6 +115,13 @@ export function Navbar() {
               )}
             </Link>
           ))}
+          {industry && (
+            <a href={ADMIN.href}
+                  className={`px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap transition-colors ${
+                    pathname === "/studio" ? "text-white bg-white/10" : "text-[#A0A8C0] hover:text-white hover:bg-white/5"}`}>
+              {ADMIN.label}
+            </a>
+          )}
           <a
             href={ABOUT_URL}
             className="hidden md:block px-3 py-1.5 rounded text-sm font-semibold whitespace-nowrap text-white hover:bg-white/5 transition-colors"
@@ -194,12 +211,18 @@ export function Navbar() {
           </a>
           {isAuthenticated && (
             <>
+{industry && (
+              <a href={ADMIN.href} onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
+                Admin <span className="text-[#5A607A] font-normal">· heat map, analytics, credits</span>
+              </a>
+              )}
               <Link href="/studio" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
                 Artist studio
               </Link>
               <Link href="/wallet" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-mono text-[#F5C842] border-b border-white/5">
                 ◈ {wallet ? creditBalance.toLocaleString() : "…"} credits
               </Link>
+
               <button
                 onClick={() => { setMenuOpen(false); if (window.confirm("Sign out?")) logout(); }}
                 className="mt-4 w-full py-2.5 rounded-full border border-white/20 text-sm font-semibold text-[#A0A8C0] hover:text-white hover:border-white/40"

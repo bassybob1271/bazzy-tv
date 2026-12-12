@@ -96,14 +96,23 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
                   {busy === t.id ? "…" : `Buy ◈ ${t.buy_credits}`}
                 </button>
               ) : <span className="hidden md:block w-[74px]" />}
-              {t.has_audio && release.status === "published" && <SyncButton track={t} artistName={artist.name} />}
               <button onClick={() => setOpen(open === t.id ? null : t.id)} className="sm:hidden text-[#A0A8C0] px-1" aria-label="Credits">
                 ⓘ
               </button>
             </div>
             {open === t.id && <SongCredits track={t} />}
-            {open === t.id && t.sync_ready && t.access?.kind !== "owner" && release.status === "published" && (
-              <div className="sm:hidden px-4 pb-3"><SyncButton track={t} artistName={artist.name} compact /></div>
+            {open === t.id && t.has_audio && release.status === "published" && t.access?.kind !== "owner" && (
+              // In the song's Credits: keep it, or license it for sync, side by side
+              <div className="flex flex-wrap items-center gap-2 px-4 md:px-6 pb-4 -mt-1">
+                {(!t.access?.kind || t.access.kind === "play") ? (
+                  <button onClick={() => buy(t)} disabled={busy === t.id}
+                          className="text-[11px] px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-40">
+                    {busy === t.id ? "…" : `Buy ◈ ${t.buy_credits}`}
+                  </button>
+                ) : <span className="text-[11px] text-[#3DCC7E]">Owned</span>}
+                <SyncButton track={t} artistName={artist.name} compact />
+                {!t.sync_ready && <span className="text-[11px] text-[#5A607A]">Not open for sync yet</span>}
+              </div>
             )}
           </li>
         );

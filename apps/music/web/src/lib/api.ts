@@ -93,6 +93,7 @@ export const api = {
     library: () => request<LibraryItem[]>("/music/library"),
 
     // Artist studio
+    role: () => request<{ industry: boolean; artist_slug: string | null }>("/music/me/role"),
     studio: () => request<{ artist: ArtistPage | null; suggested_name?: string; earned_credits?: number }>("/music/me"),
     saveArtist: (data: ArtistIn) => request<{ artist: ArtistPage }>("/music/me", { method: "PUT", body: JSON.stringify(data) }),
     artistImage: (which: "photo" | "banner", file: File) =>

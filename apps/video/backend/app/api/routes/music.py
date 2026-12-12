@@ -638,6 +638,14 @@ def _clean_url(u: str) -> str:
     return u
 
 
+@router.get("/me/role")
+async def my_role(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Light check for the menu: is this account industry (an artist page of its own) or a fan.
+    Industry gets the Admin link (heat map, analytics, credit counter); fans don't."""
+    a = (await db.execute(select(MusicArtist.slug).where(MusicArtist.user_id == me.id))).scalar_one_or_none()
+    return {"industry": a is not None, "artist_slug": a}
+
+
 @router.get("/me")
 async def studio(me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Everything for the artist studio. `artist` is null until they set up a page."""

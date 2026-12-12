@@ -178,3 +178,10 @@ async def test_removed_vip_loses_the_line():
     async with client(MO) as c:
         assert (await c.post("/api/v1/music/vip/artists/tank-and-the-bangas/message", json={"text": "?"})).status_code == 403
         assert (await c.post("/api/v1/music/vip/redeem", json={"code": state["shared"]})).status_code == 403   # can't come back by code
+
+
+async def test_menu_role_industry_or_fan():
+    async with client(ARTIST) as c:
+        assert (await c.get("/api/v1/music/me/role")).json() == {"industry": True, "artist_slug": "tank-and-the-bangas"}
+    async with client(KIRA) as c:
+        assert (await c.get("/api/v1/music/me/role")).json()["industry"] is False
