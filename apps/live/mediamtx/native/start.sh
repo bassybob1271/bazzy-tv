@@ -3,7 +3,8 @@
 #
 # Docker Desktop on macOS can refuse connections from other devices on a cable, such as an ATEM
 # plugged into the Mac, even though everything works from the Mac itself. MediaMTX is one small
-# program, so it runs here natively instead and talks to the Bazzy API on localhost:8000.
+# program, so it runs here natively instead and talks to the Bazzy API on localhost:8000, or wherever
+# BAZZY_API_URL in apps/video/.env points (another Mac over Tailscale, say).
 #
 #   bash start.sh            download MediaMTX once, then (re)start it
 #   bash start.sh install    start it at every login and restart it if it ever stops (launchd)
@@ -50,16 +51,20 @@ fi
 
 SECRET=$(grep -E '^MEDIAMTX_HOOK_SECRET=' "$ENVF" | head -1 | cut -d= -f2- | tr -d ' "')
 [ -n "$SECRET" ] || { echo "✗ MEDIAMTX_HOOK_SECRET is empty in $ENVF"; exit 1; }
+# Where the Bazzy API runs. This Mac by default; when the API lives on another Mac (e.g. the AI mini over
+# Tailscale), set BAZZY_API_URL=http://100.x.x.x:8000 in apps/video/.env and run this again.
+API=$(grep -E '^BAZZY_API_URL=' "$ENVF" | tail -1 | cut -d= -f2- | tr -d ' "')
+API="${API:-http://127.0.0.1:8000}"; API="${API%/}"
 
 # Hooks with the API address, secret and log path written in (MediaMTX doesn't pass our env to hooks).
 for h in on_ready on_notready; do
-  sed -e "s#@API@#http://127.0.0.1:8000#" -e "s#@SECRET@#$SECRET#" -e "s#@LOG@#$LOG#" "$HERE/$h.sh" > "$BIN/$h.sh"
+  sed -e "s#@API@#$API#" -e "s#@SECRET@#$SECRET#" -e "s#@LOG@#$LOG#" "$HERE/$h.sh" > "$BIN/$h.sh"
   chmod 700 "$BIN/$h.sh"
 done
 
 # Same settings as the Docker config, with this Mac's paths and the API on localhost.
 # (macOS sed can't insert lines, so the auth address goes first; paths are quoted for the space in "Bazzy TV")
-printf 'authHTTPAddress: http://127.0.0.1:8000/api/v1/live/ingest/auth?secret=%s\n' "$SECRET" > "$BIN/mediamtx.yml"
+printf 'authHTTPAddress: %s/api/v1/live/ingest/auth?secret=%s\n' "$API" "$SECRET" > "$BIN/mediamtx.yml"
 sed -e "s#recordPath: /recordings/#recordPath: \"$ROOT/recordings/#; /recordPath:/s#\$#\"#" \
     -e "s#sh /hooks/on_ready.sh#sh '$BIN/on_ready.sh'#" \
     -e "s#sh /hooks/on_notready.sh#sh '$BIN/on_notready.sh'#" \
@@ -102,6 +107,7 @@ if pgrep -f "$BIN/mediamtx " >/dev/null && lsof -nP -iTCP:1935 -sTCP:LISTEN >/de
   installed && echo "✓ Starts by itself at every login, and restarts if it ever stops"
   IP=$(ipconfig getifaddr en0 2>/dev/null || true)
   echo "✓ Live ingest running on this Mac (RTMP :1935, HLS :8888). Log: Bazzy TV/ingest.log"
+  echo "✓ Reports to the Bazzy API at $API"
   command -v ffmpeg >/dev/null || echo "  (no ffmpeg here: shows stream fine; the silent on-air preview needs 'brew install ffmpeg')"
 else
   echo "✗ MediaMTX didn't start:"; tail -20 "$LOG"; exit 1
