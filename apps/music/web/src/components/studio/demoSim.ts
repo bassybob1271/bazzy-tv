@@ -65,7 +65,7 @@ export function useDemoMode(): [boolean, (on: boolean) => void] {
 }
 
 type Scale = "platform" | "artist";
-const SCALE = { platform: { listeners: 18_000, perSec: 120, startCredits: 48_000_000 }, artist: { listeners: 900, perSec: 6, startCredits: 1_250_000 } };
+const SCALE = { platform: { listeners: 18_000, perSec: 120, startCredits: 48_000_000 }, artist: { listeners: 4_000, perSec: 45, startCredits: 9_800_000 } };
 
 /** Simulated listening: city heat, "playing now" pulses and counters, moving in real time. */
 export function useDemoSim(on: boolean, scale: Scale, songs: string[], artists: string[] = []) {
@@ -87,8 +87,7 @@ export function useDemoSim(on: boolean, scale: Scale, songs: string[], artists: 
       counters.current.credits += n * 3;
       counters.current.today += n * 3;
       const now = new Date().toISOString();
-      for (let i = 0; i < Math.min(n, scale === "platform" ? 4 : 1); i++) {
-        if (scale === "artist" && Math.random() > 0.5) continue;
+      for (let i = 0; i < Math.min(n, scale === "platform" ? 4 : 3); i++) {
         const c = pickCity();
         recent.current.unshift({ song: songs[Math.floor(Math.random() * songs.length)] || "New single", artist: artists[Math.floor(Math.random() * artists.length)] || "",
                                  city: c[0], country: c[2], lat: c[3] + (Math.random() - 0.5) * 0.6, lng: c[4] + (Math.random() - 0.5) * 0.6, at: now });
@@ -107,7 +106,8 @@ export function useDemoSim(on: boolean, scale: Scale, songs: string[], artists: 
     earned: Math.round(c.listens * grow * 2.16), votes: scale === "artist" ? Math.round(c.listeners / 40) : 0 })), [base, slow]); // eslint-disable-line react-hooks/exhaustive-deps
   const listeners = cities.reduce((a, c) => a + c.listeners, 0);
   const nowPlaying = recent.current.slice(0, 30);
-  const playingNow = Math.round(s.perSec * 60 * 5 / 3);
+  // Listening now drifts a little every tick, like a real crowd
+  const playingNow = Math.round(s.perSec * 60 * 5 / 3 * (1 + 0.04 * Math.sin(tick / 7) + 0.015 * Math.sin(tick / 1.3)));
   return {
     cities, listeners, countries: new Set(cities.map((c) => c.country)).size,
     platformMap: (days: number): PlatformMapData => {

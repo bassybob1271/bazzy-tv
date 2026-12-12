@@ -2,27 +2,13 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, PlatformLive, PlatformMapData } from "@/lib/api";
-import { createDarkMap, heatColor, MAP_CSS } from "./darkMap";
+import { burst, createDarkMap, dotStyle, heatStyle, MAP_CSS } from "./darkMap";
+import { flyToRegion, inView, RegionPicker, useMapView, useTicker } from "./mapBits";
 import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 3 });
 const usd = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const ago = (iso: string) => { const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000)); return s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`; };
-
-/** Counts up smoothly to the latest value. */
-function useTicker(target: number) {
-  const [v, setV] = useState(target);
-  const from = useRef(target);
-  useEffect(() => {
-    const start = performance.now(), a = from.current, b = target;
-    if (a === b) return;
-    let raf = 0;
-    const step = (t: number) => { const k = Math.min(1, (t - start) / 1200); setV(a + (b - a) * (1 - Math.pow(1 - k, 3))); if (k < 1) raf = requestAnimationFrame(step); else from.current = b; };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [target]);
-  return v;
-}
 
 /** Bazzy staff: every artist's listeners on one global map, what's playing right now (green pulses), and all
  *  revenue, live. */
@@ -30,6 +16,8 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
   const el = useRef<HTMLDivElement>(null);
   const L = useRef<any>(null);
   const map = useRef<any>(null);
+  const burstSeen = useRef<Set<string>>(new Set());
+  const burstReady = useRef(false);
   const heat = useRef<any>(null);
   const nowLayer = useRef<any>(null);
   const [days, setDays] = useState(30);
@@ -44,6 +32,8 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
   const data = demo ? simMap : realData;
   const live = demo ? sim.platformLive() : realLive;
   const [ready, setReady] = useState(false);
+  const [region, setRegion] = useState("world");
+  const view = useMapView(map.current, ready);
 
   useEffect(() => { if (!demoLogin) api.team.platformMap(days).then(setData).catch(() => {}); }, [days, demoLogin]);
   useEffect(() => {
@@ -64,6 +54,7 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
       map.current = r.map;
       heat.current = r.L.layerGroup().addTo(r.map);
       nowLayer.current = r.L.layerGroup().addTo(r.map);
+      r.map.on("dragstart", () => setRegion(""));
       setReady(true);
     });
     return () => { dead = true; map.current?.remove(); map.current = null; };
@@ -75,9 +66,9 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
     heat.current.clearLayers();
     const max = Math.max(1, ...data.cities.map((c) => c.listeners));
     for (const c of data.cities) {
-      const k = Math.sqrt(c.listeners / max), col = heatColor(k);
-      Lf.circleMarker([c.lat, c.lng], { pane: "heat", radius: 12 + 44 * k, stroke: false, fillColor: col, fillOpacity: 0.55 + 0.35 * k }).addTo(heat.current);
-      Lf.circleMarker([c.lat, c.lng], { radius: 3 + 8 * k, color: "#fff", weight: 1, opacity: 0.7, fillColor: col, fillOpacity: 0.9 })
+      const k = Math.sqrt(c.listeners / max);
+      Lf.circleMarker([c.lat, c.lng], heatStyle(k)).addTo(heat.current);
+      Lf.circleMarker([c.lat, c.lng], dotStyle(k))
         .bindTooltip(`<b>${c.city}</b>${c.region ? `, ${c.region}` : ""} ${c.country ?? ""} · <span style="color:#E8629A">${c.listeners.toLocaleString()} listeners</span>` +
           `<br><span style="color:#A0A8C0">${c.listens.toLocaleString()} listens · ◈ ${fmt(c.credits)} spent · ${c.artists} artist${c.artists === 1 ? "" : "s"}</span>` +
           (c.top_artist ? `<br><span style="color:#F5C842">Top: ${c.top_artist}</span>` : ""), { direction: "right", offset: [10, 0], className: "bazzy-tip" })
@@ -90,6 +81,17 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
     if (!ready || !Lf || !live) return;
     nowLayer.current.clearLayers();
     const seen = new Set<string>();
+    // Fireworks for plays we haven't seen yet (at most 12 at once, so it stays smooth)
+    let fired = 0;
+    for (const p of live.now_playing) {
+      const id = `${p.song}|${p.at}|${p.lat}|${p.lng}`;
+      if (p.lat != null && p.lng != null && !burstSeen.current.has(id)) {
+        burstSeen.current.add(id);
+        if (burstReady.current && fired < 12) { burst(Lf, map.current, p.lat, p.lng); fired++; }
+      }
+    }
+    burstReady.current = true;   // the first batch only marks what's already there
+    if (burstSeen.current.size > 2000) burstSeen.current = new Set(Array.from(burstSeen.current).slice(-500));
     for (const p of live.now_playing) {
       if (p.lat == null || p.lng == null) continue;
       const key = `${p.lat},${p.lng}`;
@@ -103,6 +105,16 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
 
   const gross = useTicker(live?.gross_credits ?? 0);
   const today = useTicker(live?.today.credits ?? 0);
+  // Scoped to what's on screen: reach, playing now and top countries follow the region you're looking at
+  const scoped = region ? region !== "world" : (view?.zoom ?? 2) > 2;
+  const vis = useMemo(() => {
+    const cities = (data?.cities ?? []).filter((c) => inView(view, c.lat, c.lng));
+    const byC: Record<string, { country: string; listeners: number; credits: number }> = {};
+    for (const c of cities) { const k = c.country ?? "??"; const x = byC[k] ??= { country: k, listeners: 0, credits: 0 }; x.listeners += c.listeners; x.credits += c.credits; }
+    return { cities: cities.length, listeners: cities.reduce((a, c) => a + c.listeners, 0),
+             countries: Object.values(byC).sort((a, b) => b.listeners - a.listeners) };
+  }, [data, view]);
+  const playing = (live?.now_playing ?? []).filter((p) => inView(view, p.lat, p.lng));
 
   return (
     <div className="space-y-4">
@@ -117,6 +129,7 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
         {!demoLogin && <label className="flex items-center gap-1.5 text-xs text-[#A0A8C0]"><input type="checkbox" checked={demoSwitch} onChange={(e) => setDemoSwitch(e.target.checked)} /> Demo</label>}
         <span className="text-xs text-[#5A607A] ml-auto"><span className="inline-block w-2 h-2 rounded-full bg-[#3DCC7E] mr-1 align-middle" /> playing now · glow = listeners</span>
       </div>
+      <RegionPicker value={region} onPick={(r) => { setRegion(r.id); flyToRegion(map.current, r); }} />
       <div className="rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_60px_rgba(232,98,154,.12)]">
         <div ref={el} className="relative z-0 isolate h-[460px] md:h-[560px] w-full" />
         <div className="bg-[#0B0D14] border-t border-white/10 px-4 md:px-6 py-4 grid grid-cols-2 md:grid-cols-6 gap-4 items-center">
@@ -131,15 +144,15 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
           <Stat k="Today" v={`◈ ${fmt(today)}`} sub={`${(live?.today.listens ?? 0).toLocaleString()} listens`} c="#3DCC7E" />
           <Stat k="Playing now" v={(live?.listening_now ?? 0).toLocaleString()} sub="last 5 minutes" c="#3DCC7E" />
           <Stat k="Sync today" v={`◈ ${fmt(live?.today.sync_credits ?? 0)}`} sub="licensed" c="#F5C842" />
-          <Stat k="Reach" v={(data?.totals.listeners ?? 0).toLocaleString()} sub={`${data?.totals.cities ?? 0} cities · ${data?.totals.countries ?? 0} countries`} />
+          <Stat k={scoped ? "Reach in view" : "Reach"} v={vis.listeners.toLocaleString()} sub={`${vis.cities} cities · ${vis.countries.length} countries`} />
         </div>
       </div>
       <div className="grid lg:grid-cols-2 gap-4">
         <section className="rounded-2xl border border-white/8 bg-[#12151E] p-5">
-          <h3 className="font-bold mb-3">Playing now</h3>
-          {!live?.now_playing.length ? <p className="text-sm text-[#5A607A]">Nothing in the last 10 minutes.</p> : (
+          <h3 className="font-bold mb-3">Playing now{scoped ? " · in view" : ""}</h3>
+          {!playing.length ? <p className="text-sm text-[#5A607A]">Nothing{scoped ? " here" : ""} in the last 10 minutes.</p> : (
             <ul className="space-y-1.5 text-sm max-h-80 overflow-y-auto">
-              {live.now_playing.map((p, i) => (
+              {playing.map((p, i) => (
                 <li key={i} className="flex items-center gap-2">
                   <span className="text-[#3DCC7E]">♪</span>
                   <span className="truncate"><b>{p.song}</b> <span className="text-[#A0A8C0]">· {p.artist}</span></span>
@@ -150,13 +163,13 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
           )}
         </section>
         <section className="rounded-2xl border border-white/8 bg-[#12151E] p-5">
-          <h3 className="font-bold mb-3">Top countries</h3>
+          <h3 className="font-bold mb-3">Top countries{scoped ? " · in view" : ""}</h3>
           <ul className="space-y-1.5 text-sm max-h-80 overflow-y-auto">
-            {(data?.countries ?? []).slice(0, 20).map((c) => (
+            {vis.countries.slice(0, 20).map((c) => (
               <li key={c.country} className="flex items-center gap-3">
                 <span className="w-10 font-mono text-[#A0A8C0]">{c.country}</span>
                 <span className="flex-1 h-1.5 rounded-full bg-white/5 overflow-hidden">
-                  <span className="block h-full bg-gradient-to-r from-[#E8629A] to-[#F5C842]" style={{ width: `${(c.listeners / Math.max(1, data!.countries[0].listeners)) * 100}%` }} />
+                  <span className="block h-full bg-gradient-to-r from-[#E8629A] to-[#F5C842]" style={{ width: `${(c.listeners / Math.max(1, vis.countries[0].listeners)) * 100}%` }} />
                 </span>
                 <span className="w-20 text-right font-mono">{c.listeners.toLocaleString()}</span>
                 <span className="w-32 text-right font-mono text-[#F5C842] whitespace-nowrap">◈ {fmt(c.credits)}</span>

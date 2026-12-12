@@ -12,8 +12,11 @@ export async function createDarkMap(el: HTMLElement, isDead: () => boolean): Pro
   map.createPane("heat");
   const hp = map.getPane("heat");
   hp.style.zIndex = "410";
-  hp.style.filter = "blur(14px)";
   hp.style.mixBlendMode = "screen";
+  // A soft edge, not a smear: the glow tightens as you zoom in, so single cities stay readable
+  const soften = () => { hp.style.filter = `blur(${Math.max(2, 8 - (map.getZoom() - 2) * 1.5)}px)`; };
+  soften();
+  map.on("zoomend", soften);
   hp.style.pointerEvents = "none";
   Promise.all([
     fetch("/maps/countries-50m.json").then((r) => r.json()),
@@ -41,10 +44,41 @@ export function heatColor(k: number) {
   return k > 0.66 ? "#FF4D6D" : k > 0.33 ? "#E8629A" : "#B967FF";
 }
 
+/** The glow under a city: kept see-through so dense regions don't melt into one pink sheet. */
+export function heatStyle(k: number) {
+  return { pane: "heat", radius: 8 + 26 * k, stroke: false, fillColor: heatColor(k), fillOpacity: 0.16 + 0.24 * k };
+}
+
+/** The dot on a city (hover it for the numbers). */
+export function dotStyle(k: number) {
+  return { radius: 2.5 + 5 * k, color: "#fff", weight: 0.8, opacity: 0.45, fillColor: heatColor(k), fillOpacity: 0.8 };
+}
+
 export const MAP_CSS = `.bazzy-tip{background:#12151E;border:1px solid rgba(255,255,255,.15);color:#E8ECF7;border-radius:8px;font:12px/1.4 system-ui;padding:6px 9px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
 .bazzy-tip:before{display:none}.leaflet-container{background:#07080D;font-family:inherit}
 .leaflet-control-attribution{background:rgba(7,8,13,.7)!important;color:#5A607A!important}.leaflet-control-attribution a{color:#8A90A8!important}
 .leaflet-bar a{background:#12151E!important;color:#E8ECF7!important;border-color:rgba(255,255,255,.1)!important}
 @keyframes bzpulse{0%{transform:scale(.6);opacity:1}100%{transform:scale(2.6);opacity:0}}
-.bz-now{width:14px;height:14px;border-radius:50%;background:#3DCC7E;box-shadow:0 0 12px #3DCC7E;position:relative}
-.bz-now:after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #3DCC7E;animation:bzpulse 1.6s ease-out infinite}`;
+.bz-now{width:8px;height:8px;margin:3px;border-radius:50%;background:#3DCC7E;box-shadow:0 0 3px #3DCC7E;position:relative}
+.bz-now:after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid #3DCC7E;animation:bzpulse 1.8s ease-out infinite}
+@keyframes bzring{0%{transform:scale(.2);opacity:.9}100%{transform:scale(3.2);opacity:0}}
+@keyframes bzspark{0%{transform:scale(.3);opacity:1}70%{opacity:.9}100%{transform:scale(2.4);opacity:0}}
+@keyframes bzcore{0%{transform:scale(1.8);opacity:1}100%{transform:scale(.2);opacity:0}}
+.bz-burst{position:relative;width:16px;height:16px;pointer-events:none}
+.bz-burst i{position:absolute;inset:0;border-radius:50%}
+.bz-burst .r{border:1.5px solid var(--c);animation:bzring 1.3s ease-out forwards}
+.bz-burst .s{animation:bzspark 1.1s ease-out forwards;box-shadow:0 -14px 0 -6px var(--c),10px -10px 0 -6px #F5C842,14px 0 0 -6px var(--c),10px 10px 0 -6px #F5C842,0 14px 0 -6px var(--c),-10px 10px 0 -6px #F5C842,-14px 0 0 -6px var(--c),-10px -10px 0 -6px #F5C842}
+.bz-burst .k{inset:4px;background:radial-gradient(circle,#fff,var(--c) 55%,transparent 70%);animation:bzcore .8s ease-out forwards}`;
+
+
+const BURST_COLORS = ["#E8629A", "#F5C842", "#FF4D6D", "#B967FF", "#3DCC7E"];
+
+/** A firework where a play just happened: a ring, sparks and a flash, gone in about a second and a half. */
+export function burst(L: any, map: any, lat: number, lng: number) {
+  const c = BURST_COLORS[Math.floor(Math.random() * BURST_COLORS.length)];
+  const m = L.marker([lat, lng], {
+    interactive: false, keyboard: false, zIndexOffset: 2000,
+    icon: L.divIcon({ className: "", iconSize: [16, 16], html: `<div class="bz-burst" style="--c:${c}"><i class="r"></i><i class="s"></i><i class="k"></i></div>` }),
+  }).addTo(map);
+  setTimeout(() => m.remove(), 1500);
+}
