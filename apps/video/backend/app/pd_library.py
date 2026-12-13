@@ -761,7 +761,8 @@ def main():
         return asyncio.run(run_export(args.export_classics))
     if args.import_classics:
         return asyncio.run(run_import(args.import_classics))
-    if args.go or args.remove or args.retry:
+    # --retry only re-queues files already downloaded, so it can run beside a download in progress.
+    if (args.go or args.remove) and not args.retry:
         _lock = single_run_lock(Path(settings.UPLOAD_DIR))  # noqa: F841 (held until exit)
     if args.rehost:
         asyncio.run(run_rehost(args))
