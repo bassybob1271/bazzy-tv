@@ -1,14 +1,52 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { api, Title, HomeRails } from "@/lib/api";
+import { api, Title, HomeRails, SeriesSummary } from "@/lib/api";
 import { TitleCard } from "@/components/ui/TitleCard";
 import { PreviewSlider, Slide } from "@/components/home/PreviewSlider";
 
-function Rail({ label, titles, size = "md", more }: { label: string; titles: Title[]; size?: "sm" | "md" | "lg"; more?: { href: string; label: string } }) {
-  if (!titles || titles.length === 0) return null;
+type Item = { kind: "title"; t: Title } | { kind: "series"; s: SeriesSummary };
+
+/** Episodes of a show fold into one card for the show (Dragnet, not ten Dragnet episodes in a row). */
+function fold(titles: Title[], shows: SeriesSummary[]): Item[] {
+  const seen = new Set<string>();
+  const out: Item[] = [];
+  for (const t of titles) {
+    const s = shows.find((x) => t.title === x.name || t.title.startsWith(`${x.name}:`));
+    if (s) {
+      if (!seen.has(s.show)) { seen.add(s.show); out.push({ kind: "series", s }); }
+    } else out.push({ kind: "title", t });
+  }
+  return out;
+}
+
+function SeriesCard({ s }: { s: SeriesSummary }) {
   return (
-    <section className="mb-10">
+    <Link href={`/series/${s.show}`} className="group block">
+      <div className="relative aspect-[2/3] rounded overflow-hidden bg-[#12151E] mb-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {s.poster_url ? <img src={s.poster_url} alt={s.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
+          : <div className="w-full h-full flex items-center justify-center text-4xl">📺</div>}
+        {/* a stack of cards behind it: this is a whole show */}
+        <span className="absolute inset-x-3 -top-0 h-1 rounded-b bg-[#D4A373]/70" />
+        <span className="absolute top-2 left-2 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded text-black bg-[#D4A373]">Series</span>
+        <span className="absolute bottom-2 right-2 text-[10px] font-bold bg-black/75 text-white px-2 py-0.5 rounded-full">{s.episodes} episodes</span>
+      </div>
+      <p className="text-sm font-semibold leading-tight line-clamp-2">{s.name}</p>
+      <p className="text-xs text-[#7A8095]">{s.years}{s.seasons > 1 ? ` · ${s.seasons} seasons` : ""}</p>
+    </Link>
+  );
+}
+
+/** A row of films: five across on a laptop, wrapping to the next line (no sideways scrolling). Two rows show
+ *  at first; "Show all" opens the rest. */
+function Rail({ label, titles, shows, more }: { label: string; titles: Title[]; shows: SeriesSummary[]; size?: "sm" | "md" | "lg"; more?: { href: string; label: string } }) {
+  const [all, setAll] = useState(false);
+  if (!titles || titles.length === 0) return null;
+  const items = fold(titles, shows);
+  const shown = all ? items : items.slice(0, 10);
+  return (
+    <section className="mb-12">
       <div className="flex items-baseline justify-between gap-4 px-6 md:px-16 mb-4">
         <h2 className="text-lg font-bold text-white">{label}</h2>
         {more && (
@@ -17,11 +55,18 @@ function Rail({ label, titles, size = "md", more }: { label: string; titles: Tit
           </Link>
         )}
       </div>
-      <div className="scroll-x flex gap-4 px-6 md:px-16 pb-2">
-        {titles.map((t) => (
-          <TitleCard key={t.id} title={t} size={size} />
-        ))}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-4 gap-y-6 px-6 md:px-16">
+        {shown.map((it) => it.kind === "series"
+          ? <SeriesCard key={`s-${it.s.show}`} s={it.s} />
+          : <TitleCard key={it.t.id} title={it.t} size="fill" />)}
       </div>
+      {items.length > 10 && (
+        <div className="px-6 md:px-16 mt-4">
+          <button onClick={() => setAll(!all)} className="text-sm font-semibold text-[#A0A8C0] hover:text-white">
+            {all ? "Show less" : `Show all ${items.length}`}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -53,8 +98,10 @@ const RAILS: { key: keyof HomeRails; label: string; size?: "sm" | "md" | "lg"; m
 export default function HomePage() {
   const [rails, setRails] = useState<HomeRails | null>(null);
   const [loading, setLoading] = useState(true);
+  const [shows, setShows] = useState<SeriesSummary[]>([]);
 
   useEffect(() => {
+    api.series.list().then(setShows).catch(() => {});
     api.titles.homeRails()
       .then(setRails)
       .catch((e) => console.error("Failed to load home rails", e))
@@ -81,7 +128,7 @@ export default function HomePage() {
       {rails && (
         <div className="mt-8">
           {RAILS.map(({ key, label, size, more }) => (
-            <Rail key={key} label={label} titles={rails[key] ?? []} size={size} more={more} />
+            <Rail key={key} label={label} titles={rails[key] ?? []} size={size} more={more} shows={shows} />
           ))}
         </div>
       )}
