@@ -189,6 +189,35 @@ FILMS = [
     ("Attack of the Giant Leeches", 1959, 62, H, "Bernard L. Kowalski", "medium",
      "Something in the swamp drags people down to its cave."),
     ("The Killer Shrews", 1959, 69, H, "Ray Kellogg", "medium", "A hurricane strands visitors on an island of giant shrews."),
+    # ── More horror (Dec 2026): silent landmarks (published before 1929) and films whose copyright lapsed ──
+    ("Nosferatu", 1922, 94, H, "F. W. Murnau", "high",
+     "Count Orlok leaves the Carpathians for a plague ship and a German port town. The first great vampire film."),
+    ("The Cabinet of Dr. Caligari", 1920, 76, H, "Robert Wiene", "high",
+     "A carnival hypnotist and his sleepwalker, and a string of murders, in painted, crooked sets. Expressionism's touchstone."),
+    ("The Golem", 1920, 85, H, "Paul Wegener and Carl Boese", "high",
+     "A rabbi in Prague's ghetto brings a clay giant to life to protect his people, and loses control of it."),
+    ("The Phantom of the Opera", 1925, 93, H, "Rupert Julian", "high",
+     "Lon Chaney as the masked genius haunting the Paris Opera, and the unmasking that made audiences faint."),
+    ("The Hunchback of Notre Dame", 1923, 100, H, "Wallace Worsley", "high",
+     "Lon Chaney's Quasimodo, bell-ringer of Notre Dame, in Universal's first great monster spectacle."),
+    ("The Last Man on Earth", 1964, 86, H, "Ubaldo Ragona and Sidney Salkow", "high",
+     "Vincent Price, the lone survivor of a plague that turns the dead into vampires. The film behind Night of the Living Dead."),
+    ("The Brain That Wouldn't Die", 1962, 82, H, "Joseph Green", "high",
+     "A surgeon keeps his fiancée's head alive in a tray while he hunts for a new body. Pure drive-in."),
+    ("Plan 9 from Outer Space", 1957, 79, H, "Ed Wood", "medium",
+     "Aliens raise the dead to stop humanity's doomsday weapon. Bela Lugosi's last appearance."),
+    ("Horror Express", 1972, 88, H, "Eugenio Martín", "medium",
+     "Christopher Lee and Peter Cushing on the Trans-Siberian Express with a thawed monster aboard."),
+    ("Indestructible Man", 1956, 70, H, "Jack Pollexfen", "medium",
+     "Lon Chaney Jr. as an executed killer brought back, bulletproof, for revenge on the men who double-crossed him."),
+    ("The Hideous Sun Demon", 1958, 74, H, "Robert Clarke", "medium",
+     "A scientist exposed to radiation turns into a lizard-man in sunlight."),
+    ("Beast from Haunted Cave", 1959, 75, H, "Monte Hellman", "medium",
+     "Gold robbers hiding in a ski lodge wake something living in the mine."),
+    ("Creature from the Haunted Sea", 1961, 63, H, "Roger Corman", "medium",
+     "Gangsters smuggling Cuban gold blame their murders on a sea monster, until the monster turns out to be real."),
+    ("Night Tide", 1961, 84, H, "Curtis Harrington", "medium",
+     "A young sailor (Dennis Hopper) falls for a carnival 'mermaid' who may be the real thing."),
 ]
 
 
@@ -229,6 +258,8 @@ def is_open(year: int) -> bool:
 
 def wanted(args):
     films = [f for f in FILMS if args.include_medium or f[5] == "high"]
+    if args.category:
+        films = [f for f in films if f[3] == args.category]
     if args.only:
         keep = {norm(t) for t in args.only}
         films = [f for f in films if norm(f[0]) in keep]
@@ -748,6 +779,7 @@ def main():
     ap.add_argument("--rent", type=int, default=0, help="rent price in credits (0 = free)")
     ap.add_argument("--pick", action="append", help='use a specific archive.org item: "Title=identifier"')
     ap.add_argument("--only", action="append", help="just this title (repeatable)")
+    ap.add_argument("--category", choices=[C, D, H], help="just one kind: classics, documentary or horror")
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--publish", action="store_true")
     ap.add_argument("--remove", action="append", help="take an imported film out (repeatable)")
