@@ -1,6 +1,6 @@
 "use client";
 /** Sponsor boards: a thin strip along the bottom, like the boards around a pitch. A logo and a line, no sound,
- *  turning over every 25 seconds. Local businesses show to people in their city, national sponsors to everyone.
+ *  sliding to the next every 15 seconds like a news chiron. Local businesses show to people in their city, national sponsors to everyone.
  *  Nothing shows when there are no sponsors. (The same file lives in the music, films and live sites.) */
 import { useEffect, useRef, useState } from "react";
 
@@ -10,13 +10,13 @@ type Board = { id: string; name: string; line: string; link: string | null; logo
 export function SponsorStrip({ site, fixed = false }: { site: "music" | "video" | "live"; fixed?: boolean }) {
   const [boards, setBoards] = useState<Board[]>([]);
   const [i, setI] = useState(0);
-  const [turn, setTurn] = useState(25);
+  const [turn, setTurn] = useState(15);
   const sent = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let on = true;
     const load = () => fetch(`${BASE}/sponsors/boards?site=${site}`).then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (on && d) { setBoards(d.boards ?? []); setTurn(d.turn_seconds || 25); } }).catch(() => {});
+      .then((d) => { if (on && d) { setBoards(d.boards ?? []); setTurn(d.turn_seconds || 15); } }).catch(() => {});
     load();
     const id = setInterval(load, 10 * 60 * 1000);
     return () => { on = false; clearInterval(id); };
@@ -24,7 +24,7 @@ export function SponsorStrip({ site, fixed = false }: { site: "music" | "video" 
 
   useEffect(() => {
     if (boards.length < 2) return;
-    const id = setInterval(() => setI((x) => (x + 1) % boards.length), turn * 1000);
+    const id = setInterval(() => setI((x) => x + 1), turn * 1000);
     return () => clearInterval(id);
   }, [boards.length, turn]);
 
@@ -42,19 +42,26 @@ export function SponsorStrip({ site, fixed = false }: { site: "music" | "video" 
   }, [b?.id, i]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!b) return null;
-  const tap = () => { fetch(`${BASE}/sponsors/${b.id}/tap?site=${site}`, { method: "POST", keepalive: true }).catch(() => {}); };
-  const inner = (
-    <div key={`${b.id}-${i}`} className="bz-board flex items-center justify-center gap-2.5 h-7 px-3 text-[11px] text-[#8A90A8] min-w-0">
-      <span className="uppercase tracking-[0.18em] text-[9px] text-[#5A607A] flex-shrink-0">{b.local ? "Local sponsor" : "Supported by"}</span>
-      {b.logo && <img src={b.logo} alt="" className="h-4 max-w-[64px] object-contain flex-shrink-0 opacity-90" />}
-      <span className="font-semibold text-[#C9CEDF] flex-shrink-0">{b.name}</span>
-      {b.line && <span className="truncate hidden sm:inline">· {b.line}</span>}
-    </div>
-  );
+  const tap = (x: Board) => { fetch(`${BASE}/sponsors/${x.id}/tap?site=${site}`, { method: "POST", keepalive: true }).catch(() => {}); };
+  const card = (x: Board) => {
+    const inner = (
+      <div className="flex items-center justify-center gap-3 h-full px-4 text-[13px] text-[#8A90A8] min-w-0">
+        <span className="uppercase tracking-[0.18em] text-[10px] text-[#5A607A] flex-shrink-0">{x.local ? "Local sponsor" : "Supported by"}</span>
+        {x.logo && <img src={x.logo} alt="" className="h-5 max-w-[84px] object-contain flex-shrink-0 opacity-90" />}
+        <span className="font-semibold text-[#D4D8E6] flex-shrink-0">{x.name}</span>
+        {x.line && <span className="truncate hidden sm:inline">· {x.line}</span>}
+      </div>
+    );
+    return x.link ? <a href={x.link} target="_blank" rel="noopener sponsored" onClick={() => tap(x)} className="block h-full hover:bg-white/[0.02]">{inner}</a> : inner;
+  };
+  // Like a news chiron: the board slides off to the right as the next one comes in from the left
+  const prev = boards.length > 1 && i > 0 ? boards[(i - 1) % boards.length] : null;
   return (
-    <div className={`${fixed ? "fixed bottom-0 left-0 right-0 z-[55]" : ""} border-t border-white/5 bg-[#07080D]/95 overflow-hidden`}>
-      <style>{`@keyframes bzboard{0%{opacity:0;transform:translateY(100%)}100%{opacity:1;transform:none}}.bz-board{animation:bzboard .6s ease-out}`}</style>
-      {b.link ? <a href={b.link} target="_blank" rel="noopener sponsored" onClick={tap} className="block hover:bg-white/[0.02]">{inner}</a> : inner}
+    <div className={`${fixed ? "fixed bottom-0 left-0 right-0 z-[55]" : ""} relative h-9 border-t border-white/5 bg-[#07080D]/95 overflow-hidden`}>
+      <style>{`@keyframes bzin{0%{transform:translateX(-100%)}100%{transform:none}}@keyframes bzout{0%{transform:none}100%{transform:translateX(100%)}}
+.bz-in{animation:bzin .9s cubic-bezier(.65,0,.35,1) both}.bz-out{animation:bzout .9s cubic-bezier(.65,0,.35,1) both;pointer-events:none}`}</style>
+      {prev && <div key={`out-${prev.id}-${i}`} className="bz-out absolute inset-0">{card(prev)}</div>}
+      <div key={`in-${b.id}-${i}`} className={`${i > 0 ? "bz-in " : ""}absolute inset-0`}>{card(b)}</div>
     </div>
   );
 }

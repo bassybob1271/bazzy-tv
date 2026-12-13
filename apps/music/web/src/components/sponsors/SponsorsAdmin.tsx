@@ -43,7 +43,7 @@ export function SponsorsAdmin() {
   }
 
   return (
-    <Card title="Sponsor boards" sub="Underwriting along the bottom of Bazzy, like the boards around a pitch: a logo and a line, no sound, turning over every 25 seconds. Local sponsors show only to people in their cities."
+    <Card title="Sponsor boards" sub="Underwriting along the bottom of Bazzy, like the boards around a pitch: a logo and a line, no sound, sliding to the next every 15 seconds like a chiron. Local sponsors show only to people in their cities."
           right={!edit && <Btn onClick={() => open()}>+ New sponsor</Btn>}>
       {err && <p className="text-sm text-[#FF8C8C] mb-3">{err}</p>}
       {edit && (
@@ -81,8 +81,8 @@ export function SponsorsAdmin() {
             <Field label="Ends"><input type="date" className={inputCls} value={edit.ends_on} onChange={(e) => setEdit({ ...edit, ends_on: e.target.value })} /></Field>
             <label className="flex items-center gap-2 text-sm pb-2"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> On</label>
           </div>
-          <div className="rounded-lg border border-white/5 bg-[#07080D] h-7 flex items-center justify-center gap-2.5 text-[11px] text-[#8A90A8]">
-            <span className="uppercase tracking-[0.18em] text-[9px] text-[#5A607A]">{edit.scope === "cities" ? "Local sponsor" : "Supported by"}</span>
+          <div className="rounded-lg border border-white/5 bg-[#07080D] h-9 flex items-center justify-center gap-3 text-[13px] text-[#8A90A8]">
+            <span className="uppercase tracking-[0.18em] text-[10px] text-[#5A607A]">{edit.scope === "cities" ? "Local sponsor" : "Supported by"}</span>
             <span className="font-semibold text-[#C9CEDF]">{edit.name || "Business name"}</span>{edit.line && <span>· {edit.line}</span>}
           </div>
           <div className="flex gap-2">
