@@ -218,9 +218,21 @@ function LicenseDoc({ d, onDownload }: { d: SyncDeal; onDownload: () => void }) 
           {row("Fee", `◈ ${L.fee_credits.toLocaleString()} credits (${usd(L.fee_credits)}), paid in full`)}
         </tbody>
       </table>
+      {L.clearance && (
+        <div className="mt-4 rounded-xl border border-[#3DCC7E]/30 bg-[#3DCC7E]/[0.06] p-3 print:border-gray-300 print:bg-white">
+          <p className="text-[11px] uppercase tracking-wider text-[#3DCC7E] print:text-black font-bold">
+            {L.royalty_free ? "Royalty-free · paid in full · " : ""}Clearance code
+          </p>
+          <p className="font-mono text-lg font-black mt-0.5 select-all">{L.clearance.code}</p>
+          <p className="text-xs text-[#A0A8C0] print:text-gray-700 mt-1">
+            If YouTube, Instagram or TikTok claims the music, dispute it with this code. Anyone can check it at{" "}
+            <a href={L.clearance.verify_url} className="underline break-all">{L.clearance.verify_url}</a>
+          </p>
+        </div>
+      )}
       <p className="mt-4 text-xs text-[#A0A8C0] print:text-gray-700 leading-relaxed">{L.rights}</p>
 
-      <h3 className="mt-6 font-bold">Cue sheet</h3>
+      <h3 className="mt-6 font-bold">Cue sheet{L.royalty_free && <span className="ml-2 text-xs font-normal text-[#5A607A]">for your records — not required for a royalty-free license</span>}</h3>
       <div className="overflow-x-auto">
         <table className="mt-2 text-xs w-full border-collapse">
           <thead><tr className="text-left text-[#5A607A] print:text-gray-500">

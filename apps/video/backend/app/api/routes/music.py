@@ -330,8 +330,9 @@ def sync_missing(t: MusicTrack) -> list[str]:
 
 
 def instant_tiers(t: MusicTrack) -> list[str]:
-    """The instant licenses on sale for this song: only while its rights are complete."""
-    if sync_missing(t):
+    """The instant licenses on sale for this song: only while its rights are complete, and only once the
+    artist has confirmed it can be licensed directly (royalty-free for the buyer)."""
+    if sync_missing(t) or not (t.instant or {}).get("direct"):
         return []
     return [k for k in ((t.instant or {}).get("tiers") or []) if k in ("campaign", "indie_film")]
 
