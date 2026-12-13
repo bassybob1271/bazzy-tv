@@ -14,7 +14,7 @@
 /* The Vault: private investor room. This page holds no figures; they load from the Bazzy API
    only for signed-in accounts on the vault list (files live on the server, never in git). */
 :root{--bg:#07070a;--panel:#111118;--panel2:#16161f;--line:#24242f;--ink:#f4f5f8;--ink2:#b9bdcc;--mute:#7a7f96;--brand:#850B1E;--brand2:#c8213b;
-  --films:#e8742c;--live:#ff3d7f;--box:#a77bff;--chat:#b98a14;--black:#2a9fd6;--good:#3dcc7e;--bad:#ff5a5a}
+  --films:#e8742c;--live:#ff3d7f;--box:#a77bff;--chat:#b98a14;--black:#2a9fd6;--music:#3ec97a;--good:#3dcc7e;--bad:#ff5a5a}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 a{color:inherit}
@@ -137,7 +137,7 @@ td.neg{color:#ff8a8a}
   <div class="wrap hero">
     <div class="eyebrow" id="docid"></div>
     <h1 id="headline"></h1>
-    <p class="sub" style="margin-top:14px">A five-year pro forma for the five Bazzy tools — each valued on its own revenue at comparable multiples, then added up. Change the scenario, the multiples or the discount rate and everything below moves with it.</p>
+    <p class="sub" style="margin-top:14px">A five-year pro forma for the six Bazzy tools — each valued on its own revenue at comparable multiples, then added up. Change the scenario, the multiples or the discount rate and everything below moves with it.</p>
     <div class="meta" id="meta"></div>
     <div class="tiles" id="tiles"></div>
   </div>
@@ -153,7 +153,7 @@ td.neg{color:#ff8a8a}
   <section><div class="wrap">
     <div class="eyebrow">Revenue</div>
     <h2>What Bazzy keeps, by tool</h2>
-    <p class="sub">Net revenue only: on films and live, artists' share is paid out at the meter and never counted as Bazzy's revenue.</p>
+    <p class="sub">Net revenue only: on films, live and music, artists' and rights holders' share is paid out at the meter and never counted as Bazzy's revenue.</p>
     <div class="grid2" style="margin-top:16px">
       <div class="panel"><h3>Net revenue by tool</h3><div class="muted" style="font-size:13px">$ millions per year</div>
         <div class="legend" id="leg"></div><div class="chart" id="revChart"></div></div>
@@ -271,6 +271,7 @@ td.neg{color:#ff8a8a}
         let g, r, p;
         if (key === "films") { g = d.viewers[i] * v * d.txns[i] * d.price[i]; r = g * take; p = r - g * a.txn_cogs; }
         else if (key === "live") { g = d.shows[i] * v * d.fans[i] * d.ticket[i]; r = g * take; p = r - g * a.txn_cogs; }
+        else if (key === "music") { g = v * (d.listeners[i] * d.spend[i] + d.licenses[i] * d.license_price[i] + d.syncs[i] * d.sync_fee[i]); r = g * take; p = r - g * a.txn_cogs; }
         else { const u = d[{ box: "subs", chat: "hosts", black: "stations" }[key]][i] * v; r = u * d.arpu[i] * 12; g = r; p = r * d.gm[i]; }
         gmv.push(g); rev.push(r); gp.push(p);
       }
@@ -288,7 +289,7 @@ td.neg{color:#ff8a8a}
     const surplus = ebitda.map((e) => Math.max(0, e) * (1 - a.reserve_pct));
     let accrued = 0, paidSoFar = 0; const coupon = [], part = [];
     surplus.forEach((s) => { accrued += a.coupon * a.raise; const p = Math.min(s, accrued - paidSoFar); paidSoFar += p; coupon.push(p); part.push(a.surplus_share * (s - p)); });
-    const gmvArt = [0, 1, 2, 3, 4].map((i) => T.films.gmv[i] + T.live.gmv[i]);
+    const gmvArt = [0, 1, 2, 3, 4].map((i) => T.films.gmv[i] + T.live.gmv[i] + (T.music ? T.music.gmv[i] : 0));
     return { T, rev, gp, opex, opexLines, ebitda, cash, ev, pv, stake, coupon, part, take, gmvArt,
       need: -Math.min(0, ...cash), impliedRate: Math.pow(ev / a.post_money, 1 / 5) - 1 };
   }
@@ -305,7 +306,7 @@ td.neg{color:#ff8a8a}
   function build() {
     $("docid").textContent = `${D.doc} · ${D.asof} · Confidential`;
     $("headline").textContent = D.title;
-    $("meta").innerHTML = ["SAFE · post-money", "10.0% outside class, never diluted", "8% preferred coupon + 10% surplus participation", "Five tools · one wallet"]
+    $("meta").innerHTML = ["SAFE · post-money", "10.0% outside class, never diluted", "8% preferred coupon + 10% surplus participation", `${D.tools.length === 6 ? "Six" : "Five"} tools · one wallet`]
       .map((t) => `<span class="pill" style="cursor:default">${t}</span>`).join("");
     $("segVol").innerHTML = ["low", "base", "high"].map((k) => `<button type="button" data-v="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("");
     $("segMult").innerHTML = ["Low", "Base", "High"].map((k, i) => `<button type="button" data-m="${i}">${k}</button>`).join("");
@@ -406,7 +407,7 @@ td.neg{color:#ff8a8a}
     const equity = R.ev * R.stake;
     $("tiles").innerHTML = [
       ["The raise", M(a.raise), "SAFE, post-money"], ["Valuation", M(a.post_money, 0), `post-money · ${P(R.stake)} for the investor`],
-      ["2031 net revenue", M(R.rev[4]), `${M(R.gmvArt[4])} through films & live`], ["2031 value (sum of parts)", M(R.ev, 0), `${["low", "base", "high"][st.mult]} multiples`],
+      ["2031 net revenue", M(R.rev[4]), `${M(R.gmvArt[4])} through films, live${D.tools.some((t) => t.key === "music") ? " & music" : ""}`], ["2031 value (sum of parts)", M(R.ev, 0), `${["low", "base", "high"][st.mult]} multiples`],
       ["Value today", M(R.pv), `at a ${P(st.rate, 0)} discount rate`], ["Investor's 10% in 2031", M(equity), `${X(equity / a.raise)} on equity alone`],
     ].map(([k, v, n]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
     revChart(R); cashChart(R);
@@ -422,7 +423,7 @@ td.neg{color:#ff8a8a}
     pl += tr("", "Gross profit", R.gp) + tr("", "Gross margin", R.gp.map((g, i) => g / (R.rev[i] || 1)), (v) => P(v, 0));
     pl += `<tr class="sec"><td colspan="6">Operating expenses</td></tr>` + R.opexLines.map(([n, v]) => tr("", esc(n), v)).join("") + tr("tot", "Total operating expenses", R.opex);
     pl += tr("tot", "EBITDA", R.ebitda) + tr("", "Year-end cash (from the $2.5M)", R.cash);
-    pl += `<tr class="sec"><td colspan="6">Memo</td></tr>` + tr("", "Sales through films & live", R.gmvArt) + tr("", "Paid to artists at the meter", R.gmvArt.map((g) => g * (1 - a.txn_cogs) * st.share));
+    pl += `<tr class="sec"><td colspan="6">Memo</td></tr>` + tr("", D.tools.some((t) => t.key === "music") ? "Sales through films, live & music" : "Sales through films & live", R.gmvArt) + tr("", "Paid to artists at the meter", R.gmvArt.map((g) => g * (1 - a.txn_cogs) * st.share));
     $("pl").innerHTML = pl + "</tbody>";
     // valuation
     const maxEv = Math.max(...D.tools.map((t) => R.T[t.key].ev));
