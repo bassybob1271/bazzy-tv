@@ -5,6 +5,7 @@ import { api, MusicHome, Video } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { VideoStage, VideoThumb } from "@/components/music/VideoPlayer";
 import { RotatingScenes } from "@/components/music/ConcertScene";
+import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 
 export default function Home() {
   const { isAuthenticated } = useStore();
@@ -44,9 +45,11 @@ export default function Home() {
           </div>
         </div>
       </section>
+      {/* Sponsor boards right under the header, where listeners see them without scrolling */}
+      <SponsorStrip site="music" />
 
       {/* What an artist on the platform said */}
-      <section className="relative border-y border-white/8 bg-[linear-gradient(90deg,#E8629A14,transparent_45%,#4F8EF714)] mb-16">
+      <section className="relative border-b border-white/8 bg-[linear-gradient(90deg,#E8629A14,transparent_45%,#4F8EF714)] mb-16">
         <figure className="max-w-6xl mx-auto px-4 md:px-8 py-14 md:py-20">
           <span aria-hidden="true" className="block font-black text-[#E8629A] text-7xl md:text-8xl leading-none -mb-6 md:-mb-8">&ldquo;</span>
           <blockquote className="text-2xl md:text-4xl font-black tracking-tight leading-snug">

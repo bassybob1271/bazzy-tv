@@ -1,18 +1,28 @@
 "use client";
-import { ReactNode } from "react";
-import { ConcertScene } from "@/components/music/ConcertScene";
+import { ReactNode, useState } from "react";
+import { ConcertScene, RotatingScenes } from "@/components/music/ConcertScene";
 import { sceneFor } from "@/lib/scenes";
 
 const isLoop = (u?: string | null) => !!u && /\.(mp4|webm)(\?|$)/i.test(u);
 
-/** Full-bleed backdrop: the artist's video loop or banner photo, else a blurred cover, else a drawn concert scene. */
-export function Backdrop({ banner, cover, genres, seedText }: { banner?: string | null; cover?: string | null; genres: string[]; seedText: string }) {
+/** Full-bleed backdrop, the same as the home page: Greenhouse BK photos cross-fading. The artist's banner sits
+ *  on top when they have one: a photo, or a video loop that fades in once it's playing (if it never loads,
+ *  the photos stay, so the header is never left black). No banner but a cover: the photos, tinted by it. */
+export function Backdrop({ banner, cover }: { banner?: string | null; cover?: string | null; genres?: string[]; seedText?: string }) {
+  const [ready, setReady] = useState(false);
+  const [bad, setBad] = useState(false);
   /* eslint-disable @next/next/no-img-element */
-  if (isLoop(banner)) return <video src={banner!} autoPlay muted loop playsInline preload="auto" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover" />;
-  if (banner) return <img src={banner} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover" />;
-  if (cover) return <img src={cover} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-70" />;
-  const seed = [...seedText].reduce((n, c) => n + c.charCodeAt(0), 0) % 97;
-  return <ConcertScene kind={sceneFor(genres)} seed={seed} className="absolute inset-0" />;
+  return (
+    <>
+      <RotatingScenes caption={!banner || bad} />
+      {isLoop(banner) && !bad && (
+        <video src={banner!} autoPlay muted loop playsInline preload="auto" aria-hidden="true" onPlaying={() => setReady(true)} onError={() => setBad(true)}
+               className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`} />
+      )}
+      {banner && !isLoop(banner) && !bad && <img src={banner} alt="" aria-hidden="true" onError={() => setBad(true)} className="absolute inset-0 w-full h-full object-cover" />}
+      {!banner && cover && <img src={cover} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-30 mix-blend-soft-light" />}
+    </>
+  );
 }
 
 /** The home page look: tall backdrop, dark fade toward the text, content sitting at the bottom. */
