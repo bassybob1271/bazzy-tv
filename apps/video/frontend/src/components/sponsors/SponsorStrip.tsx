@@ -3,11 +3,14 @@
  *  sliding to the next every 15 seconds like a news chiron. Local businesses show to people in their city, national sponsors to everyone.
  *  Nothing shows when there are no sponsors. (The same file lives in the music, films and live sites.) */
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
 type Board = { id: string; name: string; line: string; link: string | null; logo: string | null; local: boolean };
 
-export function SponsorStrip({ site, fixed = false }: { site: "music" | "video" | "live"; fixed?: boolean }) {
+/** `skip`: pages that show the strip elsewhere (under their header), so the bottom one stays off there. */
+export function SponsorStrip({ site, fixed = false, skip = [] }: { site: "music" | "video" | "live"; fixed?: boolean; skip?: string[] }) {
+  const path = usePathname() ?? "";
   const [boards, setBoards] = useState<Board[]>([]);
   const [i, setI] = useState(0);
   const [turn, setTurn] = useState(15);
@@ -41,7 +44,7 @@ export function SponsorStrip({ site, fixed = false }: { site: "music" | "video" 
     return () => clearTimeout(t);
   }, [b?.id, i]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!b) return null;
+  if (!b || skip.includes(path)) return null;
   const tap = (x: Board) => { fetch(`${BASE}/sponsors/${x.id}/tap?site=${site}`, { method: "POST", keepalive: true }).catch(() => {}); };
   const card = (x: Board) => {
     const inner = (

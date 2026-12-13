@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 import { api, Title, HomeRails } from "@/lib/api";
 import { TitleCard } from "@/components/ui/TitleCard";
 import { PreviewSlider, Slide } from "@/components/home/PreviewSlider";
@@ -78,6 +79,8 @@ export default function HomePage() {
     <div className="min-h-screen">
       {/* Upcoming livestream posters, rotating every 5 s */}
       {rails && <PreviewSlider slides={buildSlides(rails)} current={currentShow(rails)} />}
+      {/* Sponsor boards right under the posters, where viewers see them without scrolling */}
+      <div className="mt-6 mb-10"><SponsorStrip site="live" /></div>
 
       {/* Rails */}
       {rails && (
