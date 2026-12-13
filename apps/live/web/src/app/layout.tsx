@@ -39,7 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <a href="/admin" className="hover:text-[#4F8EF7] transition-colors">Admin</a>
           </div>
         </footer>
-        <SponsorStrip site="live" fixed />
+        <SponsorStrip site="live" fixed skip={["/"]} />
       </body>
     </html>
   );
