@@ -14,7 +14,7 @@
 /* The Vault: private investor room. This page holds no figures; they load from the Bazzy API
    only for signed-in accounts on the vault list (files live on the server, never in git). */
 :root{--bg:#07070a;--panel:#111118;--panel2:#16161f;--line:#24242f;--ink:#f4f5f8;--ink2:#b9bdcc;--mute:#7a7f96;--brand:#850B1E;--brand2:#c8213b;
-  --films:#e8742c;--live:#ff3d7f;--box:#a77bff;--chat:#b98a14;--black:#2a9fd6;--music:#3ec97a;--good:#3dcc7e;--bad:#ff5a5a}
+  --films:#e8742c;--live:#ff3d7f;--box:#a77bff;--chat:#b98a14;--black:#2a9fd6;--music:#3ec97a;--sponsors:#f5c842;--good:#3dcc7e;--bad:#ff5a5a}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 a{color:inherit}
@@ -137,7 +137,7 @@ td.neg{color:#ff8a8a}
   <div class="wrap hero">
     <div class="eyebrow" id="docid"></div>
     <h1 id="headline"></h1>
-    <p class="sub" style="margin-top:14px">A five-year pro forma for the six Bazzy tools — each valued on its own revenue at comparable multiples, then added up. Change the scenario, the multiples or the discount rate and everything below moves with it.</p>
+    <p class="sub" style="margin-top:14px">A five-year pro forma for the Bazzy tools and sponsor boards — each valued on its own revenue at comparable multiples, then added up. Change the scenario, the multiples or the discount rate and everything below moves with it.</p>
     <div class="meta" id="meta"></div>
     <div class="tiles" id="tiles"></div>
   </div>
@@ -271,6 +271,7 @@ td.neg{color:#ff8a8a}
         let g, r, p;
         if (key === "films") { g = d.viewers[i] * v * d.txns[i] * d.price[i]; r = g * take; p = r - g * a.txn_cogs; }
         else if (key === "live") { g = d.shows[i] * v * d.fans[i] * d.ticket[i]; r = g * take; p = r - g * a.txn_cogs; }
+        else if (key === "sponsors") { r = v * 12 * (d.local[i] * d.local_price[i] + d.national[i] * d.national_price[i]); g = 0; p = r * d.gm[i]; }
         else if (key === "music") { g = v * (d.listeners[i] * d.spend[i] + d.licenses[i] * d.license_price[i] + d.syncs[i] * d.sync_fee[i]); r = g * take; p = r - g * a.txn_cogs; }
         else { const u = d[{ box: "subs", chat: "hosts", black: "stations" }[key]][i] * v; r = u * d.arpu[i] * 12; g = r; p = r * d.gm[i]; }
         gmv.push(g); rev.push(r); gp.push(p);
@@ -306,7 +307,7 @@ td.neg{color:#ff8a8a}
   function build() {
     $("docid").textContent = `${D.doc} · ${D.asof} · Confidential`;
     $("headline").textContent = D.title;
-    $("meta").innerHTML = ["SAFE · post-money", "10.0% outside class, never diluted", "8% preferred coupon + 10% surplus participation", `${D.tools.length === 6 ? "Six" : "Five"} tools · one wallet`]
+    $("meta").innerHTML = ["SAFE · post-money", "10.0% outside class, never diluted", "8% preferred coupon + 10% surplus participation", `${(() => { const n = D.tools.filter((t) => t.key !== "sponsors").length; return ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven"][n] || n; })()} tools${D.tools.some((t) => t.key === "sponsors") ? " + sponsors" : ""} · one wallet`]
       .map((t) => `<span class="pill" style="cursor:default">${t}</span>`).join("");
     $("segVol").innerHTML = ["low", "base", "high"].map((k) => `<button type="button" data-v="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("");
     $("segMult").innerHTML = ["Low", "Base", "High"].map((k, i) => `<button type="button" data-m="${i}">${k}</button>`).join("");
