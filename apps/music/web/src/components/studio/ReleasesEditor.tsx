@@ -79,7 +79,7 @@ function NewRelease({ onDone, fromMazzy, onSent }: { onDone: () => void; fromMaz
   );
 }
 
-function ReleaseCard({ r, sheets, artistName, onChange }: { r: Release; sheets: SplitSheet[]; artistName: string; onChange: () => void }) {
+function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: Release; sheets: SplitSheet[]; artistName: string; onChange: () => void; picked?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const [uploading, setUploading] = useState(0);
   const [meta, setMeta] = useState({ title: r.title, release_date: r.release_date ?? "", label: r.label ?? "", upc: r.upc ?? "", description: r.description ?? "" });
@@ -116,6 +116,12 @@ function ReleaseCard({ r, sheets, artistName, onChange }: { r: Release; sheets: 
       sub={`${r.kind === "ep" ? "EP" : r.kind} · ${r.tracks.length} songs · ${r.status === "importing" ? "importing from Mazzy…" : r.status}`}
       right={
         <div className="flex gap-2">
+          {published && (picked
+            ? <Btn kind="ghost" title="Shown as the Artist pick on your page. Click to unpin." onClick={() => run(() => api.music.setPick({}))}>📌 Artist pick ✓</Btn>
+            : <Btn kind="ghost" title="Pin this as the Artist pick on your page" onClick={() => {
+                const note = prompt("A short note for your pick (optional), e.g. \"New album out now\"", "") ?? null;
+                if (note !== null) run(() => api.music.setPick({ kind: "release", id: r.id, note }));
+              }}>📌 Pin as pick</Btn>)}
           {published ? <Btn kind="ghost" onClick={() => run(() => api.music.publish(r.id, false))}>Unpublish</Btn>
             : <Btn onClick={() => run(() => api.music.publish(r.id, true))} disabled={r.status === "importing"}>Release it</Btn>}
         </div>
@@ -206,7 +212,7 @@ export function ReleasesEditor({ artist, sheets, onChange, fromMazzy, onSent }: 
   return (
     <div className="space-y-6">
       <NewRelease onDone={onChange} fromMazzy={fromMazzy} onSent={onSent} />
-      {artist.releases.map((r) => <ReleaseCard key={`${r.id}-${r.tracks.length}-${r.status}`} r={r} sheets={sheets} artistName={artist.name} onChange={onChange} />)}
+      {artist.releases.map((r) => <ReleaseCard key={`${r.id}-${r.tracks.length}-${r.status}`} r={r} sheets={sheets} artistName={artist.name} onChange={onChange} picked={artist.pick?.kind === "release" && artist.pick.id === r.id} />)}
     </div>
   );
 }

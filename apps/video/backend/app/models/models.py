@@ -499,6 +499,7 @@ class MusicArtist(Base):
     representation = Column(JSON, default=list)            # [{"role","name","company","email","phone","territory"}]
     is_published   = Column(Boolean, default=False, nullable=False)
     vip_paused     = Column(Boolean, default=False, nullable=False, server_default="false")   # VIP messages on hold
+    pick           = Column(JSON)                          # artist pick: {"kind": "release"|"video", "id": ...}
     created_at     = Column(DateTime(timezone=True), server_default=func.now())
     updated_at     = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

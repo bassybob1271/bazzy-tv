@@ -16,16 +16,18 @@ const USES = [
 export function SyncButton({ track, artistName, compact, big }: { track: Track; artistName: string; compact?: boolean; big?: boolean }) {
   const [open, setOpen] = useState(false);
   const { isAuthenticated } = useStore();
-  if (!track.sync_ready || track.access?.kind === "owner") return null;
+  if (!track.sync_ready) return null;
+  const own = track.access?.kind === "owner";   // the artist sees it as fans do, but can't sync their own song
   return (
     <>
       <button
+        disabled={own}
         onClick={() => {
           if (!isAuthenticated) { window.location.href = `/auth/login?redirect=${encodeURIComponent(location.pathname)}`; return; }
           setOpen(true);
         }}
-        title="License this song for film, TV, ads, games…"
-        className={big ? "inline-flex items-center gap-1.5 text-sm font-bold px-4 py-2 rounded-full border-2 border-[#F5C842] text-[#F5C842] hover:bg-[#F5C842] hover:text-black transition-colors whitespace-nowrap"
+        title={own ? "Fans see this on your song" : "License this song for film, TV, ads, games…"}
+        className={big ? "inline-flex items-center gap-1.5 text-sm font-bold px-4 py-2 rounded-full border-2 border-[#F5C842] text-[#F5C842] hover:bg-[#F5C842] hover:text-black transition-colors whitespace-nowrap disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-[#F5C842] disabled:cursor-default"
                        : `${compact ? "" : "hidden sm:inline-flex"} text-[11px] px-2.5 py-1 rounded-full border border-[#F5C842]/40 text-[#F5C842] hover:bg-[#F5C842]/10 whitespace-nowrap`}
       >
         {big ? "🎬 Sync this song" : "Sync this song"}
@@ -116,16 +118,18 @@ export function LicenseNowButton({ track, big }: { track: Track; big?: boolean }
   const [open, setOpen] = useState(false);
   const { isAuthenticated } = useStore();
   const tiers = track.instant ?? [];
-  if (!tiers.length || track.access?.kind === "owner") return null;
+  if (!tiers.length) return null;
+  const own = track.access?.kind === "owner";
   return (
     <>
       <button
+        disabled={own}
         onClick={() => {
           if (!isAuthenticated) { window.location.href = `/auth/login?redirect=${encodeURIComponent(location.pathname)}`; return; }
           setOpen(true);
         }}
-        title="Pre-cleared license, fixed price, ready to download"
-        className={big ? "inline-flex items-center gap-1.5 text-sm font-bold px-4 py-2 rounded-full text-black hover:brightness-110 whitespace-nowrap"
+        title={own ? "Fans see this on your song" : "Pre-cleared license, fixed price, ready to download"}
+        className={big ? "inline-flex items-center gap-1.5 text-sm font-bold px-4 py-2 rounded-full text-black hover:brightness-110 whitespace-nowrap disabled:opacity-60 disabled:cursor-default"
                        : "inline-flex text-[11px] px-2.5 py-1 rounded-full font-bold text-black whitespace-nowrap"}
         style={{ background: MINT }}
       >

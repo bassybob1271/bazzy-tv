@@ -468,7 +468,11 @@ async def list_artists(q: str = "", db: AsyncSession = Depends(get_db)):
 async def artist_page(slug: str, user: Optional[User] = Depends(optional_user), db: AsyncSession = Depends(get_db)):
     a = (await db.execute(select(MusicArtist).where(MusicArtist.slug == slug))).scalar_one_or_none()
     # The artist, or a team member with full access, sees it as its owner (drafts, private emails)
-    owner = bool(a and covers(await team_access(db, user, a), "full"))
+    who = await team_access(db, user, a) if a else None
+    owner = bool(a and covers(who, "full"))
+    # Bazzy staff (and the demo login) see the page as its editor, but the songs aren't theirs: they get
+    # Buy, License and Sync like any fan. Only the artist and their own team see a song as "yours".
+    mine = who in ("owner", "full")
     if not a or not (a.is_published or owner):
         raise HTTPException(404, "No such artist")
     q = select(MusicRelease).where(MusicRelease.artist_id == a.id)
@@ -487,10 +491,33 @@ async def artist_page(slug: str, user: Optional[User] = Depends(optional_user), 
         "bio": a.bio, "banner_url": file_url(a.banner_key), "is_published": a.is_published, "owner": owner,
         "socials": {k: v for k, v in (a.socials or {}).items() if v},
         "representation": a.representation or [],
-        "releases": [release_out(r, [track_out(t, sheets.get(t.id), acc.get(t.id), owner) for t in r.tracks]) for r in releases],
+        "releases": [release_out(r, [track_out(t, sheets.get(t.id), acc.get(t.id) or (None if mine else {"kind": None}), owner) for t in r.tracks]) for r in releases],
         "reviews": [review_out(v) for v in reviews],
         "videos": [video_out(v) for v in vids] + [show_out(t) for t in shows],
+        "pick": a.pick or None,
     }
+
+
+class PickIn(BaseModel):
+    kind: Optional[Literal["release", "video"]] = None   # empty: no pick (the page shows the newest release)
+    id: Optional[str] = Field(None, max_length=36)
+    note: str = Field("", max_length=140)
+
+
+@router.put("/me/pick")
+async def set_pick(body: PickIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """The artist pick at the top of the page: one release or video the artist pins, with a short note."""
+    a = await my_artist(db, me)
+    if not body.kind or not body.id:
+        a.pick = None
+    else:
+        model = MusicRelease if body.kind == "release" else MusicVideo
+        x = await db.get(model, body.id)
+        if not x or x.artist_id != a.id:
+            raise HTTPException(404, "That isn't one of yours.")
+        a.pick = {"kind": body.kind, "id": body.id, "note": body.note.strip()}
+    await db.commit()
+    return {"pick": a.pick}
 
 
 @router.get("/releases/{release_id}")

@@ -493,3 +493,15 @@ async def test_contact_limits_and_anonymous_replies():
         assert (await c.get("/api/v1/music/reply?t=bogus")).status_code == 400
         # A reply link isn't a sign-in
         assert (await c.get("/api/v1/music/playlists", headers={"Authorization": f"Bearer {token}"})).status_code == 401
+
+
+async def test_artist_pick():
+    async with client(ARTIST) as c:
+        slug = (await c.get("/api/v1/music/me")).json()["artist"]["slug"]
+        assert (await c.put("/api/v1/music/me/pick", json={"kind": "release", "id": "nope"})).status_code == 404
+        r = await c.put("/api/v1/music/me/pick", json={"kind": "release", "id": state["release"], "note": "New one!"})
+        assert r.json()["pick"] == {"kind": "release", "id": state["release"], "note": "New one!"}
+        assert (await c.get(f"/api/v1/music/artists/{slug}")).json()["pick"]["id"] == state["release"]
+        assert (await c.put("/api/v1/music/me/pick", json={})).json()["pick"] is None
+    async with client(FAN) as c:
+        assert (await c.put("/api/v1/music/me/pick", json={"kind": "release", "id": state["release"]})).status_code in (403, 404)
