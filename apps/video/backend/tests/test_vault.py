@@ -5,7 +5,7 @@ os.makedirs(f"{_tmp}/vault")
 open(f"{_tmp}/vault/vault.json", "w").write('{"ok": true}')
 open(f"{_tmp}/secret.txt", "w").write("nope")
 os.environ.update({"DATABASE_URL": f"sqlite+aiosqlite:///{_tmp}/v.db", "SECRET_KEY": "test-secret-" + "x" * 40, "SEED_DEMO": "false",
-                   "REDIS_URL": "redis://127.0.0.1:1/0", "VAULT_DIR": f"{_tmp}/vault", "VAULT_EMAILS": "Boss@Example.com"})
+                   "REDIS_URL": "redis://127.0.0.1:1/0", "VAULT_DIR": f"{_tmp}/vault", "VAULT_EMAILS": "Boss@Example.com", "UPLOAD_DIR": f"{_tmp}/uploads"})
 import httpx, pytest, pytest_asyncio  # noqa: E402
 from app.db.database import AsyncSessionLocal, Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
@@ -41,3 +41,17 @@ async def test_only_the_listed_account_gets_in():
         assert r.status_code == 200 and r.json() == {"ok": True} and "no-store" in r.headers["cache-control"]
         for bad in ["..%2Fsecret.txt", ".env", "%2E%2E%2Fsecret.txt", "missing.pdf"]:
             assert (await boss.get(f"/api/v1/vault/files/{bad}")).status_code == 404
+
+
+async def test_last_good_vault_json_while_files_are_swapped():
+    path = f"{_tmp}/vault/vault.json"
+    async with c(BOSS) as boss:
+        assert (await boss.get("/api/v1/vault/files/vault.json")).json() == {"ok": True}   # remembered as last good
+        os.remove(path)                                                                       # moved out mid-swap
+        assert (await boss.get("/api/v1/vault/files/vault.json")).json() == {"ok": True}
+        open(path, "w").write('{"half": ')                                                   # half-written
+        assert (await boss.get("/api/v1/vault/files/vault.json")).json() == {"ok": True}
+        open(path, "w").write('{"v": 13}')                                                   # the new one lands
+        assert (await boss.get("/api/v1/vault/files/vault.json")).json() == {"v": 13}
+        os.remove(path)
+        assert (await boss.get("/api/v1/vault/files/vault.json")).json() == {"v": 13}
