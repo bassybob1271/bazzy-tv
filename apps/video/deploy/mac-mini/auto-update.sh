@@ -6,12 +6,15 @@
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/auto-update.sh" install    # once: checks every 5 minutes from now on
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/auto-update.sh" now        # check and update right now
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/auto-update.sh" status     # last lines of the log
+#   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/auto-update.sh" force      # update now even mid-conversion
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/auto-update.sh" uninstall  # stop checking
 #
 # Safe by design:
 #   - Never touches .env, the database or uploaded media; only code from main.
 #   - Skips (and logs why) if this copy has local edits, or main can't be fast-forwarded.
 #   - Waits while a Bazzy Live show is on air, so a rebuild never cuts a show off.
+#   - Holds back the api/worker rebuild while a film is converting or a classics import is
+#     downloading (a rebuild kills both mid-way); the other sites still update. "force" overrides.
 #   - Rebuilds only the sites whose code changed:
 #       apps/video/backend  → api, worker, beat     apps/video/frontend → Bazzy TV site
 #       apps/live/web       → Bazzy Live site       apps/chat/web       → Bazzy Chat site
@@ -30,6 +33,7 @@ ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
 VIDEO="$ROOT/apps/video"
 export PATH="${BAZZY_EXTRA_PATH:+$BAZZY_EXTRA_PATH:}/opt/homebrew/bin:/usr/local/bin:/Applications/Docker.app/Contents/Resources/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
+FORCE="${FORCE:-0}"
 mkdir -p "$(dirname "$LOG")" "$(dirname "$DEPLOYED")"
 log() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG"; }
 
@@ -142,6 +146,31 @@ check() {
   docker info >/dev/null 2>&1 || { open -a Docker; for _ in $(seq 1 40); do docker info >/dev/null 2>&1 && break; sleep 3; done; }
 
   cd "$VIDEO" || exit 1
+
+  # A film converting (ffmpeg in a worker) or a classics import downloading (inside the api container)
+  # dies when those containers are rebuilt, and hours of work start over. Hold the backend back until
+  # they're done; everything else still updates. Not marked as deployed, so the next check retries.
+  local held=0
+  if [ "$FORCE" != 1 ] && { [ "$all" = 1 ] || printf '%s\n' "${services[@]+"${services[@]}"}" | grep -qx api; }; then
+    local jobs=0 c n
+    for c in $(docker compose -p "$PROJECT" ps -q worker api 2>/dev/null); do
+      n=$(docker exec "$c" sh -c 'for p in /proc/[0-9]*; do tr "\0" " " < $p/cmdline 2>/dev/null; echo; done' 2>/dev/null \
+            | grep -cE '^(ffmpeg |python -u -m app\.pd_library)')
+      jobs=$((jobs + ${n:-0}))
+    done
+    if [ "$jobs" -gt 0 ]; then
+      held=1
+      all=0
+      local keep=() s
+      for s in "${services[@]+"${services[@]}"}"; do case "$s" in api|worker|beat) ;; *) keep+=("$s") ;; esac; done
+      services=("${keep[@]+"${keep[@]}"}")
+      [ "$(grep -c '^apps/video/docker-compose.yml$' <<<"$changed")" -gt 0 ] && \
+        services+=(frontend live-web chat-web music-web hub)
+      log "waiting: $jobs conversion/import job(s) running; api/worker update held until they finish (force: auto-update.sh force)"
+      if [ ${#services[@]} -eq 0 ]; then exit 0; fi
+    fi
+  fi
+
   if [ "$all" = 1 ]; then
     log "rebuilding everything (docker-compose.yml changed)"
     docker compose -p "$PROJECT" up -d --build >>"$LOG" 2>&1
@@ -153,7 +182,9 @@ check() {
   if [ $rc -eq 0 ] && grep -q '^apps/hub/nginx.conf$' <<<"$changed"; then
     docker compose -p "$PROJECT" up -d --force-recreate --no-deps hub >>"$LOG" 2>&1 && log "bazzy.tv web server reloaded (nginx.conf changed)"
   fi
-  if [ $rc -eq 0 ]; then echo "$here" > "$DEPLOYED"; log "done ✓ (running $(git -C "$ROOT" rev-parse --short "$here"))"; else log "REBUILD FAILED: see the lines above; the previous version keeps running"; fi
+  if [ $rc -eq 0 ] && [ "$held" = 1 ]; then
+    log "other sites updated; api/worker still on the previous version until the jobs finish"
+  elif [ $rc -eq 0 ]; then echo "$here" > "$DEPLOYED"; log "done ✓ (running $(git -C "$ROOT" rev-parse --short "$here"))"; else log "REBUILD FAILED: see the lines above; the previous version keeps running"; fi
   # Every rebuild leaves old images and build cache behind; on a nearly full disk that fills Docker's
   # disk until it goes read-only and stops. Clear what nothing uses any more.
   docker image prune -f >>"$LOG" 2>&1
@@ -168,6 +199,7 @@ case "${1:-}" in
   uninstall) uninstall ;;
   status)    status ;;
   now)       check; status ;;
+  force)     FORCE=1; check; status ;;
   check)     check ;;
   *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
