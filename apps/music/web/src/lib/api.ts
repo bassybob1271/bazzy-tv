@@ -155,7 +155,11 @@ export const api = {
 
   // ── Sync licensing ─────────────────────────────────────────────────────────
   sync: {
-    config: () => request<{ use_types: { value: string; label: string }[] }>("/music/sync/config"),
+    config: () => request<{ use_types: { value: string; label: string }[]; instant: InstantTier[] }>("/music/sync/config"),
+    instant: (trackId: string, data: { tier: InstantTierKey; project: string; company?: string; agree: boolean }) =>
+      request<SyncDeal>(`/music/sync/tracks/${encodeURIComponent(trackId)}/instant`, { method: "POST", body: JSON.stringify(data) }),
+    setInstant: (trackId: string, tiers: InstantTierKey[], confirm: boolean) =>
+      request<{ instant: InstantTierKey[] }>(`/music/sync/tracks/${encodeURIComponent(trackId)}/instant`, { method: "PUT", body: JSON.stringify({ tiers, confirm }) }),
     ask: (trackId: string, data: SyncQueryIn) =>
       request<SyncDeal>(`/music/sync/tracks/${encodeURIComponent(trackId)}`, { method: "POST", body: JSON.stringify(data) }),
     deals: () => request<SyncDeal[]>("/music/sync/deals"),
@@ -306,8 +310,14 @@ export interface Track {
   has_audio: boolean; plays: number; access: { kind: "owner" | "buy" | "play" | null; expires_at?: string };
   earned_credits?: number; gross_credits?: number;
   master: MasterRights; sync_ready: boolean;
+  instant?: InstantTierKey[];          // instant licenses on sale for this song
   // artist only
   sync_missing?: string[]; publishing_share?: number; publishers_paid?: boolean;
+}
+export type InstantTierKey = "campaign" | "indie_film";
+export interface InstantTier {
+  key: InstantTierKey; name: string; usd: number; credits: number; for: string; use: string;
+  media: string; territory: string; term: string; not_covered: string;
 }
 export interface Release {
   id: string; title: string; kind: string; release_date: string | null; description?: string | null; label?: string | null; upc?: string | null;

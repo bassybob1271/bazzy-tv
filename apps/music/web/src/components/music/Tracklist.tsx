@@ -5,7 +5,7 @@ import { usePlayer, fmtTime, QueueItem } from "@/store/usePlayer";
 import { useStore } from "@/store/useStore";
 import { SongCredits } from "./SongCredits";
 import { AddToPlaylist } from "./AddToPlaylist";
-import { SyncButton } from "./SyncRequest";
+import { LicenseNowButton, SyncButton } from "./SyncRequest";
 
 const PINK = "#E8629A";
 
@@ -109,6 +109,7 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
                       {busy === t.id ? "…" : `Buy · ◈ ${t.buy_credits}`}
                     </button>
                   ) : <span className="text-sm font-semibold text-[#3DCC7E]">✓ Owned</span>}
+                  <LicenseNowButton track={t} big />
                   {t.sync_ready ? <SyncButton track={t} artistName={artist.name} big />
                     : <span className="text-[11px] text-[#5A607A]">Not open for sync yet</span>}
                 </>

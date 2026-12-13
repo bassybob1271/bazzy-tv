@@ -58,6 +58,7 @@ async def test_demo_catalog():
         song = page["releases"][0]["tracks"][0]
         assert len(song["splits"]) >= 10 and len(song["credits"]) >= 15
         assert all(t["sync_ready"] for r in page["releases"] for t in r["tracks"])
+        assert all(t["instant"] == ["campaign", "indie_film"] for r in page["releases"] for t in r["tracks"])
         assert page["representation"][0]["role"] == "Booking agent" and page["reviews"]
         p = (await c.get(f"/api/v1/music/tracks/{song['id']}/preview")).json()
         f = await c.get(p["url"])

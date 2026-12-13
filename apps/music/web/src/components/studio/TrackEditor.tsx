@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { api, CreditLine, PublishingLine, SplitSheet, SplitShareIn, Track } from "@/lib/api";
+import { api, CreditLine, InstantTierKey, PublishingLine, SplitSheet, SplitShareIn, Track } from "@/lib/api";
 import { Btn, Field, inputCls, RowsEditor } from "./ui";
 import { useStudioAccess } from "./access";
 
@@ -165,6 +165,7 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
         {!track.sync_ready && (track.sync_missing?.length ?? 0) > 0 && (
           <p className="mt-2 text-[11px] text-[#A0A8C0]">To turn sync on, add: {track.sync_missing!.join(", ")}.</p>
         )}
+        {track.sync_ready && <InstantLicenses track={track} />}
       </Section>
 
 {isOwner && (
@@ -194,6 +195,59 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
           <span className="text-xs text-[#A0A8C0]">{track.plays.toLocaleString()} plays · ◈ {track.earned_credits.toLocaleString()} paid out</span>
         )}
         {msg && <span className={`text-sm ${msg === "Saved" ? "text-[#3DCC7E]" : "text-[#FF8C8C]"}`}>{msg}</span>}
+      </div>
+    </div>
+  );
+}
+
+
+/** Instant licenses: pre-cleared, fixed price. The artist turns each one on for the song. */
+const INSTANT_OPTS: { key: InstantTierKey; name: string; usd: number; what: string }[] = [
+  { key: "campaign", name: "Campaign", usd: 250, what: "Small businesses, brands and creators: social posts, reels, online ads · worldwide · 1 year" },
+  { key: "indie_film", name: "Indie film", usd: 500, what: "One independent film (budget under $1M) with its trailer: festivals, online, streaming · worldwide · perpetuity" },
+];
+
+function InstantLicenses({ track }: { track: Track }) {
+  const [on, setOn] = useState<InstantTierKey[]>(track.instant ?? []);
+  const [pick, setPick] = useState<InstantTierKey[]>(track.instant ?? []);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const changed = [...pick].sort().join() !== [...on].sort().join();
+  const turningOn = pick.some((k) => !on.includes(k));
+  async function save() {
+    setBusy(true); setMsg("");
+    try {
+      const r = await api.sync.setInstant(track.id, pick, confirm);
+      setOn(r.instant); setPick(r.instant); setConfirm(false);
+      setMsg(r.instant.length ? "Saved: fans can license this song instantly." : "Instant licenses are off for this song.");
+    } catch (x: any) { setMsg(x.message); }
+    setBusy(false);
+  }
+  return (
+    <div className="mt-4 rounded-xl border border-[#3DCC7E]/25 bg-[#3DCC7E]/[0.04] p-3">
+      <div className="flex items-center gap-2">
+        <span className="font-bold text-sm">⚡ Instant licenses</span>
+        <span className="text-[11px] text-[#A0A8C0]">Fixed price, no back and forth. The fee is paid out like any sync deal, publishers first.</span>
+      </div>
+      <div className="mt-2 space-y-2">
+        {INSTANT_OPTS.map((o) => (
+          <label key={o.key} className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1 accent-[#3DCC7E]" checked={pick.includes(o.key)}
+                   onChange={(e) => setPick(e.target.checked ? [...pick, o.key] : pick.filter((k) => k !== o.key))} />
+            <span><b>{o.name} · ${o.usd}</b> <span className="text-[#A0A8C0]">— {o.what}</span></span>
+          </label>
+        ))}
+      </div>
+      {turningOn && (
+        <label className="mt-3 flex items-start gap-2 text-xs text-[#F5C842]">
+          <input type="checkbox" className="mt-0.5 accent-[#F5C842]" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+          <span>Every rights holder on this song (master owner and each publisher) agrees to these instant licenses at these prices.</span>
+        </label>
+      )}
+      <div className="mt-3 flex items-center gap-3">
+        <Btn onClick={save} disabled={busy || !changed || (turningOn && !confirm)}>{busy ? "Saving…" : "Save instant licenses"}</Btn>
+        {msg && <span className="text-xs text-[#A0A8C0]">{msg}</span>}
       </div>
     </div>
   );

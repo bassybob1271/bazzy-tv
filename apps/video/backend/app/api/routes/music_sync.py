@@ -11,6 +11,10 @@ A music supervisor, filmmaker, agency or brand asks to use a song in their proje
   5. licensed   when the last holder approves, the fee is paid out (master side by the song's split, publishing
                 side by the publishing shares), and the client gets the license, the cue sheet and the master.
 
+Instant licenses skip all of that: for songs whose rights holders have pre-cleared them, anyone can license
+the song on the spot at a fixed price — $250 for a campaign, $500 for an indie film — and gets the license,
+cue sheet and master straight away. Paid out exactly like a negotiated deal.
+
 Either side can walk away before it's licensed (declined / withdrawn / passed); held credits go straight back.
 The button only shows on songs whose master and publishing rights are filled in (see music.sync_missing).
 Everything happens in the Bazzy inbox: no one sees anyone's email address.
@@ -29,7 +33,8 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from app.api.routes.music import _charge, _publishing_view, file_url, sync_missing, team_access, DEMO_MAIL_DOMAIN
+from app.api.routes.music import (_charge, _publishing_view, file_url, instant_tiers, my_artist, sync_missing,
+                                  team_access, DEMO_MAIL_DOMAIN)
 from app.core.config import settings
 from app.core.security import get_current_user
 from app.db.database import get_db
@@ -207,7 +212,9 @@ async def _release_hold(db: AsyncSession, d: MusicSyncDeal, t: MusicTrack):
 
 @router.get("/config")
 async def sync_config():
-    return {"use_types": [{"value": u, "label": USE_LABELS[u]} for u in USE_TYPES]}
+    return {"use_types": [{"value": u, "label": USE_LABELS[u]} for u in USE_TYPES],
+            "instant": [{"key": k, **{f: v[f] for f in ("name", "usd", "credits", "for", "use", "media", "territory", "term", "not_covered")}}
+                        for k, v in INSTANT.items()]}
 
 
 @router.post("/tracks/{track_id}", status_code=201)
@@ -495,6 +502,100 @@ def _license(d: MusicSyncDeal, t: MusicTrack, a: MusicArtist, r: Optional[MusicR
         "approved_by": [{"side": h["side"], "name": h["name"], "at": h.get("at")} for h in d.approvals or []],
         "paid_to": len(paid),
     }
+
+
+# ── Instant licenses: pre-cleared, fixed price, no back and forth ───────────────────────────────────────
+
+INSTANT = {
+    "campaign": {
+        "name": "Campaign", "usd": 250, "credits": Decimal("25000"), "use_type": "ad",
+        "for": "Small businesses, brands, influencers and creators",
+        "use": "One campaign for one brand or creator: social posts, reels, online ads, a website or YouTube video",
+        "media": "Online and social media, including paid social and online video ads",
+        "territory": "Worldwide", "term": "1 year from the license date",
+        "not_covered": "TV or radio broadcast, cinema, and re-selling or re-licensing the music",
+    },
+    "indie_film": {
+        "name": "Indie film", "usd": 500, "credits": Decimal("50000"), "use_type": "film",
+        "for": "Independent films, shorts and documentaries",
+        "use": "One independent film (production budget under $1M), including its trailer and festival promotion",
+        "media": "Festivals, online, streaming and video on demand",
+        "territory": "Worldwide", "term": "Perpetuity",
+        "not_covered": "TV broadcast advertising, use in another production, and re-selling or re-licensing the music",
+    },
+}
+
+
+class InstantIn(BaseModel):
+    tier: Literal["campaign", "indie_film"]
+    project: str = Field(min_length=2, max_length=300)
+    company: str = Field("", max_length=200)
+    agree: bool = False
+
+
+class InstantSetIn(BaseModel):
+    tiers: list[Literal["campaign", "indie_film"]] = []
+    confirm: bool = False   # "every rights holder on this song agrees to these instant licenses"
+
+
+@router.put("/tracks/{track_id}/instant")
+async def set_instant(track_id: str, req: InstantSetIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """The artist (or their team with sync access) turns instant licenses on or off for a song."""
+    a = await my_artist(db, me, "sync")
+    t = await db.get(MusicTrack, track_id)
+    if not t or t.artist_id != a.id:
+        raise HTTPException(404, "No such song")
+    tiers = sorted(set(req.tiers))
+    if tiers:
+        if sync_missing(t):
+            raise HTTPException(409, "Fill in the master and publishing rights first.")
+        if not req.confirm:
+            raise HTTPException(400, "Confirm that every rights holder on this song agrees to instant licenses.")
+        t.instant = {"tiers": tiers, "by": me.id, "at": _now().isoformat()}
+    else:
+        t.instant = None
+    flag_modified(t, "instant")
+    await db.commit()
+    return {"instant": instant_tiers(t)}
+
+
+@router.post("/tracks/{track_id}/instant", status_code=201)
+async def buy_instant(track_id: str, req: InstantIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """License a song on the spot at the tier's fixed price. Paid from the wallet, paid out at once to the
+    master and publishing sides, and the license, cue sheet and master are ready straight away."""
+    if not req.agree:
+        raise HTTPException(400, "Agree to the license terms first.")
+    tier = INSTANT[req.tier]
+    t = await db.get(MusicTrack, track_id)
+    a = await db.get(MusicArtist, t.artist_id) if t else None
+    r = await db.get(MusicRelease, t.release_id) if t else None
+    if not t or not a or not a.is_published or not r or r.status != "published":
+        raise HTTPException(404, "No such song")
+    if a.user_id == me.id:
+        raise HTTPException(400, "That's your song.")
+    if req.tier not in instant_tiers(t):
+        raise HTTPException(409, "This song isn't offered with that instant license.")
+    fee = tier["credits"]
+    n = (await db.execute(select(func.count()).select_from(MusicSyncDeal))).scalar_one() + 1
+    d = MusicSyncDeal(id=str(uuid.uuid4()), number=f"BZS-{_now().year}-{n:04d}", track_id=t.id, artist_id=a.id,
+                      client_id=me.id, status="accepted", project=req.project.strip(), company=req.company.strip() or None,
+                      use_type=tier["use_type"], use_detail=f"Instant license · {tier['name']}: {tier['use']}",
+                      media=tier["media"], territory=tier["territory"], term=tier["term"], fee_credits=fee,
+                      held_credits=0, offer_by="client", approvals=[], history=[])
+    db.add(d)
+    await _charge(db, me, fee, f"Instant license · {tier['name']} · {t.title} ({d.number})", f"music:sync:{d.id}")
+    d.held_credits = fee
+    artist_user = await db.get(User, a.user_id)
+    cleared = (t.instant or {}).get("at")
+    d.approvals = [{**h, "state": "approved", "at": cleared, "pre_cleared": True} for h in await _holders(db, t, artist_user)]
+    _log(d, "client", "instant", fee, tier["name"])
+    await _maybe_close(db, d, t, a)
+    d.license["grant"]["instant"] = {"tier": tier["name"], "not_covered": tier["not_covered"]}
+    d.license["rights"] = ("Instant license, pre-cleared by every rights holder listed. " + d.license["rights"]
+                           + f" Not covered: {tier['not_covered']}.")
+    flag_modified(d, "license")
+    await db.commit()
+    return await _full(db, d, t, a, "client")
 
 
 # ── Reading ─────────────────────────────────────────────────────────────────────────────────────────────

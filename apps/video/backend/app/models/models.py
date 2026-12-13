@@ -550,6 +550,8 @@ class MusicTrack(Base):
     # Who owns the sound recording, for sync licenses: {"owner": "Skinny Records", "email": private approver,
     # "percent": the master side's share of a sync fee (default 50, the rest goes to the publishing side)}
     master        = Column(JSON, default=dict)
+    # Instant licenses the rights holders have pre-cleared: {"tiers": ["campaign", "indie_film"], "by", "at"}
+    instant       = Column(JSON)
     # The publishing side of every listen and purchase, paid to the publishers first (basis points of the
     # creator share: 1500 = 15%); the rest is the master side, paid by the song's split sheet. Only taken when
     # every publisher has an email to be paid at; a song the artist wrote and publishes keeps it all anyway.

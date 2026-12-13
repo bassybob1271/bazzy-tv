@@ -13,7 +13,7 @@ const fmtDur = (s: number | null) => (s ? `${Math.floor(s / 60)}:${String(s % 60
 
 const EVENT: Record<string, string> = {
   query: "asked about the song", interested: "said they're interested", passed: "passed", offer: "offered", counter: "countered",
-  accepted: "accepted", approved: "approved", declined: "declined", withdrawn: "withdrew", licensed: "Licensed and paid out",
+  accepted: "accepted", approved: "approved", instant: "licensed instantly (pre-cleared)", declined: "declined", withdrawn: "withdrew", licensed: "Licensed and paid out",
 };
 
 export default function SyncDealPage() {

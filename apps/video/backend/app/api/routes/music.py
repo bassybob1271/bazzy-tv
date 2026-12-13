@@ -329,6 +329,13 @@ def sync_missing(t: MusicTrack) -> list[str]:
     return missing
 
 
+def instant_tiers(t: MusicTrack) -> list[str]:
+    """The instant licenses on sale for this song: only while its rights are complete."""
+    if sync_missing(t):
+        return []
+    return [k for k in ((t.instant or {}).get("tiers") or []) if k in ("campaign", "indie_film")]
+
+
 def track_out(t: MusicTrack, sheet: Optional[SplitSheet] = None, access: Optional[dict] = None, owner: bool = False) -> dict:
     d = {"id": t.id, "release_id": t.release_id, "position": t.position, "title": t.title,
          "duration_sec": t.duration_sec, "isrc": t.isrc, "iswc": t.iswc, "p_line": t.p_line, "c_line": t.c_line,
@@ -336,6 +343,7 @@ def track_out(t: MusicTrack, sheet: Optional[SplitSheet] = None, access: Optiona
          "play_credits": t.play_credits, "buy_credits": t.buy_credits,
          "credits": _credits_view(t.credits, owner), "publishing": _publishing_view(t.publishing, owner),
          "master": _master_view(t.master, owner), "sync_ready": not sync_missing(t), "splits": _split_view(sheet),
+         "instant": instant_tiers(t),
          "has_audio": bool(t.audio_key), "plays": t.plays,
          "access": access or {"kind": "owner" if owner else None}}
     if owner:
