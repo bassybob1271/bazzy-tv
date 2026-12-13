@@ -1,7 +1,7 @@
 "use client";
 import "leaflet/dist/leaflet.css";
 import { createDarkMap, dotStyle, heatStyle, MAP_CSS, milestone } from "./darkMap";
-import { CircleButton, CitySearch, FireworksNote, flyToPlace, flyToRegion, inView, RegionPicker, useCrowd, useDragCircle, useMapView, useMilestones, useTicker } from "./mapBits";
+import { BigCounter, CircleButton, CitySearch, TrophyShelf, FireworksNote, flyToPlace, flyToRegion, inView, RegionPicker, useCrowd, useDragCircle, useMapView, useMilestones, useTicker } from "./mapBits";
 import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -227,6 +227,8 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
       {!demoLogin && <SentMessages key={sentKey} />}
       {data && data.presales.length > 0 && <Presales list={data.presales} onChange={load} />}
 
+      {data && data.cities.length > 0 && <TrophyShelf cities={data.cities} onPick={(c) => map.current?.flyTo([c.lat, c.lng], 6)} />}
+
       {data && data.cities.length > 0 && (
         <Card title="Top cities" sub="Hover a city on the map for the same numbers.">
           <div className="divide-y divide-white/5">
@@ -279,12 +281,12 @@ function LiveBar({ live, totals, scoped }: { live: LiveCounter | null; totals?: 
   }, []);
   return (
     <div className="bg-[#0B0D14] border-t border-white/10 px-4 md:px-6 py-4 grid grid-cols-2 md:grid-cols-6 gap-4 items-center">
-      <div className="col-span-2 md:col-span-2">
+      <div className="col-span-2 md:col-span-2 min-w-0">
         <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-[#A0A8C0]">
           <span className="relative flex w-2 h-2"><span className="absolute inline-flex w-full h-full rounded-full bg-[#3DCC7E] opacity-75 animate-ping" /><span className="relative inline-flex w-2 h-2 rounded-full bg-[#3DCC7E]" /></span>
           Fans have spent on your music
         </div>
-        <div className="text-2xl md:text-4xl font-black font-mono text-[#F5C842] tabular-nums whitespace-nowrap">◈ {gross >= 100000 ? Math.round(gross).toLocaleString() : gross.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</div>
+        <BigCounter value={gross} />
         <div className="text-xs text-[#5A607A]">{usd(gross)} · ◈ {fmt(live?.paid_credits ?? 0)} paid out to you and your team</div>
       </div>
       <div>

@@ -3,7 +3,7 @@ import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, PlatformLive, PlatformMapData } from "@/lib/api";
 import { createDarkMap, dotStyle, heatStyle, MAP_CSS, milestone } from "./darkMap";
-import { CircleButton, CitySearch, FireworksNote, flyToPlace, flyToRegion, GeoCircle, inCircle, inView, radiusLabel, RegionPicker, useCrowd, useDragCircle, useMapView, useMilestones, useTicker } from "./mapBits";
+import { BigCounter, CircleButton, CitySearch, TrophyShelf, FireworksNote, flyToPlace, flyToRegion, GeoCircle, inCircle, inView, radiusLabel, RegionPicker, useCrowd, useDragCircle, useMapView, useMilestones, useTicker } from "./mapBits";
 import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 3 });
@@ -156,12 +156,12 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
           {crowd && <div className="absolute bottom-3 left-3 z-[500] rounded-md bg-[#0A0C14]/85 border border-white/10 px-2.5 py-1 text-[11px] text-[#A0A8C0]"><span className="inline-block w-1.5 h-1.5 rounded-full bg-[#3DCC7E] mr-1.5 align-middle" />Each dot is someone listening now · placed around the city, not where they are</div>}
         </div>
         <div className="bg-[#0B0D14] border-t border-white/10 px-4 md:px-6 py-4 grid grid-cols-2 md:grid-cols-6 gap-4 items-center">
-          <div className="col-span-2">
+          <div className="col-span-2 min-w-0">
             <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-[#A0A8C0]">
               <span className="relative flex w-2 h-2"><span className="absolute inline-flex w-full h-full rounded-full bg-[#3DCC7E] opacity-75 animate-ping" /><span className="relative inline-flex w-2 h-2 rounded-full bg-[#3DCC7E]" /></span>
               All revenue, all artists
             </div>
-            <div className="text-2xl md:text-4xl font-black font-mono text-[#F5C842] tabular-nums whitespace-nowrap">◈ {gross >= 100000 ? Math.round(gross).toLocaleString() : gross.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</div>
+            <BigCounter value={gross} />
             <div className="text-xs text-[#5A607A]">{usd(gross)} · ◈ {fmt(live?.paid_credits ?? 0)} paid to creators</div>
           </div>
           <Stat k="Today" v={`◈ ${fmt(today)}`} sub={`${(live?.today.listens ?? 0).toLocaleString()} listens`} c="#3DCC7E" />
@@ -201,6 +201,7 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
           </ul>
         </section>
       </div>
+      {data && data.cities.length > 0 && <TrophyShelf cities={data.cities} onPick={(c) => { setRegion(""); map.current?.flyTo([c.lat, c.lng], 6); }} />}
     </div>
   );
 }
