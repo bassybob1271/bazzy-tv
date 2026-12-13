@@ -90,7 +90,7 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
       <div className="max-w-6xl mx-auto px-4 md:px-8 space-y-14">
         {/* Popular, and on the right: Reviews/Team/Links, then the Artist pick */}
         {(
-          <div className="grid lg:grid-cols-[1fr_340px] gap-10">
+          <div className="grid lg:grid-cols-[1fr_380px] gap-10">
             {popRelease && (
               <section className="min-w-0">
                 <div className="flex items-center gap-5 mb-4">
@@ -113,23 +113,25 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
               <section>
                 <h2 className="text-2xl md:text-3xl font-black tracking-tight mb-4">Artist pick</h2>
                 {"release" in pick && pick.release ? (
-                  <div className="flex gap-4 items-start">
-                    <Link href={`/r/${pick.release.id}`} className="flex-shrink-0">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {pick.release.artwork_url ? <img src={pick.release.artwork_url} alt="" className="w-28 h-28 rounded-lg object-cover shadow-xl" /> : <div className="w-28 h-28 rounded-lg bg-[#1A1D2E]" />}
-                    </Link>
-                    <div className="min-w-0 pt-1">
+                  <div className="group rounded-2xl border border-white/8 bg-[#12151E] p-3 hover:bg-[#161a26] transition-colors">
+                    <div className="relative aspect-square rounded-xl overflow-hidden bg-[#1A1D2E] shadow-xl">
+                      <Link href={`/r/${pick.release.id}`} aria-label={pick.release.title} className="absolute inset-0">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {pick.release.artwork_url && <img src={pick.release.artwork_url} alt="" className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500" />}
+                      </Link>
                       {pick.note && (
-                        <span className="inline-flex items-center gap-2 rounded-full bg-white text-black text-xs font-semibold pl-1 pr-3 py-1 mb-2 max-w-full">
+                        <span className="absolute top-3 left-3 inline-flex items-center gap-2 rounded-full bg-white text-black text-xs font-semibold pl-1 pr-3 py-1 max-w-[85%] shadow-lg">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           {a.photo_url ? <img src={a.photo_url} alt="" className="w-5 h-5 rounded-full object-cover" /> : <span className="w-5 h-5 rounded-full" style={{ background: PINK }} />}
                           <span className="truncate">{pick.note}</span>
                         </span>
                       )}
-                      <Link href={`/r/${pick.release.id}`} className="block font-black text-lg leading-tight hover:underline">{pick.release.title}</Link>
-                      <p className="text-sm text-[#A0A8C0]">{kindLabel(pick.release.kind)}{year(pick.release) ? ` · ${year(pick.release)}` : ""}</p>
-                      <button onClick={() => playRelease(pick.release!)} className="mt-2 text-xs font-bold px-3 py-1.5 rounded-full text-black" style={{ background: PINK }}>▶ Play</button>
+                      <div className="absolute right-3 bottom-3"><PlayDisc size={56} on={playing && pick.release.tracks.some((t) => t.id === current)} label={`Play ${pick.release.title}`} onClick={() => playRelease(pick.release!)} /></div>
                     </div>
+                    <Link href={`/r/${pick.release.id}`} className="block px-1 pt-3 pb-1">
+                      <div className="font-black text-xl leading-tight hover:underline">{pick.release.title}</div>
+                      <div className="text-sm text-[#A0A8C0] mt-0.5">{kindLabel(pick.release.kind)}{year(pick.release) ? ` · ${year(pick.release)}` : ""} · {pick.release.tracks.length} {pick.release.tracks.length === 1 ? "song" : "songs"}</div>
+                    </Link>
                   </div>
                 ) : "video" in pick && pick.video ? (
                   <div>
