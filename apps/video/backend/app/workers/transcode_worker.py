@@ -30,7 +30,18 @@ def transcode_title(self, title_id: str, master_path: str):
     from app.db.database import AsyncSessionLocal
 
     async def _run():
+        from pathlib import Path
+        from app.models.models import Title
         async with AsyncSessionLocal() as db:
+            title = await db.get(Title, title_id)
+            # A job can be delivered twice (a worker restarted mid-job is re-sent hours later).
+            # Never redo or undo finished work, and don't fail on a file that's already been cleared.
+            if title is None:
+                return None                       # title was removed
+            if title.hls_manifest_url:
+                return title.hls_manifest_url     # already converted
+            if not Path(master_path).exists():
+                return None                       # nothing to convert; --retry re-downloads it
             svc = TranscodeService()
             hls_url = await svc.ingest_and_transcode(db, title_id, master_path)
             return hls_url
