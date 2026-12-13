@@ -119,13 +119,17 @@ services:
     volumes:
       - ./backend:/app
       - media_uploads:/tmp/bazzy_uploads
-    # FFmpeg available via ubuntu base image
+    # FFmpeg available via ubuntu base image.
+    # Sized for the Bazzy AI Mac mini (M5 Pro, 64 GB), which also runs BazzyAI's models outside Docker,
+    # so this leaves most of the RAM for them. Override in .env: TRANSCODE_WORKERS, TRANSCODE_CPUS,
+    # TRANSCODE_MEMORY. Docker Desktop's own limit (Settings → Resources) must be at least
+    # workers × cpus and workers × memory, or Docker caps it lower.
     deploy:
-      replicas: 2
+      replicas: ${TRANSCODE_WORKERS:-2}
       resources:
         limits:
-          cpus: "2.0"
-          memory: 4G
+          cpus: "${TRANSCODE_CPUS:-4}"
+          memory: ${TRANSCODE_MEMORY:-6G}
 
   # ─────────────────────────────────────────────
   # Celery Beat scheduler (nightly algo recalc)
