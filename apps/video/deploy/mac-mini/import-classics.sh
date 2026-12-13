@@ -6,6 +6,7 @@
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh"            # preview only
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --go       # add the next 5
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --go --limit 20
+#   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --go --category horror --include-medium --limit 10   # just horror
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --status
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --publish  # finished ones go live
 #   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --remove "Title"  # take one out to redo it
