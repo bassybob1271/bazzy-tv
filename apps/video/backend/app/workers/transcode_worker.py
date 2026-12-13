@@ -23,8 +23,10 @@ celery_app.conf.update(
 
 
 @celery_app.task(bind=True, name="transcode_title", max_retries=3)
-def transcode_title(self, title_id: str, master_path: str):
-    """Async transcode task. Runs on OCI GPU compute worker."""
+def transcode_title(self, title_id: str, master_path: str, keep_live: bool = False):
+    """Async transcode task. Runs on OCI GPU compute worker.
+    keep_live: re-host a film that's already live from an outside link (the demo films on the
+    Internet Archive): it keeps playing from there until the B2 copy is ready, then switches."""
     import asyncio
     from app.services.transcode_service import TranscodeService
     from app.db.database import AsyncSessionLocal
@@ -38,12 +40,14 @@ def transcode_title(self, title_id: str, master_path: str):
             # Never redo or undo finished work, and don't fail on a file that's already been cleared.
             if title is None:
                 return None                       # title was removed
-            if title.hls_manifest_url:
-                return title.hls_manifest_url     # already converted
+            url = title.hls_manifest_url or ""
+            external = url.startswith(("http://", "https://"))
+            if url and not (keep_live and external):
+                return url                        # already converted (or already re-hosted)
             if not Path(master_path).exists():
                 return None                       # nothing to convert; --retry re-downloads it
             svc = TranscodeService()
-            hls_url = await svc.ingest_and_transcode(db, title_id, master_path)
+            hls_url = await svc.ingest_and_transcode(db, title_id, master_path, keep_live=keep_live)
             return hls_url
 
     try:

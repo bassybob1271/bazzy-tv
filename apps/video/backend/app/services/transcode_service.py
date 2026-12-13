@@ -33,11 +33,15 @@ class TranscodeService:
         self.work_dir = Path(work_root)
         self.work_dir.mkdir(parents=True, exist_ok=True)
 
-    async def ingest_and_transcode(self, db: AsyncSession, title_id: str, master_path: str) -> str:
+    async def ingest_and_transcode(self, db: AsyncSession, title_id: str, master_path: str,
+                                   keep_live: bool = False) -> str:
         """Transcode, upload to B2, mark the title ready for review.
-        Returns the B2 key of the HLS master playlist (titles/<id>/master.m3u8)."""
-        await db.execute(update(Title).where(Title.id == title_id).values(status=ContentStatus.PROCESSING))
-        await db.commit()
+        Returns the B2 key of the HLS master playlist (titles/<id>/master.m3u8).
+        keep_live: the title is already live from an outside link; leave its status alone (it keeps
+        playing from that link while this runs) and just switch it to the B2 copy at the end."""
+        if not keep_live:
+            await db.execute(update(Title).where(Title.id == title_id).values(status=ContentStatus.PROCESSING))
+            await db.commit()
 
         job_dir = self.work_dir / title_id
         shutil.rmtree(job_dir, ignore_errors=True)
@@ -59,20 +63,19 @@ class TranscodeService:
             storage.upload_dir(out, hls_prefix(title_id))
 
             key = f"{hls_prefix(title_id)}/master.m3u8"
-            await db.execute(
-                update(Title).where(Title.id == title_id).values(
-                    hls_manifest_url=key,              # B2 key; players get it via /api/v1/stream
-                    runtime_minutes=max(1, int(probe["duration"]) // 60),
-                    status=ContentStatus.REVIEW,
-                )
-            )
+            values = dict(hls_manifest_url=key,           # B2 key; players get it via /api/v1/stream
+                          runtime_minutes=max(1, int(probe["duration"]) // 60))
+            if not keep_live:
+                values["status"] = ContentStatus.REVIEW
+            await db.execute(update(Title).where(Title.id == title_id).values(**values))
             await db.commit()
             # Only now is the original safe to drop: it's archived on B2.
             Path(master_path).unlink(missing_ok=True)
             return key
         except Exception:
-            await db.execute(update(Title).where(Title.id == title_id).values(status=ContentStatus.PENDING))
-            await db.commit()
+            if not keep_live:      # a re-hosted film stays live on its old link
+                await db.execute(update(Title).where(Title.id == title_id).values(status=ContentStatus.PENDING))
+                await db.commit()
             raise
         finally:
             # Keep the master on failure so a retry (or the classics importer's --retry) can use it.

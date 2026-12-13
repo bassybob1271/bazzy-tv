@@ -11,6 +11,8 @@ filmmaker upload. Run it through deploy/mac-mini/import-classics.sh, which calls
 
     python -m app.pd_library --remove "Title"  # take an imported film out (DB + B2) so it can be redone
     python -m app.pd_library --retry           # restart films whose conversion stopped or failed
+    python -m app.pd_library --rehost          # preview: demo films still streaming from archive.org
+    python -m app.pd_library --rehost --go     # copy them onto B2 (they stay live while converting)
     python -m app.pd_library --export-classics F / --import-classics F   # carry the imported films across a
                                                  database swap (docs/MOVE-TO-AI-MINI.md)
 
@@ -466,6 +468,73 @@ async def run_preview_or_import(args):
           "then --publish to put finished ones live.\n")
 
 
+# ── re-host the demo films ─────────────────────────────────────────────────
+# The first demo catalog (seed.py: Night of the Living Dead, Carnival of Souls, the Vintage TV episodes…)
+# plays straight from archive.org. Long films stall that way, worst over AirPlay, where the TV fetches
+# the file itself. --rehost downloads each one and converts it to B2 like an import. The film stays live
+# on its archive.org link the whole time and switches to the B2 copy the moment it's ready.
+
+def ia_ident(url: str | None) -> str | None:
+    if not url or not url.startswith(IA_DL + "/"):
+        return None
+    return url[len(IA_DL) + 1:].split("/", 1)[0] or None
+
+
+async def run_rehost(args):
+    from app.workers.transcode_worker import transcode_title
+    upload_dir = Path(settings.UPLOAD_DIR)
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    async with AsyncSessionLocal() as db:
+        rows = (await db.execute(select(Title).order_by(Title.runtime_minutes.desc().nulls_last()))).scalars().all()
+    rows = [t for t in rows if ia_ident(t.hls_manifest_url)]
+    if args.only:
+        keep = {norm(x) for x in args.only}
+        rows = [t for t in rows if norm(t.title) in keep]
+    if not rows:
+        print("Nothing left on archive.org: every film plays from Bazzy's own storage (B2).")
+        return
+    busy = busy_ids() or ""
+    print(f"\n{'RE-HOST' if args.go else 'PREVIEW'} — {len(rows)} film(s) still streaming from archive.org "
+          "(longest first)\n")
+    for t in rows:
+        state = "converting now" if t.id in busy else f"{t.runtime_minutes or '?'} min"
+        print(f"  · {t.title} ({t.year or '—'})  ·  {state}")
+    if not args.go:
+        print("\nRun again with --go to copy them onto B2 (--limit N per run, default 5; --only \"Title\"). "
+              "Each one keeps playing from archive.org until its B2 copy is ready.\n")
+        return
+
+    todo = [t for t in rows if t.id not in busy][: args.limit]
+    queued = 0
+    async with httpx.AsyncClient(follow_redirects=True, timeout=60,
+                                 headers={"User-Agent": "BazzyTV-classics-importer/1.0 (admin@bazzy.tv)"}) as client:
+        for t in todo:
+            ident = ia_ident(t.hls_manifest_url)
+            print(f"\n  ↓ {t.title} ({t.year or '—'})  ·  archive.org/details/{ident}")
+            try:
+                got = await best_file(client, ident, max(1, int((t.runtime_minutes or 1) * 0.5)))
+            except httpx.HTTPError as e:
+                print(f"    ✗ couldn't read the archive.org item ({e.__class__.__name__}); try again later")
+                continue
+            if not got:
+                print("    ✗ no full-length file in that archive.org item; left as it is")
+                continue
+            free = shutil.disk_usage(upload_dir).free
+            if free < got["size"] * 3 + 5 * 1024 ** 3:
+                print(f"\n  ✋ Stopping: only {gb(free)} free for Docker. Let the conversions finish, then run again.")
+                break
+            dest = upload_dir / f"rehost-{t.id}{Path(got['name']).suffix.lower()}"
+            try:
+                await download(client, got["url"], dest, got["size"], got.get("md5"))
+            except Exception as e:
+                print(f"    ✗ download failed: {e}. Run again later to resume.")
+                continue
+            transcode_title.delay(t.id, str(dest), keep_live=True)
+            queued += 1
+            print("    ✓ queued for conversion to B2; it stays live on archive.org until then")
+    print(f"\n{queued} film(s) queued. Run --rehost again to see what's still on archive.org.\n")
+
+
 def local_masters(title: str, year: int) -> list:
     """The downloaded originals for a film that are still on the Mac mini (not partial downloads)."""
     d = Path(settings.UPLOAD_DIR)
@@ -683,6 +752,8 @@ def main():
     ap.add_argument("--publish", action="store_true")
     ap.add_argument("--remove", action="append", help="take an imported film out (repeatable)")
     ap.add_argument("--retry", action="store_true", help="restart films whose conversion stopped or failed")
+    ap.add_argument("--rehost", action="store_true",
+                    help="copy the demo films that stream from archive.org onto B2 (preview; add --go)")
     ap.add_argument("--export-classics", metavar="FILE", help="save imported classics' library entries")
     ap.add_argument("--import-classics", metavar="FILE", help="put saved classics back after a database swap")
     args = ap.parse_args()
@@ -692,7 +763,9 @@ def main():
         return asyncio.run(run_import(args.import_classics))
     if args.go or args.remove or args.retry:
         _lock = single_run_lock(Path(settings.UPLOAD_DIR))  # noqa: F841 (held until exit)
-    if args.remove:
+    if args.rehost:
+        asyncio.run(run_rehost(args))
+    elif args.remove:
         asyncio.run(run_remove(args.remove))
     elif args.retry:
         asyncio.run(run_retry())
