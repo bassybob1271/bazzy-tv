@@ -943,3 +943,51 @@ class SponsorShow(Base):
     lng        = Column(Float)
     shows      = Column(Integer, nullable=False, default=0)
     clicks     = Column(Integer, nullable=False, default=0)
+
+
+class CityPrize(Base):
+    """A city that passes 100,000 streams in a year unlocks its prize: the city anoints one artist and one
+    filmmaker ($1,000 each), by the votes of people there."""
+    __tablename__ = "city_prizes"
+    __table_args__ = (UniqueConstraint("city", "country", "year", name="uq_city_prize"),)
+
+    id           = Column(String(36), primary_key=True, default=gen_uuid)
+    city         = Column(String(120), nullable=False)
+    country      = Column(String(2), nullable=False, default="")
+    year         = Column(Integer, nullable=False)
+    streams      = Column(Integer, nullable=False, default=0)          # when it unlocked
+    status       = Column(String(12), nullable=False, default="entries")   # entries | voting | decided
+    presented_by = Column(String(120))                                 # a sponsor's name, optional
+    created_at   = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    decided_at   = Column(DateTime(timezone=True))
+
+
+class CityPrizeEntry(Base):
+    __tablename__ = "city_prize_entries"
+    __table_args__ = (UniqueConstraint("prize_id", "kind", "user_id", name="uq_city_prize_entry"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    prize_id   = Column(String(36), ForeignKey("city_prizes.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind       = Column(String(5), nullable=False)                     # music | film
+    user_id    = Column(String(36), ForeignKey("users.id"), nullable=False)
+    name       = Column(String(120), nullable=False)                   # artist or filmmaker name
+    title      = Column(String(200), nullable=False)                   # the song or film to judge them by
+    link       = Column(String(500))
+    about      = Column(String(600), nullable=False, default="")
+    status     = Column(String(10), nullable=False, default="pending")  # pending | approved | declined
+    votes      = Column(Integer, nullable=False, default=0)
+    winner     = Column(Boolean, nullable=False, default=False)
+    paid_at    = Column(DateTime(timezone=True))
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class CityPrizeVote(Base):
+    __tablename__ = "city_prize_votes"
+    __table_args__ = (UniqueConstraint("prize_id", "kind", "user_id", name="uq_city_prize_vote"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    prize_id   = Column(String(36), ForeignKey("city_prizes.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind       = Column(String(5), nullable=False)
+    entry_id   = Column(String(36), ForeignKey("city_prize_entries.id", ondelete="CASCADE"), nullable=False)
+    user_id    = Column(String(36), ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/artists", label: "Artists" },
   { href: "/videos", label: "Videos" },
+  { href: "/prizes", label: "City Prizes" },
   { href: "/library", label: "My music" },
   { href: "/messages", label: "Messages" },
 ];
