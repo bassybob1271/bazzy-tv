@@ -176,8 +176,8 @@ function LicenseNowDialog({ track, onClose }: { track: Track; onClose: () => voi
         <p className="text-[11px] uppercase tracking-[0.25em]" style={{ color: MINT }}>⚡ License now</p>
         <h2 className="text-2xl font-black mt-1">{track.title}</h2>
         <p className="text-sm text-[#A0A8C0] mt-1">
-          Pre-cleared by every rights holder. Pay once, and the license, cue sheet and master are yours straight away. Human music, and the
-          artist keeps most of the fee.
+          Royalty-free: pay once, nothing more owed. No cue sheets, no reporting. Pre-cleared by every rights holder, and the license, master
+          and a clearance code for any platform claim are yours straight away. Human music, and the artist keeps most of the fee.
         </p>
         <div className="mt-4 grid sm:grid-cols-2 gap-3">
           {tiers.map((x) => (

@@ -21,6 +21,8 @@ Everything happens in the Bazzy inbox: no one sees anyone's email address.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import html
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -536,6 +538,14 @@ class InstantIn(BaseModel):
 class InstantSetIn(BaseModel):
     tiers: list[Literal["campaign", "indie_film"]] = []
     confirm: bool = False   # "every rights holder on this song agrees to these instant licenses"
+    direct: bool = False    # "we can license this directly: no performance royalties are owed by the buyer"
+
+
+def clearance_code(d: MusicSyncDeal) -> str:
+    """A code the licensee quotes to clear a Content ID claim, checked at music.bazzy.tv/license/<code>.
+    The license number plus a signature, so codes can't be guessed or made up."""
+    sig = hmac.new(settings.SECRET_KEY.encode(), f"bazzy-license:{d.id}".encode(), hashlib.sha256).hexdigest()[:8].upper()
+    return f"{d.number}-{sig}"
 
 
 @router.put("/tracks/{track_id}/instant")
@@ -551,7 +561,9 @@ async def set_instant(track_id: str, req: InstantSetIn, me: User = Depends(get_c
             raise HTTPException(409, "Fill in the master and publishing rights first.")
         if not req.confirm:
             raise HTTPException(400, "Confirm that every rights holder on this song agrees to instant licenses.")
-        t.instant = {"tiers": tiers, "by": me.id, "at": _now().isoformat()}
+        if not req.direct:
+            raise HTTPException(400, "Confirm the song can be licensed directly, with no performance royalties owed by the buyer.")
+        t.instant = {"tiers": tiers, "by": me.id, "at": _now().isoformat(), "direct": True}
     else:
         t.instant = None
     flag_modified(t, "instant")
@@ -590,12 +602,36 @@ async def buy_instant(track_id: str, req: InstantIn, me: User = Depends(get_curr
     d.approvals = [{**h, "state": "approved", "at": cleared, "pre_cleared": True} for h in await _holders(db, t, artist_user)]
     _log(d, "client", "instant", fee, tier["name"])
     await _maybe_close(db, d, t, a)
+    code = clearance_code(d)
     d.license["grant"]["instant"] = {"tier": tier["name"], "not_covered": tier["not_covered"]}
-    d.license["rights"] = ("Instant license, pre-cleared by every rights holder listed. " + d.license["rights"]
-                           + f" Not covered: {tier['not_covered']}.")
+    d.license["royalty_free"] = True
+    d.license["clearance"] = {"code": code, "verify_url": f"{settings.MUSIC_SITE_URL.rstrip('/')}/license/{code}"}
+    d.license["rights"] = (
+        "Paid in full. Royalty-free for the licensee: no further royalties, fees, reporting or cue sheets are owed for "
+        "the use described above. Pre-cleared by every rights holder listed, who license it directly. Covers "
+        "synchronization of the musical work and use of the master recording for the project, media, territory and "
+        f"term above. Not covered: {tier['not_covered']}. If a platform claims the music (YouTube Content ID, "
+        f"Instagram, TikTok), dispute it with clearance code {code}; anyone can check it at "
+        f"{d.license['clearance']['verify_url']}.")
     flag_modified(d, "license")
     await db.commit()
     return await _full(db, d, t, a, "client")
+
+
+@router.get("/verify/{code}")
+async def verify(code: str, db: AsyncSession = Depends(get_db)):
+    """Public check of a license, for platforms and claim disputes: is this clearance code real, and what
+    does it cover? Shows no money and no one's contact details."""
+    code = code.strip().upper()
+    number = code.rsplit("-", 1)[0] if code.count("-") >= 3 else ""
+    d = (await db.execute(select(MusicSyncDeal).where(MusicSyncDeal.number == number))).scalar_one_or_none() if number else None
+    if not d or d.status != "licensed" or not d.license or not hmac.compare_digest(clearance_code(d), code):
+        raise HTTPException(404, "No license with that clearance code.")
+    L = d.license
+    return {"valid": True, "code": code, "number": d.number, "date": L.get("date"), "royalty_free": bool(L.get("royalty_free")),
+            "song": {k: L["song"].get(k) for k in ("title", "artist", "isrc")},
+            "licensee": L["licensee"], "grant": {k: L["grant"].get(k) for k in ("project", "use", "media", "territory", "term")},
+            "tier": (L["grant"].get("instant") or {}).get("tier")}
 
 
 # ── Reading ─────────────────────────────────────────────────────────────────────────────────────────────

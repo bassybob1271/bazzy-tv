@@ -351,6 +351,8 @@ async def test_instant_license_pre_cleared_fixed_price():
     async with client(ARTIST) as c:
         assert (await c.put(f"/api/v1/music/sync/tracks/{t}/instant", json={"tiers": ["campaign"]})).status_code == 400  # must confirm
         r = await c.put(f"/api/v1/music/sync/tracks/{t}/instant", json={"tiers": ["campaign", "indie_film"], "confirm": True})
+        assert r.status_code == 400                                 # must confirm it can be licensed directly
+        r = await c.put(f"/api/v1/music/sync/tracks/{t}/instant", json={"tiers": ["campaign", "indie_film"], "confirm": True, "direct": True})
         assert r.json()["instant"] == ["campaign", "indie_film"]
         page = (await c.get("/api/v1/music/artists/rebirth-brass")).json()
         assert any(tr.get("instant") == ["campaign", "indie_film"] for rel in page["releases"] for tr in rel["tracks"])
@@ -364,6 +366,16 @@ async def test_instant_license_pre_cleared_fixed_price():
         d = r.json()
         assert d["status"] == "licensed" and d["license"]["fee_usd"] == 500
         assert d["license"]["grant"]["term"] == "Perpetuity" and d["license"]["grant"]["instant"]["tier"] == "Indie film"
+        assert d["license"]["royalty_free"] and "no further royalties" in d["license"]["rights"]
+        code = d["license"]["clearance"]["code"]
+        assert d["license"]["clearance"]["verify_url"].endswith(f"/license/{code}")
+    async with client() as c:                                  # anyone can check a clearance code; fakes fail
+        v = (await c.get(f"/api/v1/music/sync/verify/{code}")).json()
+        assert v["valid"] and v["royalty_free"] and v["song"]["title"] and v["grant"]["project"] == "Bayou Doc"
+        assert "fee_credits" not in v
+        assert (await c.get(f"/api/v1/music/sync/verify/{code[:-1]}X")).status_code == 404
+        assert (await c.get("/api/v1/music/sync/verify/nonsense")).status_code == 404
+    async with client(SUPERVISOR) as c:
         assert (await c.get(f"/api/v1/music/sync/deals/{d['id']}/download")).status_code in (200, 302)
     assert before - await balance(SUPERVISOR) == 50_000
     assert await earnings(ARTIST) > earned_before          # the master side is paid straight away

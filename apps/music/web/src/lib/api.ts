@@ -158,8 +158,9 @@ export const api = {
     config: () => request<{ use_types: { value: string; label: string }[]; instant: InstantTier[] }>("/music/sync/config"),
     instant: (trackId: string, data: { tier: InstantTierKey; project: string; company?: string; agree: boolean }) =>
       request<SyncDeal>(`/music/sync/tracks/${encodeURIComponent(trackId)}/instant`, { method: "POST", body: JSON.stringify(data) }),
-    setInstant: (trackId: string, tiers: InstantTierKey[], confirm: boolean) =>
-      request<{ instant: InstantTierKey[] }>(`/music/sync/tracks/${encodeURIComponent(trackId)}/instant`, { method: "PUT", body: JSON.stringify({ tiers, confirm }) }),
+    setInstant: (trackId: string, tiers: InstantTierKey[], confirm: boolean, direct: boolean) =>
+      request<{ instant: InstantTierKey[] }>(`/music/sync/tracks/${encodeURIComponent(trackId)}/instant`, { method: "PUT", body: JSON.stringify({ tiers, confirm, direct }) }),
+    verify: (code: string) => request<LicenseCheck>(`/music/sync/verify/${encodeURIComponent(code)}`),
     ask: (trackId: string, data: SyncQueryIn) =>
       request<SyncDeal>(`/music/sync/tracks/${encodeURIComponent(trackId)}`, { method: "POST", body: JSON.stringify(data) }),
     deals: () => request<SyncDeal[]>("/music/sync/deals"),
@@ -315,6 +316,12 @@ export interface Track {
   sync_missing?: string[]; publishing_share?: number; publishers_paid?: boolean;
 }
 export type InstantTierKey = "campaign" | "indie_film";
+export interface LicenseCheck {
+  valid: boolean; code: string; number: string; date: string; royalty_free: boolean; tier: string | null;
+  song: { title: string; artist: string; isrc: string | null };
+  licensee: { name: string; company: string | null };
+  grant: { project: string; use: string; media: string | null; territory: string; term: string };
+}
 export interface InstantTier {
   key: InstantTierKey; name: string; usd: number; credits: number; for: string; use: string;
   media: string; territory: string; term: string; not_covered: string;
@@ -355,6 +362,7 @@ export interface SyncLicense {
   song: { title: string; artist: string; release: string | null; isrc: string | null; iswc: string | null; p_line: string | null; c_line: string | null; duration_sec: number | null; writers: { name: string; role: string }[] };
   grant: { project: string; use: string; use_detail: string | null; media: string | null; territory: string; term: string };
   fee_credits: number; fee_usd: number; rights: string; approved_by: { side: string; name: string; at: string | null }[];
+  royalty_free?: boolean; clearance?: { code: string; verify_url: string };
 }
 export interface SyncDeal {
   id: string; number: string; status: SyncStatus; role: "client" | "artist" | "approver";

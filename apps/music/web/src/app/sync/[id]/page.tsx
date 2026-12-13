@@ -1,4 +1,5 @@
 "use client";
+import { GoldSeal } from "@/components/music/GoldSeal";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -189,16 +190,18 @@ function LicenseDoc({ d, onDownload }: { d: SyncDeal; onDownload: () => void }) 
   const row = (k: string, v?: string | number | null) => v ? <tr><td className="py-1 pr-4 text-[#5A607A] print:text-gray-500 align-top whitespace-nowrap">{k}</td><td className="py-1">{v}</td></tr> : null;
   return (
     <section className="rounded-2xl border border-[#3DCC7E]/30 bg-[#12151E] p-6 print:border-0 print:bg-white print:text-black print:p-0">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-[11px] uppercase tracking-[0.25em] text-[#3DCC7E] print:text-black">Bazzy Music · Sync license</p>
           <h2 className="text-2xl font-black">{L.number}</h2>
           <p className="text-xs text-[#A0A8C0] print:text-gray-600">Issued {L.date}</p>
+          <div className="flex flex-wrap gap-2 mt-4 print:hidden">
+            <button onClick={onDownload} className="rounded-full px-4 py-2 text-sm font-bold text-black bg-[#3DCC7E]">Download master</button>
+            <button onClick={() => window.print()} className="rounded-full px-4 py-2 text-sm border border-white/20">Print / PDF</button>
+          </div>
         </div>
-        <div className="flex gap-2 print:hidden">
-          <button onClick={onDownload} className="rounded-full px-4 py-2 text-sm font-bold text-black bg-[#3DCC7E]">Download master</button>
-          <button onClick={() => window.print()} className="rounded-full px-4 py-2 text-sm border border-white/20">Print / PDF</button>
-        </div>
+        <GoldSeal year={(L.date || "").slice(0, 4) || new Date().getFullYear()} size={128}
+                  className="shrink-0 -mt-1 -mr-1 drop-shadow-[0_6px_18px_rgba(245,200,66,0.25)] w-24 h-24 sm:w-32 sm:h-32" />
       </div>
       <table className="mt-5 text-sm w-full">
         <tbody>
@@ -218,9 +221,21 @@ function LicenseDoc({ d, onDownload }: { d: SyncDeal; onDownload: () => void }) 
           {row("Fee", `◈ ${L.fee_credits.toLocaleString()} credits (${usd(L.fee_credits)}), paid in full`)}
         </tbody>
       </table>
+      {L.clearance && (
+        <div className="mt-4 rounded-xl border border-[#3DCC7E]/30 bg-[#3DCC7E]/[0.06] p-3 print:border-gray-300 print:bg-white">
+          <p className="text-[11px] uppercase tracking-wider text-[#3DCC7E] print:text-black font-bold">
+            {L.royalty_free ? "Royalty-free · paid in full · " : ""}Clearance code
+          </p>
+          <p className="font-mono text-lg font-black mt-0.5 select-all">{L.clearance.code}</p>
+          <p className="text-xs text-[#A0A8C0] print:text-gray-700 mt-1">
+            If YouTube, Instagram or TikTok claims the music, dispute it with this code. Anyone can check it at{" "}
+            <a href={L.clearance.verify_url} className="underline break-all">{L.clearance.verify_url}</a>
+          </p>
+        </div>
+      )}
       <p className="mt-4 text-xs text-[#A0A8C0] print:text-gray-700 leading-relaxed">{L.rights}</p>
 
-      <h3 className="mt-6 font-bold">Cue sheet</h3>
+      <h3 className="mt-6 font-bold">Cue sheet{L.royalty_free && <span className="ml-2 text-xs font-normal text-[#5A607A]">for your records — not required for a royalty-free license</span>}</h3>
       <div className="overflow-x-auto">
         <table className="mt-2 text-xs w-full border-collapse">
           <thead><tr className="text-left text-[#5A607A] print:text-gray-500">

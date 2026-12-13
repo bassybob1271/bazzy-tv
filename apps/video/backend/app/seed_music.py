@@ -423,8 +423,9 @@ async def _demo_sync_ready() -> int:
             .where(User.email.like(f"%@{DEMO_DOMAIN}"))
         )).all()
         for t, a, rel in rows:
-            if not (t.instant or {}).get("tiers"):   # demo songs offer both instant licenses
-                t.instant = {"tiers": ["campaign", "indie_film"], "by": a.user_id, "at": datetime.now(timezone.utc).isoformat()}
+            if not (t.instant or {}).get("direct"):   # demo songs offer both instant licenses, royalty-free
+                t.instant = {"tiers": ["campaign", "indie_film"], "by": a.user_id, "at": datetime.now(timezone.utc).isoformat(),
+                             "direct": True}
                 flag_modified(t, "instant")
             if not sync_missing(t):
                 continue

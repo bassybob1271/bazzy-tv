@@ -211,6 +211,7 @@ function InstantLicenses({ track }: { track: Track }) {
   const [on, setOn] = useState<InstantTierKey[]>(track.instant ?? []);
   const [pick, setPick] = useState<InstantTierKey[]>(track.instant ?? []);
   const [confirm, setConfirm] = useState(false);
+  const [direct, setDirect] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const changed = [...pick].sort().join() !== [...on].sort().join();
@@ -218,8 +219,8 @@ function InstantLicenses({ track }: { track: Track }) {
   async function save() {
     setBusy(true); setMsg("");
     try {
-      const r = await api.sync.setInstant(track.id, pick, confirm);
-      setOn(r.instant); setPick(r.instant); setConfirm(false);
+      const r = await api.sync.setInstant(track.id, pick, confirm, direct);
+      setOn(r.instant); setPick(r.instant); setConfirm(false); setDirect(false);
       setMsg(r.instant.length ? "Saved: fans can license this song instantly." : "Instant licenses are off for this song.");
     } catch (x: any) { setMsg(x.message); }
     setBusy(false);
@@ -228,7 +229,7 @@ function InstantLicenses({ track }: { track: Track }) {
     <div className="mt-4 rounded-xl border border-[#3DCC7E]/25 bg-[#3DCC7E]/[0.04] p-3">
       <div className="flex items-center gap-2">
         <span className="font-bold text-sm">⚡ Instant licenses</span>
-        <span className="text-[11px] text-[#A0A8C0]">Fixed price, no back and forth. The fee is paid out like any sync deal, publishers first.</span>
+        <span className="text-[11px] text-[#A0A8C0]">Fixed price, royalty-free for the buyer, no back and forth. You're paid the moment it sells, publishers first: no waiting a year on collection societies.</span>
       </div>
       <div className="mt-2 space-y-2">
         {INSTANT_OPTS.map((o) => (
@@ -245,8 +246,18 @@ function InstantLicenses({ track }: { track: Track }) {
           <span>Every rights holder on this song (master owner and each publisher) agrees to these instant licenses at these prices.</span>
         </label>
       )}
+      {turningOn && (
+        <label className="mt-2 flex items-start gap-2 text-xs text-[#F5C842]">
+          <input type="checkbox" className="mt-0.5 accent-[#F5C842]" checked={direct} onChange={(e) => setDirect(e.target.checked)} />
+          <span>
+            We can license this song directly: the buyer pays once and owes no performance royalties, fees or cue sheets.
+            (Fine with BMI/ASCAP in the US, whose memberships are non-exclusive. If a writer is with a society that controls all their
+            rights, like PRS or SACEM, check with them first.)
+          </span>
+        </label>
+      )}
       <div className="mt-3 flex items-center gap-3">
-        <Btn onClick={save} disabled={busy || !changed || (turningOn && !confirm)}>{busy ? "Saving…" : "Save instant licenses"}</Btn>
+        <Btn onClick={save} disabled={busy || !changed || (turningOn && (!confirm || !direct))}>{busy ? "Saving…" : "Save instant licenses"}</Btn>
         {msg && <span className="text-xs text-[#A0A8C0]">{msg}</span>}
       </div>
     </div>
