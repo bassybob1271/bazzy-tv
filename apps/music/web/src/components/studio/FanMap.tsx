@@ -1,7 +1,7 @@
 "use client";
 import "leaflet/dist/leaflet.css";
-import { burst, createDarkMap, dotStyle, heatStyle, MAP_CSS } from "./darkMap";
-import { CitySearch, flyToPlace, flyToRegion, inView, RegionPicker, useCrowd, useMapView, useTicker } from "./mapBits";
+import { createDarkMap, dotStyle, heatStyle, MAP_CSS, milestone } from "./darkMap";
+import { CircleButton, CitySearch, FireworksNote, flyToPlace, flyToRegion, inView, RegionPicker, useCrowd, useDragCircle, useMapView, useMilestones, useTicker } from "./mapBits";
 import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -21,8 +21,7 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
   const el = useRef<HTMLDivElement>(null);
   const L = useRef<any>(null);
   const map = useRef<any>(null);
-  const burstSeen = useRef<Set<string>>(new Set());
-  const burstReady = useRef(false);
+  const [drawing, setDrawing] = useState(false);
   const layer = useRef<any>(null);
   const ring = useRef<any>(null);
   const pulses = useRef<any>(null);
@@ -122,17 +121,6 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
     if (!Lf || !pulses.current || !live?.now_playing) return;
     pulses.current.clearLayers();
     const seen = new Set<string>();
-    // Fireworks for plays we haven't seen yet (at most 12 at once, so it stays smooth)
-    let fired = 0;
-    for (const p of live.now_playing) {
-      const id = `${p.song}|${p.at}|${p.lat}|${p.lng}`;
-      if (p.lat != null && p.lng != null && !burstSeen.current.has(id)) {
-        burstSeen.current.add(id);
-        if (burstReady.current && fired < 12) { burst(Lf, map.current, p.lat, p.lng); fired++; }
-      }
-    }
-    burstReady.current = true;   // the first batch only marks what's already there
-    if (burstSeen.current.size > 2000) burstSeen.current = new Set(Array.from(burstSeen.current).slice(-500));
     for (const p of live.now_playing) {
       if (p.lat == null || p.lng == null || seen.has(`${p.lat},${p.lng}`)) continue;
       seen.add(`${p.lat},${p.lng}`);
@@ -143,6 +131,13 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
         .addTo(pulses.current);
     }
   }, [live]);
+
+  // Fireworks: a city passing another 1,000 listeners
+  useMilestones(data?.cities, (c, mark) => { if (L.current && map.current) milestone(L.current, map.current, c.lat, c.lng, c.city, mark); }, `${demo}|${days}|${track}`);
+
+  // Drag a circle: it becomes the area (messages and presales reach 100 miles and up, so smaller ones round up)
+  useDragCircle({ L: L.current, map: map.current, ready: mapReady, on: drawing, minMeters: 100 * MILE,
+    onDone: (c) => { setDrawing(false); if (c) { setCenter({ lat: +c.lat.toFixed(2), lng: +c.lng.toFixed(2), label: "" }); setMiles(Math.min(12500, Math.max(100, Math.round(c.m / MILE)))); } } });
 
   // The radius ring
   useEffect(() => {
@@ -185,13 +180,15 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
         {canToggleDemo && !demoLogin && (
           <label className="flex items-center gap-1.5 text-xs text-[#A0A8C0]"><input type="checkbox" checked={demoSwitch} onChange={(e) => setDemoSwitch(e.target.checked)} /> Demo</label>
         )}
-        <span className="text-xs text-[#5A607A] ml-auto">{demoLogin ? "Demo login: view only." : "Tap a city or anywhere on the map to aim a message or a tour."}</span>
+        <span className="text-xs text-[#5A607A] ml-auto">{demoLogin ? "Demo login: view only." : "Tap a city, or press ◯ Circle and drag out an area, to aim a message or a tour."}</span>
       </div>
       <RegionPicker value={region} onPick={(r) => { setRegion(r.id); flyToRegion(map.current, r); }} />
 
       <div className="rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_60px_rgba(232,98,154,.12)]">
         <div className="relative">
           <div ref={el} className="relative z-0 isolate h-[440px] md:h-[540px] w-full" />
+          <FireworksNote />
+          {!demoLogin && <CircleButton on={drawing} has={!!center} onClick={() => setDrawing((d) => !d)} />}
           <CitySearch onPick={(p) => { setRegion(""); flyToPlace(map.current, p); if (!demoLogin && p.kind === "city") setCenter({ lat: p.lat, lng: p.lng, label: p.name }); }} />
           {crowd && <div className="absolute bottom-3 left-3 z-[500] rounded-md bg-[#0A0C14]/85 border border-white/10 px-2.5 py-1 text-[11px] text-[#A0A8C0]"><span className="inline-block w-1.5 h-1.5 rounded-full bg-[#3DCC7E] mr-1.5 align-middle" />Each dot is someone listening now · placed around the city, not where they are</div>}
         </div>

@@ -314,3 +314,120 @@ export function useCrowd({ L, map, ready, view, cities, plays, demo }: {
 
   return close;
 }
+
+// ---- Drag a circle: press anywhere on the map and pull out; the radius shows as you drag (miles and km).
+const MILE_M = 1609.344;
+export function radiusLabel(m: number) {
+  const mi = m / MILE_M, km = m / 1000;
+  const f = (x: number) => (x < 10 ? x.toFixed(1) : Math.round(x).toLocaleString());
+  return `${f(mi)} mi · ${f(km)} km`;
+}
+export type GeoCircle = { lat: number; lng: number; m: number };
+/** While `on`, a press-and-drag on the map (mouse, trackpad or finger) draws a circle instead of panning, with
+ *  its radius written beside your pointer. Letting go hands the circle to onDone (a tap with no drag cancels). */
+export function useDragCircle({ L, map, ready, on, onDone, minMeters = 0 }: {
+  L: any; map: any; ready: boolean; on: boolean; onDone: (c: GeoCircle | null) => void; minMeters?: number;
+}) {
+  const done = useRef(onDone); done.current = onDone;
+  useEffect(() => {
+    if (!L || !map || !ready || !on) return;
+    const box = map.getContainer() as HTMLElement;
+    map.dragging.disable(); map.boxZoom?.disable(); map.doubleClickZoom?.disable();
+    box.style.cursor = "crosshair";
+    let start: any = null, circle: any = null, tag: any = null, id = -1, swallow = false;
+    const at = (e: PointerEvent) => map.mouseEventToLatLng(e);
+    const draw = (p: any) => {
+      const m = Math.max(minMeters, start.distanceTo(p));
+      if (!circle) {
+        circle = L.circle(start, { radius: m, color: "#F5C842", weight: 1.5, dashArray: "6 6", fillColor: "#F5C842", fillOpacity: 0.07, interactive: false }).addTo(map);
+        tag = L.marker(p, { interactive: false, keyboard: false, zIndexOffset: 3000, icon: L.divIcon({ className: "", iconSize: [0, 0], html: "" }) }).addTo(map);
+      }
+      circle.setRadius(m);
+      tag.setLatLng(p);
+      const el = tag.getElement();
+      if (el) el.innerHTML = `<div class="bz-rad">${radiusLabel(m)}</div>`;
+      return m;
+    };
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0 || (e.target as HTMLElement).closest(".leaflet-control")) return;
+      e.preventDefault(); e.stopPropagation();
+      start = at(e); id = e.pointerId;
+      try { box.setPointerCapture(id); } catch {}
+    };
+    const move = (e: PointerEvent) => { if (start && e.pointerId === id) draw(at(e)); };
+    const up = (e: PointerEvent) => {
+      if (!start || e.pointerId !== id) return;
+      const moved = start.distanceTo(at(e));
+      const m = circle ? Math.max(minMeters, moved) : 0;
+      const c = start;
+      start = null; circle?.remove(); tag?.remove(); circle = tag = null;
+      // Under a few pixels' worth is a tap, not a drag
+      const px = map.latLngToContainerPoint(c).distanceTo(map.latLngToContainerPoint(at(e)));
+      if (px > 6) swallow = true;   // the click that follows a drag isn't a tap on the map
+      done.current(px > 6 && m > 0 ? { lat: +c.lat.toFixed(3), lng: +c.lng.toFixed(3), m } : null);
+    };
+    const click = (e: MouseEvent) => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } };
+    box.addEventListener("click", click, true);
+    box.addEventListener("pointerdown", down, true);
+    box.addEventListener("pointermove", move);
+    box.addEventListener("pointerup", up);
+    box.addEventListener("pointercancel", up);
+    return () => {
+      box.removeEventListener("pointerdown", down, true);
+      setTimeout(() => box.removeEventListener("click", click, true), 0);
+      box.removeEventListener("pointermove", move);
+      box.removeEventListener("pointerup", up);
+      box.removeEventListener("pointercancel", up);
+      circle?.remove(); tag?.remove();
+      box.style.cursor = "";
+      map.dragging.enable(); map.boxZoom?.enable(); map.doubleClickZoom?.enable();
+    };
+  }, [L, map, ready, on, minMeters]);
+}
+/** Is a point inside a drawn circle? */
+export function inCircle(L: any, c: GeoCircle | null, lat: number | null, lng: number | null) {
+  if (!c || !L || lat == null || lng == null) return true;
+  return L.latLng(lat, lng).distanceTo([c.lat, c.lng]) <= c.m;
+}
+/** The circle button on the map (under the zoom buttons). */
+export function CircleButton({ on, has, onClick }: { on: boolean; has: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} title="Drag on the map to draw a circle"
+            className={`absolute top-[84px] left-[10px] z-[500] rounded-md border px-2 py-1 text-[11px] font-semibold ${on ? "bg-[#F5C842] text-black border-[#F5C842]" : "bg-[#12151E] text-[#E8ECF7] border-white/15 hover:border-[#F5C842]"}`}>
+      {on ? "Drag on the map…" : has ? "◯ Redraw" : "◯ Circle"}
+    </button>
+  );
+}
+
+// ---- Fireworks for milestones: every time a city passes another 1,000 listeners.
+export const MILESTONE = 1000;
+/** Watches each city's listener count; when one passes the next 1,000 mark it calls fire(city, mark). The first
+ *  load only sets the starting point, so opening the map doesn't set off every city at once. */
+export function useMilestones(cities: { city: string; country?: string | null; lat: number; lng: number; listeners: number }[] | undefined,
+                              fire: (c: { city: string; lat: number; lng: number }, mark: number) => void, resetKey: unknown) {
+  const last = useRef<Map<string, number> | null>(null);
+  const cb = useRef(fire); cb.current = fire;
+  useEffect(() => { last.current = null; }, [resetKey]);
+  useEffect(() => {
+    if (!cities?.length) return;
+    const first = !last.current;
+    const seen = last.current ?? new Map<string, number>();
+    let fired = 0;
+    for (const c of cities) {
+      const key = `${c.city}|${c.country ?? ""}`;
+      const mark = Math.floor(c.listeners / MILESTONE);
+      const was = seen.get(key);
+      if (!first && was != null && mark > was && mark > 0 && fired < 8) { cb.current(c, mark * MILESTONE); fired++; }
+      seen.set(key, Math.max(mark, was ?? 0));
+    }
+    last.current = seen;
+  }, [cities]);
+}
+/** The note on the map about what the fireworks mean. */
+export function FireworksNote() {
+  return (
+    <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[500] pointer-events-none rounded-full bg-[#0A0C14]/85 border border-[#F5C842]/30 px-3 py-1 text-[11px] text-[#F5C842] whitespace-nowrap">
+      🎆 Fireworks go off every time a city hits another {MILESTONE.toLocaleString()} listeners
+    </div>
+  );
+}
