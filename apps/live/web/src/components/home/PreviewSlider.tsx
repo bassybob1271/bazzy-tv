@@ -8,6 +8,7 @@
  * preview go straight to tickets; a show that's on air opens the player.
  */
 import { Preroll } from "@/components/player/Preroll";
+import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Hls from "hls.js";
@@ -83,7 +84,7 @@ function PreviewVideo({ src, onEnded }: { src: string; onEnded: () => void }) {
           v.muted = !v.muted;
           setMuted(v.muted);
         }}
-        className="absolute right-5 bottom-16 z-30 w-10 h-10 rounded-full bg-black/55 backdrop-blur border border-white/20 flex items-center justify-center text-lg text-white hover:bg-black/80 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        className="absolute right-5 bottom-28 z-30 w-10 h-10 rounded-full bg-black/55 backdrop-blur border border-white/20 flex items-center justify-center text-lg text-white hover:bg-black/80 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
         aria-label={muted ? "Unmute preview" : "Mute preview"}
       >
         {muted ? "🔇" : "🔊"}
@@ -91,7 +92,7 @@ function PreviewVideo({ src, onEnded }: { src: string; onEnded: () => void }) {
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); fullScreen(ref.current); }}
-        className="absolute right-[4.25rem] bottom-16 z-30 w-10 h-10 rounded-full bg-black/55 backdrop-blur border border-white/20 flex items-center justify-center text-lg text-white hover:bg-black/80 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        className="absolute right-[4.25rem] bottom-28 z-30 w-10 h-10 rounded-full bg-black/55 backdrop-blur border border-white/20 flex items-center justify-center text-lg text-white hover:bg-black/80 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
         aria-label="Full screen"
         title="Full screen"
       >
@@ -139,7 +140,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
   return (
     <section
       // -mt-16 pulls it under the fixed, transparent navbar so the poster fills the screen
-      className={`group relative -mt-16 h-[calc(100svh-3.5rem)] overflow-hidden bg-[#0A0C14] select-none ${boxed ? "min-h-[800px]" : "min-h-[560px]"}`}
+      className={`group relative -mt-16 h-[100svh] overflow-hidden bg-[#0A0C14] select-none ${boxed ? "min-h-[800px]" : "min-h-[560px]"}`}
       aria-roledescription="carousel"
       aria-label="Upcoming livestreams"
     >
@@ -203,7 +204,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
 
               {/* Pane content */}
               <div
-                className={`relative z-20 h-full max-w-[1440px] mx-auto px-6 md:px-16 pb-24 md:pb-28 flex items-end transition-opacity duration-300
+                className={`relative z-20 h-full max-w-[1440px] mx-auto px-6 md:px-16 pb-32 md:pb-36 flex items-end transition-opacity duration-300
                   ${boxed ? "pt-[calc(5rem+232px+1.5rem)] sm:pt-[calc(5rem+256px+1.5rem)] md:pt-[calc(5rem+304px+2rem)] xl:pt-[calc(5rem+352px+2rem)]" : "pt-24"}
                   ${isPreviewing ? "opacity-0" : "opacity-100"}`}
               >
@@ -240,7 +241,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
 
               {/* Click hint: only "watch live" now (tickets have their own button) */}
               {onAir && (
-                <span className="absolute bottom-16 left-16 z-30 px-4 py-1.5 rounded-full bg-black/60 backdrop-blur text-xs font-semibold text-white">
+                <span className="absolute bottom-28 left-16 z-30 px-4 py-1.5 rounded-full bg-black/60 backdrop-blur text-xs font-semibold text-white">
                   {hint}
                 </span>
               )}
@@ -280,6 +281,9 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
           </button>
         </>
       )}
+
+      {/* Sponsor boards, just above the dots: on screen without scrolling */}
+      <div className="absolute inset-x-0 bottom-12 z-30"><SponsorStrip site="live" /></div>
 
       {/* Dots */}
       <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex gap-2">
