@@ -11,6 +11,8 @@ filmmaker upload. Run it through deploy/mac-mini/import-classics.sh, which calls
 
     python -m app.pd_library --remove "Title"  # take an imported film out (DB + B2) so it can be redone
     python -m app.pd_library --retry           # restart films whose conversion stopped or failed
+    python -m app.pd_library --export-classics F / --import-classics F   # carry the imported films across a
+                                                 database swap (docs/MOVE-TO-AI-MINI.md)
 
 Options: --include-medium (adds titles whose public-domain status is likely but not certain),
 --rent N (charge N credits to rent instead of free), --pick "Title=archive-identifier" (use a specific
@@ -608,6 +610,67 @@ async def run_remove(names):
                 print(f"  ✓ {t.title} ({t.year}) has views or rentals, so it was taken down instead of deleted.")
 
 
+def _plain(v):
+    if hasattr(v, "value"):
+        return v.value
+    if isinstance(v, (datetime, date)):
+        return v.isoformat()
+    from decimal import Decimal
+    if isinstance(v, Decimal):
+        return str(v)
+    return v
+
+
+async def run_export(path: str):
+    """Save every imported classic's library entry to a JSON file (the films themselves are on B2)."""
+    cols = [c.name for c in Title.__table__.columns]
+    async with AsyncSessionLocal() as db:
+        rows = (await db.execute(select(Title))).scalars().all()
+    rows = [t for t in rows if TAG in (t.tags or [])]
+    data = [{c: _plain(getattr(t, c)) for c in cols} for t in rows]
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps(data, indent=1))
+    print(f"Saved {len(data)} imported classic(s) to {path}")
+
+
+async def run_import(path: str):
+    """Put imported classics back after a database swap, under this database's Bazzy Classics account."""
+    from sqlalchemy import Enum as SAEnum, DateTime, Date
+    data = json.loads(Path(path).read_text())
+    table = Title.__table__
+    added = skipped = 0
+    async with AsyncSessionLocal() as db:
+        fm = await house_profile(db)
+        have = await library_index(db)
+        ids = {r for (r,) in (await db.execute(select(Title.id))).all()}
+        slugs = {r for (r,) in (await db.execute(select(Title.slug))).all()}
+        for row in data:
+            if row["id"] in ids or (norm(row["title"]), row.get("year")) in have:
+                skipped += 1
+                continue
+            vals = {}
+            for c in table.columns:
+                if c.name not in row:
+                    continue
+                v = row[c.name]
+                if v is not None and isinstance(c.type, SAEnum) and c.type.enum_class:
+                    v = c.type.enum_class(v)
+                elif v is not None and isinstance(c.type, DateTime):
+                    v = datetime.fromisoformat(v)
+                elif v is not None and isinstance(c.type, Date):
+                    v = date.fromisoformat(v)
+                vals[c.name] = v
+            vals["filmmaker_id"] = fm.id
+            if vals.get("slug") in slugs:
+                vals["slug"] = f"{vals['slug']}-{uuid.uuid4().hex[:4]}"
+            db.add(Title(**vals))
+            added += 1
+        await db.commit()
+    print(f"Put back {added} imported classic(s); {skipped} were already there.")
+    if added:
+        print("Run --retry next: any film that was mid-conversion during the move restarts.")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Import public-domain classics into the Bazzy TV library.")
     ap.add_argument("--go", action="store_true", help="download and add (default is a preview)")
@@ -620,7 +683,13 @@ def main():
     ap.add_argument("--publish", action="store_true")
     ap.add_argument("--remove", action="append", help="take an imported film out (repeatable)")
     ap.add_argument("--retry", action="store_true", help="restart films whose conversion stopped or failed")
+    ap.add_argument("--export-classics", metavar="FILE", help="save imported classics' library entries")
+    ap.add_argument("--import-classics", metavar="FILE", help="put saved classics back after a database swap")
     args = ap.parse_args()
+    if args.export_classics:
+        return asyncio.run(run_export(args.export_classics))
+    if args.import_classics:
+        return asyncio.run(run_import(args.import_classics))
     if args.go or args.remove or args.retry:
         _lock = single_run_lock(Path(settings.UPLOAD_DIR))  # noqa: F841 (held until exit)
     if args.remove:
