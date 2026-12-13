@@ -15,12 +15,12 @@ const CAT_COLORS: Record<string, string> = {
 
 interface TitleCardProps {
   title: Title;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "fill";
 }
 
 export function TitleCard({ title, size = "md" }: TitleCardProps) {
   const accent = CAT_COLORS[title.category] ?? "#4F8EF7";
-  const w = size === "sm" ? "w-36" : size === "lg" ? "w-56" : "w-44";
+  const w = size === "fill" ? "w-full" : size === "sm" ? "w-36" : size === "lg" ? "w-56" : "w-44";
 
   return (
     <Link href={`/watch/${title.slug}`}>
