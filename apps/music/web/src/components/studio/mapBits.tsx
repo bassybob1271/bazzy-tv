@@ -479,3 +479,32 @@ export function TrophyShelf({ cities, onPick }: { cities: { city: string; countr
     </div>
   );
 }
+
+/** The big revenue number: always one line, sized to fill its column. It only gets smaller when a new digit
+ *  would no longer fit (not on every tick), so it never spills over the stats beside it. */
+export function BigCounter({ value }: { value: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const txt = useRef<HTMLSpanElement>(null);
+  const [px, setPx] = useState(36);
+  const text = `◈ ${value >= 100000 ? Math.round(value).toLocaleString() : value.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
+  const shape = text.replace(/\d/g, "0");   // re-fit when the number of digits changes, not every tick
+  useEffect(() => {
+    const fit = () => {
+      const b = box.current, t = txt.current;
+      if (!b || !t) return;
+      const max = window.innerWidth >= 768 ? 40 : 28;
+      t.style.fontSize = `${max}px`;
+      const w = t.scrollWidth;
+      setPx(w > b.clientWidth ? Math.max(14, Math.floor(max * (b.clientWidth / w) * 0.98)) : max);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    if (box.current) ro.observe(box.current);
+    return () => ro.disconnect();
+  }, [shape]);
+  return (
+    <div ref={box} className="min-w-0 w-full overflow-hidden">
+      <span ref={txt} style={{ fontSize: px, lineHeight: 1.15 }} className="inline-block font-black font-mono text-[#F5C842] tabular-nums whitespace-nowrap">{text}</span>
+    </div>
+  );
+}
