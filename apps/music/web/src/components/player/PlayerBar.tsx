@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePlayer, fmtTime } from "@/store/usePlayer";
 import { useStore } from "@/store/useStore";
+import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 
 const PINK = "#E8629A";
 
@@ -88,6 +89,8 @@ export function PlayerBar() {
         </div>
       )}
 
+      {!item && <SponsorStrip site="music" fixed />}
+
       {item && (
         <div className="fixed bottom-0 left-0 right-0 z-[60] border-t border-white/10 bg-[#0A0C14]/95 backdrop-blur-md">
           {(notice || error || previewEnded) && (
@@ -141,6 +144,7 @@ export function PlayerBar() {
               </Link>
             )}
           </div>
+          <SponsorStrip site="music" />
         </div>
       )}
     </>
