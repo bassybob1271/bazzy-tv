@@ -279,6 +279,19 @@ export const api = {
     logo: (id: string, file: File) => { const f = new FormData(); f.append("file", file); return request<{ logo: string }>(`/sponsors/${encodeURIComponent(id)}/logo`, { method: "POST", body: f }); },
     stats: (id: string, days = 30) => request<SponsorStats>(`/sponsors/${encodeURIComponent(id)}/stats?days=${days}`),
   },
+
+  // ── City Prizes ────────────────────────────────────────────────────────────
+  prizes: {
+    list: () => request<PrizesData>("/prizes"),
+    enter: (id: string, data: { kind: PrizeKind; name: string; title: string; link: string; about: string; local: boolean }) =>
+      request<PrizeEntry>(`/prizes/${encodeURIComponent(id)}/enter`, { method: "POST", body: JSON.stringify(data) }),
+    vote: (id: string, entry_id: string) => request<{ ok: boolean }>(`/prizes/${encodeURIComponent(id)}/vote`, { method: "POST", body: JSON.stringify({ entry_id }) }),
+    review: (id: string, entry: string, status: "approved" | "declined" | "pending") =>
+      request<PrizeEntry>(`/prizes/${encodeURIComponent(id)}/entries/${encodeURIComponent(entry)}/review`, { method: "POST", body: JSON.stringify({ status }) }),
+    run: (id: string, data: { status?: PrizeRound["status"]; presented_by?: string }) =>
+      request<PrizeRound>(`/prizes/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify(data) }),
+    pay: (id: string, entry: string) => request<{ ok: boolean }>(`/prizes/${encodeURIComponent(id)}/entries/${encodeURIComponent(entry)}/pay`, { method: "POST" }),
+  },
 };
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -466,4 +479,15 @@ export interface SponsorStats {
   cities: { city: string; country: string | null; lat: number | null; lng: number | null; shows: number; taps: number }[];
   by_day: { day: string; shows: number; taps: number }[]; by_site: Record<string, number>;
   totals: { shows: number; taps: number; cities: number };
+}
+
+export type PrizeKind = "music" | "film";
+export interface PrizeEntry { id: string; kind: PrizeKind; name: string; title: string; link: string | null; about: string; winner: boolean; paid: boolean; mine: boolean; votes?: number; status?: "pending" | "approved" | "declined"; }
+export interface PrizeRound {
+  id: string; city: string; country: string | null; year: number; streams: number; status: "entries" | "voting" | "decided";
+  presented_by: string | null; entries: Record<PrizeKind, PrizeEntry[]>; my_votes: Partial<Record<PrizeKind, string>>; here: boolean; prize_usd: number;
+}
+export interface PrizesData {
+  unlock_streams: number; prize_usd: number; year: number; rounds: PrizeRound[];
+  race: { city: string; country: string | null; streams: number }[]; you: { city?: string; country?: string }; staff: boolean;
 }
