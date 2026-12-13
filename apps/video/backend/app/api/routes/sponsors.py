@@ -1,5 +1,5 @@
 """Underwriting: sponsor boards in a thin strip along the bottom of Bazzy, like the boards around a pitch.
-No sound, never in the way: a logo and a line that turn over every 25 seconds. Local businesses show only to
+No sound, never in the way: a logo and a line that slide to the next every 15 seconds, like a chiron. Local businesses show only to
 people in their cities (by the city Cloudflare reports, as for listens); national sponsors show everywhere.
 
   GET  /sponsors/boards?site=music      the boards for whoever's looking (public)
@@ -73,7 +73,7 @@ async def boards(site: Site = "music", request: Request = None, db: AsyncSession
             national.append(board(s))
     random.shuffle(local)
     random.shuffle(national)
-    return {"boards": (local + national)[:MAX_BOARDS], "turn_seconds": 25}
+    return {"boards": (local + national)[:MAX_BOARDS], "turn_seconds": 15}
 
 
 # One count per board per visitor every 20 seconds, so a page left open (or a script) can't run up the numbers
