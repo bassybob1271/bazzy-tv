@@ -72,9 +72,11 @@ export default function ArtistPageView() {
                   {playing && latest.tracks.some((t) => t.id === pq[pi]?.track.id) ? "❚❚ Pause" : `▶ Play ${latest.title}`}
                 </button>
               )}
-              <ArtistMenus a={a} />
+              <ArtistMenus a={a} inlineIn="artist-menu-panel" />
               {a.owner && <Link href="/studio" className="rounded-full border border-white/20 px-4 py-2 text-sm text-[#A0A8C0] hover:text-white">Edit in studio</Link>}
             </div>
+            {/* Reviews, Team and Links open here, pushing the page down instead of covering the sponsor strip and songs */}
+            <div id="artist-menu-panel" />
           </div>
         </div>
       </Hero>
