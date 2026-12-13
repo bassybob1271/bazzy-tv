@@ -44,6 +44,9 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
   const [loadError, setLoadError] = useState("");
   const [muted, setMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  // AirPlay (Safari on Mac, iPhone, iPad): is an Apple TV / AirPlay speaker nearby, and are we sending to it?
+  const [airplayAvailable, setAirplayAvailable] = useState(false);
+  const [onTv, setOnTv] = useState(false);
   const [upNext, setUpNext] = useState<Title | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   // Hover menus: Subtitles & Audio, and More episodes / More like this
@@ -170,6 +173,28 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
     }, 60_000); // every 60s
   }, [title.id, sessionId]);
 
+  // AirPlay: show the button only when there's somewhere to send the film, and note when it's on the TV.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !("WebKitPlaybackTargetAvailabilityEvent" in window)) return;
+    const onAvail = (e: Event) =>
+      setAirplayAvailable((e as Event & { availability?: string }).availability === "available");
+    const onTarget = () =>
+      setOnTv(!!(video as HTMLVideoElement & { webkitCurrentPlaybackTargetIsWireless?: boolean })
+        .webkitCurrentPlaybackTargetIsWireless);
+    video.addEventListener("webkitplaybacktargetavailabilitychanged", onAvail);
+    video.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", onTarget);
+    return () => {
+      video.removeEventListener("webkitplaybacktargetavailabilitychanged", onAvail);
+      video.removeEventListener("webkitcurrentplaybacktargetiswirelesschanged", onTarget);
+    };
+  }, []);
+
+  const showAirplayPicker = useCallback(() => {
+    const v = videoRef.current as (HTMLVideoElement & { webkitShowPlaybackTargetPicker?: () => void }) | null;
+    v?.webkitShowPlaybackTargetPicker?.();
+  }, []);
+
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !title.hls_manifest_url) return;
@@ -190,6 +215,15 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
       // A plain video file (demo classics streamed from the Internet Archive): the browser plays it itself
       if (/\.(mp4|m4v|webm|mov)$/i.test(new URL(src, window.location.href).pathname)) {
         video.onerror = () => setLoadError("This video couldn't be loaded. Check your connection and try again.");
+        useNative();
+        return;
+      }
+
+      // Safari (Mac, iPhone, iPad) plays HLS itself, and only that path can be sent to an
+      // Apple TV with AirPlay: a stream fed through hls.js (Media Source) can't. So on any
+      // AirPlay-capable browser use the native player; hls.js is for Chrome, Firefox, Edge.
+      const airplayCapable = typeof window !== "undefined" && "WebKitPlaybackTargetAvailabilityEvent" in window;
+      if (airplayCapable && video.canPlayType("application/vnd.apple.mpegurl")) {
         useNative();
         return;
       }
@@ -400,7 +434,18 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
         onDoubleClick={toggleFullscreen}
         playsInline
         preload="auto"
+        x-webkit-airplay="allow"
+        disableRemotePlayback={false}
       />
+
+      {/* While the film is on an Apple TV, say so on this screen (the video itself shows on the TV). */}
+      {onTv && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/85 text-white pointer-events-none">
+          <AirplayIcon size={44} />
+          <p className="text-base font-semibold">Playing on your TV</p>
+          <p className="text-xs text-white/60">Use these controls, or the Apple TV remote, to pause and skip.</p>
+        </div>
+      )}
 
       {/* Bazzy bug: the round neon logo, bottom right like a TV channel bug. It scales with the
           player (about 10% of its width) so it reads the same small or full screen, and lifts
@@ -672,6 +717,16 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
               <span className="text-[#F5C842] text-xs">{creditsRemaining.toLocaleString()} cr left</span>
             )}
             <span className="text-xs text-white/50">{quality}</span>
+            {airplayAvailable && (
+              <button
+                onClick={showAirplayPicker}
+                className={`transition-colors px-1 ${onTv ? "text-[#4F8EF7]" : "hover:text-[#4F8EF7]"}`}
+                aria-label={onTv ? "AirPlay: playing on TV" : "AirPlay"}
+                title="AirPlay"
+              >
+                <AirplayIcon size={18} />
+              </button>
+            )}
             <button
               onClick={toggleFullscreen}
               className="hover:text-[#4F8EF7] transition-colors px-1"
@@ -689,6 +744,17 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
         <p className="text-white text-sm font-semibold drop-shadow">{title.title}</p>
       </div>
     </div>
+  );
+}
+
+/** The AirPlay mark: a screen with a triangle at its base. */
+function AirplayIcon({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1" />
+      <path d="M12 15l5 6H7l5-6z" fill="currentColor" stroke="none" />
+    </svg>
   );
 }
 
