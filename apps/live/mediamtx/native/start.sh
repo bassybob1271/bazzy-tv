@@ -53,7 +53,7 @@ SECRET=$(grep -E '^MEDIAMTX_HOOK_SECRET=' "$ENVF" | head -1 | cut -d= -f2- | tr 
 [ -n "$SECRET" ] || { echo "✗ MEDIAMTX_HOOK_SECRET is empty in $ENVF"; exit 1; }
 # Where the Bazzy API runs. This Mac by default; when the API lives on another Mac (e.g. the AI mini over
 # Tailscale), set BAZZY_API_URL=http://100.x.x.x:8000 in apps/video/.env and run this again.
-API=$(grep -E '^BAZZY_API_URL=' "$ENVF" | tail -1 | cut -d= -f2- | tr -d ' "')
+API=$( (grep -E '^BAZZY_API_URL=' "$ENVF" || true) | tail -1 | cut -d= -f2- | tr -d ' "')
 API="${API:-http://127.0.0.1:8000}"; API="${API%/}"
 
 # Hooks with the API address, secret and log path written in (MediaMTX doesn't pass our env to hooks).
