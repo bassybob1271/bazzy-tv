@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { api, LicenseCheck } from "@/lib/api";
+import { GoldSeal } from "@/components/music/GoldSeal";
 
 /** Public license check: platforms, claim reviewers and clients open the clearance code here to see that a
  *  Bazzy Music license is real and what it covers. No fee and no contact details are shown. */
@@ -25,8 +26,13 @@ export default function LicenseCheckPage() {
           {ok ? "VALID LICENSE" : "NO SUCH LICENSE"}
         </div>
         <div className="bg-[#12151E] p-6">
-          <p className="text-[11px] uppercase tracking-[0.25em] text-[#3DCC7E]">Bazzy Music · license check</p>
-          <p className="font-mono text-lg font-black mt-1 break-all">{decodeURIComponent(code).toUpperCase()}</p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] uppercase tracking-[0.25em] text-[#3DCC7E]">Bazzy Music · license check</p>
+              <p className="font-mono text-lg font-black mt-1 break-all">{decodeURIComponent(code).toUpperCase()}</p>
+            </div>
+            {ok && l && <GoldSeal year={l.date.slice(0, 4)} size={96} className="shrink-0 -mt-2 -mr-2 drop-shadow-[0_6px_18px_rgba(245,200,66,0.25)]" />}
+          </div>
           {ok && l ? (
             <>
               <h1 className="text-2xl font-black mt-4">“{l.song.title}”</h1>

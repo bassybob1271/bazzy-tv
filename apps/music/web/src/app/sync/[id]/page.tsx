@@ -1,4 +1,5 @@
 "use client";
+import { GoldSeal } from "@/components/music/GoldSeal";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -189,16 +190,18 @@ function LicenseDoc({ d, onDownload }: { d: SyncDeal; onDownload: () => void }) 
   const row = (k: string, v?: string | number | null) => v ? <tr><td className="py-1 pr-4 text-[#5A607A] print:text-gray-500 align-top whitespace-nowrap">{k}</td><td className="py-1">{v}</td></tr> : null;
   return (
     <section className="rounded-2xl border border-[#3DCC7E]/30 bg-[#12151E] p-6 print:border-0 print:bg-white print:text-black print:p-0">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-[11px] uppercase tracking-[0.25em] text-[#3DCC7E] print:text-black">Bazzy Music · Sync license</p>
           <h2 className="text-2xl font-black">{L.number}</h2>
           <p className="text-xs text-[#A0A8C0] print:text-gray-600">Issued {L.date}</p>
+          <div className="flex flex-wrap gap-2 mt-4 print:hidden">
+            <button onClick={onDownload} className="rounded-full px-4 py-2 text-sm font-bold text-black bg-[#3DCC7E]">Download master</button>
+            <button onClick={() => window.print()} className="rounded-full px-4 py-2 text-sm border border-white/20">Print / PDF</button>
+          </div>
         </div>
-        <div className="flex gap-2 print:hidden">
-          <button onClick={onDownload} className="rounded-full px-4 py-2 text-sm font-bold text-black bg-[#3DCC7E]">Download master</button>
-          <button onClick={() => window.print()} className="rounded-full px-4 py-2 text-sm border border-white/20">Print / PDF</button>
-        </div>
+        <GoldSeal year={(L.date || "").slice(0, 4) || new Date().getFullYear()} size={128}
+                  className="shrink-0 -mt-1 -mr-1 drop-shadow-[0_6px_18px_rgba(245,200,66,0.25)] w-24 h-24 sm:w-32 sm:h-32" />
       </div>
       <table className="mt-5 text-sm w-full">
         <tbody>
