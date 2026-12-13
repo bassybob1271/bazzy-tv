@@ -8,6 +8,7 @@ import { ArtistCard, ArtistPage, Release, Video } from "@/lib/api";
 import { usePlayer } from "@/store/usePlayer";
 import { queueFor, Tracklist, TrackArt } from "./Tracklist";
 import { VideoStage, VideoThumb } from "./VideoPlayer";
+import { ArtistMenus } from "./ArtistExtras";
 
 const PINK = "#E8629A";
 const kindLabel = (k: string) => (k === "ep" ? "EP" : k.charAt(0).toUpperCase() + k.slice(1));
@@ -87,8 +88,8 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
       </div>
 
       <div className="max-w-6xl mx-auto px-4 md:px-8 space-y-14">
-        {/* Popular + Artist pick */}
-        {(popRelease || pick) && (
+        {/* Popular, and on the right: Reviews/Team/Links, then the Artist pick */}
+        {(
           <div className="grid lg:grid-cols-[1fr_340px] gap-10">
             {popRelease && (
               <section className="min-w-0">
@@ -102,6 +103,12 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
                 )}
               </section>
             )}
+            <div className="space-y-8">
+            {/* Reviews, Team and Links: open right here, pushing the Artist pick down */}
+            <div>
+              <div className="flex flex-wrap gap-2"><ArtistMenus a={a} inlineIn="artist-menu-panel" /></div>
+              <div id="artist-menu-panel" className="[&>div]:max-w-none" />
+            </div>
             {pick && (
               <section>
                 <h2 className="text-2xl md:text-3xl font-black tracking-tight mb-4">Artist pick</h2>
@@ -132,6 +139,7 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
                 ) : null}
               </section>
             )}
+            </div>
           </div>
         )}
 
