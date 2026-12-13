@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.db.database import engine, Base
 from app.seed import seed_demo_catalog
 from app.seed_live import seed_live_shows, hide_placeholder_replays
-from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_sync, music_fans, music_vip, music_team
+from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_sync, music_fans, music_vip, music_team, sponsors
 import structlog, os
 
 logger = structlog.get_logger()
@@ -187,6 +187,7 @@ app.include_router(music_sync.router, prefix="/api/v1")
 app.include_router(music_fans.router, prefix="/api/v1")
 app.include_router(music_vip.router,  prefix="/api/v1")
 app.include_router(music_team.router, prefix="/api/v1")
+app.include_router(sponsors.router,   prefix="/api/v1")
 
 
 @app.get("/health")

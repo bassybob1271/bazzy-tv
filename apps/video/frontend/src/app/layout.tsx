@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
 import { SessionHandoff } from "@/components/auth/SessionHandoff";
+import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 
 export const viewport: Viewport = { themeColor: "#0A0C14" };
 
@@ -23,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Navbar />
         <SessionHandoff />
         <main className="pt-16">{children}</main>
-        <footer className="mt-20 border-t border-white/5 px-6 py-10 text-center text-xs text-[#5A607A]">
+        <footer className="mt-20 border-t border-white/5 px-6 pt-10 pb-16 text-center text-xs text-[#5A607A]">
           <p className="mb-2">
             <span className="text-white font-semibold">BAZZY TV</span> — a co-op platform where 80% of every credit goes to the filmmaker.
           </p>
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <a href="/admin" className="hover:text-[#4F8EF7] transition-colors">Admin</a>
           </div>
         </footer>
+        <SponsorStrip site="video" fixed />
       </body>
     </html>
   );

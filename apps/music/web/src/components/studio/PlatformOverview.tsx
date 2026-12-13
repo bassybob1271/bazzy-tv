@@ -4,6 +4,7 @@ import { api, PlatformData } from "@/lib/api";
 import { Card } from "./ui";
 import dynamic from "next/dynamic";
 
+const SponsorsAdmin = dynamic(() => import("@/components/sponsors/SponsorsAdmin").then((m) => m.SponsorsAdmin), { ssr: false });
 const PlatformMap = dynamic(() => import("./PlatformMap").then((m) => m.PlatformMap), {
   ssr: false, loading: () => <div className="h-[560px] rounded-2xl bg-[#0B0D14] grid place-items-center text-[#5A607A]">Loading the world…</div>,
 });
@@ -61,6 +62,7 @@ export function PlatformOverview({ onOpen, demoLogin = false, demoArtists = [] }
           </table>
         </div>
       </Card>
+      <SponsorsAdmin />
     </div>
   );
 }

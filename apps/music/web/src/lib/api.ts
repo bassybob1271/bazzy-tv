@@ -269,6 +269,16 @@ export const api = {
   },
 
   // ── Filmmaker ─────────────────────────────────────────────────────────────
+
+  // ── Sponsor boards (staff) ─────────────────────────────────────────────────
+  sponsors: {
+    list: () => request<SponsorRow[]>("/sponsors"),
+    create: (data: SponsorIn) => request<SponsorRow>("/sponsors", { method: "POST", body: JSON.stringify(data) }),
+    edit: (id: string, data: SponsorIn) => request<SponsorRow>(`/sponsors/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(data) }),
+    remove: (id: string) => request<void>(`/sponsors/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    logo: (id: string, file: File) => { const f = new FormData(); f.append("file", file); return request<{ logo: string }>(`/sponsors/${encodeURIComponent(id)}/logo`, { method: "POST", body: f }); },
+    stats: (id: string, days = 30) => request<SponsorStats>(`/sponsors/${encodeURIComponent(id)}/stats?days=${days}`),
+  },
 };
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -442,4 +452,18 @@ export interface PlatformLive {
   today: { credits: number; earned: number; listens: number; sync_credits: number };
   listening_now: number; at: string;
   now_playing: { song: string; artist: string; artist_slug: string; city: string | null; country: string | null; lat: number | null; lng: number | null; credits: number; at: string }[];
+}
+
+
+export type SponsorSite = "music" | "video" | "live";
+export interface SponsorIn {
+  name: string; line: string; link: string; scope: "national" | "cities"; cities: { city: string; country: string }[];
+  sites: SponsorSite[]; starts_on: string; ends_on: string; active: boolean;
+}
+export interface SponsorRow extends SponsorIn { id: string; logo: string | null; local: boolean; running: boolean; shows: number; taps: number; }
+export interface SponsorStats {
+  sponsor: SponsorRow; days: number;
+  cities: { city: string; country: string | null; lat: number | null; lng: number | null; shows: number; taps: number }[];
+  by_day: { day: string; shows: number; taps: number }[]; by_site: Record<string, number>;
+  totals: { shows: number; taps: number; cities: number };
 }

@@ -907,3 +907,39 @@ class MusicTeamMember(Base):
     user_id    = Column(String(36), ForeignKey("users.id"), index=True)
     status     = Column(String(10), nullable=False, default="invited")    # invited | active
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class Sponsor(Base):
+    """Underwriting: a business's board in the strip along the bottom of Bazzy (music, films, live), like the
+    boards around a pitch. Shown everywhere (national) or only to people in chosen cities."""
+    __tablename__ = "sponsors"
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    name       = Column(String(120), nullable=False)                  # "Joe's Records"
+    line       = Column(String(160), nullable=False, default="")      # "Vinyl & coffee on Frenchmen St."
+    link       = Column(String(500))                                  # where a tap goes
+    logo_key   = Column(String(500))
+    scope      = Column(String(10), nullable=False, default="national")   # national | cities
+    cities     = Column(JSON)                                         # [{"city": "New Orleans", "country": "US"}]
+    sites      = Column(JSON)                                         # ["music", "video", "live"]; empty = all
+    starts_on  = Column(String(10))                                   # YYYY-MM-DD, empty = now
+    ends_on    = Column(String(10))                                   # YYYY-MM-DD, empty = open-ended
+    active     = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class SponsorShow(Base):
+    """How often a board was on screen (and tapped), per day and city."""
+    __tablename__ = "sponsor_shows"
+    __table_args__ = (UniqueConstraint("sponsor_id", "day", "site", "city", "country", name="uq_sponsor_show"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    sponsor_id = Column(String(36), ForeignKey("sponsors.id", ondelete="CASCADE"), nullable=False, index=True)
+    day        = Column(String(10), nullable=False)
+    site       = Column(String(10), nullable=False, default="music")
+    city       = Column(String(120), nullable=False, default="")
+    country    = Column(String(2), nullable=False, default="")
+    lat        = Column(Float)
+    lng        = Column(Float)
+    shows      = Column(Integer, nullable=False, default=0)
+    clicks     = Column(Integer, nullable=False, default=0)
