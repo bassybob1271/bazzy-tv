@@ -1,12 +1,13 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api, ArtistPage, Video } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { usePlayer } from "@/store/usePlayer";
-import { Tracklist, queueFor } from "@/components/music/Tracklist";
-import { ArtistMenus, ArtistSidebar } from "@/components/music/ArtistExtras";
+import { queueFor } from "@/components/music/Tracklist";
+import { ArtistBody } from "@/components/music/ArtistBody";
+import { ArtistMenus } from "@/components/music/ArtistExtras";
 import { Backdrop, Hero } from "@/components/music/Hero";
 import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 import { PresaleCard } from "@/components/music/PresaleCard";
@@ -25,6 +26,7 @@ export default function ArtistPageView() {
   const [err, setErr] = useState("");
   const [video, setVideo] = useState<Video | null>(null);
   const [presales, setPresales] = useState<Presale[]>([]);
+  const sentinel = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => {
     api.music.artist(slug).then((p) => {
@@ -77,39 +79,15 @@ export default function ArtistPageView() {
         </div>
       </Hero>
       {/* Sponsor boards right under the header, where listeners see them without scrolling */}
-      <div className="-mt-px mb-10"><SponsorStrip site="music" /></div>
+      <div ref={sentinel} className="-mt-px mb-10"><SponsorStrip site="music" /></div>
 
-      <div className="max-w-6xl mx-auto px-4 md:px-8 grid lg:grid-cols-[1fr_380px] gap-10">
-        {/* Music */}
-        <div className="space-y-10 min-w-0">
-          <VipBox slug={a.slug} artistName={a.name} owner={a.owner} />
-          {presales.length > 0 && (
-            <div className="grid md:grid-cols-2 gap-4">{presales.map((p) => <PresaleCard key={p.id} p={p} />)}</div>
-          )}
-          {a.releases.length === 0 && <p className="text-[#5A607A]">No releases yet.</p>}
-          {a.releases.map((r) => (
-            <section key={r.id} id={`r-${r.id}`}>
-              <div className="flex gap-4 md:gap-6 items-end mb-4">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {r.artwork_url ? <img src={r.artwork_url} alt="" className="w-28 h-28 md:w-36 md:h-36 rounded-lg object-cover shadow-xl" />
-                  : <div className="w-28 h-28 md:w-36 md:h-36 rounded-lg bg-[#1A1D2E]" />}
-                <div className="min-w-0">
-                  <p className="text-[11px] uppercase tracking-wider text-[#A0A8C0]">
-                    {kindLabel(r.kind)}{r.release_date ? ` · ${r.release_date.slice(0, 4)}` : ""} · {r.tracks.length} {r.tracks.length === 1 ? "song" : "songs"}
-                    {r.status !== "published" && <span className="ml-2 text-[#F5C842]">{r.status}</span>}
-                  </p>
-                  <h2 className="text-2xl md:text-3xl font-black truncate"><Link href={`/r/${r.id}`} className="hover:underline">{r.title}</Link></h2>
-                  {r.label && <p className="text-xs text-[#5A607A]">{r.label}</p>}
-                </div>
-              </div>
-              <Tracklist release={r} artist={card} onChange={load} />
-            </section>
-          ))}
-        </div>
-
-        {/* Videos, concerts, bio */}
-        <ArtistSidebar a={a} video={video} setVideo={setVideo} />
-      </div>
+      {/* VIP line and presales sit up top, then the page itself */}
+      {(presales.length > 0) && (
+        <div className="max-w-6xl mx-auto px-4 md:px-8 mb-10 grid md:grid-cols-2 gap-4">{presales.map((p) => <PresaleCard key={p.id} p={p} />)}</div>
+      )}
+      <div className="max-w-6xl mx-auto px-4 md:px-8 mb-10"><VipBox slug={a.slug} artistName={a.name} owner={a.owner} /></div>
+      {a.releases.length === 0 && <p className="max-w-6xl mx-auto px-4 md:px-8 text-[#5A607A]">No releases yet.</p>}
+      <ArtistBody a={a} card={card} onChange={load} sentinel={sentinel} />
     </div>
   );
 }

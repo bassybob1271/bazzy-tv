@@ -490,7 +490,30 @@ async def artist_page(slug: str, user: Optional[User] = Depends(optional_user), 
         "releases": [release_out(r, [track_out(t, sheets.get(t.id), acc.get(t.id), owner) for t in r.tracks]) for r in releases],
         "reviews": [review_out(v) for v in reviews],
         "videos": [video_out(v) for v in vids] + [show_out(t) for t in shows],
+        "pick": a.pick or None,
     }
+
+
+class PickIn(BaseModel):
+    kind: Optional[Literal["release", "video"]] = None   # empty: no pick (the page shows the newest release)
+    id: Optional[str] = Field(None, max_length=36)
+    note: str = Field("", max_length=140)
+
+
+@router.put("/me/pick")
+async def set_pick(body: PickIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """The artist pick at the top of the page: one release or video the artist pins, with a short note."""
+    a = await my_artist(db, me)
+    if not body.kind or not body.id:
+        a.pick = None
+    else:
+        model = MusicRelease if body.kind == "release" else MusicVideo
+        x = await db.get(model, body.id)
+        if not x or x.artist_id != a.id:
+            raise HTTPException(404, "That isn't one of yours.")
+        a.pick = {"kind": body.kind, "id": body.id, "note": body.note.strip()}
+    await db.commit()
+    return {"pick": a.pick}
 
 
 @router.get("/releases/{release_id}")

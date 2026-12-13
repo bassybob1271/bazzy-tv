@@ -9,8 +9,11 @@ import { LicenseNowButton, SyncButton } from "./SyncRequest";
 
 const PINK = "#E8629A";
 
-export function queueFor(release: Release, artist: ArtistCard): QueueItem[] {
-  return release.tracks.map((track) => ({ track, artist, artwork: release.artwork_url, releaseTitle: release.title }));
+/** Each song's own release, for lists that mix releases (the artist's Popular songs). */
+export type TrackArt = Record<string, { artwork: string | null; releaseTitle: string }>;
+
+export function queueFor(release: Release, artist: ArtistCard, art?: TrackArt): QueueItem[] {
+  return release.tracks.map((track) => ({ track, artist, artwork: art?.[track.id]?.artwork ?? release.artwork_url, releaseTitle: art?.[track.id]?.releaseTitle ?? release.title }));
 }
 
 function AccessTag({ t }: { t: Track }) {
@@ -22,13 +25,15 @@ function AccessTag({ t }: { t: Track }) {
 }
 
 /** A release's songs: play, see the price, open "Credits" (credits, publishing, splits), buy. */
-export function Tracklist({ release, artist, onChange }: { release: Release; artist: ArtistCard; onChange?: () => void }) {
+export function Tracklist({ release, artist, onChange, art, plays = false, flat = false }: {
+  release: Release; artist: ArtistCard; onChange?: () => void; art?: TrackArt; plays?: boolean; flat?: boolean;
+}) {
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const { queue, index, playing, playOrToggle } = usePlayer();
   const { isAuthenticated, fetchWallet } = useStore();
   const current = queue[index]?.track.id;
-  const items = queueFor(release, artist);
+  const items = queueFor(release, artist, art);
 
   async function buy(t: Track) {
     if (!isAuthenticated) { window.location.href = `/auth/login?redirect=${encodeURIComponent(location.pathname)}`; return; }
@@ -46,7 +51,7 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
   }
 
   return (
-    <ol className="divide-y divide-white/5 rounded-xl border border-white/8 bg-[#12151E]/60">
+    <ol className={flat ? "" : "divide-y divide-white/5 rounded-xl border border-white/8 bg-[#12151E]/60"}>
       {release.tracks.map((t0, i) => {
         // A song played just now is unlocked for replays: take its access from the player
         const fromPlayer = queue.find((q) => q.track.id === t0.id)?.track.access;
@@ -54,7 +59,7 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
         const isCur = current === t.id;
         return (
           <li key={t.id}>
-            <div className={`flex items-center gap-3 px-3 md:px-4 py-2.5 ${isCur ? "bg-white/5" : "hover:bg-white/[0.03]"}`}>
+            <div className={`flex items-center gap-3 px-3 md:px-4 py-2.5 ${isCur ? "bg-white/5" : "hover:bg-white/[0.03]"} ${flat ? "rounded-lg" : ""}`}>
               <button
                 onClick={() => playOrToggle(items, i)}
                 disabled={!t.has_audio}
@@ -65,6 +70,8 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
                 {isCur && playing ? "❚❚" : "▶"}
               </button>
               <span className="w-5 text-right text-xs text-[#5A607A] font-mono flex-shrink-0">{i + 1}</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {art && (art[t.id]?.artwork ? <img src={art[t.id].artwork!} alt="" className="w-10 h-10 rounded object-cover flex-shrink-0" /> : <span className="w-10 h-10 rounded bg-[#1A1D2E] flex-shrink-0" />)}
               <div className="min-w-0 flex-1">
                 <div className={`text-sm truncate ${isCur ? "text-[#E8629A] font-semibold" : "font-medium"}`}>
                   {t.title} {t.explicit && <span className="ml-1 text-[9px] px-1 rounded bg-white/15 text-[#A0A8C0] align-middle">E</span>}
@@ -84,6 +91,7 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
                 Credits {open === t.id ? "▴" : "▾"}
               </button>
               {t.has_audio && release.status === "published" && <AddToPlaylist trackId={t.id} trackTitle={t.title} />}
+              {plays && <span className="hidden md:block w-24 text-right text-xs font-mono text-[#A0A8C0] flex-shrink-0" title="Plays">{t.plays.toLocaleString()}</span>}
               <AccessTag t={t} />
               <span className="w-11 text-right text-xs font-mono text-[#5A607A] flex-shrink-0">{fmtTime(t.duration_sec)}</span>
               {!t.access?.kind || t.access.kind === "play" ? (
@@ -100,10 +108,14 @@ export function Tracklist({ release, artist, onChange }: { release: Release; art
                 ⓘ
               </button>
             </div>
+            {/* Buy, License now and Sync, top right of the credits. The artist and their team see them too, as fans
+                do (greyed: you can't buy or sync your own song), so they can check how it looks. */}
             {open === t.id && (
-              <SongCredits track={t} actions={t.has_audio && release.status === "published" && t.access?.kind !== "owner" ? (
+              <SongCredits track={t} actions={t.has_audio && release.status === "published" ? (
                 <>
-                  {(!t.access?.kind || t.access.kind === "play") ? (
+                  {t.access?.kind === "owner" ? (
+                    <button disabled title="Fans see this on your song" className="inline-flex items-center text-sm font-bold px-4 py-2 rounded-full bg-[#E8629A] text-black opacity-60 cursor-default whitespace-nowrap">Buy · ◈ {t.buy_credits}</button>
+                  ) : (!t.access?.kind || t.access.kind === "play") ? (
                     <button onClick={() => buy(t)} disabled={busy === t.id}
                             className="inline-flex items-center text-sm font-bold px-4 py-2 rounded-full bg-[#E8629A] text-black hover:brightness-110 disabled:opacity-40 whitespace-nowrap">
                       {busy === t.id ? "…" : `Buy · ◈ ${t.buy_credits}`}

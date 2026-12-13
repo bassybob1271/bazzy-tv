@@ -89,6 +89,8 @@ export const api = {
     home: () => request<MusicHome>("/music/home"),
     artists: (q = "") => request<ArtistCard[]>(`/music/artists?q=${encodeURIComponent(q)}`),
     artist: (slug: string) => request<ArtistPage>(`/music/artists/${encodeURIComponent(slug)}`),
+    setPick: (pick: { kind?: "release" | "video"; id?: string; note?: string }) =>
+      request<{ pick: ArtistPage["pick"] }>("/music/me/pick", { method: "PUT", body: JSON.stringify(pick) }),
     release: (id: string) => request<Release>(`/music/releases/${encodeURIComponent(id)}`),
     preview: (trackId: string) => request<{ url: string; preview_seconds: number; type?: string }>(`/music/tracks/${trackId}/preview`),
     play: (trackId: string) => request<PlayResult>(`/music/tracks/${trackId}/play`, { method: "POST" }),
@@ -363,6 +365,7 @@ export interface Video {
 export interface ArtistPage extends ArtistCard {
   bio?: string | null; banner_url?: string | null; is_published: boolean; owner: boolean;
   socials: Record<string, string>; representation: Rep[]; releases: Release[]; reviews: Review[]; videos: Video[];
+  pick?: { kind: "release" | "video"; id: string; note?: string } | null;
 }
 export interface MusicHome { artists: ArtistCard[]; releases: Release[]; shows: Video[]; videos: Video[]; }
 export interface PlayResult { url: string; type?: string; charged: number; credits: number; access: string; expires_at: string | null; }
