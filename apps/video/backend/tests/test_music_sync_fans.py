@@ -338,3 +338,37 @@ async def test_messages_without_replies_take_reactions_only():
     async with client(FAN_BR) as c:
         assert (await c.post(f"/api/v1/music/fans/blasts/{blast}/reply", json={"text": "yay"})).status_code == 403
         assert (await c.post(f"/api/v1/music/fans/blasts/{blast}/react", json={"emoji": "🙌"})).status_code == 200
+
+
+async def test_instant_license_pre_cleared_fixed_price():
+    t = state["track"]
+    async with client(SUPERVISOR) as c:
+        cfg = (await c.get("/api/v1/music/sync/config")).json()["instant"]
+        assert {x["key"]: x["usd"] for x in cfg} == {"campaign": 250, "indie_film": 500}
+        # not offered until the artist turns it on
+        r = await c.post(f"/api/v1/music/sync/tracks/{t}/instant", json={"tier": "campaign", "project": "Cafe reel", "agree": True})
+        assert r.status_code == 409
+    async with client(ARTIST) as c:
+        assert (await c.put(f"/api/v1/music/sync/tracks/{t}/instant", json={"tiers": ["campaign"]})).status_code == 400  # must confirm
+        r = await c.put(f"/api/v1/music/sync/tracks/{t}/instant", json={"tiers": ["campaign", "indie_film"], "confirm": True})
+        assert r.json()["instant"] == ["campaign", "indie_film"]
+        page = (await c.get("/api/v1/music/artists/rebirth-brass")).json()
+        assert any(tr.get("instant") == ["campaign", "indie_film"] for rel in page["releases"] for tr in rel["tracks"])
+    before = await balance(SUPERVISOR)
+    earned_before = await earnings(ARTIST)
+    async with client(SUPERVISOR) as c:
+        assert (await c.post(f"/api/v1/music/sync/tracks/{t}/instant", json={"tier": "campaign", "project": "Cafe reel"})).status_code == 400
+        r = await c.post(f"/api/v1/music/sync/tracks/{t}/instant",
+                         json={"tier": "indie_film", "project": "Bayou Doc", "company": "Swamp Pictures", "agree": True})
+        assert r.status_code == 201, r.text
+        d = r.json()
+        assert d["status"] == "licensed" and d["license"]["fee_usd"] == 500
+        assert d["license"]["grant"]["term"] == "Perpetuity" and d["license"]["grant"]["instant"]["tier"] == "Indie film"
+        assert (await c.get(f"/api/v1/music/sync/deals/{d['id']}/download")).status_code in (200, 302)
+    assert before - await balance(SUPERVISOR) == 50_000
+    assert await earnings(ARTIST) > earned_before          # the master side is paid straight away
+    async with client(ARTIST) as c:                           # turning it off takes it off sale
+        assert (await c.put(f"/api/v1/music/sync/tracks/{t}/instant", json={"tiers": []})).json()["instant"] == []
+    async with client(SUPERVISOR) as c:
+        r = await c.post(f"/api/v1/music/sync/tracks/{t}/instant", json={"tier": "campaign", "project": "Ad run", "agree": True})
+        assert r.status_code == 409

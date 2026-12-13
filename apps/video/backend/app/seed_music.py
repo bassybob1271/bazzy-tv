@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+from datetime import datetime, timezone
 import re
 import os
 import subprocess
@@ -407,7 +408,7 @@ async def seed_music_demo() -> None:
 
 
 async def _demo_sync_ready() -> int:
-    """Every demo artist's songs open for sync: the master owned by the release's label (or the artist), with the
+    """Every demo artist's songs open for sync, with both instant licenses on: the master owned by the release's label (or the artist), with the
     artist's account approving, and an @demo.bazzy.tv email on each publisher. Only touches demo artists (their
     account is @demo.bazzy.tv), fills in only what's missing, and runs on every start (nothing to do the 2nd time)."""
     from sqlalchemy.orm.attributes import flag_modified
@@ -422,6 +423,9 @@ async def _demo_sync_ready() -> int:
             .where(User.email.like(f"%@{DEMO_DOMAIN}"))
         )).all()
         for t, a, rel in rows:
+            if not (t.instant or {}).get("tiers"):   # demo songs offer both instant licenses
+                t.instant = {"tiers": ["campaign", "indie_film"], "by": a.user_id, "at": datetime.now(timezone.utc).isoformat()}
+                flag_modified(t, "instant")
             if not sync_missing(t):
                 continue
             if not (t.master or {}).get("owner"):
