@@ -8,6 +8,7 @@ import { usePlayer } from "@/store/usePlayer";
 import { Tracklist, queueFor } from "@/components/music/Tracklist";
 import { ArtistMenus, ArtistSidebar } from "@/components/music/ArtistExtras";
 import { Backdrop, Hero } from "@/components/music/Hero";
+import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 import { PresaleCard } from "@/components/music/PresaleCard";
 import { VipBox } from "@/components/music/VipBox";
 import { Presale } from "@/lib/api";
@@ -45,17 +46,20 @@ export default function ArtistPageView() {
     <div>
       {/* Header */}
       <Hero backdrop={<Backdrop banner={a.banner_url} genres={a.genres} seedText={a.slug} />}>
-        <div className="flex flex-col md:flex-row md:items-end gap-6">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {a.photo_url ? <img src={a.photo_url} alt={a.name} className="w-28 h-28 md:w-44 md:h-44 rounded-2xl object-cover ring-1 ring-white/20 shadow-2xl" />
-            : <div className="w-28 h-28 md:w-44 md:h-44 rounded-2xl bg-[#1A1D2E] grid place-items-center text-5xl font-black text-[#E8629A]">{a.name[0]}</div>}
-          <div className="flex-1 min-w-0">
-            {a.owner && !a.is_published && (
-              <p className="mb-2 inline-block rounded bg-[#F5C842]/15 px-2 py-0.5 text-xs text-[#F5C842]">Only you can see this page. Publish it in your studio.</p>
-            )}
-            <p className="text-xs uppercase tracking-[0.2em] text-[#E8629A] mb-1">{[a.genres.join(" · "), a.hometown].filter(Boolean).join(" — ") || "Artist"}</p>
-            <h1 className="text-5xl md:text-7xl font-black tracking-tight leading-[0.95] drop-shadow-[0_2px_24px_rgba(0,0,0,.6)]">{a.name}</h1>
-            {a.tagline && <p className="mt-3 text-[#C9CEDD] md:text-lg max-w-2xl">{a.tagline}</p>}
+        <div className="min-w-0">
+          {a.owner && !a.is_published && (
+            <p className="mb-2 inline-block rounded bg-[#F5C842]/15 px-2 py-0.5 text-xs text-[#F5C842]">Only you can see this page. Publish it in your studio.</p>
+          )}
+          <div className="flex items-center gap-3 mb-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {a.photo_url ? <img src={a.photo_url} alt="" className="w-10 h-10 md:w-12 md:h-12 rounded-full object-cover ring-2 ring-white/30 shadow-xl" />
+              : <span className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-[#1A1D2E] grid place-items-center text-lg font-black text-[#E8629A]">{a.name[0]}</span>}
+            <p className="text-xs md:text-sm uppercase tracking-[0.2em] text-[#E8629A] font-semibold drop-shadow">{[a.genres.join(" · "), a.hometown].filter(Boolean).join(" — ") || "Artist"}</p>
+          </div>
+          {/* Big, across the backdrop, like an artist page on Spotify */}
+          <h1 className="font-black tracking-tight leading-[0.9] text-[clamp(3.5rem,9vw,7.5rem)] break-words drop-shadow-[0_4px_32px_rgba(0,0,0,.7)]">{a.name}</h1>
+          {a.tagline && <p className="mt-4 text-[#D4D8E6] md:text-xl max-w-3xl drop-shadow">{a.tagline}</p>}
+          <div>
             <div className="mt-5 flex flex-wrap items-center gap-2">
               {latest && (
                 <button onClick={() => {
@@ -72,6 +76,8 @@ export default function ArtistPageView() {
           </div>
         </div>
       </Hero>
+      {/* Sponsor boards right under the header, where listeners see them without scrolling */}
+      <div className="-mt-px mb-10"><SponsorStrip site="music" /></div>
 
       <div className="max-w-6xl mx-auto px-4 md:px-8 grid lg:grid-cols-[1fr_380px] gap-10">
         {/* Music */}

@@ -24,6 +24,7 @@ from pathlib import Path
 import structlog
 from sqlalchemy import select, text
 
+from app.core.config import settings
 from app.core.security import hash_password
 from app.db.database import AsyncSessionLocal, engine
 from app.models.models import (MusicArtist, MusicRelease, MusicReview, MusicTrack, SplitShare, SplitSheet, User,
@@ -322,6 +323,14 @@ DEMO_MEDIA = Path(__file__).parent / "demo_media" / "banners"
 DEMO_COVERS = Path(__file__).parent / "demo_media" / "covers"  # <artist-slug>--<release-title-slug>.jpg  # <slug>.mp4 (muted loop) or <slug>.jpg, from the owner
 
 
+def _gone(key) -> bool:
+    """A local demo file that's no longer on disk (a cleared folder, a new container): put it back."""
+    from app.services import storage
+    if not key or key.startswith(("http://", "https://")) or storage.b2_configured():
+        return False
+    return not (Path(settings.MUSIC_LOCAL_DIR) / key).is_file()
+
+
 async def _demo_banners(store) -> int:
     """Put the owner's Greenhouse BK media on the demo artists: <slug>.mp4/.jpg behind the header and
     <slug>-thumb.jpg as the artist photo. Only replaces empty or demo media, never what a real artist set."""
@@ -339,12 +348,12 @@ async def _demo_banners(store) -> int:
             changed = False
             if banner and (not a.banner_key or "banner-demo" in a.banner_key):
                 tag = hashlib.sha1(banner.read_bytes()).hexdigest()[:8]
-                if not (a.banner_key or "").endswith(f"{tag}{banner.suffix}"):
+                if not (a.banner_key or "").endswith(f"{tag}{banner.suffix}") or _gone(a.banner_key):
                     a.banner_key = store(banner, f"music/{a.id}/banner-demo-{tag}{banner.suffix}")
                     changed = True
             if thumb.is_file() and (not a.photo_key or "photo-demo" in a.photo_key):
                 tag = hashlib.sha1(thumb.read_bytes()).hexdigest()[:8]
-                if not (a.photo_key or "").endswith(f"photo-demo-gh-{tag}.jpg"):
+                if not (a.photo_key or "").endswith(f"photo-demo-gh-{tag}.jpg") or _gone(a.photo_key):
                     a.photo_key = store(thumb, f"music/{a.id}/photo-demo-gh-{tag}.jpg")
                     changed = True
             # Release covers: covers/<artist-slug>--<release-title-slug>.jpg
@@ -353,7 +362,7 @@ async def _demo_banners(store) -> int:
                 if not cover.is_file() or (rel.artwork_key and "artwork-demo" not in rel.artwork_key):
                     continue
                 tag = hashlib.sha1(cover.read_bytes()).hexdigest()[:8]
-                if not (rel.artwork_key or "").endswith(f"artwork-demo-gh-{tag}.jpg"):
+                if not (rel.artwork_key or "").endswith(f"artwork-demo-gh-{tag}.jpg") or _gone(rel.artwork_key):
                     rel.artwork_key = store(cover, f"music/{a.id}/{rel.id}/artwork-demo-gh-{tag}.jpg")
                     changed = True
             if changed:

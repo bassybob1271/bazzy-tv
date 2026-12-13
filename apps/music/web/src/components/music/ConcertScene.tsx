@@ -16,7 +16,7 @@ const PHOTOS = [
 ];
 
 /** Greenhouse BK photos cross-fading every 6.5 s over a drawn scene (shown while they load). Still with reduced motion. */
-export function RotatingScenes() {
+export function RotatingScenes({ caption = true }: { caption?: boolean } = {}) {
   const [i, setI] = useState(0);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -33,7 +33,7 @@ export function RotatingScenes() {
             className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-[1600ms] ${n === i ? "opacity-100" : "opacity-0"}`} />
         ))}
       </div>
-      <p className="absolute right-4 md:right-8 bottom-3 z-[2] text-[11px] text-white/55">{PHOTOS[i].cap}</p>
+      {caption && <p className="absolute right-4 md:right-8 bottom-3 z-[2] text-[11px] text-white/55">{PHOTOS[i].cap}</p>}
     </>
   );
 }
