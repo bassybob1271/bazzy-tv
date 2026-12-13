@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>About Bazzy Music · Bazzy TV</title>
-<meta name="description" content="Release finished music with every credit, publishing share and split. Fans listen with credits and everyone on the record is paid the moment they press play.">
+<meta name="description" content="Release finished music with every credit, publishing share and split. Fans listen for a few cents, brands license songs from $250, and everyone on the record is paid the moment they press play.">
 <meta property="og:title" content="About Bazzy Music">
 <meta property="og:description" content="Every credit. Every split. Paid the moment you press play.">
 <meta property="og:image" content="https://bazzy.tv/brand/bazzy-neon.jpg">
@@ -15,7 +15,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../about.css?v=20261209">
+<link rel="stylesheet" href="music.css?v=20261213">
 <script src="../about.js" defer></script>
+<script src="music.js" defer></script>
 </head>
 <body class="music">
 <a class="skip" href="#main">Skip to content</a>
@@ -27,29 +29,155 @@
   </nav>
 </div></header>
 
+
 <main id="main">
 <section class="hero"><div class="wrap">
   <div class="eyebrow"><i></i>Bazzy Music <span>· music.bazzy.tv</span></div>
   <h1>Every credit. Every split. Paid the moment you press play.</h1>
-  <p class="sub">Artists release finished music with the credits, publishing and team behind it. Fans listen with the same wallet they use for films and shows, and the money reaches everyone on the record right away.</p>
-  <div class="cta"><a class="btn solid" href="https://music.bazzy.tv">Start listening <b>→</b></a><a class="btn ghost" href="https://music.bazzy.tv/studio">Release your music</a><a class="btn ghost" href="#rates">Rates</a></div>
+  <p class="sub">Release finished music with the credits, publishing and team behind it. Fans listen from the same wallet they use for films and shows, and every listen, sale and sync license pays everyone on the record right away. No middleman, no waiting.</p>
+  <div class="cta"><a class="btn solid" href="https://music.bazzy.tv">Start listening <b>→</b></a><a class="btn ghost" href="https://music.bazzy.tv/studio">Release your music</a><a class="btn ghost" href="#sync">License a song</a></div>
+  <ul class="chips" aria-label="At a glance">
+    <li><b>3&cent;</b> a listen</li><li><b>80%</b> to the creators</li><li><b>0</b> subscriptions</li><li><b>$250</b> instant sync</li>
+  </ul>
 </div></section>
 
 <section class="problem"><div class="wrap"><div class="card rise">
   <div><p class="label">The problem</p><h2>Streaming forgot who made the record.</h2></div>
-  <div><p>The players, the producer, the engineer and the writers rarely get named, and almost never get paid from the same listen.</p><p>Royalties trickle in months later, after everyone in the middle has taken their cut.</p><p class="punch">On Bazzy Music the credits are on the song, and the split pays out on the play.</p></div>
+  <div>
+    <p>The players, the producer, the engineer and the writers rarely get named on a stream, and almost never get paid from the same listen.</p>
+    <p>Royalties pass through distributors, collection agencies and publishers before they reach anyone, and that can take a year or more. Meanwhile the big publishers chase the big score and ignore the independent artists who are making the music people actually find.</p>
+    <p class="punch">Bazzy Music takes the middleman out of the deal between the artist and the fan.</p>
+  </div>
 </div></div></section>
 
 <section id="how"><div class="wrap">
   <p class="label">How it works</p>
-  <h2>Four steps from finished mix to paid.</h2>
-  <ol class="steps"><li class="rise"><b>Finish it in Mazzy</b><span>Sequence your release as a Mazzy playlist in BazzyBox, cover art included.</span></li><li class="rise"><b>Push it to Bazzy Music</b><span>Paste the playlist link. Songs come over in order and the cover becomes the artwork.</span></li><li class="rise"><b>Credit everyone</b><span>Players, producers, engineers, writers, publishing with PRO and IPI, and a split for each song.</span></li><li class="rise"><b>Get paid on the play</b><span>Each listen pays the split the moment it happens. Collaborators not on Bazzy yet have their cut held for them.</span></li></ol>
+  <h2>From finished mix to paid, in four steps.</h2>
+  <ol class="steps">
+    <li class="rise"><b>Finish it in Mazzy</b><span>Sequence the release as a Mazzy playlist in BazzyBox, cover art included.</span></li>
+    <li class="rise"><b>Send it to Bazzy Music</b><span>Tick <i>Release ready</i>, tap <i>Send to Bazzy Music</i>, and the songs come over in order with the artwork.</span></li>
+    <li class="rise"><b>Credit everyone</b><span>Tap a song to add the musicians, ISRC, copyright, publishing and splits. It's all on one screen.</span></li>
+    <li class="rise"><b>Get paid on play</b><span>Each listen pays the publishers first, then everyone on the split, in the same moment.</span></li>
+  </ol>
 </div></section>
 
-<section><div class="wrap">
-  <p class="label">Bazzy Music</p>
-  <h2>Everything on one artist page</h2>
-  <div class="feats"><div class="feat rise"><div><b>Full credits on every song</b><span>Musicians, producers, engineers, writers, publishing and splits, one tap under the song.</span></div></div><div class="feat rise"><div><b>Your team</b><span>Booking agent, management, lawyer and touring agent, so the right call reaches the right person.</span></div></div><div class="feat rise"><div><b>Press and links</b><span>Recent reviews of your singles and albums, and every social account fans can follow.</span></div></div><div class="feat rise"><div><b>Videos and concerts</b><span>Music videos, plus your Bazzy Live shows: free previews while they&#x27;re on air, replays after.</span></div></div></div>
+<section id="money"><div class="wrap">
+  <p class="label">Where the money goes</p>
+  <h2>Watch a listen pay the whole room.</h2>
+  <p class="lede">Rights holders are paid first and automatically, then the master side goes to the song's split. Move the sliders.</p>
+  <div class="calc rise">
+    <div class="knobs">
+      <label>Listens <output id="o-listens">10,000</output><input id="listens" type="range" min="100" max="1000000" step="100" value="10000" aria-describedby="calc-note"></label>
+      <label>Price of a listen <output id="o-price">3&cent;</output><input id="price" type="range" min="0.5" max="10" step="0.5" value="3"></label>
+      <label>People on the master split <output id="o-people">4</output><input id="people" type="range" min="1" max="20" step="1" value="4"></label>
+      <label>Publishing share <output id="o-pub">15%</output><input id="pub" type="range" min="0" max="50" step="5" value="15"></label>
+    </div>
+    <div class="flow" aria-live="polite">
+      <div class="row total"><span>Fans spend</span><b id="r-spend">$300.00</b></div>
+      <div class="row"><span>Fees</span><b id="r-fees">$30.00</b></div>
+      <div class="row"><span>Bazzy</span><b id="r-bazzy">$54.00</b></div>
+      <div class="row hot"><span>Creators</span><b id="r-creators">$216.00</b></div>
+      <div class="split">
+        <div class="row"><span>Publishers, paid first</span><b id="r-pub">$32.40</b></div>
+        <div class="row"><span>Master split, total</span><b id="r-master">$183.60</b></div>
+        <div class="row each"><span id="l-each">Each of 4 people</span><b id="r-each">$45.90</b></div>
+      </div>
+      <div class="bar" aria-hidden="true"><i id="b-fees"></i><i id="b-bazzy"></i><i id="b-pub"></i><i id="b-master"></i></div>
+    </div>
+  </div>
+  <p class="fine" id="calc-note">10% in fees comes off the top; creators keep 80% of the rest, the same as Bazzy TV filmmakers. Assumes an even split; real split sheets can be any percentages. Credits are kept to a thousandth of a cent, so even a twenty-way split adds up exactly. Payouts go out in whole cents through Stripe.</p>
+</div></section>
+
+<section id="features"><div class="wrap">
+  <p class="label">Everything in Bazzy Music</p>
+  <h2>Built for the whole record, not just the name on the cover.</h2>
+  <div class="tabs" role="tablist" aria-label="Features">
+    <button role="tab" id="t-fans" aria-controls="p-fans" aria-selected="true">For listeners</button>
+    <button role="tab" id="t-credits" aria-controls="p-credits" aria-selected="false" tabindex="-1">Credits &amp; people</button>
+    <button role="tab" id="t-rights" aria-controls="p-rights" aria-selected="false" tabindex="-1">Rights &amp; sync</button>
+    <button role="tab" id="t-tour" aria-controls="p-tour" aria-selected="false" tabindex="-1">Fans &amp; tours</button>
+    <button role="tab" id="t-vip" aria-controls="p-vip" aria-selected="false" tabindex="-1">VIP &amp; shows</button>
+    <button role="tab" id="t-team" aria-controls="p-team" aria-selected="false" tabindex="-1">Team &amp; admin</button>
+  </div>
+
+  <div class="feats panel" role="tabpanel" id="p-fans" aria-labelledby="t-fans">
+    <div class="feat"><div><b>Free previews</b><span>The first 30 seconds of any song, no account needed.</span></div></div>
+    <div class="feat"><div><b>A few cents a song</b><span>The whole song for 3&cent;, with replays free for 24 hours. Keep it forever for 99&cent;.</span></div></div>
+    <div class="feat"><div><b>Your own playlists</b><span>Add any song with <i>+</i>, reorder, and keep them private or share them with a link.</span></div></div>
+    <div class="feat"><div><b>Videos &amp; concerts</b><span>Music videos, plus the artist's Bazzy Live shows, on their page.</span></div></div>
+    <div class="feat"><div><b>Anonymous by default</b><span>Your email is never shared. Artists see which cities listen, not your address.</span></div></div>
+    <div class="feat"><div><b>City Prizes</b><span>When a city passes 100,000 streams, locals vote one artist and one filmmaker $1,000 each. Voting is free.</span></div></div>
+  </div>
+
+  <div class="feats panel" role="tabpanel" id="p-credits" aria-labelledby="t-credits" hidden>
+    <div class="feat"><div><b>Full credits on every song</b><span>Artists, musicians, producers, engineers and writers, one tap under the song.</span></div></div>
+    <div class="feat"><div><b>Publishing and splits</b><span>Writers, publishers, PRO and IPI, plus who gets paid from every listen and by how much.</span></div></div>
+    <div class="feat"><div><b>Credits that link to people</b><span>A colleague on Bazzy shows as a link. Reach them without ever seeing their email address.</span></div></div>
+    <div class="feat"><div><b>Message or hire</b><span>Send a private message or a <i>Hire / book</i> request, like LinkedIn for the people on the record.</span></div></div>
+    <div class="feat"><div><b>No spam for big names</b><span>Each person sets how many new messages they take a day (3, 10 or 25). Replies always get through.</span></div></div>
+    <div class="feat"><div><b>Team, reviews and links</b><span>Booking agent, management, lawyer and publicist, recent press, and every social link on the artist page.</span></div></div>
+  </div>
+
+  <div class="feats panel" role="tabpanel" id="p-rights" aria-labelledby="t-rights" hidden>
+    <div class="feat"><div><b>Rights holders paid first</b><span>Publishers are paid automatically on every listen, sale and sync fee, by their shares, before the master side.</span></div></div>
+    <div class="feat"><div><b>Sync this song</b><span>A brand or filmmaker asks, the artist answers, they agree a fee. The fee is held until every rights holder approves.</span></div></div>
+    <div class="feat"><div><b>Instant licenses</b><span>Pre-cleared songs license on the spot: $250 for a campaign, $500 for an indie film.</span></div></div>
+    <div class="feat"><div><b>Everything delivered</b><span>The client gets a printable license, the cue sheet and the master download.</span></div></div>
+    <div class="feat"><div><b>Cut held for latecomers</b><span>Anyone on a split who isn't on Bazzy yet has their share held under their email until they join.</span></div></div>
+    <div class="feat"><div><b>Walk away anytime</b><span>Either side can stop before a license is final, and held credits go straight back.</span></div></div>
+  </div>
+
+  <div class="feats panel" role="tabpanel" id="p-tour" aria-labelledby="t-tour" hidden>
+    <div class="feat"><div><b>Listener heat map</b><span>See which cities listen, what each one earns, and where fans want a show.</span></div></div>
+    <div class="feat"><div><b>Message your listeners</b><span>Reach fans within 100 miles of a city and up, or everyone, in their Bazzy inbox. Never their email.</span></div></div>
+    <div class="feat"><div><b>"Should I tour your city?"</b><span>Fans vote with one tap: <i>Come to my city</i>.</span></div></div>
+    <div class="feat"><div><b>Tour presales</b><span>Fans commit credits. Hit the goal and the show is on and paid. Miss it and everyone is refunded automatically.</span></div></div>
+    <div class="feat"><div><b>Superfans first</b><span>Fan replies come sorted by what each fan has spent on your music, so you know who to answer.</span></div></div>
+    <div class="feat"><div><b>No inbox floods</b><span>Fans answer with a reaction. Written replies only when you ask for them, one each.</span></div></div>
+  </div>
+
+  <div class="feats panel" role="tabpanel" id="p-vip" aria-labelledby="t-vip" hidden>
+    <div class="feat"><div><b>VIP codes</b><span>Let your besties in with one-time or group codes. Bazzy suggests superfans to invite.</span></div></div>
+    <div class="feat"><div><b>A direct line</b><span>VIPs message you straight from your page, both ways, emails still private.</span></div></div>
+    <div class="feat"><div><b>Song requests on stage</b><span>In show mode, VIPs request songs. The stage screen stacks them by song, with <i>Played</i> or <i>Not tonight</i>.</span></div></div>
+    <div class="feat"><div><b>Meet after the show</b><span>VIPs ask to come backstage. Say yes and they get a one-night QR pass the door scans.</span></div></div>
+    <div class="feat"><div><b>Pause or remove</b><span>Set how often VIPs can write, pause messages, or remove anyone.</span></div></div>
+    <div class="feat"><div><b>Free</b><span>VIP, requests and passes cost nothing.</span></div></div>
+  </div>
+
+  <div class="feats panel" role="tabpanel" id="p-team" aria-labelledby="t-team" hidden>
+    <div class="feat"><div><b>One-tap release studio</b><span>Click a song and every input is there: ISRC, publishing splits, copyright and credits.</span></div></div>
+    <div class="feat"><div><b>Add your team</b><span>Invite your manager and crew by email with the access they need: full admin, shows and fans, or sync.</span></div></div>
+    <div class="feat"><div><b>Industry only</b><span>Admin, the heat map, stats and the live credit counter are for the artist's team. Fans never see them.</span></div></div>
+    <div class="feat"><div><b>Live earnings</b><span>Credits land in the same moment as the listen. Spend them anywhere on Bazzy or cash out with Stripe.</span></div></div>
+    <div class="feat"><div><b>Set your prices</b><span>Price a listen from free to $1, in fractions of a cent, and a song to keep up to $50.</span></div></div>
+    <div class="feat"><div><b>Your music, your call</b><span>Unpublish anytime. Your masters stay yours, in your BazzyBox.</span></div></div>
+  </div>
+</div></section>
+
+<section id="sync"><div class="wrap">
+  <p class="label">Sync licensing</p>
+  <h2>Great human music, licensed in a minute.</h2>
+  <p class="lede">Small businesses, influencers and filmmakers want real music for their work, and most of them would rather pay once than deal with royalties. Artists who pre-clear their songs can sell licenses on the spot, all day.</p>
+  <div class="rates">
+    <div class="rate rise">
+      <b>Campaign</b>
+      <p class="price">$250</p>
+      <ul><li>One campaign for one brand or creator</li><li>Social posts, reels, online ads, websites and YouTube</li><li>Paid social included</li><li>Worldwide, for 1 year</li></ul>
+    </div>
+    <div class="rate pass rise">
+      <span class="tag">For filmmakers</span>
+      <b>Indie film</b>
+      <p class="price">$500</p>
+      <ul><li>One independent film, budget under $1M</li><li>Trailer and festival promotion included</li><li>Festivals, online, streaming and VOD</li><li>Worldwide, forever</li></ul>
+    </div>
+    <div class="rate rise">
+      <b>Anything bigger</b>
+      <p class="price">Make an offer</p>
+      <ul><li>TV, cinema, broadcast ads and more</li><li>Ask first, then offer once the artist replies</li><li>The fee is held until every rights holder approves</li><li>All through the Bazzy inbox, no emails shared</li></ul>
+    </div>
+  </div>
+  <p class="fine">Every license comes with a printable license, a cue sheet and the master. Fees pay out like everything else: publishers by their shares, the master side by the song's split.</p>
 </div></section>
 
 <section id="rates"><div class="wrap">
@@ -71,7 +199,7 @@
       <span class="tag">Keep it</span>
       <b>Own the song</b>
       <p class="price">99&cent;</p>
-      <ul><li>Play it forever, no further charges</li><li>Artists keep 80% after fees, the same as Bazzy TV filmmakers</li></ul>
+      <ul><li>Play it forever, no further charges</li><li>Creators keep 80% after fees, the same as Bazzy TV filmmakers</li></ul>
     </div>
   </div>
   <p class="fine">Default prices at launch; each artist can set their own.</p>
@@ -79,9 +207,21 @@
 
 <section class="close"><div class="wrap"><div class="panel rise">
   <h2>Put the whole record on the record.</h2>
-  <p>Your release, your team, your split.</p>
-  <div class="cta"><a class="btn solid" href="https://music.bazzy.tv/studio">Open the artist studio <b>→</b></a></div>
+  <p>Your release, your team, your split, your fans.</p>
+  <div class="cta"><a class="btn solid" href="https://music.bazzy.tv/studio">Open the artist studio <b>→</b></a><a class="btn ghost" href="https://music.bazzy.tv">Start listening</a></div>
   <div class="wallet"><span>One Bazzy account</span><span>One wallet</span><span>No subscriptions</span><span>Leave anytime</span></div>
+</div></div></section>
+
+<section class="founder"><div class="wrap"><div class="fcard rise">
+  <img class="fphoto" src="../../brand/bassy-bob.webp" alt="Bassy Bob at the console, his Grammy in the foreground" width="1000" height="839" loading="lazy">
+  <div>
+    <p class="label">About the founder</p>
+    <h2>Bassy Bob</h2>
+    <p>Bassy Bob is one of the most influential and prolific engineer-producers in the business. His records and soundtracks are a who's who of the greatest artists of the last four decades.</p>
+    <p>Bassy has generated billions of dollars of value in the past 40 years for the major labels and Hollywood studios. Now he's using his wisdom and expertise to create the ultimate indie platform that serves the artists first.</p>
+    <p>He built Bazzy Music because he spent a career watching the people who make records go uncredited and unpaid. Here, everyone on the record is named, and everyone is paid the moment the music is.</p>
+    <a class="btn ghost" href="https://bassy-bob.com/bio/" rel="noopener">More about Bassy Bob <b>→</b></a>
+  </div>
 </div></div></section>
 
 <section class="family"><div class="wrap">
