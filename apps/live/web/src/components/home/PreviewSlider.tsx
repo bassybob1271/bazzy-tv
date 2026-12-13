@@ -139,7 +139,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
   return (
     <section
       // -mt-16 pulls it under the fixed, transparent navbar so the poster fills the screen
-      className={`group relative -mt-16 h-[100svh] overflow-hidden bg-[#0A0C14] select-none ${boxed ? "min-h-[800px]" : "min-h-[560px]"}`}
+      className={`group relative -mt-16 h-[calc(100svh-3.5rem)] overflow-hidden bg-[#0A0C14] select-none ${boxed ? "min-h-[800px]" : "min-h-[560px]"}`}
       aria-roledescription="carousel"
       aria-label="Upcoming livestreams"
     >
@@ -185,7 +185,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
                     <img
                       src={t.poster_url}
                       alt={`${t.title} poster`}
-                      className={`hidden md:block absolute z-10 right-[5%] top-24 bottom-16 h-[calc(100%-10rem)] w-auto max-w-[40%] object-contain rounded-xl border-[3px] border-[#4F8EF7] shadow-[0_0_28px_rgba(79,142,247,0.45),0_25px_50px_-12px_rgba(0,0,0,0.6)] transition-transform ease-out duration-[6000ms] ${active ? "scale-[1.03]" : "scale-100"}`}
+                      className={`hidden md:block absolute z-10 right-[6%] top-24 h-[calc(100%-12.5rem)] w-auto max-w-[36%] object-contain rounded-xl border-[3px] border-[#4F8EF7] shadow-[0_0_28px_rgba(79,142,247,0.45),0_25px_50px_-12px_rgba(0,0,0,0.6)] transition-transform ease-out duration-[6000ms] ${active ? "scale-[1.03]" : "scale-100"}`}
                     />
                   </>
                 ) : (
@@ -238,10 +238,12 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
 
               </div>
 
-              {/* Click hint */}
-              <span className="absolute bottom-16 left-16 z-30 px-4 py-1.5 rounded-full bg-black/60 backdrop-blur text-xs font-semibold text-white">
-                {hint}
-              </span>
+              {/* Click hint: only "watch live" now (tickets have their own button) */}
+              {onAir && (
+                <span className="absolute bottom-16 left-16 z-30 px-4 py-1.5 rounded-full bg-black/60 backdrop-blur text-xs font-semibold text-white">
+                  {hint}
+                </span>
+              )}
             </button>
           </div>
         );
