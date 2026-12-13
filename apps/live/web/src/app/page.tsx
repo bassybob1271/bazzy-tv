@@ -80,7 +80,7 @@ export default function HomePage() {
       {/* Upcoming livestream posters, rotating every 5 s */}
       {rails && <PreviewSlider slides={buildSlides(rails)} current={currentShow(rails)} />}
       {/* Sponsor boards right under the posters, where viewers see them without scrolling */}
-      <div className="mt-6 mb-10"><SponsorStrip site="live" /></div>
+      <div className="mt-2 mb-10"><SponsorStrip site="live" /></div>
 
       {/* Rails */}
       {rails && (

@@ -139,7 +139,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
   return (
     <section
       // -mt-16 pulls it under the fixed, transparent navbar so the poster fills the screen
-      className={`group relative -mt-16 h-[100svh] overflow-hidden bg-[#0A0C14] select-none ${boxed ? "min-h-[800px]" : "min-h-[560px]"}`}
+      className={`group relative -mt-16 h-[calc(100svh-3.5rem)] overflow-hidden bg-[#0A0C14] select-none ${boxed ? "min-h-[800px]" : "min-h-[560px]"}`}
       aria-roledescription="carousel"
       aria-label="Upcoming livestreams"
     >
