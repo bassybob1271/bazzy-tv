@@ -9,12 +9,12 @@ const SOCIAL_LABEL: Record<string, string> = {
   spotify: "Spotify", apple_music: "Apple Music", bandcamp: "Bandcamp", soundcloud: "SoundCloud", website: "Website",
 };
 
-export function ArtistMenus({ a }: { a: ArtistPage }) {
+export function ArtistMenus({ a, inlineIn }: { a: ArtistPage; inlineIn?: string }) {
   const socials = Object.entries(a.socials);
   const titleOf = (rid: string | null) => a.releases.find((r) => r.id === rid)?.title;
   return (
     <>
-      <Dropdown label="Reviews" count={a.reviews.length} wide>
+      <Dropdown label="Reviews" count={a.reviews.length} wide inlineIn={inlineIn}>
         {a.reviews.length === 0 ? <p className="text-sm text-[#5A607A]">No reviews yet.</p> : (
           <ul className="space-y-4">
             {a.reviews.map((r) => (
@@ -37,7 +37,7 @@ export function ArtistMenus({ a }: { a: ArtistPage }) {
           </ul>
         )}
       </Dropdown>
-      <Dropdown label="Team" count={a.representation.length}>
+      <Dropdown label="Team" count={a.representation.length} inlineIn={inlineIn}>
         {a.representation.length === 0 ? <p className="text-sm text-[#5A607A]">No team listed.</p> : (
           <ul className="space-y-3">
             {a.representation.map((r, i) => (
@@ -53,7 +53,7 @@ export function ArtistMenus({ a }: { a: ArtistPage }) {
           </ul>
         )}
       </Dropdown>
-      <Dropdown label="Links" count={socials.length}>
+      <Dropdown label="Links" count={socials.length} inlineIn={inlineIn}>
         {socials.length === 0 ? <p className="text-sm text-[#5A607A]">No links yet.</p> : (
           <ul className="grid grid-cols-2 gap-2">
             {socials.map(([k, url]) => (

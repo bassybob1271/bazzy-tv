@@ -7,7 +7,6 @@ import { useStore } from "@/store/useStore";
 import { usePlayer } from "@/store/usePlayer";
 import { queueFor } from "@/components/music/Tracklist";
 import { ArtistBody } from "@/components/music/ArtistBody";
-import { ArtistMenus } from "@/components/music/ArtistExtras";
 import { Backdrop, Hero } from "@/components/music/Hero";
 import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 import { PresaleCard } from "@/components/music/PresaleCard";
@@ -72,9 +71,9 @@ export default function ArtistPageView() {
                   {playing && latest.tracks.some((t) => t.id === pq[pi]?.track.id) ? "❚❚ Pause" : `▶ Play ${latest.title}`}
                 </button>
               )}
-              <ArtistMenus a={a} />
               {a.owner && <Link href="/studio" className="rounded-full border border-white/20 px-4 py-2 text-sm text-[#A0A8C0] hover:text-white">Edit in studio</Link>}
             </div>
+
           </div>
         </div>
       </Hero>
