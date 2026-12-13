@@ -20,6 +20,13 @@ Data to move: database (~70 MB) and uploaded media (~1.6 GB). Do it when nothing
 
 ## 0. Before the day (no downtime)
 
+0. **AI mini**: turn off the streaming jobs it inherited from the clone (they split ingest.bazzy.tv,
+   switcher.bazzy.tv and live/box.bazzy.io between the two Macs; the old mini keeps them):
+   ```
+   bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/ai-mini-streaming-off.sh"
+   ```
+   Afterwards `pgrep -fl cloudflared` on the AI mini shows only `bazzy-ai.yml` (ai.bazzy.tv).
+   `… ai-mini-streaming-off.sh undo` puts them back.
 1. Merge the PR that adds `BAZZY_API_URL` and `sync-recordings.sh`; both minis auto-update.
 2. **AI mini**: System Settings → General → Sharing → turn on **Remote Login**.
 3. **Old mini**: give it a key for the AI mini (once):
@@ -45,6 +52,12 @@ On the **AI mini** (keeps whatever landed there while it shared the tunnel):
 ```
 cd ~/"Bazzy TV/bazzy-tv/apps/video" && docker compose -p bazzy-video exec -T postgres pg_dump -U bazzy bazzy_video | gzip > ~/Desktop/ai-mini-db-before-move.sql.gz
 ```
+The public-domain classics were imported into the AI mini's database only. First stop any running
+classics import (Ctrl+C in its Terminal), then save their library entries; the films are already on B2
+and the file sits in the uploads volume, which the database swap doesn't touch:
+```
+docker compose -p bazzy-video exec -T api python -m app.pd_library --export-classics /tmp/bazzy_uploads/classics-export.json
+```
 
 ## 2. Stop the old mini's server (downtime starts)
 
@@ -66,6 +79,7 @@ On the **AI mini**:
 cd ~/"Bazzy TV/bazzy-tv/apps/video"
 cp .env .env.ai-mini-before-move && cp ~/Desktop/.env .env
 printf 'MEDIAMTX_INTERNAL_URL=http://100.64.112.6:8888\n' >> .env
+grep '^TRANSCODE_' .env.ai-mini-before-move >> .env     # keep the AI mini's worker sizing
 docker compose -p bazzy-video stop api worker beat
 docker compose -p bazzy-video exec -T postgres psql -U bazzy -d postgres -c "DROP DATABASE bazzy_video WITH (FORCE);" -c "CREATE DATABASE bazzy_video OWNER bazzy;"
 gunzip -c ~/Desktop/bazzy-db-move.sql.gz | docker compose -p bazzy-video exec -T postgres psql -q -U bazzy -d bazzy_video
@@ -76,6 +90,13 @@ docker compose -p bazzy-video up -d --force-recreate
 Note: the copied `.env` keeps the old mini's `POSTGRES_PASSWORD`. If the AI mini's Postgres was created with a different one, put the AI mini's value back in `.env` (from `.env.ai-mini-before-move`) before `up -d`.
 
 Check: `curl -s localhost:8000/api/v1/auth/providers` → `{"google":true,"apple":true}`.
+
+Put the classics back into the moved database, and restart any that were mid-conversion:
+```
+docker compose -p bazzy-video exec -T api python -m app.pd_library --import-classics /tmp/bazzy_uploads/classics-export.json
+bash ~/"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/import-classics.sh" --retry
+```
+Then the classics import can carry on (`import-classics.sh --go …`) and `--publish` puts films live on bazzy.tv.
 
 ## 4. Point the tunnel at the AI mini
 
