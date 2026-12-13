@@ -17,6 +17,25 @@ interface VideoPlayerProps {
 
 const COUNTDOWN = 5; // seconds before the next title starts
 
+// ── Resume where you left off ─────────────────────────────────────────────────
+// Each film's last spot is kept in this browser, so a refresh, a dropped connection
+// or coming back tomorrow picks up from there. Nothing is kept for the first
+// 10 seconds or the last 2 minutes (credits roll; next time starts from the top).
+const RESUME_KEY = (id: string) => `bazzy:resume:${id}`;
+function readResume(id: string): number {
+  try {
+    const raw = localStorage.getItem(RESUME_KEY(id));
+    const t = raw ? Number(JSON.parse(raw).t) : 0;
+    return Number.isFinite(t) ? t : 0;
+  } catch { return 0; }
+}
+function writeResume(id: string, t: number, d: number) {
+  try {
+    if (!(t > 10) || (d > 0 && t > d - 120)) localStorage.removeItem(RESUME_KEY(id));
+    else localStorage.setItem(RESUME_KEY(id), JSON.stringify({ t: Math.floor(t), d: Math.floor(d || 0), at: Date.now() }));
+  } catch { /* private mode / storage full: resume just doesn't happen */ }
+}
+
 /** "Season 2 · Episode 14" from a Vintage TV episode's tags, else "" */
 function episodeLabel(t: Title): string {
   const tags = t.tags ?? [];
@@ -34,6 +53,11 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
   const idleRef  = useRef<NodeJS.Timeout | null>(null);
   const hlsRef   = useRef<Hls | null>(null);
   const pingRef  = useRef<NodeJS.Timeout | null>(null);
+  const pingFails = useRef(0);            // network misses in a row on the credit ping
+  const lastSaved = useRef(0);            // when the resume spot was last written
+  const retries   = useRef(0);            // automatic reconnects after a stream error
+  const [reloadKey, setReloadKey] = useState(0);
+  const [resumedAt, setResumedAt] = useState<number | null>(null);
   const { sessionId } = useStore();
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -161,14 +185,17 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
     pingRef.current = setInterval(async () => {
       try {
         const res = await api.titles.streamPing(title.id, sessionId ?? "");
+        pingFails.current = 0;
         setCreditsRemaining(res.credits_remaining);
         if (res.credits_remaining <= 0) {
           videoRef.current?.pause();
           setIsPlaying(false);
         }
       } catch (e) {
-        // Pause on network error — don't stream without billing
-        videoRef.current?.pause();
+        // One missed ping is usually a Wi-Fi blip or the server restarting: keep the film
+        // going. Three in a row (3 minutes unbilled) pauses it — don't stream without billing.
+        pingFails.current += 1;
+        if (pingFails.current >= 3) videoRef.current?.pause();
       }
     }, 60_000); // every 60s
   }, [title.id, sessionId]);
@@ -269,14 +296,76 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
       hlsRef.current?.destroy();
       if (pingRef.current) clearInterval(pingRef.current);
     };
-  }, [title.id, title.hls_manifest_url]);
+  }, [title.id, title.hls_manifest_url, reloadKey]);
+
+  // New film: reset the reconnect counter and the "Resumed" note
+  useEffect(() => { retries.current = 0; pingFails.current = 0; setResumedAt(null); }, [title.id]);
+
+  // Jump back to the saved spot once the film knows its length (after a refresh,
+  // or after reconnecting from a stream error).
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const onMeta = () => {
+      const t = readResume(title.id);
+      const d = v.duration;
+      if (t > 10 && (!Number.isFinite(d) || t < d - 120)) {
+        v.currentTime = t;
+        if (reloadKey === 0) setResumedAt(t);   // only announce it on a fresh load
+      }
+    };
+    v.addEventListener("loadedmetadata", onMeta, { once: true });
+    return () => v.removeEventListener("loadedmetadata", onMeta);
+  }, [title.id, reloadKey]);
+
+  // Save the spot when leaving the page (refresh, close, switch app on a phone)
+  useEffect(() => {
+    const save = () => { const v = videoRef.current; if (v) writeResume(title.id, v.currentTime, v.duration); };
+    window.addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", save);
+    return () => { save(); window.removeEventListener("pagehide", save); document.removeEventListener("visibilitychange", save); };
+  }, [title.id]);
+
+  // Hide the "Resumed" note after a few seconds
+  useEffect(() => {
+    if (resumedAt === null) return;
+    const t = setTimeout(() => setResumedAt(null), 7000);
+    return () => clearTimeout(t);
+  }, [resumedAt]);
+
+  // The stream dropped mid-film (Wi-Fi blip, server restart): reconnect on its own and carry on
+  // from the same spot, up to 3 times, before showing an error.
+  const handleVideoError = () => {
+    const v = videoRef.current;
+    if (v && v.currentTime > 0 && retries.current < 3) {
+      writeResume(title.id, v.currentTime, v.duration);
+      retries.current += 1;
+      setTimeout(() => setReloadKey((k) => k + 1), 1500 * retries.current);
+      return;
+    }
+    setLoadError("This video couldn't be loaded. Check your connection and try again.");
+  };
 
   const handlePlay = () => { setIsPlaying(true); startCreditPing(); };
-  const handlePause = () => { setIsPlaying(false); if (pingRef.current) clearInterval(pingRef.current); };
-  const handleTimeUpdate = () => setCurrentTime(videoRef.current?.currentTime ?? 0);
+  const handlePause = () => {
+    setIsPlaying(false);
+    if (pingRef.current) clearInterval(pingRef.current);
+    const v = videoRef.current;
+    if (v) writeResume(title.id, v.currentTime, v.duration);
+  };
+  const handleTimeUpdate = () => {
+    const v = videoRef.current;
+    setCurrentTime(v?.currentTime ?? 0);
+    if (v && Date.now() - lastSaved.current > 5000) {
+      lastSaved.current = Date.now();
+      writeResume(title.id, v.currentTime, v.duration);
+      if (v.currentTime > 30) retries.current = 0;   // playing fine again
+    }
+  };
   const handleDurationChange = () => setDuration(videoRef.current?.duration ?? 0);
   const handleEnded = () => {
     setIsPlaying(false);
+    try { localStorage.removeItem(RESUME_KEY(title.id)); } catch {}
     if (upNext && onAdvance) setCountdown(COUNTDOWN);
     else onComplete?.();
   };
@@ -297,6 +386,7 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
     const v = videoRef.current;
     if (!v) return;
     setCountdown(null);
+    setResumedAt(null);
     v.currentTime = 0;
     v.play().catch(() => {});
   };
@@ -429,7 +519,7 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
         onTimeUpdate={handleTimeUpdate}
         onDurationChange={handleDurationChange}
         onEnded={handleEnded}
-        onError={() => setLoadError("This video couldn't be loaded. Check your connection and try again.")}
+        onError={handleVideoError}
         onClick={togglePlay}
         onDoubleClick={toggleFullscreen}
         playsInline
@@ -496,6 +586,19 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
         >
           ▶
         </button>
+      )}
+
+      {/* "Resumed at 12:47 · Start over" — shown for a few seconds after picking up where you left off */}
+      {resumedAt !== null && !loadError && (
+        <div className="absolute z-30 left-1/2 -translate-x-1/2 top-4 flex items-center gap-3 rounded-full bg-black/75 backdrop-blur-md border border-white/15 px-4 py-2 text-sm text-white fade-up">
+          <span>Resumed at <span className="tabular-nums font-semibold">{formatTime(resumedAt)}</span></span>
+          <button
+            onClick={(e) => { e.stopPropagation(); restart(); }}
+            className="text-[#F5C842] font-semibold hover:underline"
+          >
+            Start over
+          </button>
+        </div>
       )}
 
       {loadError && (
