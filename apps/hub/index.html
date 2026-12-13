@@ -106,6 +106,7 @@ h1{font:900 clamp(52px,9vw,118px)/.92 Archivo,Inter,sans-serif;letter-spacing:-.
 .fact span{color:var(--ink2);font-size:15px}
 .fam{padding-block:0 clamp(48px,7vw,96px)}
 .fam h3{font:800 clamp(26px,3vw,36px)/1.1 Archivo,Inter,sans-serif;letter-spacing:-.02em;margin:0 0 20px}
+.fam-sub{color:var(--ink2);font-size:clamp(17px,1.9vw,20px);max-width:720px;margin:-8px 0 24px;text-wrap:pretty}
 .famgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .fam-card{display:flex;flex-direction:column;gap:8px;padding:28px;border-radius:20px;background:linear-gradient(135deg,rgba(133,11,30,.28),var(--panel) 60%);border:1px solid rgba(255,255,255,.1);transition:transform .2s,border-color .2s}
 .fam-card:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.28)}
@@ -125,6 +126,20 @@ h1{font:900 clamp(52px,9vw,118px)/.92 Archivo,Inter,sans-serif;letter-spacing:-.
 .amenu small{grid-column:2;color:var(--mute);font-weight:500;font-size:12.5px}
 .amenu i{grid-row:span 2;width:10px;height:10px;border-radius:50%;background:var(--dot);box-shadow:0 0 12px var(--dot)}
 @media(max-width:600px){.bar nav{display:flex}.bar nav>a{display:none}.amenu{position:fixed;left:12px;right:12px;width:auto;top:72px}}
+/* Bazzy Music spotlight */
+.spot{padding-block:clamp(40px,6vw,80px) 0}
+.spot .card{--c:var(--music);position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(24px,4vw,56px);padding:clamp(28px,5vw,56px);border-radius:28px;background:linear-gradient(150deg,color-mix(in srgb,var(--c) 18%,var(--panel)),var(--panel) 60%);border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
+.spot .card:before{content:"";position:absolute;z-index:-1;inset:-40% -20% auto 40%;height:120%;background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 30%,transparent),transparent 70%)}
+.spot .eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--c);margin-bottom:10px}
+.spot h3{font:800 clamp(30px,4vw,48px)/1.05 Archivo,Inter,sans-serif;letter-spacing:-.025em;margin:0 0 14px;text-wrap:balance}
+.spot .intro p{color:var(--ink2);margin:0 0 24px;font-size:clamp(16px,1.7vw,18px)}
+.spot .btn.solid{background:var(--c);color:#0b0b10}.spot .btn.solid:hover{background:#f07fae}
+.mfeats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mfeats li{padding:16px 18px;border-radius:16px;background:rgba(0,0,0,.28);border:1px solid var(--line)}
+.mfeats b{display:block;font-weight:700;margin-bottom:2px}
+.mfeats span{color:var(--ink2);font-size:14.5px;line-height:1.45}
+@media(max-width:980px){.spot .card{grid-template-columns:1fr}}
+@media(max-width:600px){.mfeats{grid-template-columns:1fr}}
 footer{border-top:1px solid var(--line);padding-block:30px 40px;color:var(--mute);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
 footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
@@ -226,14 +241,33 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
   </a>
 </div></section>
 
+<section class="spot" aria-labelledby="spot-h"><div class="wrap"><div class="card">
+  <div class="intro">
+    <div class="eyebrow">New · Bazzy Music</div>
+    <h3 id="spot-h">Every credit. Every split. Paid the moment you press play.</h3>
+    <p>The indie music platform that serves artists first. Fans listen for a few cents from their Bazzy wallet, brands license songs on the spot, and everyone on the record is paid in the same moment, with the publishers paid first.</p>
+    <div class="cta"><a class="btn solid" data-link="music" href="#">Open Bazzy Music</a><a class="btn ghost" href="about/music/">Everything it does</a></div>
+  </div>
+  <ul class="mfeats">
+    <li><b>3&cent; a listen</b><span>Free 30-second previews, replays free for 24 hours, keep a song for 99&cent;.</span></li>
+    <li><b>Full credits and splits</b><span>Musicians, writers, publishing, ISRC and splits under every song.</span></li>
+    <li><b>Instant sync licenses</b><span>$250 for a campaign, $500 for an indie film, delivered with the master.</span></li>
+    <li><b>Rights holders paid first</b><span>Publishers are paid automatically on every listen, sale and license.</span></li>
+    <li><b>Heat map and tour presales</b><span>See where your listeners are and presell the show to their city.</span></li>
+    <li><b>VIP for your besties</b><span>Codes, a direct line, song requests on stage and a backstage pass.</span></li>
+    <li><b>Message or hire</b><span>Reach anyone in the credits privately. No email ever shared.</span></li>
+    <li><b>City Prizes</b><span>100,000 streams unlocks $1,000 prizes for a city's artist and filmmaker.</span></li>
+  </ul>
+</div></div></section>
+
 <section class="one"><div class="wrap">
   <div>
     <h3>One account. One wallet. Five apps.</h3>
     <p class="sub">No subscriptions. Fill your wallet, buy credits and go.</p>
   </div>
   <div class="facts">
-    <div class="fact"><b>One sign-in</b><span>Sign in once and you're in on Bazzy TV, Bazzy Live, BazzyBox and Bazzy Chat.</span></div>
-    <div class="fact"><b>No subscriptions</b><span>Top up your wallet and spend credits anywhere: films, show tickets, storage. Your card is never charged on a schedule.</span></div>
+    <div class="fact"><b>One sign-in</b><span>Sign in once and you're in on Bazzy TV, Bazzy Live, BazzyBox, Bazzy Chat and Bazzy Music.</span></div>
+    <div class="fact"><b>No subscriptions</b><span>Top up your wallet and spend credits anywhere: films, show tickets, songs, storage. Your card is never charged on a schedule.</span></div>
     <div class="fact"><b>80% to artists</b><span>Most of every credit goes to whoever made what you watch, and lands in the same wallet.</span></div>
     <div class="fact"><b>Splits for the whole crew</b><span>Bands share live-show earnings with the venue, producers and everyone who worked the night.</span></div>
     <div class="fact"><b>No lock-in</b><span>Change plans any day with unused days back as credits. Your files are always yours to export.</span></div>
@@ -243,6 +277,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
 
 <section class="fam" aria-labelledby="fam-h"><div class="wrap">
   <h3 id="fam-h">The Bazzy TV family</h3>
+  <p class="fam-sub">We started with a little studio and the Greenhouse in Brooklyn. In the next couple of years, we'll add thousands of venues around the world to the Bazzy TV family.</p>
   <div class="famgrid">
     <a class="fam-card" href="https://www.instagram.com/greenhouse.bk/" rel="noopener">
       <span class="tagline">Live venue · Brooklyn</span>
