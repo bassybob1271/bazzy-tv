@@ -417,7 +417,12 @@ export function useMilestones(cities: { city: string; country?: string | null; l
       const key = `${c.city}|${c.country ?? ""}`;
       const mark = Math.floor(c.listeners / MILESTONE);
       const was = seen.get(key);
-      if (!first && was != null && mark > was && mark > 0 && fired < 8) { cb.current(c, mark * MILESTONE); fired++; }
+      if (!first && was != null && mark > was && mark > 0 && fired < 8) {
+        // Passing several marks at once: celebrate the biggest (a platinum or gold mark beats a plain thousand)
+        let best = mark;
+        for (const every of [100, 10]) { const k = Math.floor(mark / every) * every; if (k > was) { best = k; break; } }
+        cb.current(c, best * MILESTONE); fired++;
+      }
       seen.set(key, Math.max(mark, was ?? 0));
     }
     last.current = seen;
@@ -426,8 +431,51 @@ export function useMilestones(cities: { city: string; country?: string | null; l
 /** The note on the map about what the fireworks mean. */
 export function FireworksNote() {
   return (
-    <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[500] pointer-events-none rounded-full bg-[#0A0C14]/85 border border-[#F5C842]/30 px-3 py-1 text-[11px] text-[#F5C842] whitespace-nowrap">
-      🎆 Fireworks go off every time a city hits another {MILESTONE.toLocaleString()} listeners
+    <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[500] pointer-events-none rounded-full bg-[#0A0C14]/85 border border-[#F5C842]/30 px-3 py-1 text-[11px] text-[#F5C842] text-center max-w-[70%]">
+      🎆 Fireworks every time a city hits another {MILESTONE.toLocaleString()} listeners · 🏆 10,000 goes gold · 💿 100,000 platinum
+    </div>
+  );
+}
+
+/** The trophy shelf: every city that's gone gold (10,000+) or platinum (100,000+), and the next ones close. */
+export function TrophyShelf({ cities, onPick }: { cities: { city: string; country?: string | null; lat: number; lng: number; listeners: number }[]; onPick?: (c: { lat: number; lng: number; city: string }) => void }) {
+  const won = cities.filter((c) => c.listeners >= 10_000).sort((a, b) => b.listeners - a.listeners);
+  const next = cities.filter((c) => c.listeners < 10_000 && c.listeners >= 5_000).sort((a, b) => b.listeners - a.listeners).slice(0, 3);
+  const plat = won.filter((c) => c.listeners >= 100_000).length;
+  const chip = "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors";
+  return (
+    <div className="rounded-2xl border border-[#F5C842]/25 bg-gradient-to-br from-[#1A1508] to-[#0B0D14] p-4 md:p-5">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-3">
+        <h3 className="font-black text-[#F5C842]">🏆 Cities unlocked</h3>
+        <span className="text-xs text-[#A0A8C0]">{won.length ? `${won.length - plat} gold${plat ? ` · ${plat} platinum` : ""}` : "None yet"} · gold at 10,000 listeners, platinum at 100,000</span>
+      </div>
+      {won.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-3">
+          {won.slice(0, 40).map((c) => {
+            const p = c.listeners >= 100_000;
+            return (
+              <button key={`${c.city}|${c.country}`} onClick={() => onPick?.(c)} title={`${c.listeners.toLocaleString()} listeners`}
+                      className={`${chip} ${p ? "border-[#E8ECF7]/60 bg-[#E8ECF7]/10 text-[#E8ECF7] hover:bg-[#E8ECF7]/20" : "border-[#F5C842]/50 bg-[#F5C842]/10 text-[#F5C842] hover:bg-[#F5C842]/20"}`}>
+                {p ? "💿" : "🏆"} <b>{c.city}</b> <span className="opacity-70 font-mono">{c.listeners >= 1000 ? `${Math.floor(c.listeners / 1000)}K` : c.listeners}</span>
+              </button>
+            );
+          })}
+          {won.length > 40 && <span className="text-xs text-[#5A607A] self-center">+{won.length - 40} more</span>}
+        </div>
+      )}
+      {next.length > 0 && (
+        <div className="space-y-1.5">
+          <div className="text-[10px] uppercase tracking-[0.2em] text-[#5A607A]">Closest to gold</div>
+          {next.map((c) => (
+            <button key={`${c.city}|${c.country}`} onClick={() => onPick?.(c)} className="w-full flex items-center gap-3 text-xs text-left">
+              <span className="w-32 truncate text-[#E8ECF7]">{c.city}</span>
+              <span className="flex-1 h-1.5 rounded-full bg-white/5 overflow-hidden"><span className="block h-full bg-gradient-to-r from-[#B8860B] to-[#F5C842]" style={{ width: `${(c.listeners / 10_000) * 100}%` }} /></span>
+              <span className="w-28 text-right font-mono text-[#A0A8C0]">{c.listeners.toLocaleString()} / 10,000</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {!won.length && !next.length && <p className="text-xs text-[#5A607A]">A city goes gold when 10,000 people there have listened.</p>}
     </div>
   );
 }

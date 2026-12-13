@@ -3,7 +3,7 @@ import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, PlatformLive, PlatformMapData } from "@/lib/api";
 import { createDarkMap, dotStyle, heatStyle, MAP_CSS, milestone } from "./darkMap";
-import { CircleButton, CitySearch, FireworksNote, flyToPlace, flyToRegion, GeoCircle, inCircle, inView, radiusLabel, RegionPicker, useCrowd, useDragCircle, useMapView, useMilestones, useTicker } from "./mapBits";
+import { CircleButton, CitySearch, TrophyShelf, FireworksNote, flyToPlace, flyToRegion, GeoCircle, inCircle, inView, radiusLabel, RegionPicker, useCrowd, useDragCircle, useMapView, useMilestones, useTicker } from "./mapBits";
 import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 3 });
@@ -201,6 +201,7 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
           </ul>
         </section>
       </div>
+      {data && data.cities.length > 0 && <TrophyShelf cities={data.cities} onPick={(c) => { setRegion(""); map.current?.flyTo([c.lat, c.lng], 6); }} />}
     </div>
   );
 }

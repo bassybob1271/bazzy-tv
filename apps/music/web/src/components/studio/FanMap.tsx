@@ -1,7 +1,7 @@
 "use client";
 import "leaflet/dist/leaflet.css";
 import { createDarkMap, dotStyle, heatStyle, MAP_CSS, milestone } from "./darkMap";
-import { CircleButton, CitySearch, FireworksNote, flyToPlace, flyToRegion, inView, RegionPicker, useCrowd, useDragCircle, useMapView, useMilestones, useTicker } from "./mapBits";
+import { CircleButton, CitySearch, TrophyShelf, FireworksNote, flyToPlace, flyToRegion, inView, RegionPicker, useCrowd, useDragCircle, useMapView, useMilestones, useTicker } from "./mapBits";
 import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -226,6 +226,8 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
 
       {!demoLogin && <SentMessages key={sentKey} />}
       {data && data.presales.length > 0 && <Presales list={data.presales} onChange={load} />}
+
+      {data && data.cities.length > 0 && <TrophyShelf cities={data.cities} onPick={(c) => map.current?.flyTo([c.lat, c.lng], 6)} />}
 
       {data && data.cities.length > 0 && (
         <Card title="Top cities" sub="Hover a city on the map for the same numbers.">
