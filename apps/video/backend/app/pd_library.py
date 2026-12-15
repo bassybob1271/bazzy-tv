@@ -635,6 +635,34 @@ async def run_retry():
                 print(f"  ↓ {t.title} ({t.year}) — its download is gone; the next --go downloads it again")
 
 
+async def requeue_stuck(min_age_minutes: int = 10) -> list:
+    """For the 15-minute safety net (workers/transcode_worker.py): put imported films whose conversion
+    was dropped (a reboot or Docker restart empties the queue) back on the queue, if their download is
+    still on the Mac. Only requeues; a film whose download is gone is left for --retry. Returns titles."""
+    from datetime import timedelta
+    from app.workers.transcode_worker import transcode_title
+    busy = busy_ids()
+    if busy is None:
+        return []
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=min_age_minutes)
+    done = []
+    async with AsyncSessionLocal() as db:
+        rows = (await db.execute(select(Title))).scalars().all()
+        for t in rows:
+            if TAG not in (t.tags or []) or not is_stuck(t, busy):
+                continue
+            made = t.created_at
+            if made is not None and made.tzinfo is None:
+                made = made.replace(tzinfo=timezone.utc)
+            if made is not None and made > cutoff:
+                continue          # just imported; its job may be on its way to the queue
+            files = local_masters(t.title, t.year)
+            if files:
+                transcode_title.delay(t.id, str(files[0]))
+                done.append(t.title)
+    return done
+
+
 async def run_status():
     async with AsyncSessionLocal() as db:
         rows = (await db.execute(select(Title).order_by(Title.created_at))).scalars().all()

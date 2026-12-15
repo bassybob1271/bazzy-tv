@@ -104,10 +104,31 @@ def compute_algo_scores():
     asyncio.get_event_loop().run_until_complete(_run())
 
 
-# Schedule nightly score computation
+@celery_app.task(name="requeue_stuck_classics")
+def requeue_stuck_classics():
+    """Every 15 minutes: a reboot or Docker restart drops queued conversions; put imported classics
+    whose download is still here back on the queue, so nobody has to run --retry by hand."""
+    import asyncio
+    from app.pd_library import requeue_stuck
+    try:
+        loop = asyncio.get_event_loop()
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+    titles = loop.run_until_complete(requeue_stuck())
+    if titles:
+        print(f"requeued stuck classics: {', '.join(titles)}")
+    return titles
+
+
+# Schedule nightly score computation, and the classics safety net
 celery_app.conf.beat_schedule = {
     "nightly-algo-scores": {
         "task": "compute_algo_scores",
         "schedule": 86400,  # 24 hours
+    },
+    "requeue-stuck-classics": {
+        "task": "requeue_stuck_classics",
+        "schedule": 900,    # 15 minutes
     },
 }
