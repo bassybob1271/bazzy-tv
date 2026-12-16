@@ -323,15 +323,38 @@ DEMO_MEDIA = Path(__file__).parent / "demo_media" / "banners"
 DEMO_COVERS = Path(__file__).parent / "demo_media" / "covers"  # <artist-slug>--<release-title-slug>.jpg  # <slug>.mp4 (muted loop) or <slug>.jpg, from the owner
 
 
-def _gone(key) -> bool:
-    """A local demo file that's no longer on disk (a cleared folder, a new container): put it back."""
-    from app.services import storage
-    if not key or key.startswith(("http://", "https://")) or storage.b2_configured():
-        return False
-    return not (Path(settings.MUSIC_LOCAL_DIR) / key).is_file()
+async def _demo_songs(store, gone) -> int:
+    """Make the generated demo songs again when their files are gone. Never touches a song an artist uploaded."""
+    done = 0
+    for n, spec in enumerate(ARTISTS):
+        songs = {(title, song): (bpm, pos) for title, _, _, _, tracks in spec["releases"]
+                 for pos, (song, bpm, *_) in enumerate(tracks)}
+        async with AsyncSessionLocal() as db:
+            rows = (await db.execute(select(MusicTrack.title, MusicTrack.audio_key, MusicRelease.title)
+                                     .join(MusicRelease, MusicRelease.id == MusicTrack.release_id)
+                                     .join(MusicArtist, MusicArtist.id == MusicTrack.artist_id)
+                                     .where(MusicArtist.slug == spec["slug"]))).all()
+        for song, key, release in rows:
+            bpm, pos = songs.get((release, song), (None, None))
+            if bpm is None or not (key or "").endswith(f"/demo-{pos}.mp3") or not gone(key):
+                continue
+            with tempfile.TemporaryDirectory() as tmp:
+                f = Path(tmp) / "song.mp3"
+                if await asyncio.to_thread(_audio, f, _demo_root(n, pos), bpm, _demo_seconds(n, pos)):
+                    await asyncio.to_thread(store, f, key)
+                    done += 1
+    return done
 
 
-async def _demo_banners(store) -> int:
+def _demo_seconds(n: int, pos: int) -> int:
+    return 45 + (pos * 13 + n * 7) % 50
+
+
+def _demo_root(n: int, pos: int) -> float:
+    return 196.0 * 2 ** (((n * 5 + pos * 2) % 12) / 12)
+
+
+async def _demo_banners(store, gone=lambda key: False) -> int:
     """Put the owner's Greenhouse BK media on the demo artists: <slug>.mp4/.jpg behind the header and
     <slug>-thumb.jpg as the artist photo. Only replaces empty or demo media, never what a real artist set."""
     if not DEMO_MEDIA.is_dir():
@@ -348,12 +371,12 @@ async def _demo_banners(store) -> int:
             changed = False
             if banner and (not a.banner_key or "banner-demo" in a.banner_key):
                 tag = hashlib.sha1(banner.read_bytes()).hexdigest()[:8]
-                if not (a.banner_key or "").endswith(f"{tag}{banner.suffix}") or _gone(a.banner_key):
+                if not (a.banner_key or "").endswith(f"{tag}{banner.suffix}") or gone(a.banner_key):
                     a.banner_key = store(banner, f"music/{a.id}/banner-demo-{tag}{banner.suffix}")
                     changed = True
             if thumb.is_file() and (not a.photo_key or "photo-demo" in a.photo_key):
                 tag = hashlib.sha1(thumb.read_bytes()).hexdigest()[:8]
-                if not (a.photo_key or "").endswith(f"photo-demo-gh-{tag}.jpg") or _gone(a.photo_key):
+                if not (a.photo_key or "").endswith(f"photo-demo-gh-{tag}.jpg") or gone(a.photo_key):
                     a.photo_key = store(thumb, f"music/{a.id}/photo-demo-gh-{tag}.jpg")
                     changed = True
             # Release covers: covers/<artist-slug>--<release-title-slug>.jpg
@@ -362,7 +385,7 @@ async def _demo_banners(store) -> int:
                 if not cover.is_file() or (rel.artwork_key and "artwork-demo" not in rel.artwork_key):
                     continue
                 tag = hashlib.sha1(cover.read_bytes()).hexdigest()[:8]
-                if not (rel.artwork_key or "").endswith(f"artwork-demo-gh-{tag}.jpg") or _gone(rel.artwork_key):
+                if not (rel.artwork_key or "").endswith(f"artwork-demo-gh-{tag}.jpg") or gone(rel.artwork_key):
                     rel.artwork_key = store(cover, f"music/{a.id}/{rel.id}/artwork-demo-gh-{tag}.jpg")
                     changed = True
             if changed:
@@ -404,6 +427,11 @@ def seed_wanted() -> bool:
 
 async def seed_music_demo() -> None:
     """Background task: never blocks startup, never raises."""
+    from app.media_check import rescue
+    try:
+        await rescue()  # files still in the local folder go to B2 before the demo ones are made again
+    except Exception as e:
+        logger.warning("media.rescue_failed", error=f"{type(e).__name__}: {e}")
     try:
         await _seed()
     except Exception as e:  # a demo must never take the site down
@@ -522,8 +550,7 @@ async def _seed() -> None:
                                        isrc=f"ZZBZY26{(n * 100 + r_i * 10 + pos):05d}", iswc=_iswc(song + spec["slug"]),
                                        p_line=f"{year} {spec['name']}", c_line=f"{year} " + ", ".join(sorted({co for _, _, co in writers})),
                                        credits=credits, publishing=publishing)
-                        seconds = 45 + (pos * 13 + n * 7) % 50
-                        root = 196.0 * 2 ** (((n * 5 + pos * 2) % 12) / 12)
+                        seconds, root = _demo_seconds(n, pos), _demo_root(n, pos)
                         if _audio(tmp / "song.mp3", root, bpm, seconds):
                             t.audio_key = _store(tmp / "song.mp3", f"music/{a.id}/{rel.id}/demo-{pos}.mp3")
                             t.audio_type, t.duration_sec = "audio/mpeg", seconds
@@ -579,9 +606,14 @@ async def _seed() -> None:
     redrawn = await _refresh_demo_art(_store)
     if redrawn:
         logger.info("bazzy_music.demo_art_redrawn", artists=redrawn)
-    banners = await _demo_banners(_store)
+    from app.media_check import gone_check
+    gone = await gone_check()
+    banners = await _demo_banners(_store, gone)
     if banners:
         logger.info("bazzy_music.demo_banners", artists=banners)
+    songs = await _demo_songs(_store, gone)
+    if songs:
+        logger.info("bazzy_music.demo_songs_restored", songs=songs)
 
 
 # ── Demo members: everyone in the demo credits can be messaged or hired ─────────────────────────────────

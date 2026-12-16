@@ -95,6 +95,12 @@ def upload_dir(local_dir: str | Path, prefix: str) -> int:
     return n
 
 
+def list_keys(prefix: str) -> set[str]:
+    """Every key in the bucket under prefix."""
+    return {o["Key"] for page in _client().get_paginator("list_objects_v2").paginate(Bucket=bucket(), Prefix=prefix)
+            for o in page.get("Contents", [])}
+
+
 def download_file(key: str, local_path: str | Path) -> None:
     _client().download_file(bucket(), key, str(local_path))
 
