@@ -166,7 +166,8 @@ Fans are anonymous by default; the artist lets VIPs in (Studio → **VIP & shows
   the artist taps **Make VIP**.
 - **A direct line:** VIPs message the artist straight from their page or the inbox (a **★ VIP** tab), two-way, emails
   private. Up to 5 a day each (artist can change it), **Pause VIP messages**, **Remove**.
-- **Show mode:** the artist starts it at the show. VIPs **request songs** (from the catalog or typed) and ask to
+- **Show mode:** the artist starts it at the show, or whoever is switching taps **★ SHOW MODE** on
+  switcher.bazzy.tv, which appears while the stream is rolling. VIPs **request songs** (from the catalog or typed) and ask to
   **meet after the show**. The **stage screen** (`/stage`, for a phone or iPad by the monitors) stacks requests by
   song with **Played / Not tonight** (requesters hear back) and lists meet requests. An accepted VIP gets a
   **one-night QR pass** (`/pass/<token>`); the door scans it and admits with tonight's 4-digit door code (on the
