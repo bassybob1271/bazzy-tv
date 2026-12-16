@@ -18,7 +18,9 @@ How a show reaches viewers:
 * MediaMTX calls /live/ingest/hook when the feed starts and stops, which
   flips the show between scheduled → on_air → ended.
 """
+import asyncio
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Optional
 from urllib.parse import parse_qs
 from xml.sax.saxutils import escape
@@ -26,10 +28,11 @@ import re
 import secrets
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse
+import structlog
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import FileResponse, RedirectResponse
 from jose import jwt, JWTError
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,9 +45,10 @@ from app.models.models import (
 from app.api.routes.titles import TitleOut
 from app.services.discovery_service import DiscoveryService
 from app.services.credit_service import CreditService
-from app.services import replay_service
+from app.services import replay_service, storage
 
 router = APIRouter(prefix="/live", tags=["live"])
+logger = structlog.get_logger()
 credits_svc = CreditService()
 
 PASS_TYPE = "playback"
@@ -100,6 +104,11 @@ async def live_home_rails(db: AsyncSession = Depends(get_db)):
     return {k: [TitleOut.model_validate(t).model_dump() for t in v] for k, v in rails.items()}
 
 
+def _check_show_type(category: ContentCategory) -> None:
+    if category.name not in ("CONCERTS", "ALBUM_RELEASES", "LISTENING", "SCREENINGS", "SOUND_BATHS"):
+        raise HTTPException(400, "Pick a show type: concert, album release, listening, screening or sound bath")
+
+
 class LivestreamCreate(BaseModel):
     title: str
     synopsis: str = ""
@@ -119,8 +128,7 @@ async def schedule_livestream(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    if req.category.name not in ("CONCERTS", "ALBUM_RELEASES", "LISTENING", "SCREENINGS", "SOUND_BATHS"):
-        raise HTTPException(400, "Pick a show type: concert, album release, listening, screening or sound bath")
+    _check_show_type(req.category)
     fm = await _artist_profile(db, current_user)
     base = "".join(c if c.isalnum() else "-" for c in req.title.lower()).strip("-")[:90]
     t = Title(
@@ -223,12 +231,124 @@ async def my_livestreams(
             "id": t.id, "slug": t.slug, "title": t.title, "status": t.status,
             "live_state": t.live_state, "starts_at": t.starts_at,
             "performer_name": t.performer_name, "venue": t.venue,
+            "synopsis": t.synopsis, "category": t.category, "poster_url": t.poster_url, "is_free": t.is_free,
             "rent_credits": t.rent_credits, "view_count": t.view_count,
             "on_slider": bool(t.on_slider),
             "ingest": ingest_info(t) if t.playback_id else None,
         }
         for t in rows
     ]
+
+
+class LivestreamEdit(BaseModel):
+    """Only what's sent changes."""
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    synopsis: Optional[str] = Field(None, max_length=5000)
+    category: Optional[ContentCategory] = None
+    performer_name: Optional[str] = Field(None, max_length=200)
+    venue: Optional[str] = Field(None, max_length=200)
+    starts_at: Optional[datetime] = None
+    rent_credits: Optional[int] = Field(None, ge=0, le=100_000)
+
+
+@router.patch("/{title_id}")
+async def edit_livestream(
+    title_id: str,
+    req: LivestreamEdit,
+    current_user: User = Depends(get_creator_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Change a show's details. Its link, stream key and tickets stay as they are; a new ticket price
+    applies to tickets sold from now on. The start time can only move before the show has started."""
+    t = _owned_show((await db.execute(select(Title).where(Title.id == title_id))).scalar_one_or_none(), current_user)
+    if not t.live_state:
+        raise HTTPException(404, "Livestream not found")
+    if req.title is not None:
+        if not req.title.strip():
+            raise HTTPException(400, "The show needs a title")
+        t.title = req.title.strip()
+    if req.category is not None:
+        _check_show_type(req.category)
+        t.category = req.category
+    if req.starts_at is not None:
+        if t.live_state != LiveState.SCHEDULED:
+            raise HTTPException(409, "This show has already started, so its start time can't change")
+        t.starts_at = req.starts_at
+        t.year = req.starts_at.year
+    if req.rent_credits is not None and not t.is_free:
+        t.rent_credits = req.rent_credits
+    for f in ("synopsis", "performer_name", "venue"):
+        v = getattr(req, f)
+        if v is not None:
+            setattr(t, f, v.strip())
+    await db.commit()
+    return {"title_id": t.id, "slug": t.slug}
+
+
+# ── Posters uploaded by the artist ────────────────────────────────────────────
+
+MAX_POSTER_BYTES = 15 * 1024 * 1024
+_POSTER_FILE = re.compile(r"^[0-9a-f]{16}\.(jpg|png|webp)$")
+
+
+def _image_ext(head: bytes) -> Optional[str]:
+    """What the file really is, whatever it's called."""
+    if head.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def _poster_path(title_id: str, name: str) -> Path:
+    return Path(settings.UPLOAD_DIR) / "posters" / title_id / name
+
+
+@router.post("/{title_id}/poster")
+async def upload_poster(
+    title_id: str,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_creator_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """The show's photo. Each upload gets its own address, so browsers never show an old one."""
+    t = _owned_show((await db.execute(select(Title).where(Title.id == title_id))).scalar_one_or_none(), current_user)
+    if not t.live_state:
+        raise HTTPException(404, "Livestream not found")
+    data = await file.read(MAX_POSTER_BYTES + 1)
+    if len(data) > MAX_POSTER_BYTES:
+        raise HTTPException(413, "That photo is over 15 MB. Pick a smaller one.")
+    ext = _image_ext(data[:16])
+    if not ext:
+        raise HTTPException(400, "Use a JPG, PNG or WebP photo")
+    name = f"{secrets.token_hex(8)}.{ext}"
+    path = _poster_path(t.id, name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    await asyncio.to_thread(path.write_bytes, data)
+    if storage.b2_configured():   # a second copy, off the Mac
+        try:
+            await asyncio.to_thread(storage.upload_file, path, f"posters/{t.id}/{name}", "public, max-age=31536000")
+        except Exception as e:
+            logger.warning("poster.b2_upload_failed", title_id=t.id, err=str(e))
+    t.poster_url = f"/api/v1/live/posters/{t.id}/{name}"
+    await db.commit()
+    return {"poster_url": t.poster_url}
+
+
+@router.get("/posters/{title_id}/{name}", include_in_schema=False)
+async def poster_file(title_id: str, name: str):
+    if not _POSTER_FILE.match(name) or not re.fullmatch(r"[A-Za-z0-9-]{1,64}", title_id):
+        raise HTTPException(404, "Not found")
+    path = _poster_path(title_id, name)
+    if path.is_file():
+        media = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}[name.rsplit(".", 1)[1]]
+        return FileResponse(path, media_type=media, headers={
+            "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
+    if storage.b2_configured():
+        return RedirectResponse(storage.presigned_get(f"posters/{title_id}/{name}", 3600), headers={"Cache-Control": "no-store"})
+    raise HTTPException(404, "Not found")
 
 
 @router.post("/{title_id}/rotate-key")

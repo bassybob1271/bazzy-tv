@@ -8,9 +8,10 @@
  *   Key:      the stream key shown here
  * Then press ON AIR on the ATEM: the show goes live on Bazzy Live.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, MyLivestream, listSplits, type SplitSummary, type IngestInfo } from "@/lib/api";
 import { CATEGORIES, LIVE_RED, showTime } from "@/lib/live";
+import { ShareButton } from "@/components/ui/ShareButton";
 
 const STATE_STYLE: Record<string, string> = {
   on_air: "text-white",
@@ -188,15 +189,50 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const localDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const localTime = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-function ScheduleForm({ onDone }: { onDone: () => void }) {
+/** Pick the show's photo from the phone or computer, with a preview. */
+function PosterPicker({ file, current, onPick }: { file: File | null; current?: string | null; onPick: (f: File | null) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file) { setPreview(null); return; }
+    const u = URL.createObjectURL(file);
+    setPreview(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  const src = preview ?? current;
+  return (
+    <div className="flex items-center gap-3">
+      {src
+        ? <img src={src} alt="" className="w-16 h-20 rounded-lg object-cover bg-white/5 shrink-0" />
+        : <div className="w-16 h-20 rounded-lg border border-dashed border-white/20 grid place-items-center text-xl shrink-0">🖼</div>}
+      {/* These types make an iPhone hand over its HEIC photos as JPEG */}
+      <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" aria-label="Show photo"
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) onPick(f); e.target.value = ""; }} />
+      <div className="min-w-0">
+        <button type="button" onClick={() => ref.current?.click()}
+          className="px-3 py-2 rounded-lg border border-white/15 text-xs text-white hover:border-white/30">
+          {src ? "Change photo" : "Add photo"}
+        </button>
+        <p className="text-[11px] text-[#5A607A] mt-1 truncate">{file ? file.name : "JPG, PNG or WebP, up to 15 MB"}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Schedules a new show, or edits one when given `show`. */
+function ShowForm({ show, onDone }: { show?: MyLivestream; onDone: () => void }) {
   // Separate date and time fields: every browser handles these, unlike datetime-local
   // (Safari and DuckDuckGo make its time part hard to set).
   const soon = new Date(Date.now() + 60 * 60 * 1000);
   soon.setMinutes(0, 0, 0);
+  const start = show?.starts_at ? new Date(show.starts_at) : soon;
   const [form, setForm] = useState({
-    title: "", performer_name: "", venue: "Greenhouse BK", synopsis: "",
-    category: "concerts", date: localDate(soon), time: localTime(soon), rent_credits: 200, poster_url: "",
+    title: show?.title ?? "", performer_name: show?.performer_name ?? "", venue: show ? show.venue ?? "" : "Greenhouse BK",
+    synopsis: show?.synopsis ?? "", category: show?.category ?? "concerts",
+    date: localDate(start), time: localTime(start), rent_credits: show?.rent_credits ?? 200,
   });
+  const [photo, setPhoto] = useState<File | null>(null);
+  const started = !!show && show.live_state !== "scheduled";
   const [saving, setSaving] = useState(false);
   const set = (k: string, v: string | number) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -205,16 +241,24 @@ function ScheduleForm({ onDone }: { onDone: () => void }) {
     setSaving(true);
     try {
       const { date, time, ...rest } = form;
-      const start = new Date(`${date}T${time || "00:00"}`); // local time on this computer
-      if (isNaN(start.getTime())) throw new Error("Pick a start date and time");
-      await api.live.schedule({
-        ...rest,
-        starts_at: start.toISOString(),
-        poster_url: form.poster_url || undefined,
-      });
+      const at = new Date(`${date}T${time || "00:00"}`); // local time on this computer
+      if (isNaN(at.getTime())) throw new Error("Pick a start date and time");
+      const moved = !show || date !== localDate(start) || time !== localTime(start);
+      const id = show
+        ? (await api.live.edit(show.id, { ...rest, ...(moved && !started ? { starts_at: at.toISOString() } : {}) })).title_id
+        : (await api.live.schedule({ ...rest, starts_at: at.toISOString() })).title_id;
+      if (photo) {
+        try {
+          await api.live.uploadPoster(id, photo);
+        } catch (err: any) {
+          // The show itself is saved: a new one closes the form, so a second try can't schedule it twice
+          alert(`The show is saved, but the photo didn't upload: ${err.message}${show ? "" : " Press Edit on the show to add it."}`);
+          if (show) return;
+        }
+      }
       onDone();
     } catch (e: any) {
-      alert(e.message ?? "Couldn't schedule the livestream");
+      alert(e.message ?? (show ? "Couldn't save the show" : "Couldn't schedule the livestream"));
     } finally {
       setSaving(false);
     }
@@ -222,33 +266,35 @@ function ScheduleForm({ onDone }: { onDone: () => void }) {
 
   const input = "w-full bg-[#0A0C14] border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-[#5A607A] focus:outline-none focus:border-[#E33B3B]";
   return (
-    <form onSubmit={submit} className="p-6 rounded-xl bg-[#12151E] border border-white/8 grid gap-4 md:grid-cols-2 mb-6">
+    <form onSubmit={submit} className="p-4 md:p-6 rounded-xl bg-[#12151E] border border-white/8 grid grid-cols-1 gap-4 md:grid-cols-2 mb-6">
       <input className={input} placeholder="Show title" required value={form.title} onChange={(e) => set("title", e.target.value)} />
       <input className={input} placeholder="Performing artist(s)" value={form.performer_name} onChange={(e) => set("performer_name", e.target.value)} />
-      <div className="flex gap-2 items-center">
-        <input className={input} type="date" required value={form.date} onChange={(e) => set("date", e.target.value)} aria-label="Start date" />
-        <input className={`${input} w-32`} type="time" step={300} required value={form.time} onChange={(e) => set("time", e.target.value)} aria-label="Start time" />
-        <button type="button" onClick={() => { const n = new Date(); set("date", localDate(n)); set("time", localTime(n)); }}
+      <div className="flex flex-wrap gap-2 items-center">
+        <input className={`${input} !w-auto flex-1 min-w-[8.5rem]`} type="date" required value={form.date} onChange={(e) => set("date", e.target.value)} disabled={started} aria-label="Start date" />
+        <input className={`${input} !w-32`} type="time" step={300} required value={form.time} onChange={(e) => set("time", e.target.value)} disabled={started} aria-label="Start time" />
+        {!show && <button type="button" onClick={() => { const n = new Date(); set("date", localDate(n)); set("time", localTime(n)); }}
           className="shrink-0 px-3 py-2 rounded-lg border border-white/15 text-xs text-[#A0A8C0] hover:text-white hover:border-white/30">
           Start now
-        </button>
+        </button>}
       </div>
       <select className={input} value={form.category} onChange={(e) => set("category", e.target.value)} aria-label="Category">
         {CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.emoji} {c.label}</option>)}
       </select>
       <input className={input} placeholder="Venue" value={form.venue} onChange={(e) => set("venue", e.target.value)} />
-      <input className={input} placeholder="Poster image URL" value={form.poster_url} onChange={(e) => set("poster_url", e.target.value)} />
+      <PosterPicker file={photo} current={show?.poster_url} onPick={setPhoto} />
       <textarea className={`${input} md:col-span-2`} rows={2} placeholder="About the show" value={form.synopsis} onChange={(e) => set("synopsis", e.target.value)} />
-      <label className="flex items-center gap-2 text-sm text-[#A0A8C0]">
+      {show?.is_free ? <p className="text-sm text-[#A0A8C0]">Free show</p> : <label className="flex items-center gap-2 text-sm text-[#A0A8C0]">
         Ticket
-        <input className={`${input} w-24`} type="number" min={0} value={form.rent_credits} onChange={(e) => set("rent_credits", Number(e.target.value))} />
+        <input className={`${input} !w-24`} type="number" min={0} value={form.rent_credits} onChange={(e) => set("rent_credits", Number(e.target.value))} />
         credits
-      </label>
+      </label>}
       <button type="submit" disabled={saving} className="md:justify-self-end px-6 py-2.5 rounded-full font-bold text-sm text-white" style={{ background: LIVE_RED }}>
-        {saving ? "Scheduling…" : "Schedule livestream"}
+        {show ? (saving ? "Saving…" : "Save changes") : saving ? "Scheduling…" : "Schedule livestream"}
       </button>
       <p className="md:col-span-2 text-xs text-[#5A607A]">
-        New shows are listed once an admin approves them. 80% of every ticket goes to you.
+        {show
+          ? "The show's link and stream key stay the same. A new ticket price applies to tickets sold from now on."
+          : "New shows are listed once an admin approves them. 80% of every ticket goes to you."}
       </p>
     </form>
   );
@@ -260,6 +306,7 @@ export function LivestreamManager() {
   const [shows, setShows] = useState<MyLivestream[]>([]);
   const [splits, setSplits] = useState<Record<string, SplitSummary>>({});
   const [open, setOpen] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [scheduling, setScheduling] = useState(false);
   const [goingLive, setGoingLive] = useState(false);
   // The header's "Go live" link lands here with ?golive=1: open the instant-stream form right away.
@@ -306,7 +353,7 @@ export function LivestreamManager() {
           }}
         />
       )}
-      {scheduling && <ScheduleForm onDone={() => { setScheduling(false); load(); }} />}
+      {scheduling && <ShowForm onDone={() => { setScheduling(false); load(); }} />}
 
       {shows.length === 0 ? (
         <div className="text-center py-16 text-[#5A607A]">
@@ -347,6 +394,16 @@ export function LivestreamManager() {
                     </>
                   );
                 })()}
+                <button
+                  onClick={() => setEditing(editing === s.id ? null : s.id)}
+                  className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-white hover:bg-white/5"
+                >
+                  {editing === s.id ? "Close edit" : "Edit"}
+                </button>
+                {s.status === "live" && (
+                  <ShareButton slug={s.slug} title={s.title}
+                    className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-white hover:bg-white/5" />
+                )}
                 {s.ingest && (
                   <button
                     onClick={() => setOpen(open === s.id ? null : s.id)}
@@ -390,6 +447,7 @@ export function LivestreamManager() {
                   Playing with others? Set up the split before tickets sell: each sale is paid out under the split in place at that moment.
                 </p>
               )}
+              {editing === s.id && <div className="mt-4"><ShowForm show={s} onDone={() => { setEditing(null); load(); }} /></div>}
               {open === s.id && <AtemSetup show={s} onChange={load} />}
             </div>
           ))}

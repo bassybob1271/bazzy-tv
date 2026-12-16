@@ -6,6 +6,7 @@ import { useStore } from "@/store/useStore";
 import { ReplayPlayer } from "@/components/player/ReplayPlayer";
 import { Preroll } from "@/components/player/Preroll";
 import { TitleCard } from "@/components/ui/TitleCard";
+import { ShareButton } from "@/components/ui/ShareButton";
 import { LivePlayer } from "@/components/player/LivePlayer";
 import { CAT_COLORS, LIVE_RED, categoryLabel, countdown, hasReplay, isNoShow, isOnAir, isReplay, isUpcoming, showTime } from "@/lib/live";
 
@@ -376,6 +377,8 @@ export default function WatchPage() {
               >
                 {inWatchlist ? "✓ Saved" : "+ Watchlist"}
               </button>
+              <ShareButton slug={title.slug} title={title.title}
+                className="px-4 py-3 rounded-full text-sm border border-white/10 text-[#A0A8C0] hover:border-white/30 transition-all" />
             </div>
 
             {/* Admin: keep Previous Shows clean */}
