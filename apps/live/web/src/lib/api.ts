@@ -106,6 +106,21 @@ export const api = {
       request<{ title_id: string; slug: string; status: "live" | "review"; ingest: IngestInfo }>("/live/now", {
         method: "POST", body: JSON.stringify(data),
       }),
+    /** Change a show's details (only what's sent); its link and stream key stay the same */
+    edit: (id: string, data: Partial<Omit<NewLivestream, "is_free" | "poster_url">>) =>
+      request<{ title_id: string; slug: string }>(`/live/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    /** The show's photo. Sent as a form, so the browser sets its own Content-Type. */
+    uploadPoster: async (id: string, file: File) => {
+      const token = localStorage.getItem("bl_token");
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch(`${BASE}/live/${id}/poster`, {
+        method: "POST", body, headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(typeof out.detail === "string" ? out.detail : "Couldn't upload the photo");
+      return out as { poster_url: string };
+    },
     rotateKey: (id: string) => request<{ ingest: IngestInfo }>(`/live/${id}/rotate-key`, { method: "POST" }),
     end: (id: string) => request<{ live_state: string; replay_state?: string }>(`/live/${id}/end`, { method: "POST" }),
     /** Make (or remake) an ended show's replay from its recording */
@@ -210,6 +225,7 @@ export interface IngestInfo { server_url: string; other_servers?: string[]; publ
 export interface MyLivestream { id: string; slug: string; title: string; status: string;
   live_state: "scheduled" | "on_air" | "ended"; starts_at: string | null;
   performer_name: string | null; venue: string | null; rent_credits: number; view_count: number;
+  synopsis?: string | null; category?: string; poster_url?: string | null; is_free?: boolean;
   on_slider?: boolean; ingest: IngestInfo | null; }
 export interface NewLivestream { title: string; synopsis?: string; category: string;
   performer_name?: string; venue?: string; starts_at: string; rent_credits?: number;

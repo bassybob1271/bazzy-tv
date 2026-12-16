@@ -8,6 +8,7 @@ os.environ.update({
     "DATABASE_URL": f"sqlite+aiosqlite:///{_tmp}/golive.db",
     "SECRET_KEY": "test-secret-" + "x" * 40,
     "SEED_DEMO": "false",
+    "UPLOAD_DIR": f"{_tmp}/uploads",
     "PUBLIC_URL": "https://video.bazzy.tv",
     "MEDIAMTX_HOOK_SECRET": "hook-secret",
     "INGEST_RTMP_URL": "rtmp://192.168.1.20/live",
@@ -142,3 +143,51 @@ async def test_a_show_that_never_went_on_air_leaves_the_show_lists():
             r = await c.get(f"/api/v1/titles/discover?shows=true&limit=100&{q}")
             names = {t["title"] for t in r.json() if t["title"].startswith("List ")}
             assert names == {"List late", "List soon", "List long show", "List ended"}, q
+
+
+JPEG = b"\xff\xd8\xff\xe0" + b"0" * 200
+
+
+async def test_edit_a_scheduled_show_and_add_its_photo():
+    async with client(ADMIN) as c:
+        r = await c.post("/api/v1/live/", json={"title": "Winter night", "starts_at": "2027-01-10T01:00:00Z", "rent_credits": 200})
+        assert r.status_code == 201, r.text
+        tid, slug = r.json()["title_id"], r.json()["slug"]
+        key = r.json()["ingest"]["stream_key"]
+        e = await c.patch(f"/api/v1/live/{tid}", json={"title": " Winter night II ", "venue": "Greenhouse BK",
+                                                      "starts_at": "2027-01-11T01:00:00Z", "rent_credits": 150})
+        assert e.status_code == 200, e.text
+        assert e.json()["slug"] == slug  # links already shared keep working
+        s = {x["id"]: x for x in (await c.get("/api/v1/live/mine")).json()}[tid]
+        assert (s["title"], s["venue"], s["rent_credits"]) == ("Winter night II", "Greenhouse BK", 150)
+        assert s["starts_at"].startswith("2027-01-11T01:00") and s["ingest"]["stream_key"] == key
+        assert (await c.patch(f"/api/v1/live/{tid}", json={"title": "   "})).status_code == 400
+        assert (await c.patch(f"/api/v1/live/{tid}", json={"rent_credits": -5})).status_code == 422
+        assert (await c.patch(f"/api/v1/live/{tid}", json={"category": "horror"})).status_code in (400, 422)
+
+        p = await c.post(f"/api/v1/live/{tid}/poster", files={"file": ("IMG_1.HEIC", JPEG, "image/heic")})
+        assert p.status_code == 200, p.text
+        url = p.json()["poster_url"]
+        assert url.endswith(".jpg")
+        assert {x["id"]: x for x in (await c.get("/api/v1/live/mine")).json()}[tid]["poster_url"] == url
+        bad = await c.post(f"/api/v1/live/{tid}/poster", files={"file": ("x.jpg", b"<svg onload=1>", "image/jpeg")})
+        assert bad.status_code == 400
+        big = await c.post(f"/api/v1/live/{tid}/poster", files={"file": ("x.jpg", JPEG + b"0" * (15 * 1024 * 1024), "image/jpeg")})
+        assert big.status_code == 413
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://video.bazzy.tv") as anyone:
+        img = await anyone.get(url)
+        assert img.status_code == 200 and img.content == JPEG and img.headers["content-type"] == "image/jpeg"
+        assert (await anyone.get(f"/api/v1/live/posters/{tid}/..%2F..%2Fgolive.db")).status_code == 404
+        assert (await anyone.patch(f"/api/v1/live/{tid}", json={"title": "x"})).status_code == 401
+    async with client(NEWBIE) as c:
+        assert (await c.patch(f"/api/v1/live/{tid}", json={"title": "mine now"})).status_code == 404
+        assert (await c.post(f"/api/v1/live/{tid}/poster", files={"file": ("x.jpg", JPEG, "image/jpeg")})).status_code == 404
+
+
+async def test_a_started_show_keeps_its_time_but_can_be_renamed():
+    async with client(ADMIN) as c:
+        r = (await c.post("/api/v1/live/now", json={"title": "Tonight"})).json()
+        tid, path = r["title_id"], r["ingest"]["playback_id"]
+        assert (await c.post(f"/api/v1/live/ingest/hook?secret=hook-secret&event=ready&path=live/{path}")).status_code == 200
+        assert (await c.patch(f"/api/v1/live/{tid}", json={"starts_at": "2027-02-01T01:00:00Z"})).status_code == 409
+        assert (await c.patch(f"/api/v1/live/{tid}", json={"title": "Tonight, live"})).status_code == 200
