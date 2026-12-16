@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Hls from "hls.js";
 import qrcode from "qrcode-generator";
+import { ShowMode } from "@/components/switcher/ShowMode";
 import { useStore } from "@/store/useStore";
 
 type Source = { input: number; label: string; type: "camera" | "iphone" | "ptz" | "other"; previewUrl: string; phone?: number; sub?: string };
@@ -290,6 +291,12 @@ export default function SwitcherPage() {
 
   const streaming = state.streaming === 4;
   const streamBusy = state.streaming === 2 || state.streaming === 32;
+  // Just went on (or off) air: fetch the shows again now and once Bazzy has noticed, so show mode gets its name
+  useEffect(() => {
+    reloadLists.current();
+    const t = setTimeout(() => reloadLists.current(), 4000);
+    return () => clearTimeout(t);
+  }, [streaming]);
   const recording = state.recording === 1;
   const ready = link === "up" && online && state.connected;
   const current = stations.find((s) => s.name === station);
@@ -298,6 +305,9 @@ export default function SwitcherPage() {
   const camOn = (input: number, phone?: number) =>
     phone ? !!hy?.cams?.[String(phone)] : !phones || !!state.cams?.[String(input)];
   const curShow = shows.find((s) => s.id === (state.show?.id ?? state.hybrid?.showId));
+  // Names the night in show mode: the phones' own show, or the one show on air (with several, leave it blank)
+  const onAir = shows.filter((s) => s.live_state === "on_air");
+  const onAirTitle = (phones ? curShow?.title : onAir.length === 1 ? onAir[0]!.title : "") ?? "";
   // the name each phone goes by ("iPhone 5"…), by phone number
   const phoneNames: Record<number, string> = Object.fromEntries(
     sources.filter((s) => s.type === "iphone" && (phones || s.phone)).map((s) => [phones ? s.input : s.phone!, phones ? s.label : s.sub ?? s.label]));
@@ -400,6 +410,7 @@ export default function SwitcherPage() {
             {recording ? "● REC" : "REC"}
           </Pill>
         )}
+        {token && <ShowMode token={token} rolling={streaming} title={onAirTitle} onError={flash} />}
         <Pill on={streaming} busy={streamBusy} onClick={() => { if (streaming && !confirm("Stop the live stream?")) return; send({ type: "stream", on: !streaming }); }}>
           {streaming ? "● ON AIR" : streamBusy ? (phones ? "GOING LIVE…" : "STREAM…") : phones ? "GO LIVE" : "STREAM"}
         </Pill>

@@ -18,6 +18,14 @@ export default function Stage() {
   const load = useCallback(() => api.vip.stage().then(setS).catch((e) => setErr(e.message)), []);
   useEffect(() => {
     if (!hydrated) return;
+    // ?artist= from the switcher's show mode button: whose show this is (the server still checks your access)
+    const url = new URL(window.location.href);
+    const artist = url.searchParams.get("artist");
+    if (artist) {
+      try { localStorage.setItem("bm_artist", artist); } catch {}
+      url.searchParams.delete("artist");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
     if (!isAuthenticated) { router.push("/auth/login?redirect=/stage"); return; }
     load();
     const id = setInterval(load, 4000);
