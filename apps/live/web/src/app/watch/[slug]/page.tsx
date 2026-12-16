@@ -7,7 +7,7 @@ import { ReplayPlayer } from "@/components/player/ReplayPlayer";
 import { Preroll } from "@/components/player/Preroll";
 import { TitleCard } from "@/components/ui/TitleCard";
 import { LivePlayer } from "@/components/player/LivePlayer";
-import { CAT_COLORS, LIVE_RED, categoryLabel, countdown, isOnAir, isReplay, isUpcoming, showTime } from "@/lib/live";
+import { CAT_COLORS, LIVE_RED, categoryLabel, countdown, hasReplay, isNoShow, isOnAir, isReplay, isUpcoming, showTime } from "@/lib/live";
 
 function StarRating({ value, onRate }: { value: number; onRate: (v: number) => void }) {
   const [hover, setHover] = useState(0);
@@ -29,6 +29,20 @@ function StarRating({ value, onRate }: { value: number; onRate: (v: number) => v
   );
 }
 
+function MoreShows({ heading, shows, onRemoved }: { heading: string; shows: Title[]; onRemoved?: (id: string) => void }) {
+  if (shows.length === 0) return null;
+  return (
+    <section className="px-6 md:px-16 pb-12">
+      <h2 className="text-lg font-bold text-white mb-5">{heading}</h2>
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        {shows.map((t) => (
+          <TitleCard key={t.id} title={t} size="sm" onRemoved={onRemoved} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function WatchPage() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
@@ -37,7 +51,8 @@ export default function WatchPage() {
   const creditBalance = (wallet as any)?.credit_balance ?? (wallet as any)?.balance ?? 0;
 
   const [title, setTitle] = useState<Title | null>(null);
-  const [related, setRelated] = useState<Title[]>([]);
+  const [upNext, setUpNext] = useState<Title[]>([]);
+  const [replays, setReplays] = useState<Title[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [hasAccess, setHasAccess] = useState(false);
@@ -83,9 +98,16 @@ export default function WatchPage() {
         const t = { ...raw, hls_master_url: raw.hls_master_url ?? raw.hls_manifest_url };
         setTitle(t);
         setHasAccess(t.is_free || !!t.has_access);
-        // Load related
-        const r = await api.titles.discover({ category: t.category, limit: 8 });
-        setRelated(r.filter((x) => x.id !== t.id));
+        // More shows like this one: what's coming (on air first, then soonest) and replays to watch now
+        const [shows, ended] = await Promise.all([
+          api.titles.discover({ category: t.category, limit: 100 }),
+          api.titles.discover({ category: t.category, previous: true, limit: 24 }),
+        ]);
+        const start = (x: Title) => (isOnAir(x) ? 0 : x.starts_at ? new Date(x.starts_at).getTime() : Infinity);
+        setUpNext(shows
+          .filter((x) => x.id !== t.id && !isReplay(x) && !isNoShow(x))
+          .sort((a, b) => start(a) - start(b)).slice(0, 6));
+        setReplays(ended.filter((x) => x.id !== t.id && hasReplay(x)).slice(0, 6));
       } catch (e: any) {
         setError(e.message ?? "Title not found");
       } finally {
@@ -110,8 +132,8 @@ export default function WatchPage() {
     return () => clearInterval(t);
   }, [slug, liveState, replayPending]);
 
-  // Arriving from the home page's "now live" box (?play=1): open the player
-  const autoPlay = !!title && hasAccess && title.live_state === "on_air";
+  // Arriving from the home page's "now live" box or a replay card (?play=1): open the player
+  const autoPlay = !!title && hasAccess && (title.live_state === "on_air" || hasReplay(title));
   useEffect(() => {
     if (!autoPlay || new URLSearchParams(window.location.search).get("play") !== "1") return;
     setShowPlayer(true);
@@ -404,17 +426,9 @@ export default function WatchPage() {
         </div>
       </div>
 
-      {/* Related */}
-      {related.length > 0 && (
-        <section className="px-6 md:px-16 pb-16">
-          <h2 className="text-lg font-bold text-white mb-5">More livestreams</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-            {related.map((t) => (
-              <TitleCard key={t.id} title={t} size="sm" />
-            ))}
-          </div>
-        </section>
-      )}
+      <MoreShows heading={upNext.some(isOnAir) ? "Live and upcoming" : "Upcoming livestreams"} shows={upNext} />
+      <MoreShows heading="Watch again" shows={replays}
+        onRemoved={(id) => setReplays((r) => r.filter((x) => x.id !== id))} />
     </div>
   );
 }

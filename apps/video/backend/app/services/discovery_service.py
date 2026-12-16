@@ -78,11 +78,7 @@ class DiscoveryService:
             select(Title)
             .where(Title.status == ContentStatus.LIVE,
                    or_(Title.live_state == LiveState.ON_AIR, Title.on_slider.is_(True)) if promoted else true(),
-                   or_(Title.live_state == LiveState.ON_AIR,
-                       # A scheduled show that never went on air drops off 6 hours after its start time
-                       # (test shows, cancelled dates), instead of sitting at "starting now" forever.
-                       and_(Title.live_state == LiveState.SCHEDULED,
-                            or_(Title.starts_at.is_(None), Title.starts_at >= datetime.now(timezone.utc) - timedelta(hours=6)))))
+                   or_(Title.live_state == LiveState.ON_AIR, self._still_coming()))
             # On-air shows first, then soonest. Explicit, because Postgres sorts enums by declaration
             # order (SCHEDULED before ON_AIR) while SQLite sorts them as text.
             .order_by(case((Title.live_state == LiveState.ON_AIR, 0), else_=1), Title.starts_at)
@@ -100,8 +96,18 @@ class DiscoveryService:
 
     @staticmethod
     def _kind(shows: bool):
-        """Bazzy TV lists films (no live_state); Bazzy Live lists shows (scheduled, on air or replays)."""
-        return Title.live_state.is_not(None) if shows else Title.live_state.is_(None)
+        """Bazzy TV lists films (no live_state); Bazzy Live lists shows (scheduled, on air or replays).
+        Scheduled shows that never went on air drop off like they do on the slider."""
+        if not shows:
+            return Title.live_state.is_(None)
+        return or_(Title.live_state.in_([LiveState.ON_AIR, LiveState.ENDED]), DiscoveryService._still_coming())
+
+    @staticmethod
+    def _still_coming():
+        """A scheduled show that never went on air drops off 6 hours after its start time
+        (test shows, cancelled dates), instead of sitting at "starting now" forever."""
+        return and_(Title.live_state == LiveState.SCHEDULED,
+                    or_(Title.starts_at.is_(None), Title.starts_at >= datetime.now(timezone.utc) - timedelta(hours=6)))
 
     async def get_trending(self, db: AsyncSession, limit: int = 20, shows: bool = False) -> List[Title]:
         result = await db.execute(

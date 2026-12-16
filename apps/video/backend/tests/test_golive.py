@@ -117,3 +117,28 @@ async def test_add_to_slider_limits_the_slider_to_promoted_shows():
         assert "Promo A" in after and "Plain B" not in after
         await c.post(f"/api/v1/live/{a}/slider", json={"on": False})
         assert "Plain B" in names((await c.get("/api/v1/live/home-rails")).json())
+
+
+async def test_a_show_that_never_went_on_air_leaves_the_show_lists():
+    """Discover and "More livestreams" drop it 6 hours after its start, like the slider does."""
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import update
+    from app.db.database import AsyncSessionLocal
+    from app.models.models import LiveState, Title
+    now = datetime.now(timezone.utc)
+    async with client(ADMIN) as c:
+        async def show(name, hours, state):
+            tid = (await c.post("/api/v1/live/now", json={"title": name})).json()["title_id"]
+            async with AsyncSessionLocal() as db:
+                await db.execute(update(Title).where(Title.id == tid)
+                                 .values(starts_at=now + timedelta(hours=hours), live_state=state))
+                await db.commit()
+        await show("List stale", -24, LiveState.SCHEDULED)
+        await show("List late", -2, LiveState.SCHEDULED)
+        await show("List soon", 48, LiveState.SCHEDULED)
+        await show("List long show", -24, LiveState.ON_AIR)
+        await show("List ended", -24, LiveState.ENDED)
+        for q in ("category=concerts", "mood=List", ""):
+            r = await c.get(f"/api/v1/titles/discover?shows=true&limit=100&{q}")
+            names = {t["title"] for t in r.json() if t["title"].startswith("List ")}
+            assert names == {"List late", "List soon", "List long show", "List ended"}, q

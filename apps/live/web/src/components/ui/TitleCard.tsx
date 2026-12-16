@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { api, Title } from "@/lib/api";
 import { useStore } from "@/store/useStore";
-import { CAT_COLORS, LIVE_RED, categoryLabel, isOnAir, isReplay, isUpcoming, shortDate } from "@/lib/live";
+import { CAT_COLORS, LIVE_RED, categoryLabel, hasReplay, isOnAir, isReplay, isUpcoming, shortDate } from "@/lib/live";
 
 interface TitleCardProps {
   title: Title;
@@ -34,8 +34,9 @@ export function TitleCard({ title, size = "md", onRemoved }: TitleCardProps) {
   }
   const w = size === "sm" ? "w-36" : size === "lg" ? "w-56" : "w-44";
 
+  // A replay card plays the replay (or offers it, without a ticket); other cards open the show's page
   return (
-    <Link href={`/watch/${title.slug}`}>
+    <Link href={`/watch/${title.slug}${hasReplay(title) ? "?play=1" : ""}`}>
       <div className={`${w} flex-shrink-0 group cursor-pointer`}>
         {/* Poster */}
         <div className="relative aspect-[2/3] rounded overflow-hidden bg-[#12151E] mb-2">
@@ -69,6 +70,10 @@ export function TitleCard({ title, size = "md", onRemoved }: TitleCardProps) {
             <span className="absolute top-2 right-2 whitespace-nowrap text-[9px] font-bold bg-black/70 text-white px-1.5 py-0.5 rounded">
               {shortDate(title.starts_at).toUpperCase()}
             </span>
+          ) : hasReplay(title) ? (
+            <span className="absolute top-2 right-2 whitespace-nowrap text-[9px] font-bold bg-black/70 text-white px-1.5 py-0.5 rounded">
+              REPLAY
+            </span>
           ) : title.is_free && (
             <span className="absolute top-2 right-2 text-[9px] font-bold bg-[#3DCC7E] text-black px-1.5 py-0.5 rounded">
               FREE
@@ -85,7 +90,9 @@ export function TitleCard({ title, size = "md", onRemoved }: TitleCardProps) {
           {/* Hover overlay */}
           <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity
                           flex items-center justify-center">
-            <span className="text-white text-3xl">▶</span>
+            {isUpcoming(title)
+              ? <span className="text-white text-xs font-bold">{title.is_free ? "See the show" : "Get ticket"}</span>
+              : <span className="text-white text-3xl">▶</span>}
           </div>
         </div>
 
@@ -101,8 +108,9 @@ export function TitleCard({ title, size = "md", onRemoved }: TitleCardProps) {
             {title.starts_at && <span>{shortDate(title.starts_at)}</span>}
             {title.runtime_minutes && <span>{title.runtime_minutes}m</span>}
             {title.rent_credits > 0 && !title.is_free && (
-              <span className="text-[#F5C842]">{title.rent_credits}cr {isUpcoming(title) ? "ticket" : "replay"}</span>
+              <span className="text-[#F5C842]">{title.rent_credits}cr {isReplay(title) ? "replay" : "ticket"}</span>
             )}
+            {title.is_free && isReplay(title) && <span className="text-[#3DCC7E]">Free</span>}
           </div>
           {/* Completion bar */}
           <div className="mt-1.5 h-0.5 bg-white/10 rounded overflow-hidden">

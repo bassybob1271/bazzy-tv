@@ -26,6 +26,11 @@ export const categoryLabel = (slug: string) =>
 export const isOnAir = (t: Title) => t.live_state === "on_air";
 export const isUpcoming = (t: Title) => t.live_state === "scheduled";
 export const isReplay = (t: Title) => t.live_state === "ended";
+/** A finished show whose recording is ready to watch */
+export const hasReplay = (t: Title) => isReplay(t) && !!(t.hls_master_url ?? t.hls_manifest_url);
+/** Scheduled, but it never went on air and its start was over 6 hours ago (the API's rule for the slider too) */
+export const isNoShow = (t: Title, now = Date.now()) =>
+  isUpcoming(t) && !!t.starts_at && new Date(t.starts_at).getTime() < now - 6 * 3_600_000;
 
 /** "Fri, Dec 4 · 8:00 PM EST" in the viewer's own time zone */
 export function showTime(iso?: string | null): string {
