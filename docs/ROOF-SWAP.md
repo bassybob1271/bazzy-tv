@@ -57,6 +57,16 @@ With everything on the AI mini, each tunnel has exactly one connector and the pr
   - **Heat:** keep it out of direct sun, with air around it. A hot Mac mini slows itself down, and a slower machine means a stuttering stream.
 - **Old mini → downstairs**, wired to the downstairs network.
 
+**10G between the floors.** The NAS stays downstairs, where both editors use it:
+```
+NAS ─10G─ YuanLey (downstairs) ═══10G═══ Omada SFP+ slot 1 (roof)
+                                          Omada SFP+ slot 2 ─10G─ AI mini
+```
+- Each SFP+ slot needs a **10GBASE-T SFP+ module** (SFP+ to RJ45), so that's two modules. They run hot, so give them air.
+- The cable between floors must not go through the small 4-port switch upstairs, which caps the speed.
+- Check after plugging in: on the AI mini, System Settings → Network → Ethernet → Details → Hardware shows **10GBase-T**; the NAS's network page shows 10G (if that model has a 10G port).
+- 10G needs Cat6a, or Cat6 for runs under about 55 m.
+
 Tailscale addresses don't change when a machine moves: AI mini 100.83.192.125, old mini 100.64.112.6.
 
 ## 2. Turn everything off on the old mini
