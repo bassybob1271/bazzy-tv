@@ -224,7 +224,9 @@ async def my_livestreams(
     if not fm:
         return []
     rows = (await db.execute(
-        select(Title).where(Title.filmmaker_id == fm.id).order_by(desc(Title.starts_at))
+        # Deleted shows (taken down) drop out of the dashboard too: deleting is final for the artist.
+        select(Title).where(Title.filmmaker_id == fm.id, Title.status != ContentStatus.TAKEDOWN)
+        .order_by(desc(Title.starts_at))
     )).scalars().all()
     return [
         {

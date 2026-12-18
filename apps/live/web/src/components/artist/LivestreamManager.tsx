@@ -447,24 +447,15 @@ export function LivestreamManager() {
                   </button>
                 )}
                 {s.live_state !== "on_air" && (
-                  s.status === "takedown" ? (
-                    <button
-                      onClick={async () => { try { await api.live.restore(s.id); load(); } catch (e: any) { alert(e.message ?? "Couldn't restore it"); } }}
-                      className="text-xs px-3 py-1.5 rounded-full border border-[#3DCC7E]/40 text-[#3DCC7E] hover:bg-[#3DCC7E]/10"
-                    >
-                      Restore
-                    </button>
-                  ) : (
-                    <button
-                      onClick={async () => {
-                        if (!window.confirm(`Remove "${s.title}" from Bazzy Live? It disappears from the slider and listings. You can restore it here later.`)) return;
-                        try { await api.live.remove(s.id); load(); } catch (e: any) { alert(e.message ?? "Couldn't remove it"); }
-                      }}
-                      className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-[#A0A8C0] hover:text-[#E33B3B] hover:border-[#E33B3B]/40"
-                    >
-                      Remove
-                    </button>
-                  )
+                  <button
+                    onClick={async () => {
+                      if (!window.confirm(`Delete "${s.title}"? It comes off Bazzy Live and out of this list. To do it again, just make a new show.`)) return;
+                      try { await api.live.remove(s.id); load(); } catch (e: any) { alert(e.message ?? "Couldn't delete it"); }
+                    }}
+                    className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-[#A0A8C0] hover:text-[#E33B3B] hover:border-[#E33B3B]/40"
+                  >
+                    Delete
+                  </button>
                 )}
               </div>
               {!splits[s.id] && s.live_state === "scheduled" && (
