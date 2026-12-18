@@ -92,13 +92,14 @@ async def test_loopback_alone_is_no_pass():
         assert await auth("publish", f"live/{pid}_preview", "internal=hook-secret") == 200
 
 
-async def test_remove_hides_a_show_and_restore_brings_it_back():
+async def test_delete_takes_a_show_off_the_site_and_the_dashboard():
     async with client(ADMIN) as c:
         r = (await c.post("/api/v1/live/now", json={"title": "Old night"})).json()
         tid, slug = r["title_id"], r["slug"]
         assert (await c.post(f"/api/v1/live/{tid}/remove")).status_code == 200
         mine = {s["id"]: s for s in (await c.get("/api/v1/live/mine")).json()}
-        assert mine[tid]["status"] == "takedown"
+        assert tid not in mine          # gone from the dashboard: deleting is final for the artist
+        # The record stays (ticket and payout history); an admin can still bring it back
         assert (await c.post(f"/api/v1/live/{tid}/restore")).status_code == 200
         mine = {s["id"]: s for s in (await c.get("/api/v1/live/mine")).json()}
         assert mine[tid]["status"] == "live"
