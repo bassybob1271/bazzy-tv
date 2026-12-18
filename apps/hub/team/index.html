@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#07070a">
+<title>Team · Bazzy</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* bazzy.tv/team: the Bazzy team's back office. This page holds no addresses; the network map loads
+   from the Bazzy API only for staff (it's saved on the server, never in git). */
+:root{--bg:#07070a;--panel:#111118;--line:#24242f;--ink:#f4f5f8;--ink2:#b9bdcc;--mute:#7a7f96;--brand:#850B1E;--brand2:#c8213b;--cyan:#3fd0ff;--gold:#f5c842}
+*{box-sizing:border-box;min-width:0}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(16px,4vw,32px)}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(34px,6vw,56px);font-weight:900;line-height:1}
+h2{font-size:clamp(20px,2.6vw,26px);font-weight:800;margin-bottom:12px}
+.sub{color:var(--ink2);max-width:700px}.muted{color:var(--mute)}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px}
+.hide{display:none!important}
+.bar{display:flex;align-items:center;gap:12px;padding-block:18px}
+.bar img{width:34px;height:34px;border-radius:9px}.bar b{font:800 18px Archivo,Inter,sans-serif}.bar .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);font:600 13px Inter;color:var(--ink2);background:transparent;cursor:pointer}
+.pill:hover{color:#fff;border-color:#3a3a48}
+.gate{min-height:calc(100vh - 80px);display:grid;place-items:center;padding-block:40px}
+.card{background:linear-gradient(160deg,rgba(133,11,30,.28),var(--panel) 55%);border:1px solid rgba(255,255,255,.08);border-radius:24px;padding:clamp(24px,5vw,40px);width:min(440px,100%)}
+.card h1{font-size:40px;margin:8px 0 6px}
+.tag{font-size:13px;font-weight:700;color:var(--brand2)}
+label{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:16px 0 6px}
+input[type=email],input[type=password],textarea{width:100%;background:#0b0b10;border:1px solid var(--line);border-radius:12px;color:#fff;padding:13px 14px;font:16px Inter}
+textarea{font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;min-height:280px;resize:vertical}
+input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--brand2);outline-offset:1px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:99px;font-weight:700;font-size:15px;border:0;cursor:pointer;background:#fff;color:#0b0b10;text-decoration:none}
+.btn:disabled{opacity:.6}.btn.full{width:100%;margin-top:22px}.btn.ghost{background:transparent;color:#fff;border:1px solid #3a3a48}
+.err{color:#ff8a8a;font-size:14px;min-height:20px;margin-top:12px}
+section{padding:28px 0;border-top:1px solid #15151d}
+.hero{padding-block:20px 28px}
+.path{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr) 64px minmax(0,1fr) 64px minmax(0,1fr)}
+.hop{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.hop b{display:block;font:800 16px Archivo,Inter,sans-serif}.hop span{display:block;color:var(--mute);font-size:13.5px}.hop .mono{color:var(--cyan);margin-top:4px}
+.link{display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mute);font-size:12.5px;padding:0 6px}
+.floors{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.floor{border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.floor.roof{background:linear-gradient(160deg,#2a0f18,var(--panel) 60%)}.floor.down{background:linear-gradient(160deg,#0f1f2a,var(--panel) 60%)}
+.floor h3{font-size:15px;margin-bottom:6px}.floor ul{margin:0;padding:0;list-style:none}
+.floor li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:3px 0}.floor li .mono{color:var(--mute)}
+@media(max-width:760px){.path{grid-template-columns:minmax(0,1fr)}.link{padding:6px 0}.link::before{content:"↓ "}.floors{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:13px}tr:last-child td{border-bottom:0}
+td b{display:block}td small{color:var(--mute);font-size:13px}
+button.ip{font:500 14.5px "JetBrains Mono",ui-monospace,monospace;color:var(--cyan);background:#0f2430;border:1px solid #1d4256;border-radius:8px;padding:8px 10px;min-height:40px;cursor:pointer}
+button.ip.ok{color:#07070a;background:var(--cyan)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:12px;padding:14px 16px}
+.note b{display:block;margin-bottom:4px}.note p{margin:0;color:var(--ink2);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:calc(8em + 14px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap bar">
+  <a href="/" style="display:flex;align-items:center;gap:10px;text-decoration:none"><img src="/brand/bazzy-logo.webp" alt=""><b>Bazzy</b></a>
+  <span class="muted" style="font-size:14px">· Team</span>
+  <span class="sp"></span>
+  <button class="pill hide" id="signout" type="button">Sign out</button>
+</div>
+
+<!-- Sign in -->
+<main id="gate" class="wrap gate">
+  <form class="card" id="login" autocomplete="on">
+    <div class="tag">Bazzy staff only</div>
+    <h1>Team</h1>
+    <p class="sub" style="margin:0">The back office for the Bazzy crew. Sign in with your Bazzy TV account.</p>
+    <a class="btn full" href="https://video.bazzy.tv/auth/handoff?to=team&amp;next=/">Continue with Bazzy TV</a>
+    <p class="muted" style="font-size:12.5px;margin:10px 0 0;text-align:center">Uses the account you're signed in with on video.bazzy.tv, Google sign-in included.</p>
+    <div class="muted" style="display:flex;align-items:center;gap:10px;margin:18px 0 0;font-size:12px"><span style="flex:1;height:1px;background:var(--line)"></span>or with a password<span style="flex:1;height:1px;background:var(--line)"></span></div>
+    <label for="email">Email</label>
+    <input id="email" name="username" type="email" required autocomplete="username" inputmode="email">
+    <label for="pw">Password</label>
+    <input id="pw" name="password" type="password" required autocomplete="current-password">
+    <button class="btn full ghost" id="go" type="submit">Open</button>
+    <div class="err" id="err" role="alert"></div>
+  </form>
+</main>
+
+<!-- The back office (filled from the API after sign-in) -->
+<main id="room" class="hide">
+  <div class="wrap hero">
+    <div class="tag">Studio network · LD Studios &amp; The Greenhouse</div>
+    <h1>Studio IP map</h1>
+    <p class="sub" id="lede">Every machine on a fixed address, reserved on the router by MAC. Tap an address to copy it.</p>
+  </div>
+
+  <section id="mapSec"><div class="wrap">
+    <h2>How the internet reaches each floor</h2>
+    <div class="path">
+      <div class="hop"><b>Optimum</b><span>Internet line</span></div><div class="link">cable</div>
+      <div class="hop"><b>Archer BE600</b><span>Main router · DHCP</span><span class="mono" id="routerIp"></span></div><div class="link">cable</div>
+      <div class="hop"><b>YuanLey 10G</b><span>8-port switch · downstairs</span></div><div class="link">uplink → Omada port 1</div>
+      <div class="hop"><b>Omada ES210X</b><span>8× 2.5G + 2× SFP+ · roof</span></div>
+    </div>
+    <div class="floors">
+      <div class="floor roof"><h3>Roof · The Greenhouse</h3><ul id="roof"></ul></div>
+      <div class="floor down"><h3>Downstairs · LD Studios</h3><ul id="down"></ul></div>
+    </div>
+  </div></section>
+
+  <section id="tableSec"><div class="wrap">
+    <h2>Reserved machines</h2>
+    <table class="stack"><thead><tr><th>Address</th><th>Machine</th><th>What it does</th><th>MAC</th></tr></thead><tbody id="rows"></tbody></table>
+    <div class="row"><button class="pill" id="edit" type="button">Edit the map</button><span class="muted" id="stamp" style="font-size:13px"></span></div>
+  </div></section>
+
+  <section id="editor" class="hide"><div class="wrap">
+    <h2 id="edTitle">Edit the map</h2>
+    <p class="sub" id="edHelp">One entry per machine: ip, name, role, note, mac, and floor ("roof" or "down", or leave it out).</p>
+    <textarea id="json" spellcheck="false" aria-label="Network map JSON"></textarea>
+    <div class="row"><button class="btn" id="save" type="button">Save</button><button class="pill" id="cancel" type="button">Cancel</button></div>
+    <div class="err" id="edErr" role="alert"></div>
+  </div></section>
+
+  <section><div class="wrap">
+    <h2>Good to know</h2>
+    <div class="grid">
+      <div class="note"><b>Minis top out at 2.5G</b><p>Both Mac minis' Ethernet maxes at 2500Base-T. Plug them into the Omada's copper ports 2–8, not the SFP+ module.</p></div>
+      <div class="note"><b>10G between floors: pending</b><p>The copper SFP+ module didn't link to the YuanLey. The uplink runs on Omada port 1 until a TP-Link-compatible module (e.g. TL-SM5310-T) is in.</p></div>
+      <div class="note"><b>One cable between floors</b><p>Never run a second cable from the Omada down to the YuanLey. Neither switch blocks loops, and a loop takes the whole network down.</p></div>
+      <div class="note"><b>Check a machine</b><p class="mono">hostname; ipconfig getifaddr en0; route get default | grep interface</p></div>
+      <div class="note"><b>Where reservations live</b><p>Archer BE600: Tether app → More → Advanced → DHCP Server → Address Reservation, or 192.168.0.1 in a browser at the studio.</p></div>
+    </div>
+  </div></section>
+</main>
+
+<script>
+(() => {
+  const API = "/api/v1";
+  const $ = (id) => document.getElementById(id);
+  const KEY = "bz_team_token";
+  let token = sessionStorage.getItem(KEY);
+  let M = null;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  async function signIn(e) {
+    e.preventDefault();
+    $("err").textContent = ""; $("go").disabled = true; $("go").textContent = "Opening…";
+    try {
+      const body = new URLSearchParams({ username: $("email").value.trim(), password: $("pw").value });
+      const r = await fetch(`${API}/auth/token`, { method: "POST", body });
+      if (r.status === 401) throw new Error("That email and password don't match. If you sign in with Google, use Continue with Bazzy TV.");
+      if (!r.ok) throw new Error(r.status >= 500 ? `Bazzy is restarting (${r.status}). Try again in a minute.` : `Sign-in failed (${r.status}).`);
+      token = (await r.json()).access_token;
+      sessionStorage.setItem(KEY, token);
+      $("pw").value = "";
+      await open();
+    } catch (x) { $("err").textContent = x.message; }
+    finally { $("go").disabled = false; $("go").textContent = "Open"; }
+  }
+  async function api(method = "GET", body) {
+    const r = await fetch(`${API}/team/network`, {
+      method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (r.status === 401) { signOut(); throw new Error("Your sign-in expired. Sign in again."); }
+    if (r.status === 403) { signOut(); throw new Error("This account isn't on the Bazzy team."); }
+    if (r.status === 404 && method === "GET") return null;
+    if (r.status === 422) {
+      const d = await r.json().catch(() => ({}));
+      const m = Array.isArray(d.detail) ? d.detail.map((x) => `${(x.loc || []).slice(1).join(" › ")}: ${x.msg}`).join("; ") : d.detail;
+      throw new Error(m || "Something in the map isn't right.");
+    }
+    if (!r.ok) throw new Error(`Couldn't reach the map (${r.status}).`);
+    return r.json();
+  }
+  function signOut() {
+    sessionStorage.removeItem(KEY); token = null; M = null;
+    $("room").classList.add("hide"); $("gate").classList.remove("hide"); $("signout").classList.add("hide");
+  }
+  async function open() {
+    try {
+      M = await api();
+      $("gate").classList.add("hide"); $("room").classList.remove("hide"); $("signout").classList.remove("hide");
+      render();
+    } catch (x) { $("err").textContent = x.message; }
+  }
+  function render() {
+    const empty = !M;
+    $("mapSec").classList.toggle("hide", empty); $("tableSec").classList.toggle("hide", empty);
+    if (empty) { edit(true); return; }
+    const devs = M.devices || [];
+    $("routerIp").textContent = M.router || "";
+    $("rows").innerHTML = devs.map((d) => `<tr><td data-l="Address"><button class="ip" type="button" data-ip="${esc(d.ip)}" aria-label="Copy ${esc(d.ip)}">${esc(d.ip)}</button></td><td data-l="Machine"><b>${esc(d.role)}</b><small>${esc(d.name)}</small></td><td data-l="What it does">${d.note ? esc(d.note) : '<small>—</small>'}</td><td class="mono" data-l="MAC">${esc(d.mac)}</td></tr>`).join("");
+    for (const f of ["roof", "down"]) $(f).innerHTML = devs.filter((d) => d.floor === f).map((d) => `<li><span>${esc(d.role)}</span><span class="mono">${esc(d.ip)}</span></li>`).join("") || '<li class="muted">None yet</li>';
+    $("stamp").textContent = M.updated ? `Last saved ${new Date(M.updated * 1000).toLocaleString()}${M.updated_by ? " by " + M.updated_by : ""}` : "";
+  }
+  function edit(first) {
+    $("editor").classList.remove("hide");
+    $("edTitle").textContent = first ? "Load the studio map" : "Edit the map";
+    $("edHelp").textContent = first ? "No map is saved on this server yet. Paste the network map JSON and save it; only the Bazzy team can see it."
+      : 'One entry per machine: ip, name, role, note, mac, and floor ("roof" or "down", or leave it out).';
+    $("cancel").classList.toggle("hide", !!first);
+    $("json").value = M ? JSON.stringify({ router: M.router, devices: M.devices }, null, 2) : "";
+    $("edErr").textContent = "";
+  }
+  async function save() {
+    $("edErr").textContent = "";
+    let body;
+    try { body = JSON.parse($("json").value); } catch { $("edErr").textContent = "That isn't valid JSON. Check for a missing comma or quote."; return; }
+    $("save").disabled = true;
+    try { M = await api("PUT", body); $("editor").classList.add("hide"); render(); }
+    catch (x) { $("edErr").textContent = x.message; }
+    finally { $("save").disabled = false; }
+  }
+
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("button.ip"); if (!b) return;
+    try { await navigator.clipboard.writeText(b.dataset.ip); b.classList.add("ok"); b.textContent = "Copied";
+      setTimeout(() => { b.classList.remove("ok"); b.textContent = b.dataset.ip; }, 1200); } catch {}
+  });
+  $("edit").onclick = () => edit(false);
+  $("cancel").onclick = () => $("editor").classList.add("hide");
+  $("save").onclick = save;
+
+  // Back from video.bazzy.tv/auth/handoff: /team/auth/callback#token=…, or ?sso=none when not signed in there
+  const back = new URLSearchParams(location.hash.slice(1));
+  if (back.get("token")) {
+    token = back.get("token"); sessionStorage.setItem(KEY, token);
+    history.replaceState(null, "", "/team/");
+  } else if (new URLSearchParams(location.search).get("sso") === "none") {
+    history.replaceState(null, "", "/team/");
+    $("err").innerHTML = 'You\'re not signed in on Bazzy TV in this browser. <a href="https://video.bazzy.tv/auth/login">Sign in there</a>, then come back and press Continue.';
+  } else if (location.pathname !== "/team/") {
+    history.replaceState(null, "", "/team/");
+  }
+  $("login").addEventListener("submit", signIn);
+  $("signout").onclick = signOut;
+  if (token) open();
+})();
+</script>
+</body>
+</html>
