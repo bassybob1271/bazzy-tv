@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.db.database import engine, Base
 from app.seed import seed_demo_catalog
 from app.seed_live import seed_live_shows, hide_placeholder_replays
-from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_sync, music_fans, music_vip, music_team, sponsors, prizes
+from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_sync, music_fans, music_vip, music_team, sponsors, prizes, box_publish
 import structlog, os
 
 logger = structlog.get_logger()
@@ -172,6 +172,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.include_router(auth.router,       prefix="/api/v1")
 app.include_router(social.router,     prefix="/api/v1")
 app.include_router(provider.router,   prefix="/api/v1")
+app.include_router(box_publish.router, prefix="/api/v1")
 app.include_router(titles.router,     prefix="/api/v1")
 app.include_router(wallet.router,     prefix="/api/v1")
 app.include_router(app_wallet.router, prefix="/api/v1")
