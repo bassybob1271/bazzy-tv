@@ -309,9 +309,14 @@ export function LivestreamManager() {
   const [editing, setEditing] = useState<string | null>(null);
   const [scheduling, setScheduling] = useState(false);
   const [goingLive, setGoingLive] = useState(false);
-  // The header's "Go live" link lands here with ?golive=1: open the instant-stream form right away.
+  // Opening or refreshing the dashboard does nothing on its own: nothing opens, nothing starts.
+  // Old "Go live" links carried ?golive=1; drop it from the address so it can't linger.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("golive")) setGoingLive(true);
+    const u = new URL(window.location.href);
+    if (u.searchParams.has("golive")) {
+      u.searchParams.delete("golive");
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+    }
   }, []);
 
   const load = () => {
