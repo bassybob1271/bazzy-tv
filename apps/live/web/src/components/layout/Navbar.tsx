@@ -155,12 +155,12 @@ export function Navbar() {
               <span>{wallet ? creditBalance.toLocaleString() : "…"}</span>
             </Link>
 
-            {/* Anyone signed in can put on a show: straight to the artist dashboard's Go live now */}
+            {/* Anyone signed in can put on a show: the artist dashboard, where each show has its own Go live */}
             <Link
-              href="/filmmaker?golive=1"
-              className="hidden md:flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full font-bold text-white bg-[#E33B3B] hover:brightness-110 transition whitespace-nowrap"
+              href="/filmmaker"
+              className="hidden md:flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full font-bold text-[#FF5A5A] border border-[#E33B3B]/50 hover:bg-[#E33B3B]/10 transition whitespace-nowrap"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-white" /> Go live
+              Edit live
             </Link>
 
             {/* Add credits */}
@@ -225,9 +225,9 @@ export function Navbar() {
           </div>
           {isAuthenticated && (
             <>
-              <Link href="/filmmaker?golive=1" onClick={() => setMenuOpen(false)}
+              <Link href="/filmmaker" onClick={() => setMenuOpen(false)}
                 className="block py-2.5 text-sm font-bold text-[#FF5A5A] border-b border-white/5">
-                ● Go live now
+                Edit live
               </Link>
               <Link href="/filmmaker" onClick={() => setMenuOpen(false)}
                 className="block py-2.5 text-sm text-white border-b border-white/5">

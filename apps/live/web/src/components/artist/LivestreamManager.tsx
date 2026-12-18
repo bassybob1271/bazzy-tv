@@ -164,7 +164,7 @@ function GoLiveForm({ onDone }: { onDone: (id: string, status: string) => void }
   }
   return (
     <form onSubmit={go} className="mb-6 p-5 rounded-xl bg-[#12151E] border border-[#E33B3B]/30 space-y-3">
-      <p className="text-sm text-[#A0A8C0]">Starts now. Copy the server and key into OBS or the ATEM and press Start Streaming / ON AIR.</p>
+      <p className="text-sm text-[#A0A8C0]">A show that starts now. It appears in your list below; press its Go live button when you&apos;re ready.</p>
       <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Show name (optional)"
         className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-[#5A607A]" />
       <div className="flex flex-wrap items-center gap-4 text-sm">
@@ -177,7 +177,7 @@ function GoLiveForm({ onDone }: { onDone: (id: string, status: string) => void }
           </label>
         )}
         <button disabled={busy} className="ml-auto px-5 py-2 rounded-full font-bold text-white disabled:opacity-60" style={{ background: LIVE_RED }}>
-          {busy ? "Starting…" : "● Go live now"}
+          {busy ? "Making the show…" : "Make the show"}
         </button>
       </div>
     </form>
@@ -329,10 +329,9 @@ export function LivestreamManager() {
         <div className="flex flex-wrap gap-2 justify-end">
         <button
           onClick={() => { setGoingLive(!goingLive); setScheduling(false); }}
-          className="text-sm px-4 py-2 rounded-full font-bold text-white hover:brightness-110 transition"
-          style={{ background: LIVE_RED }}
+          className="text-sm px-4 py-2 rounded-full border border-[#E33B3B]/40 text-[#E33B3B] hover:bg-[#E33B3B]/10 transition-colors"
         >
-          {goingLive ? "Cancel" : "● Go live now"}
+          {goingLive ? "Cancel" : "+ Instant show"}
         </button>
         <button
           onClick={() => { setScheduling(!scheduling); setGoingLive(false); }}
@@ -377,6 +376,27 @@ export function LivestreamManager() {
                 >
                   {s.live_state === "on_air" ? "● On air" : s.live_state}
                 </span>
+                {s.live_state === "scheduled" && s.status === "live" && s.ingest && (
+                  <button
+                    onClick={() => setOpen(s.id)}
+                    title="Opens this show's stream setup: press ON AIR on the ATEM (or Start Streaming in OBS, or the red button in Larix) and it goes live"
+                    className="text-xs px-4 py-1.5 rounded-full font-bold text-white hover:brightness-110 transition"
+                    style={{ background: LIVE_RED }}
+                  >
+                    ● Go live
+                  </button>
+                )}
+                {s.live_state === "on_air" && (
+                  <button
+                    onClick={async () => {
+                      if (!confirm(`End "${s.title}"? Stop the stream on the ATEM too. The replay is built from the recording.`)) return;
+                      try { await api.live.end(s.id); load(); } catch (e: any) { alert(e.message ?? "Couldn't end the show"); }
+                    }}
+                    className="text-xs px-4 py-1.5 rounded-full font-bold border border-[#E33B3B] text-[#E33B3B] hover:bg-[#E33B3B]/10"
+                  >
+                    ■ End show
+                  </button>
+                )}
                 <span className="text-xs text-[#F5C842] font-mono">◈ {s.rent_credits}</span>
                 {(() => {
                   const sp = splits[s.id];
