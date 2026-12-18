@@ -87,6 +87,7 @@ function buildSlides(r: HomeRails): Slide[] {
 
 const RAILS: { key: keyof HomeRails; label: string; size?: "sm" | "md" | "lg"; more?: { href: string; label: string } }[] = [
   { key: "new_releases", label: "⚡ New Releases", size: "lg" },
+  { key: "live_concerts", label: "🎤 Live Concerts" },
   { key: "documentary",  label: "📽️ Documentary" },
   { key: "crime",        label: "🔍 True Crime" },
   { key: "horror",       label: "👻 Horror" },

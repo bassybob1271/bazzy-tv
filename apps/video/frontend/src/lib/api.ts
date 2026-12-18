@@ -76,6 +76,9 @@ export const api = {
   // ── Titles ────────────────────────────────────────────────────────────────
   titles: {
     homeRails: () => request<HomeRails>("/titles/home-rails"),
+    /** BazzyBox's Publish button: copy a shared video in as a pending title (Live Concerts or Films). */
+    publishFromBox: (body: BoxPublishIn) =>
+      request<BoxPublishResult>("/titles/import/box", { method: "POST", body: JSON.stringify(body) }),
     discover: (params: DiscoverParams) =>
       request<Title[]>(`/titles/discover?${new URLSearchParams(params as any)}`),
     get: (slug: string) => request<Title>(`/titles/${slug}`),
@@ -177,7 +180,12 @@ export interface Title {
 }
 export interface HomeRails { hero: Title[]; trending: Title[]; new_arrivals: Title[];
   documentary: Title[]; romance: Title[]; crime: Title[]; horror: Title[];
-  new_releases: Title[]; fan_picks: Title[]; comedy: Title[]; vintage_tv: Title[]; classics: Title[]; }
+  new_releases: Title[]; fan_picks: Title[]; comedy: Title[]; vintage_tv: Title[]; classics: Title[];
+  live_concerts?: Title[]; }
+export interface BoxPublishIn { url: string; title: string; synopsis?: string; destination: "live_concerts" | "films";
+  category?: string; performer_name?: string; venue?: string; show_date?: string;
+  rent_credits?: number; buy_credits?: number; is_free?: boolean; }
+export interface BoxPublishResult { title_id: string; slug: string; status: string; destination: "live_concerts" | "films"; category: string; }
 export interface SeriesSummary { show: string; name: string; years: string; blurb: string;
   episodes: number; seasons: number; poster_url: string | null; }
 export interface SeriesEpisode extends Title { episode: number; }
