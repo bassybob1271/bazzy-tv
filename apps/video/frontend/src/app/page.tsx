@@ -40,9 +40,17 @@ function SeriesCard({ s }: { s: SeriesSummary }) {
 
 /** A row of films: five across on a laptop, wrapping to the next line (no sideways scrolling). Two rows show
  *  at first; "Show all" opens the rest. */
-function Rail({ label, titles, shows, more }: { label: string; titles: Title[]; shows: SeriesSummary[]; size?: "sm" | "md" | "lg"; more?: { href: string; label: string } }) {
+function Rail({ label, titles, shows, more, empty }: { label: string; titles: Title[]; shows: SeriesSummary[]; size?: "sm" | "md" | "lg"; more?: { href: string; label: string }; empty?: React.ReactNode }) {
   const [all, setAll] = useState(false);
-  if (!titles || titles.length === 0) return null;
+  if (!titles || titles.length === 0) {
+    if (!empty) return null;
+    return (
+      <section className="mb-12">
+        <h2 className="text-lg font-bold text-white px-6 md:px-16 mb-4">{label}</h2>
+        <div className="mx-6 md:mx-16">{empty}</div>
+      </section>
+    );
+  }
   const items = fold(titles, shows);
   const shown = all ? items : items.slice(0, 10);
   return (
@@ -85,9 +93,23 @@ function buildSlides(r: HomeRails): Slide[] {
   return slides;
 }
 
-const RAILS: { key: keyof HomeRails; label: string; size?: "sm" | "md" | "lg"; more?: { href: string; label: string } }[] = [
+const LIVE_URL = (process.env.NEXT_PUBLIC_BAZZY_LIVE_URL || "https://live.bazzy.tv").replace(/\/$/, "");
+
+/** Live Concerts leads the page, and stays there while it's still empty. */
+const CONCERTS_EMPTY = (
+  <div className="rounded-xl border border-dashed border-white/15 bg-[#12151E] p-6 flex flex-wrap items-center gap-4">
+    <p className="text-3xl">🎤</p>
+    <div className="flex-1 min-w-[14rem]">
+      <p className="font-semibold text-white">Recorded concerts from the Greenhouse and beyond are coming here.</p>
+      <p className="text-sm text-[#A0A8C0]">Played a show? Right-click the video in BazzyBox and choose Publish… to put it in this row.</p>
+    </div>
+    <a href={LIVE_URL} className="px-5 py-2 rounded-full border border-[#E33B3B]/50 text-[#FF5A5A] text-sm font-bold hover:bg-[#E33B3B]/10">Watch live shows →</a>
+  </div>
+);
+
+const RAILS: { key: keyof HomeRails; label: string; size?: "sm" | "md" | "lg"; more?: { href: string; label: string }; empty?: React.ReactNode }[] = [
+  { key: "live_concerts", label: "🎤 Live Concerts", empty: CONCERTS_EMPTY },
   { key: "new_releases", label: "⚡ New Releases", size: "lg" },
-  { key: "live_concerts", label: "🎤 Live Concerts" },
   { key: "documentary",  label: "📽️ Documentary" },
   { key: "crime",        label: "🔍 True Crime" },
   { key: "horror",       label: "👻 Horror" },
@@ -128,8 +150,8 @@ export default function HomePage() {
       {/* Rails */}
       {rails && (
         <div className="mt-8">
-          {RAILS.map(({ key, label, size, more }) => (
-            <Rail key={key} label={label} titles={rails[key] ?? []} size={size} more={more} shows={shows} />
+          {RAILS.map(({ key, label, size, more, empty }) => (
+            <Rail key={key} label={label} titles={rails[key] ?? []} size={size} more={more} empty={empty} shows={shows} />
           ))}
         </div>
       )}

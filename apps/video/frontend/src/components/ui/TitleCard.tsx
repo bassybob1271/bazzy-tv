@@ -8,6 +8,7 @@ const CAT_COLORS: Record<string, string> = {
   crime: "#E05252",
   horror: "#9B72CF",
   new_releases: "#F5C842",
+  concerts: "#E33B3B",
   comedy: "#3DCC7E",
   vintage_tv: "#D4A373",
   classics: "#C9A227",
