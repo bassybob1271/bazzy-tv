@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { href: "/discover?category=vintage_tv", label: "Vintage TV" },
   { href: "/discover?category=classics", label: "Classics" },
   { href: "/discover?category=new_releases", label: "New" },
+  { href: "/discover?category=concerts", label: "Live Concerts" },
 ];
 
 // The other two Bazzy sites, shown in every header (set at build time; empty hides a link).
