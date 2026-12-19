@@ -243,6 +243,9 @@ class Title(Base):
         """Public, silent 4:3 preview of a show that's on air (made by MediaMTX)."""
         from app.core.config import settings
         if self.live_state == LiveState.ON_AIR and self.playback_id:
+            from app.services import live_cdn
+            if live_cdn.enabled():
+                return live_cdn.preview_url(self.playback_id)
             return f"{settings.LIVE_HLS_BASE}/live/{self.playback_id}_preview/index.m3u8"
         return None
 

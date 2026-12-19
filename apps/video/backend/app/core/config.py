@@ -112,6 +112,11 @@ class Settings(BaseSettings):
     # the home/studio Wi-Fi. Empty = INGEST_RTMP_PUBLIC_URL, then the first INGEST_RTMP_ALT_URLS, then INGEST_RTMP_URL.
     PHONE_RTMP_URL: str = ""
     LIVE_HLS_BASE: str = "/hls"           # browser path to MediaMTX's HLS server
+    # Bunny CDN in front of the live HLS (app/services/live_cdn.py). All three set = viewers watch through
+    # Bunny; any empty = straight from the studio (the old way).
+    LIVE_CDN_URL: str = ""                # the pull zone's address, e.g. https://cdn-live.bazzy.tv
+    LIVE_CDN_TOKEN_KEY: str = ""          # pull zone → Security → Token Authentication key
+    LIVE_CDN_ORIGIN_SECRET: str = ""      # Bunny's Edge Rule sends it to the origin as "Authorization: Bearer …"
     VAULT_DIR: str = "/vault"                   # bazzy.tv/vault files (kept out of git)
     VAULT_EMAILS: str = ""                      # who can open the vault (comma-separated; set in .env)
     LIVE_RECORDINGS_DIR: str = "/recordings"   # MediaMTX's recordings (mounted read-only)

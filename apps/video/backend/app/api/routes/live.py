@@ -45,7 +45,7 @@ from app.models.models import (
 from app.api.routes.titles import TitleOut
 from app.services.discovery_service import DiscoveryService
 from app.services.credit_service import CreditService
-from app.services import replay_service, storage
+from app.services import live_cdn, replay_service, storage
 
 router = APIRouter(prefix="/live", tags=["live"])
 logger = structlog.get_logger()
@@ -598,6 +598,10 @@ async def playback(
     if t.live_state == LiveState.SCHEDULED:
         return {"live_state": "scheduled", "starts_at": t.starts_at, "hls_url": None, "token": None}
 
+    if live_cdn.enabled():
+        # Through Bunny: the signed address is the pass (checked at Bunny's edge), so no extra token.
+        return {"live_state": "on_air", "hls_url": live_cdn.show_url(t.playback_id), "token": None}
+
     token = jwt.encode(
         {
             # no "sub": a pass can't be used as a sign-in token
@@ -728,6 +732,8 @@ async def mediamtx_auth(request: Request, db: AsyncSession = Depends(get_db)):
         if from_mediamtx:  # the preview encoder reading the show
             return {"ok": True}
         token = body.get("token") or (query.get("t") or query.get("jwt") or [""])[0]
+        if live_cdn.is_origin(token):  # Bunny fetching the show for its edge (viewers were checked there)
+            return {"ok": True}
         try:
             claims = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         except JWTError:
