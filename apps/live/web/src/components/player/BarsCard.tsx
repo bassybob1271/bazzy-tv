@@ -31,7 +31,7 @@ export function BarsCard({ message, countTo, note }: { message: string; countTo?
       <video src="/brand/bars-loop.mp4" autoPlay muted loop playsInline className="absolute inset-0 w-full h-full object-cover" />
       {/* Greenhouse logo (white), lower left over the red bar */}
       <img src="/brand/greenhouse-white.png" alt="" draggable={false}
-        className="absolute left-[2.1%] bottom-[4.6%] w-[12.5%] drop-shadow-[0_0_6px_rgba(0,0,0,0.35)]" />
+        className="absolute left-[2.6%] bottom-[4.6%] w-[9%] drop-shadow-[0_0_6px_rgba(0,0,0,0.35)]" />
       <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 min-h-[30%] py-[2.2cqw] bg-black flex flex-col items-center justify-center gap-[1.2cqw] text-center px-[4cqw]">
         <div className="text-white font-extrabold tracking-wide leading-[1.1] text-[3.6cqw] [text-wrap:balance] max-w-[80cqw]">
           {message}
