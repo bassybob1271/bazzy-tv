@@ -54,10 +54,10 @@ export function dotStyle(k: number) {
   return { radius: 2.5 + 5 * k, color: "#fff", weight: 0.8, opacity: 0.45, fillColor: heatColor(k), fillOpacity: 0.8 };
 }
 
-export const MAP_CSS = `.bazzy-tip{background:#12151E;border:1px solid rgba(255,255,255,.15);color:#E8ECF7;border-radius:8px;font:12px/1.4 system-ui;padding:6px 9px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+export const MAP_CSS = `.bazzy-tip{background:#111118;border:1px solid rgba(255,255,255,.15);color:#E8ECF7;border-radius:8px;font:12px/1.4 system-ui;padding:6px 9px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
 .bazzy-tip:before{display:none}.leaflet-container{background:#07080D;font-family:inherit}
-.leaflet-control-attribution{background:rgba(7,8,13,.7)!important;color:#5A607A!important}.leaflet-control-attribution a{color:#8A90A8!important}
-.leaflet-bar a{background:#12151E!important;color:#E8ECF7!important;border-color:rgba(255,255,255,.1)!important}
+.leaflet-control-attribution{background:rgba(7,8,13,.7)!important;color:#7A7F96!important}.leaflet-control-attribution a{color:#8A90A8!important}
+.leaflet-bar a{background:#111118!important;color:#E8ECF7!important;border-color:rgba(255,255,255,.1)!important}
 @keyframes bzpulse{0%{transform:scale(.6);opacity:1}100%{transform:scale(2.6);opacity:0}}
 .bz-now{width:8px;height:8px;margin:3px;border-radius:50%;background:#3DCC7E;box-shadow:0 0 3px #3DCC7E;position:relative}
 .bz-now:after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid #3DCC7E;animation:bzpulse 1.8s ease-out infinite}

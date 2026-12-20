@@ -51,7 +51,7 @@ export function RegionPicker({ value, onPick }: { value: string; onPick: (r: Reg
     <div className="flex gap-1.5 overflow-x-auto pb-1 -mb-1 [scrollbar-width:none]">
       {REGIONS.map((r) => (
         <button key={r.id} onClick={() => onPick(r)}
-                className={`shrink-0 text-xs px-2.5 py-1 rounded-full border transition ${value === r.id ? "bg-[#E8629A] border-[#E8629A] text-black font-bold" : "border-white/10 text-[#A0A8C0] hover:text-white hover:border-white/30"}`}>
+                className={`shrink-0 text-xs px-2.5 py-1 rounded-full border transition ${value === r.id ? "bg-[#E8629A] border-[#E8629A] text-black font-bold" : "border-white/10 text-[#B9BDD0] hover:text-white hover:border-white/30"}`}>
           {r.label}
         </button>
       ))}
@@ -191,17 +191,17 @@ export function CitySearch({ onPick }: { onPick: (p: Place) => void }) {
                else if (e.key === "Enter" && results[hi]) pick(results[hi]);
                else if (e.key === "Escape") setOpen(false);
              }}
-             className="w-full rounded-lg bg-[#0A0C14]/90 backdrop-blur border border-white/15 px-3 py-2 text-sm text-white placeholder:text-[#5A607A] focus:outline-none focus:border-[#E8629A]" />
+             className="w-full rounded-lg bg-[#07070A]/90 backdrop-blur border border-white/15 px-3 py-2 text-sm text-white placeholder:text-[#7A7F96] focus:outline-none focus:border-[#E8629A]" />
       {open && q.trim().length >= 2 && (
-        <ul className="mt-1 rounded-lg bg-[#12151E] border border-white/10 shadow-xl overflow-hidden text-sm">
-          {!rows ? <li className="px-3 py-2 text-[#5A607A]">Loading cities…</li>
-            : !results.length ? <li className="px-3 py-2 text-[#5A607A]">Nothing by that name</li>
+        <ul className="mt-1 rounded-lg bg-[#111118] border border-white/10 shadow-xl overflow-hidden text-sm">
+          {!rows ? <li className="px-3 py-2 text-[#7A7F96]">Loading cities…</li>
+            : !results.length ? <li className="px-3 py-2 text-[#7A7F96]">Nothing by that name</li>
             : results.map((p, i) => (
               <li key={p.label + i}>
                 <button onMouseDown={(e) => { e.preventDefault(); pick(p); }} onMouseEnter={() => setHi(i)}
                         className={`w-full text-left px-3 py-1.5 flex items-center gap-2 ${i === hi ? "bg-white/10 text-white" : "text-[#C8CEE0]"}`}>
                   <span className="truncate">{p.label}</span>
-                  {p.kind !== "city" && <span className="ml-auto text-[10px] uppercase tracking-wider text-[#5A607A]">{p.kind}</span>}
+                  {p.kind !== "city" && <span className="ml-auto text-[10px] uppercase tracking-wider text-[#7A7F96]">{p.kind}</span>}
                 </button>
               </li>
             ))}
@@ -393,7 +393,7 @@ export function inCircle(L: any, c: GeoCircle | null, lat: number | null, lng: n
 export function CircleButton({ on, has, onClick }: { on: boolean; has: boolean; onClick: () => void }) {
   return (
     <button onClick={onClick} title="Drag on the map to draw a circle"
-            className={`absolute top-[84px] left-[10px] z-[500] rounded-md border px-2 py-1 text-[11px] font-semibold ${on ? "bg-[#F5C842] text-black border-[#F5C842]" : "bg-[#12151E] text-[#E8ECF7] border-white/15 hover:border-[#F5C842]"}`}>
+            className={`absolute top-[84px] left-[10px] z-[500] rounded-md border px-2 py-1 text-[11px] font-semibold ${on ? "bg-[#F5C842] text-black border-[#F5C842]" : "bg-[#111118] text-[#E8ECF7] border-white/15 hover:border-[#F5C842]"}`}>
       {on ? "Drag on the map…" : has ? "◯ Redraw" : "◯ Circle"}
     </button>
   );
@@ -431,7 +431,7 @@ export function useMilestones(cities: { city: string; country?: string | null; l
 /** The note on the map about what the fireworks mean. */
 export function FireworksNote() {
   return (
-    <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[500] pointer-events-none rounded-full bg-[#0A0C14]/85 border border-[#F5C842]/30 px-3 py-1 text-[11px] text-[#F5C842] text-center max-w-[70%]">
+    <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[500] pointer-events-none rounded-full bg-[#07070A]/85 border border-[#F5C842]/30 px-3 py-1 text-[11px] text-[#F5C842] text-center max-w-[70%]">
       🎆 Fireworks every time a city hits another {MILESTONE.toLocaleString()} listeners · 🏆 10,000 goes gold · 💿 100,000 platinum
     </div>
   );
@@ -447,7 +447,7 @@ export function TrophyShelf({ cities, onPick }: { cities: { city: string; countr
     <div className="rounded-2xl border border-[#F5C842]/25 bg-gradient-to-br from-[#1A1508] to-[#0B0D14] p-4 md:p-5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-3">
         <h3 className="font-black text-[#F5C842]">🏆 Cities unlocked</h3>
-        <span className="text-xs text-[#A0A8C0]">{won.length ? `${won.length - plat} gold${plat ? ` · ${plat} platinum` : ""}` : "None yet"} · gold at 10,000 listeners, platinum at 100,000</span>
+        <span className="text-xs text-[#B9BDD0]">{won.length ? `${won.length - plat} gold${plat ? ` · ${plat} platinum` : ""}` : "None yet"} · gold at 10,000 listeners, platinum at 100,000</span>
       </div>
       {won.length > 0 && (
         <div className="flex flex-wrap gap-2 mb-3">
@@ -460,22 +460,22 @@ export function TrophyShelf({ cities, onPick }: { cities: { city: string; countr
               </button>
             );
           })}
-          {won.length > 40 && <span className="text-xs text-[#5A607A] self-center">+{won.length - 40} more</span>}
+          {won.length > 40 && <span className="text-xs text-[#7A7F96] self-center">+{won.length - 40} more</span>}
         </div>
       )}
       {next.length > 0 && (
         <div className="space-y-1.5">
-          <div className="text-[10px] uppercase tracking-[0.2em] text-[#5A607A]">Closest to gold</div>
+          <div className="text-[10px] uppercase tracking-[0.2em] text-[#7A7F96]">Closest to gold</div>
           {next.map((c) => (
             <button key={`${c.city}|${c.country}`} onClick={() => onPick?.(c)} className="w-full flex items-center gap-3 text-xs text-left">
               <span className="w-32 truncate text-[#E8ECF7]">{c.city}</span>
               <span className="flex-1 h-1.5 rounded-full bg-white/5 overflow-hidden"><span className="block h-full bg-gradient-to-r from-[#B8860B] to-[#F5C842]" style={{ width: `${(c.listeners / 10_000) * 100}%` }} /></span>
-              <span className="w-28 text-right font-mono text-[#A0A8C0]">{c.listeners.toLocaleString()} / 10,000</span>
+              <span className="w-28 text-right font-mono text-[#B9BDD0]">{c.listeners.toLocaleString()} / 10,000</span>
             </button>
           ))}
         </div>
       )}
-      {!won.length && !next.length && <p className="text-xs text-[#5A607A]">A city goes gold when 10,000 people there have listened.</p>}
+      {!won.length && !next.length && <p className="text-xs text-[#7A7F96]">A city goes gold when 10,000 people there have listened.</p>}
     </div>
   );
 }

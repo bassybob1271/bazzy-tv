@@ -26,14 +26,14 @@ export default function Home() {
       {/* Hero */}
       <section className="relative overflow-hidden min-h-[min(78vh,640px)] flex items-end">
         <RotatingScenes />
-        <div className="absolute inset-0 z-[1] bg-[linear-gradient(transparent_0%,rgba(10,12,20,.75)_45%,#0A0C14_100%)] md:bg-[linear-gradient(90deg,rgba(10,12,20,.92)_0%,rgba(10,12,20,.55)_55%,rgba(10,12,20,.1)_100%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-1/2 z-[1] bg-gradient-to-b from-transparent to-[#0A0C14]" />
+        <div className="absolute inset-0 z-[1] bg-[linear-gradient(transparent_0%,rgba(10,12,20,.75)_45%,#07070A_100%)] md:bg-[linear-gradient(90deg,rgba(10,12,20,.92)_0%,rgba(10,12,20,.55)_55%,rgba(10,12,20,.1)_100%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-1/2 z-[1] bg-gradient-to-b from-transparent to-[#07070A]" />
         <div className="relative z-[2] w-full max-w-6xl mx-auto px-4 md:px-8 pt-20 md:pt-28 pb-14">
           <p className="text-xs uppercase tracking-[0.25em] text-[#E8629A] mb-4 bz-fade-in">music.bazzy.tv</p>
           <h1 className="text-4xl md:text-6xl font-black tracking-tight max-w-3xl bz-slide-up">
             Every credit. Every split. <span className="text-[#E8629A]">Paid the moment you press play.</span>
           </h1>
-          <p className="mt-5 max-w-2xl text-[#A0A8C0] md:text-lg bz-fade-in">
+          <p className="mt-5 max-w-2xl text-[#B9BDD0] md:text-lg bz-fade-in">
             Artists release finished music with full credits, publishing and splits. Fans listen with their Bazzy wallet: 3 credits a
             song, replays free for a day, and the artist&apos;s share lands in their account right away. No subscription.
           </p>
@@ -49,14 +49,14 @@ export default function Home() {
       <SponsorStrip site="music" />
 
       {/* What an artist on the platform said */}
-      <section className="relative border-b border-white/8 bg-[linear-gradient(90deg,#E8629A14,transparent_45%,#4F8EF714)] mb-16">
+      <section className="relative border-b border-white/8 bg-[linear-gradient(90deg,#E8629A14,transparent_45%,#E8629A14)] mb-16">
         <figure className="max-w-6xl mx-auto px-4 md:px-8 py-14 md:py-20">
           <span aria-hidden="true" className="block font-black text-[#E8629A] text-7xl md:text-8xl leading-none -mb-6 md:-mb-8">&ldquo;</span>
           <blockquote className="text-2xl md:text-4xl font-black tracking-tight leading-snug">
             Bazzy Music is amazing. It combines the best parts of Wikipedia, LinkedIn and Apple Music without all the tech bro
             extraction bull$41T. <span className="text-[#E8629A]"><em>No subscription. No scraping.</em> Artists get paid in real time.</span> Bazzy Music can&apos;t be beat.
           </blockquote>
-          <figcaption className="mt-6 text-sm uppercase tracking-[0.2em] text-[#A0A8C0]">— An artist on Bazzy Music</figcaption>
+          <figcaption className="mt-6 text-sm uppercase tracking-[0.2em] text-[#B9BDD0]">— An artist on Bazzy Music</figcaption>
         </figure>
       </section>
 
@@ -65,20 +65,20 @@ export default function Home() {
         <section>
           <div className="flex items-baseline justify-between mb-5">
             <h2 className="text-xl font-black">New releases</h2>
-            <Link href="/artists" className="text-sm text-[#A0A8C0] hover:text-white">All artists →</Link>
+            <Link href="/artists" className="text-sm text-[#B9BDD0] hover:text-white">All artists →</Link>
           </div>
           {h && h.releases.length === 0 ? (
-            <p className="text-[#5A607A] text-sm">The first releases are on their way. <Link href="/studio" className="underline">Be one of them.</Link></p>
+            <p className="text-[#7A7F96] text-sm">The first releases are on their way. <Link href="/studio" className="underline">Be one of them.</Link></p>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-5">
               {(h?.releases ?? []).map((r) => (
                 <Link key={r.id} href={`/r/${r.id}`} className="group">
-                  <div className="aspect-square rounded-lg overflow-hidden bg-[#1A1D2E]">
+                  <div className="aspect-square rounded-lg overflow-hidden bg-[#16161F]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {r.artwork_url && <img src={r.artwork_url} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />}
                   </div>
                   <div className="mt-2 text-sm font-semibold line-clamp-1">{r.title}</div>
-                  <div className="text-xs text-[#A0A8C0] line-clamp-1">{r.artist?.name} · {r.kind === "ep" ? "EP" : r.kind}</div>
+                  <div className="text-xs text-[#B9BDD0] line-clamp-1">{r.artist?.name} · {r.kind === "ep" ? "EP" : r.kind}</div>
                 </Link>
               ))}
             </div>
@@ -90,7 +90,7 @@ export default function Home() {
           <section>
             <div className="flex items-baseline justify-between mb-5">
               <h2 className="text-xl font-black">Music videos & concerts <span className="text-[#E05252] text-sm font-bold ml-2">BazzyLive</span></h2>
-              <Link href="/videos" className="text-sm text-[#A0A8C0] hover:text-white">All videos →</Link>
+              <Link href="/videos" className="text-sm text-[#B9BDD0] hover:text-white">All videos →</Link>
             </div>
             <div className="grid lg:grid-cols-[1fr_340px] gap-6">
               <VideoStage video={video} />
@@ -108,13 +108,13 @@ export default function Home() {
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-5">
               {h!.artists.map((a) => (
                 <Link key={a.id} href={`/a/${a.slug}`} className="group text-center">
-                  <div className="aspect-square rounded-full overflow-hidden bg-[#1A1D2E] ring-1 ring-white/10 group-hover:ring-[#E8629A] transition">
+                  <div className="aspect-square rounded-full overflow-hidden bg-[#16161F] ring-1 ring-white/10 group-hover:ring-[#E8629A] transition">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {a.photo_url ? <img src={a.photo_url} alt="" className="w-full h-full object-cover" />
                       : <div className="w-full h-full grid place-items-center text-2xl font-black text-[#E8629A]">{a.name[0]}</div>}
                   </div>
                   <div className="mt-2 text-sm font-semibold line-clamp-1">{a.name}</div>
-                  <div className="text-[11px] text-[#5A607A] line-clamp-1">{a.genres.join(", ")}</div>
+                  <div className="text-[11px] text-[#7A7F96] line-clamp-1">{a.genres.join(", ")}</div>
                 </Link>
               ))}
             </div>
@@ -128,9 +128,9 @@ export default function Home() {
             ["For artists", "Push a finished Mazzy playlist from BazzyBox, or upload masters and artwork. Add credits, publishing and your team. Keep 80% after fees, the same deal as Bazzy TV filmmakers."],
             ["For everyone on the record", "Each song has its own split. Producers, players, engineers and writers get their cut of every listen the moment it happens, even if they join Bazzy later."],
           ].map(([t, d]) => (
-            <div key={t} className="rounded-2xl border border-white/8 bg-[#12151E] p-6">
+            <div key={t} className="rounded-2xl border border-white/8 bg-[#111118] p-6">
               <h3 className="font-black text-[#E8629A] mb-2">{t}</h3>
-              <p className="text-sm text-[#A0A8C0] leading-relaxed">{d}</p>
+              <p className="text-sm text-[#B9BDD0] leading-relaxed">{d}</p>
             </div>
           ))}
         </section>

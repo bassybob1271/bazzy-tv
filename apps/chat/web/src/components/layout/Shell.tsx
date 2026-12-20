@@ -12,7 +12,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <main className="pt-16">{children}</main>
-      <footer className="mt-20 border-t border-white/5 px-6 py-10 text-center text-xs text-[#5A607A]">
+      <footer className="mt-20 border-t border-white/5 px-6 py-10 text-center text-xs text-[#7A7F96]">
         <p className="mb-2">
           <span className="text-white font-semibold">BAZZY <span className="text-[#F5C842]">CHAT</span></span> — video meetings on the Bazzy TV platform. One account, one wallet.
         </p>

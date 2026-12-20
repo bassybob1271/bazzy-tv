@@ -5,7 +5,7 @@ import { api, VipMine } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 
 const GOLD = "#F5C842";
-const input = "w-full rounded-lg bg-[#0A0C14] border border-white/10 px-3 py-2 text-sm placeholder:text-[#5A607A] focus:outline-none focus:border-[#F5C842]";
+const input = "w-full rounded-lg bg-[#07070A] border border-white/10 px-3 py-2 text-sm placeholder:text-[#7A7F96] focus:outline-none focus:border-[#F5C842]";
 
 /** On an artist's page: enter a VIP code, or, for VIPs, a direct line to the artist, song requests during a
  *  show, and "meet after the show". */
@@ -39,8 +39,8 @@ export function VipBox({ slug, artistName, owner }: { slug: string; artistName: 
 
   if (!v.vip) {
     return (
-      <details className="rounded-2xl border border-white/8 bg-[#12151E] px-4 py-3 group">
-        <summary className="cursor-pointer text-sm text-[#A0A8C0] list-none flex items-center gap-2">
+      <details className="rounded-2xl border border-white/8 bg-[#111118] px-4 py-3 group">
+        <summary className="cursor-pointer text-sm text-[#B9BDD0] list-none flex items-center gap-2">
           <span style={{ color: GOLD }}>★</span> Have a VIP code from {artistName}?
         </summary>
         <form className="mt-3 flex gap-2" onSubmit={(e) => {
@@ -61,8 +61,8 @@ export function VipBox({ slug, artistName, owner }: { slug: string; artistName: 
     <section className="rounded-2xl border border-[#F5C842]/35 bg-gradient-to-br from-[#F5C842]/10 to-transparent p-5 space-y-5">
       <div className="flex items-center gap-2">
         <span className="text-[10px] uppercase tracking-[0.25em] font-bold px-2 py-1 rounded bg-[#F5C842] text-black">VIP</span>
-        <span className="text-sm text-[#C8CDE0]">You're one of {artistName}'s VIPs.</span>
-        <Link href={v.artist_member_id ? `/messages?with=${v.artist_member_id}` : "/messages"} className="ml-auto text-xs text-[#A0A8C0] underline hover:text-white">Your messages</Link>
+        <span className="text-sm text-[#D6D8E2]">You're one of {artistName}'s VIPs.</span>
+        <Link href={v.artist_member_id ? `/messages?with=${v.artist_member_id}` : "/messages"} className="ml-auto text-xs text-[#B9BDD0] underline hover:text-white">Your messages</Link>
       </div>
 
       {s && (
@@ -70,7 +70,7 @@ export function VipBox({ slug, artistName, owner }: { slug: string; artistName: 
           <div className="flex items-center gap-2">
             <span className="relative flex w-2 h-2"><span className="absolute inline-flex w-full h-full rounded-full bg-[#FF4D6D] opacity-75 animate-ping" /><span className="relative inline-flex w-2 h-2 rounded-full bg-[#FF4D6D]" /></span>
             <span className="text-xs uppercase tracking-[0.2em] text-[#FF8CA3] font-bold">Show on now</span>
-            {s.title && <span className="text-sm text-[#C8CDE0]">· {s.title}</span>}
+            {s.title && <span className="text-sm text-[#D6D8E2]">· {s.title}</span>}
           </div>
           {s.requests_open && (
             <div>
@@ -96,8 +96,8 @@ export function VipBox({ slug, artistName, owner }: { slug: string; artistName: 
                   {s.my_requests.map((r) => (
                     <li key={r.id} className="flex gap-2">
                       <span>{r.state === "played" ? "🎶" : r.state === "skipped" ? "·" : "⏳"}</span>
-                      <span className="text-[#C8CDE0]">{r.song_title}</span>
-                      <span className="text-[#5A607A]">{r.state === "played" ? "played for you" : r.state === "skipped" ? "not tonight" : "waiting"}</span>
+                      <span className="text-[#D6D8E2]">{r.song_title}</span>
+                      <span className="text-[#7A7F96]">{r.state === "played" ? "played for you" : r.state === "skipped" ? "not tonight" : "waiting"}</span>
                     </li>
                   ))}
                 </ul>
@@ -112,8 +112,8 @@ export function VipBox({ slug, artistName, owner }: { slug: string; artistName: 
                   Meet after the show
                 </button>
               )}
-              {s.meet?.state === "pending" && <p className="text-sm text-[#C8CDE0]">⏳ You asked to meet after the show. Hang tight.</p>}
-              {s.meet?.state === "declined" && <p className="text-sm text-[#A0A8C0]">No meet & greets tonight. Next time!</p>}
+              {s.meet?.state === "pending" && <p className="text-sm text-[#D6D8E2]">⏳ You asked to meet after the show. Hang tight.</p>}
+              {s.meet?.state === "declined" && <p className="text-sm text-[#B9BDD0]">No meet & greets tonight. Next time!</p>}
               {(s.meet?.state === "accepted" || s.meet?.state === "admitted") && s.meet.pass_url && (
                 <Link href={new URL(s.meet.pass_url).pathname} className="inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-black text-black bg-[#3DCC7E]">
                   🎟 {s.meet.state === "admitted" ? "Pass used. Enjoy!" : "Show my backstage pass"}
@@ -126,18 +126,18 @@ export function VipBox({ slug, artistName, owner }: { slug: string; artistName: 
 
       <div>
         <div className="text-sm font-bold mb-2">Message {artistName}</div>
-        {v.paused ? <p className="text-sm text-[#A0A8C0]">{artistName} has paused VIP messages for now.</p> : (
+        {v.paused ? <p className="text-sm text-[#B9BDD0]">{artistName} has paused VIP messages for now.</p> : (
           <>
             <textarea rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className={`${input} resize-none`} placeholder="Straight to them. Your email stays private." />
             <div className="mt-2 flex items-center gap-3">
               <button disabled={busy || !text.trim()} onClick={() => run(() => api.vip.message(slug, text), "Sent.").then(() => setText(""))}
                       className="rounded-full px-5 py-2 text-sm font-bold text-black disabled:opacity-40" style={{ background: GOLD }}>Send</button>
-              <span className="text-[11px] text-[#5A607A]">Up to {v.daily_limit} a day</span>
+              <span className="text-[11px] text-[#7A7F96]">Up to {v.daily_limit} a day</span>
             </div>
           </>
         )}
       </div>
-      {msg && <p className="text-sm text-[#C8CDE0]">{msg}</p>}
+      {msg && <p className="text-sm text-[#D6D8E2]">{msg}</p>}
     </section>
   );
 }

@@ -38,7 +38,7 @@ function Hls({ src, poster }: { src: string; poster?: string | null }) {
 
 export function VideoStage({ video }: { video: Video | null }) {
   if (!video) {
-    return <div className="aspect-video rounded-xl bg-[#12151E] grid place-items-center text-[#5A607A] text-sm">Pick a video or a show</div>;
+    return <div className="aspect-video rounded-xl bg-[#111118] grid place-items-center text-[#7A7F96] text-sm">Pick a video or a show</div>;
   }
   const onAir = video.live_state === "ON_AIR";
   let body: React.ReactNode;
@@ -75,7 +75,7 @@ export function VideoStage({ video }: { video: Video | null }) {
       <div className="mt-3 flex items-start justify-between gap-4">
         <div>
           <h3 className="font-bold">{video.title}</h3>
-          <p className="text-xs text-[#A0A8C0]">
+          <p className="text-xs text-[#B9BDD0]">
             {video.kind === "concert" ? "Concert" : "Music video"}
             {video.performer ? ` · ${video.performer}` : video.artist ? ` · ${video.artist.name}` : ""}
             {video.venue ? ` · ${video.venue}` : ""}
@@ -102,7 +102,7 @@ export function VideoThumb({ video, active, onClick }: { video: Video; active?: 
   }
   return (
     <button onClick={onClick} className={`text-left group w-full ${active ? "opacity-100" : "opacity-90 hover:opacity-100"}`}>
-      <div className={`aspect-video rounded-lg overflow-hidden bg-[#1A1D2E] relative ring-2 ${active ? "ring-[#E8629A]" : "ring-transparent"}`}>
+      <div className={`aspect-video rounded-lg overflow-hidden bg-[#16161F] relative ring-2 ${active ? "ring-[#E8629A]" : "ring-transparent"}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {thumb && !err && <img src={thumb} alt="" onError={() => setErr(true)} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />}
         {video.live_state === "ON_AIR" && <span className="absolute top-2 left-2 rounded bg-[#E05252] px-1.5 py-0.5 text-[10px] font-bold">● LIVE</span>}
@@ -112,7 +112,7 @@ export function VideoThumb({ video, active, onClick }: { video: Video; active?: 
         </span>
       </div>
       <div className="mt-2 text-sm font-medium line-clamp-1">{video.title}</div>
-      <div className="text-xs text-[#5A607A] line-clamp-1">{video.performer || video.artist?.name || ""}</div>
+      <div className="text-xs text-[#7A7F96] line-clamp-1">{video.performer || video.artist?.name || ""}</div>
     </button>
   );
 }

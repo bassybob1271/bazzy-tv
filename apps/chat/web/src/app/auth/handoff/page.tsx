@@ -34,7 +34,7 @@ function Handoff() {
       window.location.replace(`${peer}${next}${next.includes("?") ? "&" : "?"}sso=none`);
     }
   }, [hydrated, isAuthenticated, token, userId, role, params]);
-  return <div className="min-h-screen grid place-items-center bg-[#0A0C14] text-[#A0A8C0] text-sm">Signing you in…</div>;
+  return <div className="min-h-screen grid place-items-center bg-[#07070A] text-[#B9BDD0] text-sm">Signing you in…</div>;
 }
 
 export default function HandoffPage() {

@@ -31,8 +31,8 @@ export function Hero({ backdrop, children, short }: { backdrop: ReactNode; child
     <section className={`relative flex items-end ${short ? "min-h-[min(52vh,440px)]" : "min-h-[min(78vh,640px)]"}`}>
       <div className="absolute inset-0 overflow-hidden">
         {backdrop}
-        <div className="absolute inset-0 bg-[linear-gradient(transparent_0%,rgba(10,12,20,.75)_45%,#0A0C14_100%)] md:bg-[linear-gradient(90deg,rgba(10,12,20,.92)_0%,rgba(10,12,20,.55)_55%,rgba(10,12,20,.1)_100%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-b from-transparent to-[#0A0C14]" />
+        <div className="absolute inset-0 bg-[linear-gradient(transparent_0%,rgba(10,12,20,.75)_45%,#07070A_100%)] md:bg-[linear-gradient(90deg,rgba(10,12,20,.92)_0%,rgba(10,12,20,.55)_55%,rgba(10,12,20,.1)_100%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-b from-transparent to-[#07070A]" />
       </div>
       <div className="relative z-[2] w-full max-w-6xl mx-auto px-4 md:px-8 pt-24 md:pt-32 pb-10">{children}</div>
     </section>

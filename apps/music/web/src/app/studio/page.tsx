@@ -16,7 +16,7 @@ import dynamic from "next/dynamic";
 
 // The map needs the browser (Leaflet), so it loads on the client only
 const FanMap = dynamic(() => import("@/components/studio/FanMap").then((m) => m.FanMap), {
-  ssr: false, loading: () => <div className="h-[540px] rounded-2xl bg-[#0B0D14] grid place-items-center text-[#5A607A]">Loading your map…</div>,
+  ssr: false, loading: () => <div className="h-[540px] rounded-2xl bg-[#0B0D14] grid place-items-center text-[#7A7F96]">Loading your map…</div>,
 });
 
 const TV = (process.env.NEXT_PUBLIC_BAZZY_TV_URL || "https://video.bazzy.tv").replace(/\/$/, "");
@@ -109,7 +109,7 @@ export default function Studio() {
     return () => clearInterval(id);
   }, [artist, load]);
 
-  if (artist === undefined || !cfg) return <div className="h-[70vh] grid place-items-center text-[#5A607A]">Loading your studio…</div>;
+  if (artist === undefined || !cfg) return <div className="h-[70vh] grid place-items-center text-[#7A7F96]">Loading your studio…</div>;
 
   return (
     <StudioAccess.Provider value={access}>
@@ -136,9 +136,9 @@ export default function Studio() {
           </div>
           {artist && access === "owner" && (
             <div className="rounded-2xl border border-white/15 bg-black/50 backdrop-blur px-5 py-4 md:text-right">
-              <div className="text-xs text-[#A0A8C0]">Paid out from your songs</div>
+              <div className="text-xs text-[#B9BDD0]">Paid out from your songs</div>
               <div className="text-2xl font-black font-mono text-[#3DCC7E]">◈ {earned.toLocaleString()}</div>
-              <a href={`${TV}/filmmaker`} className="text-xs text-[#A0A8C0] underline hover:text-white">Earnings & cash out on Bazzy TV</a>
+              <a href={`${TV}/filmmaker`} className="text-xs text-[#B9BDD0] underline hover:text-white">Earnings & cash out on Bazzy TV</a>
             </div>
           )}
         </div>
@@ -154,7 +154,7 @@ export default function Studio() {
           <div className="flex gap-2 mb-6 border-b border-white/8 overflow-x-auto" role="tablist">
             {TABS.filter(([k]) => ALLOWED[access].includes(k) || (k === "platform" && (staff || demoLogin))).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                      className={`px-4 py-2.5 text-sm -mb-px border-b-2 whitespace-nowrap ${tab === k ? "border-[#E8629A] text-white font-semibold" : "border-transparent text-[#A0A8C0] hover:text-white"}`}>
+                      className={`px-4 py-2.5 text-sm -mb-px border-b-2 whitespace-nowrap ${tab === k ? "border-[#E8629A] text-white font-semibold" : "border-transparent text-[#B9BDD0] hover:text-white"}`}>
                 {l}
               </button>
             ))}

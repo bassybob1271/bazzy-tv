@@ -5,7 +5,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { SessionHandoff } from "@/components/auth/SessionHandoff";
 import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 
-export const viewport: Viewport = { themeColor: "#0A0C14" };
+export const viewport: Viewport = { themeColor: "#07070A" };
 
 export const metadata: Metadata = {
   manifest: "/brand/icons/manifest.webmanifest",
@@ -24,22 +24,22 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#0A0C14] text-white antialiased">
+      <body className="min-h-screen bg-[#07070A] text-white antialiased">
         <Navbar />
         <SessionHandoff />
         {/* "Install app" / "Add this app to home screen" button (menu bar, phone menu, or corner pill) */}
         <Script src="/brand/icons/bazzy-install.js" strategy="afterInteractive" />
         <main className="pt-16">{children}</main>
-        <footer className="mt-20 border-t border-white/5 px-6 pt-10 pb-16 text-center text-xs text-[#5A607A]">
+        <footer className="mt-20 border-t border-white/5 px-6 pt-10 pb-16 text-center text-xs text-[#7A7F96]">
           <p className="mb-2">
             <span className="text-white font-semibold">BAZZY TV</span> — a co-op platform where 80% of every credit goes to the filmmaker.
           </p>
           <p>© {new Date().getFullYear()} Bazzy Live LLC. All rights reserved.</p>
           <div className="flex items-center justify-center gap-6 mt-4">
-            <a href="/terms" className="hover:text-[#A0A8C0] transition-colors">Terms</a>
-            <a href="/privacy" className="hover:text-[#A0A8C0] transition-colors">Privacy</a>
-            <a href="/filmmaker" className="hover:text-[#4F8EF7] transition-colors">Filmmakers</a>
-            <a href="/admin" className="hover:text-[#4F8EF7] transition-colors">Admin</a>
+            <a href="/terms" className="hover:text-[#B9BDD0] transition-colors">Terms</a>
+            <a href="/privacy" className="hover:text-[#B9BDD0] transition-colors">Privacy</a>
+            <a href="/filmmaker" className="hover:text-[#FF8A3D] transition-colors">Filmmakers</a>
+            <a href="/admin" className="hover:text-[#FF8A3D] transition-colors">Admin</a>
           </div>
         </footer>
         <SponsorStrip site="video" fixed />

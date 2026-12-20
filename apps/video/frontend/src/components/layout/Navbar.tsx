@@ -57,7 +57,7 @@ export function Navbar() {
 
   const creditBalance = wallet?.credit_balance ?? 0;
   const creditColor =
-    !wallet ? "text-[#A0A8C0]"
+    !wallet ? "text-[#B9BDD0]"
     : creditBalance < 100 ? "text-[#E05252]"
     : creditBalance < 300 ? "text-[#F5C842]"
     : "text-[#3DCC7E]";
@@ -65,7 +65,7 @@ export function Navbar() {
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled ? "bg-[#0A0C14]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
+        scrolled ? "bg-[#07070A]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
       }`}
     >
       <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-6">
@@ -82,7 +82,7 @@ export function Navbar() {
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2 flex-shrink-0">
           <span className="text-2xl font-black tracking-tight text-white">
-            BAZZY<span className="text-[#4F8EF7]">TV</span>
+            BAZZY<span className="text-[#FF8A3D]">TV</span>
           </span>
         </Link>
 
@@ -95,7 +95,7 @@ export function Navbar() {
               className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
                 pathname === l.href
                   ? "text-white bg-white/10"
-                  : "text-[#A0A8C0] hover:text-white hover:bg-white/5"
+                  : "text-[#B9BDD0] hover:text-white hover:bg-white/5"
               }`}
             >
               {l.label}
@@ -120,7 +120,7 @@ export function Navbar() {
               key={s.label}
               href={s.href}
               title={s.hint}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded text-sm font-medium text-[#A0A8C0] hover:text-white hover:bg-white/5 transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded text-sm font-medium text-[#B9BDD0] hover:text-white hover:bg-white/5 transition-colors"
             >
               {s.live && <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#FF3D5A]" />}
               {"chat" in s && s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label}
@@ -133,7 +133,7 @@ export function Navbar() {
         </nav>
 
         {/* Search */}
-        <Link href="/discover" aria-label="Search" title="Search" className="hidden md:flex 2xl:hidden flex-shrink-0 w-8 h-8 items-center justify-center rounded-full text-[#A0A8C0] hover:text-white hover:bg-white/5">🔍</Link>
+        <Link href="/discover" aria-label="Search" title="Search" className="hidden md:flex 2xl:hidden flex-shrink-0 w-8 h-8 items-center justify-center rounded-full text-[#B9BDD0] hover:text-white hover:bg-white/5">🔍</Link>
         <form onSubmit={handleSearch} className="hidden 2xl:flex items-center">
           <div className="relative">
             <input
@@ -141,10 +141,10 @@ export function Navbar() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search or describe a mood…"
-              className="bg-white/8 border border-white/10 rounded-full px-4 py-1.5 text-sm text-white placeholder-[#5A607A]
-                         w-56 focus:w-64 focus:outline-none focus:border-[#4F8EF7] transition-all duration-300"
+              className="bg-white/8 border border-white/10 rounded-full px-4 py-1.5 text-sm text-white placeholder-[#7A7F96]
+                         w-56 focus:w-64 focus:outline-none focus:border-[#FF8A3D] transition-all duration-300"
             />
-            <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5A607A] hover:text-white">
+            <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7A7F96] hover:text-white">
               🔍
             </button>
           </div>
@@ -164,13 +164,13 @@ export function Navbar() {
             {(role === "filmmaker" || role === "admin") && (
               <Link
                 href={role === "admin" ? "/admin" : "/filmmaker"}
-                className="hidden md:block text-xs px-2.5 py-1 rounded border border-[#4F8EF7]/40 text-[#4F8EF7] hover:bg-[#4F8EF7]/10 transition-colors"
+                className="hidden md:block text-xs px-2.5 py-1 rounded border border-[#FF8A3D]/40 text-[#FF8A3D] hover:bg-[#FF8A3D]/10 transition-colors"
               >
                 {role === "admin" ? "Admin" : "Dashboard"}
               </Link>
             )}
 
-            <Link href="/splits" className="hidden md:block text-xs px-2.5 py-1 rounded border border-white/15 text-[#A0A8C0] hover:text-white hover:border-white/30 transition-colors">
+            <Link href="/splits" className="hidden md:block text-xs px-2.5 py-1 rounded border border-white/15 text-[#B9BDD0] hover:text-white hover:border-white/30 transition-colors">
               Splits
             </Link>
 
@@ -178,7 +178,7 @@ export function Navbar() {
             <Link
               href="/wallet"
               aria-label="Add credits"
-              className="text-xs px-3 py-1.5 rounded-full bg-[#4F8EF7] text-white font-semibold hover:bg-[#6AA0FF] transition-colors whitespace-nowrap"
+              className="text-xs px-3 py-1.5 rounded-full bg-[#FF8A3D] text-[#07070A] font-semibold hover:bg-[#FFA463] transition-colors whitespace-nowrap"
             >
               {/* The narrowest phones get just "+" so the balance and ☰ still fit */}
               +<span className="max-[379px]:hidden"> Credits</span>
@@ -187,19 +187,19 @@ export function Navbar() {
             {/* Sign out: its own bubble on wide screens; narrower screens have it in the ☰ menu, so it never crowds the header */}
             <button
               onClick={() => { if (window.confirm("Sign out?")) logout(); }}
-              className="hidden xl:inline-flex text-xs px-3 py-1.5 rounded-full border border-white/20 bg-black/40 backdrop-blur text-[#A0A8C0] font-semibold hover:text-white hover:border-white/40 transition-colors whitespace-nowrap"
+              className="hidden xl:inline-flex text-xs px-3 py-1.5 rounded-full border border-white/20 bg-black/40 backdrop-blur text-[#B9BDD0] font-semibold hover:text-white hover:border-white/40 transition-colors whitespace-nowrap"
             >
               Sign out
             </button>
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <Link href="/auth/login" className="text-sm text-[#A0A8C0] hover:text-white transition-colors px-3 py-1.5">
+            <Link href="/auth/login" className="text-sm text-[#B9BDD0] hover:text-white transition-colors px-3 py-1.5">
               Sign in
             </Link>
             <Link
               href="/auth/register"
-              className="text-sm px-4 py-1.5 rounded-full bg-[#4F8EF7] text-white font-semibold hover:bg-[#6AA0FF] transition-colors"
+              className="text-sm px-4 py-1.5 rounded-full bg-[#FF8A3D] text-[#07070A] font-semibold hover:bg-[#FFA463] transition-colors"
             >
               Join
             </Link>
@@ -219,14 +219,14 @@ export function Navbar() {
 
       {/* Mobile menu */}
       {menuOpen && (
-        <div className="bg-[#0A0C14] border-t border-white/5 px-4 pb-4 max-h-[calc(100dvh-4rem)] overflow-y-auto lg:absolute lg:top-16 lg:right-4 xl:right-[max(1rem,calc((100vw-1440px)/2+1rem))] lg:w-96 lg:rounded-b-2xl lg:border lg:border-white/10 lg:shadow-2xl lg:shadow-black/60">
+        <div className="bg-[#07070A] border-t border-white/5 px-4 pb-4 max-h-[calc(100dvh-4rem)] overflow-y-auto lg:absolute lg:top-16 lg:right-4 xl:right-[max(1rem,calc((100vw-1440px)/2+1rem))] lg:w-96 lg:rounded-b-2xl lg:border lg:border-white/10 lg:shadow-2xl lg:shadow-black/60">
           <form onSubmit={handleSearch} className="pt-4 pb-2">
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search or describe a mood…"
-              className="w-full bg-white/8 border border-white/10 rounded-lg px-4 py-2 text-sm text-white placeholder-[#5A607A] focus:outline-none focus:border-[#4F8EF7]"
+              className="w-full bg-white/8 border border-white/10 rounded-lg px-4 py-2 text-sm text-white placeholder-[#7A7F96] focus:outline-none focus:border-[#FF8A3D]"
             />
           </form>
           {NAV_LINKS.map((l) => (
@@ -234,7 +234,7 @@ export function Navbar() {
               key={l.href}
               href={l.href}
               onClick={() => setMenuOpen(false)}
-              className="block py-2.5 text-sm text-[#A0A8C0] hover:text-white border-b border-white/5"
+              className="block py-2.5 text-sm text-[#B9BDD0] hover:text-white border-b border-white/5"
             >
               {l.label}
             </Link>
@@ -248,7 +248,7 @@ export function Navbar() {
                 </Link>
               )}
               <Link href="/splits" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm text-white border-b border-white/5">
-                Splits <span className="text-[#5A607A]">· who gets paid</span>
+                Splits <span className="text-[#7A7F96]">· who gets paid</span>
               </Link>
             </>
           )}
@@ -256,10 +256,10 @@ export function Navbar() {
             <a
               key={s.label}
               href={s.href}
-              className="flex items-center gap-2 py-2.5 text-sm text-[#A0A8C0] hover:text-white border-b border-white/5"
+              className="flex items-center gap-2 py-2.5 text-sm text-[#B9BDD0] hover:text-white border-b border-white/5"
             >
               {s.live && <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#FF3D5A]" />}
-              {"chat" in s && s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label} <span className="text-[#5A607A]">· {s.hint}</span>
+              {"chat" in s && s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label} <span className="text-[#7A7F96]">· {s.hint}</span>
             </a>
           ))}
           {isAuthenticated && wallet && (
@@ -270,7 +270,7 @@ export function Navbar() {
           {isAuthenticated && (
             <button
               onClick={() => { setMenuOpen(false); if (window.confirm("Sign out?")) logout(); }}
-              className="mt-4 w-full py-2.5 rounded-full border border-white/20 text-sm font-semibold text-[#A0A8C0] hover:text-white hover:border-white/40"
+              className="mt-4 w-full py-2.5 rounded-full border border-white/20 text-sm font-semibold text-[#B9BDD0] hover:text-white hover:border-white/40"
             >
               Sign out
             </button>

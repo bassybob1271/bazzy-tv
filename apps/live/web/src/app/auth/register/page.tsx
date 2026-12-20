@@ -36,15 +36,15 @@ function RegisterForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-[#0A0C14]">
+    <div className="min-h-screen flex items-center justify-center px-4 bg-[#07070A]">
       <div className="w-full max-w-md fade-up">
         <Link href="/" className="flex items-center justify-center gap-2 mb-10">
           <span className="text-3xl font-black text-white">BAZZY<span className="text-[#E33B3B]">LIVE</span></span>
         </Link>
 
-        <div className="bg-[#12151E] border border-white/8 rounded-2xl p-8">
+        <div className="bg-[#111118] border border-white/8 rounded-2xl p-8">
           <h1 className="text-2xl font-black mb-2">Create account</h1>
-          <p className="text-[#A0A8C0] text-sm mb-8">Join the cooperative cinema platform.</p>
+          <p className="text-[#B9BDD0] text-sm mb-8">Join the cooperative cinema platform.</p>
 
           {/* Role toggle */}
           <div className="flex gap-3 mb-7">
@@ -52,7 +52,7 @@ function RegisterForm() {
               type="button"
               onClick={() => setAsFilmmaker(false)}
               className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border transition-all
-                ${!asFilmmaker ? "bg-[#4F8EF7] text-white border-[#4F8EF7]" : "bg-transparent text-[#5A607A] border-white/10"}`}
+                ${!asFilmmaker ? "bg-[#3DCC7E] text-[#07070A] border-[#3DCC7E]" : "bg-transparent text-[#7A7F96] border-white/10"}`}
             >
               👁 Viewer
             </button>
@@ -60,7 +60,7 @@ function RegisterForm() {
               type="button"
               onClick={() => setAsFilmmaker(true)}
               className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border transition-all
-                ${asFilmmaker ? "bg-[#9B72CF] text-white border-[#9B72CF]" : "bg-transparent text-[#5A607A] border-white/10"}`}
+                ${asFilmmaker ? "bg-[#9B72CF] text-white border-[#9B72CF]" : "bg-transparent text-[#7A7F96] border-white/10"}`}
             >
               🎤 Artist
             </button>
@@ -79,48 +79,48 @@ function RegisterForm() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">Display Name</label>
+              <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Display Name</label>
               <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required
-                className="w-full bg-[#0A0C14] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#4F8EF7] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#3DCC7E] transition-colors"
                 placeholder="Your name" />
             </div>
             <div>
-              <label className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">Email</label>
+              <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Email</label>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
-                className="w-full bg-[#0A0C14] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#4F8EF7] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#3DCC7E] transition-colors"
                 placeholder="you@example.com" />
             </div>
             <div>
-              <label className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">Password</label>
+              <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Password</label>
               <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8}
-                className="w-full bg-[#0A0C14] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#4F8EF7] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#3DCC7E] transition-colors"
                 placeholder="Min 8 characters" />
             </div>
             {asFilmmaker && (
               <div>
-                <label className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">Bio (optional)</label>
+                <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Bio (optional)</label>
                 <textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={3}
-                  className="w-full bg-[#0A0C14] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#4F8EF7] transition-colors resize-none"
+                  className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#3DCC7E] transition-colors resize-none"
                   placeholder="Tell us about your work…" />
               </div>
             )}
 
             <button type="submit" disabled={loading}
               className={`w-full py-3 font-bold rounded-xl transition-colors disabled:opacity-60 mt-2
-                ${asFilmmaker ? "bg-[#9B72CF] hover:bg-[#B086E5] text-white" : "bg-[#4F8EF7] hover:bg-[#6AA0FF] text-white"}`}>
+                ${asFilmmaker ? "bg-[#9B72CF] hover:bg-[#B086E5] text-white" : "bg-[#3DCC7E] hover:bg-[#5FD995] text-[#07070A]"}`}>
               {loading ? "Creating account…" : asFilmmaker ? "Join as Artist" : "Start Watching"}
             </button>
           </form>
 
           {asFilmmaker && (
-            <div className="mt-5 p-4 rounded-xl bg-[#9B72CF]/10 border border-[#9B72CF]/20 text-sm text-[#A0A8C0]">
+            <div className="mt-5 p-4 rounded-xl bg-[#9B72CF]/10 border border-[#9B72CF]/20 text-sm text-[#B9BDD0]">
               🎤 As a performing artist, <strong className="text-white">80%</strong> of every ticket for your livestreams goes directly to you.
             </div>
           )}
 
-          <p className="text-sm text-center text-[#5A607A] mt-6">
+          <p className="text-sm text-center text-[#7A7F96] mt-6">
             Already have an account?{" "}
-            <Link href="/auth/login" className="text-[#4F8EF7] hover:underline">Sign in</Link>
+            <Link href="/auth/login" className="text-[#3DCC7E] hover:underline">Sign in</Link>
           </p>
         </div>
       </div>

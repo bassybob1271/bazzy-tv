@@ -71,12 +71,12 @@ export default function PlaylistPage() {
   }
 
   if (err) return (
-    <div className="max-w-xl mx-auto px-6 py-32 text-center text-[#A0A8C0]">
+    <div className="max-w-xl mx-auto px-6 py-32 text-center text-[#B9BDD0]">
       {err === "No such playlist" ? "This playlist is private or no longer exists." : err}
       <div className="mt-4"><Link href="/" className="underline">Back to Bazzy Music</Link></div>
     </div>
   );
-  if (!p) return <div className="h-[70vh] grid place-items-center text-[#5A607A]">Loading…</div>;
+  if (!p) return <div className="h-[70vh] grid place-items-center text-[#7A7F96]">Loading…</div>;
 
   const queue: QueueItem[] = p.items.map((i) => ({ track: i.track, artist: i.artist, artwork: i.release.artwork_url, releaseTitle: i.release.title }));
   const current = pq[pi]?.track.id;
@@ -108,7 +108,7 @@ export default function PlaylistPage() {
                 {p.description && <p className="mt-3 max-w-2xl text-[#C9CEDD]">{p.description}</p>}
               </>
             )}
-            <p className="mt-3 text-sm text-[#A0A8C0]">{p.song_count} {p.song_count === 1 ? "song" : "songs"}{p.minutes ? ` · ${p.minutes} min` : ""}</p>
+            <p className="mt-3 text-sm text-[#B9BDD0]">{p.song_count} {p.song_count === 1 ? "song" : "songs"}{p.minutes ? ` · ${p.minutes} min` : ""}</p>
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <button onClick={() => playOrToggle(queue, ours ? pi : 0)} disabled={!queue.length}
                       className="rounded-full bg-[#E8629A] text-black font-bold px-6 py-2.5 disabled:opacity-40 hover:bg-[#F27DB0]">
@@ -131,11 +131,11 @@ export default function PlaylistPage() {
 
       <div className="max-w-6xl mx-auto px-4 md:px-8 pb-16">
         {p.items.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-white/15 p-10 text-center text-sm text-[#A0A8C0]">
+          <div className="rounded-xl border border-dashed border-white/15 p-10 text-center text-sm text-[#B9BDD0]">
             Empty for now. Tap + next to any song on <Link href="/artists" className="underline">an artist&apos;s page</Link> to add it here.
           </div>
         ) : (
-          <ol className="divide-y divide-white/5 rounded-xl border border-white/8 bg-[#12151E]/60">
+          <ol className="divide-y divide-white/5 rounded-xl border border-white/8 bg-[#111118]/60">
             {p.items.map((i, n) => {
               const isCur = current === i.track.id;
               const k = i.track.access?.kind;
@@ -146,23 +146,23 @@ export default function PlaylistPage() {
                           style={isCur ? { background: "#E8629A", color: "#000" } : { border: "1px solid rgba(255,255,255,.15)" }}>
                     {isCur && playing ? "❚❚" : "▶"}
                   </button>
-                  <span className="w-5 text-right text-xs text-[#5A607A] font-mono flex-shrink-0">{n + 1}</span>
+                  <span className="w-5 text-right text-xs text-[#7A7F96] font-mono flex-shrink-0">{n + 1}</span>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {i.release.artwork_url ? <img src={i.release.artwork_url} alt="" className="w-10 h-10 rounded object-cover flex-shrink-0" /> : <div className="w-10 h-10 rounded bg-[#1A1D2E] flex-shrink-0" />}
+                  {i.release.artwork_url ? <img src={i.release.artwork_url} alt="" className="w-10 h-10 rounded object-cover flex-shrink-0" /> : <div className="w-10 h-10 rounded bg-[#16161F] flex-shrink-0" />}
                   <div className="min-w-0 flex-1">
                     <Link href={`/r/${i.release.id}`} className={`block text-sm truncate hover:underline ${isCur ? "text-[#E8629A] font-semibold" : "font-medium"}`}>{i.track.title}</Link>
-                    <Link href={`/a/${i.artist.slug}`} className="text-xs text-[#A0A8C0] hover:text-white">{i.artist.name}</Link>
+                    <Link href={`/a/${i.artist.slug}`} className="text-xs text-[#B9BDD0] hover:text-white">{i.artist.name}</Link>
                   </div>
                   {k === "buy" ? <span className="text-[10px] uppercase tracking-wider text-[#3DCC7E]">owned</span>
                     : k === "play" ? <span className="text-[10px] uppercase tracking-wider text-[#3DCC7E]">free replays</span>
-                    : k === "owner" ? <span className="text-[10px] uppercase tracking-wider text-[#5A607A]">yours</span>
+                    : k === "owner" ? <span className="text-[10px] uppercase tracking-wider text-[#7A7F96]">yours</span>
                     : <span className="text-xs font-mono text-[#F5C842]" title="Credits per listen">◈ {i.track.play_credits}</span>}
-                  <span className="w-11 text-right text-xs font-mono text-[#5A607A] flex-shrink-0">{fmtTime(i.track.duration_sec)}</span>
+                  <span className="w-11 text-right text-xs font-mono text-[#7A7F96] flex-shrink-0">{fmtTime(i.track.duration_sec)}</span>
                   {p.mine ? (
                     <span className="flex items-center gap-0.5 flex-shrink-0">
-                      <button onClick={() => move(n, n - 1)} disabled={n === 0} aria-label="Move up" className="w-7 h-7 rounded text-[#A0A8C0] hover:text-white disabled:opacity-20">↑</button>
-                      <button onClick={() => move(n, n + 1)} disabled={n === p.items.length - 1} aria-label="Move down" className="w-7 h-7 rounded text-[#A0A8C0] hover:text-white disabled:opacity-20">↓</button>
-                      <button onClick={() => remove(i.track.id)} aria-label={`Remove ${i.track.title}`} className="w-7 h-7 rounded text-[#5A607A] hover:text-[#FF8C8C]">✕</button>
+                      <button onClick={() => move(n, n - 1)} disabled={n === 0} aria-label="Move up" className="w-7 h-7 rounded text-[#B9BDD0] hover:text-white disabled:opacity-20">↑</button>
+                      <button onClick={() => move(n, n + 1)} disabled={n === p.items.length - 1} aria-label="Move down" className="w-7 h-7 rounded text-[#B9BDD0] hover:text-white disabled:opacity-20">↓</button>
+                      <button onClick={() => remove(i.track.id)} aria-label={`Remove ${i.track.title}`} className="w-7 h-7 rounded text-[#7A7F96] hover:text-[#FF8C8C]">✕</button>
                     </span>
                   ) : (
                     <AddToPlaylist trackId={i.track.id} trackTitle={i.track.title} />
@@ -172,7 +172,7 @@ export default function PlaylistPage() {
             })}
           </ol>
         )}
-        <p className="mt-4 text-[11px] text-[#5A607A]">Each listen pays the artist from your wallet, the same as playing it on their page. Replays are free for 24 hours; songs you own are always free.</p>
+        <p className="mt-4 text-[11px] text-[#7A7F96]">Each listen pays the artist from your wallet, the same as playing it on their page. Replays are free for 24 hours; songs you own are always free.</p>
       </div>
     </div>
   );

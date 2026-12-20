@@ -798,18 +798,18 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
           }}
         >
           <div
-            className="h-full bg-[#4F8EF7] rounded"
+            className="h-full bg-[#FF8A3D] rounded"
             style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }}
           />
         </div>
 
         <div className="flex items-center gap-4 text-white text-sm">
-          <button onClick={togglePlay} className="hover:text-[#4F8EF7] transition-colors text-lg px-1" aria-label={isPlaying ? "Pause" : "Play"}>
+          <button onClick={togglePlay} className="hover:text-[#FF8A3D] transition-colors text-lg px-1" aria-label={isPlaying ? "Pause" : "Play"}>
             {isPlaying ? "⏸" : "▶"}
           </button>
           <button
             onClick={() => { const v = videoRef.current; if (v) { v.muted = !v.muted; setMuted(v.muted); } }}
-            className="hover:text-[#4F8EF7] transition-colors text-lg px-1"
+            className="hover:text-[#FF8A3D] transition-colors text-lg px-1"
             aria-label={muted ? "Unmute" : "Mute"}
           >
             {muted ? "🔇" : "🔊"}
@@ -823,7 +823,7 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
             {airplayAvailable && (
               <button
                 onClick={showAirplayPicker}
-                className={`transition-colors px-1 ${onTv ? "text-[#4F8EF7]" : "hover:text-[#4F8EF7]"}`}
+                className={`transition-colors px-1 ${onTv ? "text-[#FF8A3D]" : "hover:text-[#FF8A3D]"}`}
                 aria-label={onTv ? "AirPlay: playing on TV" : "AirPlay"}
                 title="AirPlay"
               >
@@ -832,7 +832,7 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
             )}
             <button
               onClick={toggleFullscreen}
-              className="hover:text-[#4F8EF7] transition-colors px-1"
+              className="hover:text-[#FF8A3D] transition-colors px-1"
               aria-label={isFullscreen ? "Exit full screen" : "Full screen"}
               title={isFullscreen ? "Exit full screen (F)" : "Full screen (F)"}
             >

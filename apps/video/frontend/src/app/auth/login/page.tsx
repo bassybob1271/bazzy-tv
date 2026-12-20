@@ -35,16 +35,16 @@ function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-[#0A0C14]">
+    <div className="min-h-screen flex items-center justify-center px-4 bg-[#07070A]">
       <div className="w-full max-w-md fade-up">
         {/* Logo */}
         <Link href="/" className="flex items-center justify-center gap-2 mb-10">
-          <span className="text-3xl font-black text-white">BAZZY<span className="text-[#4F8EF7]">TV</span></span>
+          <span className="text-3xl font-black text-white">BAZZY<span className="text-[#FF8A3D]">TV</span></span>
         </Link>
 
-        <div className="bg-[#12151E] border border-white/8 rounded-2xl p-8">
+        <div className="bg-[#111118] border border-white/8 rounded-2xl p-8">
           <h1 className="text-2xl font-black mb-2">Welcome back</h1>
-          <p className="text-[#A0A8C0] text-sm mb-8">Sign in to continue watching.</p>
+          <p className="text-[#B9BDD0] text-sm mb-8">Sign in to continue watching.</p>
 
           {!error && searchParams.get("expired") && (
             <div className="mb-5 p-3 rounded-lg bg-[#F5C842]/10 border border-[#F5C842]/30 text-[#F5C842] text-sm">
@@ -61,27 +61,27 @@ function LoginForm() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">Email</label>
+              <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full bg-[#0A0C14] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#4F8EF7] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FF8A3D] transition-colors"
                 placeholder="you@example.com"
               />
             </div>
             <div>
               <div className="flex items-baseline justify-between mb-1.5">
-                <label className="block text-xs text-[#5A607A] uppercase tracking-wider">Password</label>
-                <Link href={`/auth/forgot${email ? `?email=${encodeURIComponent(email)}` : ""}`} className="text-xs text-[#4F8EF7] hover:underline">Forgot password?</Link>
+                <label className="block text-xs text-[#7A7F96] uppercase tracking-wider">Password</label>
+                <Link href={`/auth/forgot${email ? `?email=${encodeURIComponent(email)}` : ""}`} className="text-xs text-[#FF8A3D] hover:underline">Forgot password?</Link>
               </div>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="w-full bg-[#0A0C14] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#4F8EF7] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FF8A3D] transition-colors"
                 placeholder="••••••••"
               />
             </div>
@@ -89,19 +89,19 @@ function LoginForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 bg-[#4F8EF7] text-white font-bold rounded-xl hover:bg-[#6AA0FF] transition-colors disabled:opacity-60 mt-2"
+              className="w-full py-3 bg-[#FF8A3D] text-[#07070A] font-bold rounded-xl hover:bg-[#FFA463] transition-colors disabled:opacity-60 mt-2"
             >
               {loading ? "Signing in…" : "Sign In"}
             </button>
           </form>
 
-          <p className="text-sm text-center text-[#5A607A] mt-6">
+          <p className="text-sm text-center text-[#7A7F96] mt-6">
             Don't have an account?{" "}
-            <Link href={redirect !== "/" ? `/auth/register?redirect=${encodeURIComponent(redirect)}` : "/auth/register"} className="text-[#4F8EF7] hover:underline">Join Bazzy TV</Link>
+            <Link href={redirect !== "/" ? `/auth/register?redirect=${encodeURIComponent(redirect)}` : "/auth/register"} className="text-[#FF8A3D] hover:underline">Join Bazzy TV</Link>
           </p>
         </div>
 
-        <p className="text-center text-xs text-[#2A2D40] mt-6">
+        <p className="text-center text-xs text-[#24242F] mt-6">
           80% of every credit goes to filmmakers.
         </p>
       </div>

@@ -49,18 +49,18 @@ export function TeamEditor() {
         </div>
         <div className="mt-3 flex items-center gap-3">
           <Btn onClick={invite} disabled={!f.email.includes("@") || f.role.trim().length < 2}>Add to team</Btn>
-          {msg && <span className="text-sm text-[#A0A8C0]">{msg}</span>}
+          {msg && <span className="text-sm text-[#B9BDD0]">{msg}</span>}
         </div>
       </Card>
 
       <Card title={`Your team · ${list.length}`} sub="Splits, payouts and this list stay yours alone.">
-        {list.length === 0 ? <p className="text-sm text-[#5A607A]">Nobody yet.</p> : (
+        {list.length === 0 ? <p className="text-sm text-[#7A7F96]">Nobody yet.</p> : (
           <ul className="divide-y divide-white/5 text-sm">
             {list.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center gap-3 py-2.5">
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold">{m.name || m.email} <span className="text-[#5A607A] font-normal">· {m.role}</span></div>
-                  <div className="text-[11px] text-[#5A607A]">{m.email} · {m.status === "active" ? <span className="text-[#3DCC7E]">signed in</span> : "invited, waiting for them to sign in"}</div>
+                  <div className="font-semibold">{m.name || m.email} <span className="text-[#7A7F96] font-normal">· {m.role}</span></div>
+                  <div className="text-[11px] text-[#7A7F96]">{m.email} · {m.status === "active" ? <span className="text-[#3DCC7E]">signed in</span> : "invited, waiting for them to sign in"}</div>
                 </div>
                 <select value={m.access} aria-label="Access" onChange={async (e) => { await api.team.edit(m.id, { access: e.target.value }); load(); }}
                         className="bg-transparent border border-white/10 rounded px-2 py-1 text-xs">

@@ -46,7 +46,7 @@ export function Navbar() {
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled || menuOpen ? "bg-[#0A0C14]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
+        scrolled || menuOpen ? "bg-[#07070A]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
       }`}
     >
       <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-6">
@@ -84,7 +84,7 @@ export function Navbar() {
               key={l.href}
               href={l.href}
               className={`px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap transition-colors ${
-                pathname === l.href ? "text-white bg-white/10" : "text-[#A0A8C0] hover:text-white hover:bg-white/5"
+                pathname === l.href ? "text-white bg-white/10" : "text-[#B9BDD0] hover:text-white hover:bg-white/5"
               }`}
             >
               {l.label}
@@ -107,7 +107,7 @@ export function Navbar() {
               key={s.label}
               href={s.href}
               title={s.hint}
-              className="px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap text-[#A0A8C0] hover:text-white hover:bg-white/5 transition-colors"
+              className="px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap text-[#B9BDD0] hover:text-white hover:bg-white/5 transition-colors"
             >
               {s.label}
             </a>
@@ -128,14 +128,14 @@ export function Navbar() {
             </Link>
             <button
               onClick={() => { if (window.confirm("Sign out?")) logout(); }}
-              className="hidden lg:inline-flex text-xs px-3 py-1.5 rounded-full border border-white/20 bg-black/40 text-[#A0A8C0] font-semibold hover:text-white hover:border-white/40 transition-colors whitespace-nowrap"
+              className="hidden lg:inline-flex text-xs px-3 py-1.5 rounded-full border border-white/20 bg-black/40 text-[#B9BDD0] font-semibold hover:text-white hover:border-white/40 transition-colors whitespace-nowrap"
             >
               Sign out
             </button>
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <Link href="/auth/login" className="text-sm text-[#A0A8C0] hover:text-white transition-colors px-3 py-1.5">
+            <Link href="/auth/login" className="text-sm text-[#B9BDD0] hover:text-white transition-colors px-3 py-1.5">
               Sign in
             </Link>
             <Link
@@ -153,7 +153,7 @@ export function Navbar() {
       </div>
 
       {menuOpen && (
-        <div className="lg:hidden bg-[#0A0C14]/98 border-t border-white/5 px-4 pb-4">
+        <div className="lg:hidden bg-[#07070A]/98 border-t border-white/5 px-4 pb-4">
           <a href={HOME_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
             Bazzy home
           </a>
@@ -162,14 +162,14 @@ export function Navbar() {
               key={l.href}
               href={l.href}
               onClick={() => setMenuOpen(false)}
-              className="block py-2.5 text-sm text-[#A0A8C0] hover:text-white border-b border-white/5"
+              className="block py-2.5 text-sm text-[#B9BDD0] hover:text-white border-b border-white/5"
             >
               {l.label}
             </Link>
           ))}
           {SISTER_SITES.map((s) => (
-            <a key={s.label} href={s.href} className="block py-2.5 text-sm text-[#A0A8C0] hover:text-white border-b border-white/5">
-              {s.label} <span className="text-[#5A607A]">· {s.hint}</span>
+            <a key={s.label} href={s.href} className="block py-2.5 text-sm text-[#B9BDD0] hover:text-white border-b border-white/5">
+              {s.label} <span className="text-[#7A7F96]">· {s.hint}</span>
             </a>
           ))}
           <a href={ABOUT_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
@@ -183,7 +183,7 @@ export function Navbar() {
               </Link>
               <button
                 onClick={() => { setMenuOpen(false); if (window.confirm("Sign out?")) logout(); }}
-                className="mt-4 w-full py-2.5 rounded-full border border-white/20 text-sm font-semibold text-[#A0A8C0] hover:text-white hover:border-white/40"
+                className="mt-4 w-full py-2.5 rounded-full border border-white/20 text-sm font-semibold text-[#B9BDD0] hover:text-white hover:border-white/40"
               >
                 Sign out
               </button>

@@ -43,7 +43,7 @@ export function VipStudio() {
           <div className="flex flex-wrap items-center gap-3">
             <span className="relative flex w-2.5 h-2.5"><span className="absolute inline-flex w-full h-full rounded-full bg-[#FF4D6D] opacity-75 animate-ping" /><span className="relative inline-flex w-2.5 h-2.5 rounded-full bg-[#FF4D6D]" /></span>
             <span className="font-bold">On{stage.show.title ? ` · ${stage.show.title}` : ""}</span>
-            <span className="text-sm text-[#A0A8C0]">Door code <b className="font-mono text-white text-lg tracking-[0.3em]">{stage.show.door_code}</b></span>
+            <span className="text-sm text-[#B9BDD0]">Door code <b className="font-mono text-white text-lg tracking-[0.3em]">{stage.show.door_code}</b></span>
             <Link href="/stage" className="ml-auto rounded-full px-5 py-2 text-sm font-black text-black" style={{ background: GOLD }}>Open the stage screen →</Link>
           </div>
         ) : (
@@ -59,7 +59,7 @@ export function VipStudio() {
           <div className="flex gap-2 mb-3" role="radiogroup">
             {(["personal", "shared"] as const).map((k) => (
               <button key={k} role="radio" aria-checked={kind === k} onClick={() => setKind(k)}
-                      className={`text-sm px-4 py-1.5 rounded-full border ${kind === k ? "border-[#F5C842] text-[#F5C842] bg-[#F5C842]/10" : "border-white/15 text-[#A0A8C0]"}`}>
+                      className={`text-sm px-4 py-1.5 rounded-full border ${kind === k ? "border-[#F5C842] text-[#F5C842] bg-[#F5C842]/10" : "border-white/15 text-[#B9BDD0]"}`}>
                 {k === "personal" ? "Personal (one use)" : "Shared (a group)"}
               </button>
             ))}
@@ -75,7 +75,7 @@ export function VipStudio() {
           <div className="mt-3"><Btn onClick={make}>Make {kind === "personal" ? `${f.count} code${f.count === 1 ? "" : "s"}` : "shared code"}</Btn></div>
           {made.length > 0 && (
             <div className="mt-3 rounded-xl border border-[#F5C842]/30 bg-[#F5C842]/5 p-3">
-              <div className="flex items-center mb-1"><span className="text-xs text-[#A0A8C0]">New codes</span>
+              <div className="flex items-center mb-1"><span className="text-xs text-[#B9BDD0]">New codes</span>
                 <button onClick={() => copy(made.map((c) => c.code).join("\n"))} className="ml-auto text-xs text-[#F5C842]">Copy all</button></div>
               <div className="font-mono text-sm grid grid-cols-2 gap-1">{made.map((c) => <span key={c.id}>{c.code}</span>)}</div>
             </div>
@@ -84,8 +84,8 @@ export function VipStudio() {
             <ul className="mt-4 divide-y divide-white/5 max-h-64 overflow-y-auto text-sm">
               {codes.map((c) => (
                 <li key={c.id} className="flex items-center gap-2 py-1.5">
-                  <button onClick={() => copy(c.code)} title="Copy" className={`font-mono ${c.live ? "" : "line-through text-[#5A607A]"}`}>{c.code}</button>
-                  <span className="text-[11px] text-[#5A607A] truncate">{c.label}{c.kind === "shared" ? ` · ${c.uses}${c.max_uses ? `/${c.max_uses}` : ""} in` : c.uses ? " · used" : ""}</span>
+                  <button onClick={() => copy(c.code)} title="Copy" className={`font-mono ${c.live ? "" : "line-through text-[#7A7F96]"}`}>{c.code}</button>
+                  <span className="text-[11px] text-[#7A7F96] truncate">{c.label}{c.kind === "shared" ? ` · ${c.uses}${c.max_uses ? `/${c.max_uses}` : ""} in` : c.uses ? " · used" : ""}</span>
                   {c.live && <button onClick={async () => { await api.vip.revoke(c.id); load(); }} className="ml-auto text-[11px] text-[#FF8C8C]">Stop</button>}
                 </li>
               ))}
@@ -94,7 +94,7 @@ export function VipStudio() {
         </Card>
 
         <Card title={`Your VIPs · ${members.length}`} sub="First names and cities only. Nobody's email."
-              right={<label className="flex items-center gap-2 text-xs text-[#A0A8C0]"><input type="checkbox" checked={paused}
+              right={<label className="flex items-center gap-2 text-xs text-[#B9BDD0]"><input type="checkbox" checked={paused}
                        onChange={async (e) => setPaused((await api.vip.pause(e.target.checked)).paused)} /> Pause VIP messages</label>}>
           {sug.length > 0 && (
             <div className="mb-4 rounded-xl border border-[#E8629A]/30 bg-[#E8629A]/5 p-3">
@@ -103,20 +103,20 @@ export function VipStudio() {
                 {sug.map((s) => (
                   <li key={s.member_id} className="flex items-center gap-2">
                     <span className="font-semibold">{s.first_name}</span>
-                    <span className="text-[#5A607A] text-xs">{s.city ?? ""} · ◈ {s.spent.toLocaleString()} on your music</span>
+                    <span className="text-[#7A7F96] text-xs">{s.city ?? ""} · ◈ {s.spent.toLocaleString()} on your music</span>
                     <button onClick={async () => { await api.vip.approve(s.member_id); load(); }} className="ml-auto text-xs px-3 py-1 rounded-full bg-[#F5C842] text-black font-bold">Make VIP</button>
                   </li>
                 ))}
               </ul>
             </div>
           )}
-          {members.length === 0 ? <p className="text-sm text-[#5A607A]">No VIPs yet. Hand out a code or add a superfan.</p> : (
+          {members.length === 0 ? <p className="text-sm text-[#7A7F96]">No VIPs yet. Hand out a code or add a superfan.</p> : (
             <ul className="divide-y divide-white/5 max-h-80 overflow-y-auto text-sm">
               {members.map((m) => (
                 <li key={m.id} className="flex items-center gap-2 py-2">
                   <span className="font-semibold">{m.first_name}</span>
-                  <span className="text-[11px] text-[#5A607A] truncate">{m.city ?? ""}{m.source === "superfan" ? " · superfan" : m.code_label ? ` · ${m.code_label}` : ""}</span>
-                  <Link href={`/messages?with=${m.member_id}`} className="ml-auto text-[11px] text-[#A0A8C0] underline">Message</Link>
+                  <span className="text-[11px] text-[#7A7F96] truncate">{m.city ?? ""}{m.source === "superfan" ? " · superfan" : m.code_label ? ` · ${m.code_label}` : ""}</span>
+                  <Link href={`/messages?with=${m.member_id}`} className="ml-auto text-[11px] text-[#B9BDD0] underline">Message</Link>
                   <select value={m.daily_limit} aria-label="Messages a day" onChange={async (e) => { await api.vip.editMember(m.id, { daily_limit: Number(e.target.value) }); load(); }}
                           className="bg-transparent border border-white/10 rounded text-[11px] px-1 py-0.5">
                     {[1, 3, 5, 10, 25].map((n) => <option key={n} value={n}>{n}/day</option>)}

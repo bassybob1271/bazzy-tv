@@ -13,7 +13,7 @@ interface TitleCardProps {
 }
 
 export function TitleCard({ title, size = "md", onRemoved }: TitleCardProps) {
-  const accent = CAT_COLORS[title.category] ?? "#4F8EF7";
+  const accent = CAT_COLORS[title.category] ?? "#3DCC7E";
   const role = useStore((s) => s.role);
   const [removing, setRemoving] = useState(false);
   const canRemove = role === "admin" && isReplay(title);
@@ -39,7 +39,7 @@ export function TitleCard({ title, size = "md", onRemoved }: TitleCardProps) {
     <Link href={`/watch/${title.slug}${hasReplay(title) ? "?play=1" : ""}`}>
       <div className={`${w} flex-shrink-0 group cursor-pointer`}>
         {/* Poster */}
-        <div className="relative aspect-[2/3] rounded overflow-hidden bg-[#12151E] mb-2">
+        <div className="relative aspect-[2/3] rounded overflow-hidden bg-[#111118] mb-2">
           {title.poster_url ? (
             <img
               src={title.poster_url}
@@ -98,11 +98,11 @@ export function TitleCard({ title, size = "md", onRemoved }: TitleCardProps) {
 
         {/* Meta */}
         <div>
-          <p className="text-white text-sm font-medium leading-tight line-clamp-2 min-h-[2.5em] break-words group-hover:text-[#4F8EF7] transition-colors" title={title.title}>
+          <p className="text-white text-sm font-medium leading-tight line-clamp-2 min-h-[2.5em] break-words group-hover:text-[#3DCC7E] transition-colors" title={title.title}>
             {title.title}
           </p>
           {title.performer_name && title.performer_name !== title.title && (
-            <p className="text-[11px] text-[#A0A8C0] mt-0.5 line-clamp-1">{title.performer_name}</p>
+            <p className="text-[11px] text-[#B9BDD0] mt-0.5 line-clamp-1">{title.performer_name}</p>
           )}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[11px] text-[#7A8095] [&>span]:whitespace-nowrap">
             {title.starts_at && <span>{shortDate(title.starts_at)}</span>}

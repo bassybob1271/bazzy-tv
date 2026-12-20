@@ -48,7 +48,7 @@ export function CreditMatches({ onLinked }: { onLinked: () => void }) {
   return (
     <section className="mb-6 rounded-2xl border border-[#E8629A]/40 bg-gradient-to-br from-[#E8629A]/10 to-transparent p-5">
       <h2 className="font-black text-lg">People from your credits are on Bazzy</h2>
-      <p className="text-xs text-[#A0A8C0] mt-1 mb-4">
+      <p className="text-xs text-[#B9BDD0] mt-1 mb-4">
         Is it them? Link them and their name on your songs becomes a way for fans to reach them. Bazzy passes the message on; their email stays private.
       </p>
       <ul className="space-y-3">
@@ -56,7 +56,7 @@ export function CreditMatches({ onLinked }: { onLinked: () => void }) {
           <li key={m.name} className="rounded-xl border border-white/10 bg-black/30 p-3">
             <div className="text-sm">
               <span className="font-semibold">{m.name}</span>
-              <span className="text-[#5A607A]"> · {m.songs.map((s) => `${s.role} on “${s.title}”`).join(", ")}</span>
+              <span className="text-[#7A7F96]"> · {m.songs.map((s) => `${s.role} on “${s.title}”`).join(", ")}</span>
             </div>
             <div className="mt-2 flex flex-col gap-2">
               {m.candidates.map((c) => (

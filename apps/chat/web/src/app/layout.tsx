@@ -5,7 +5,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { SessionHandoff } from "@/components/auth/SessionHandoff";
 import { Shell } from "@/components/layout/Shell";
 
-export const viewport: Viewport = { themeColor: "#0A0C14" };
+export const viewport: Viewport = { themeColor: "#07070A" };
 
 export const metadata: Metadata = {
   manifest: "/brand/icons/manifest.webmanifest",
@@ -35,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className="min-h-screen bg-[#0A0C14] text-white antialiased">
+      <body className="min-h-screen bg-[#07070A] text-white antialiased">
         <Navbar />
         <SessionHandoff />
         {/* "Install app" / "Add this app to home screen" button (menu bar, phone menu, or corner pill) */}

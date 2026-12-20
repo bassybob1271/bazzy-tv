@@ -37,8 +37,8 @@ export default function ArtistPageView() {
 
   useEffect(() => { if (hydrated) load(); }, [hydrated, isAuthenticated, load]);
 
-  if (err) return <div className="max-w-xl mx-auto px-6 py-32 text-center text-[#A0A8C0]">{err}</div>;
-  if (!a) return <div className="h-[70vh] grid place-items-center text-[#5A607A]">Loading…</div>;
+  if (err) return <div className="max-w-xl mx-auto px-6 py-32 text-center text-[#B9BDD0]">{err}</div>;
+  if (!a) return <div className="h-[70vh] grid place-items-center text-[#7A7F96]">Loading…</div>;
 
   const card = { id: a.id, name: a.name, slug: a.slug, genres: a.genres, photo_url: a.photo_url };
   const latest = a.releases.find((r) => r.status === "published" && r.tracks.some((t) => t.has_audio));
@@ -54,7 +54,7 @@ export default function ArtistPageView() {
           <div className="flex items-center gap-3 mb-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {a.photo_url ? <img src={a.photo_url} alt="" className="w-10 h-10 md:w-12 md:h-12 rounded-full object-cover ring-2 ring-white/30 shadow-xl" />
-              : <span className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-[#1A1D2E] grid place-items-center text-lg font-black text-[#E8629A]">{a.name[0]}</span>}
+              : <span className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-[#16161F] grid place-items-center text-lg font-black text-[#E8629A]">{a.name[0]}</span>}
             <p className="text-xs md:text-sm uppercase tracking-[0.2em] text-[#E8629A] font-semibold drop-shadow">{[a.genres.join(" · "), a.hometown].filter(Boolean).join(" — ") || "Artist"}</p>
           </div>
           {/* Big, across the backdrop, like an artist page on Spotify */}
@@ -71,7 +71,7 @@ export default function ArtistPageView() {
                   {playing && latest.tracks.some((t) => t.id === pq[pi]?.track.id) ? "❚❚ Pause" : `▶ Play ${latest.title}`}
                 </button>
               )}
-              {a.owner && <Link href="/studio" className="rounded-full border border-white/20 px-4 py-2 text-sm text-[#A0A8C0] hover:text-white">Edit in studio</Link>}
+              {a.owner && <Link href="/studio" className="rounded-full border border-white/20 px-4 py-2 text-sm text-[#B9BDD0] hover:text-white">Edit in studio</Link>}
             </div>
 
           </div>
@@ -85,7 +85,7 @@ export default function ArtistPageView() {
         <div className="max-w-6xl mx-auto px-4 md:px-8 mb-10 grid md:grid-cols-2 gap-4">{presales.map((p) => <PresaleCard key={p.id} p={p} />)}</div>
       )}
       <div className="max-w-6xl mx-auto px-4 md:px-8 mb-10"><VipBox slug={a.slug} artistName={a.name} owner={a.owner} /></div>
-      {a.releases.length === 0 && <p className="max-w-6xl mx-auto px-4 md:px-8 text-[#5A607A]">No releases yet.</p>}
+      {a.releases.length === 0 && <p className="max-w-6xl mx-auto px-4 md:px-8 text-[#7A7F96]">No releases yet.</p>}
       <ArtistBody a={a} card={card} onChange={load} sentinel={sentinel} />
     </div>
   );

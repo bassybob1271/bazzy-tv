@@ -8,7 +8,7 @@ import { useStore } from "@/store/useStore";
 import { StatusTag } from "../status";
 
 const GOLD = "#F5C842";
-const input = "w-full rounded-lg bg-[#0A0C14] border border-white/10 px-3 py-2 text-sm placeholder:text-[#5A607A] focus:outline-none focus:border-[#F5C842]";
+const input = "w-full rounded-lg bg-[#07070A] border border-white/10 px-3 py-2 text-sm placeholder:text-[#7A7F96] focus:outline-none focus:border-[#F5C842]";
 const usd = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fmtDur = (s: number | null) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "—");
 
@@ -55,13 +55,13 @@ export default function SyncDealPage() {
     window.open(f.url, "_blank");
   }
 
-  if (!d) return <div className="h-[70vh] grid place-items-center text-[#5A607A]">{err || "Loading…"}</div>;
+  if (!d) return <div className="h-[70vh] grid place-items-center text-[#7A7F96]">{err || "Loading…"}</div>;
   const can = (a: string) => d.actions.includes(a);
   const feeOk = typeof fee === "number" && fee > 0;
 
   return (
     <div className="max-w-5xl mx-auto px-4 md:px-8 pt-28 pb-24 print:pt-4">
-      <Link href="/sync" className="text-xs text-[#A0A8C0] hover:text-white print:hidden">← All sync requests</Link>
+      <Link href="/sync" className="text-xs text-[#B9BDD0] hover:text-white print:hidden">← All sync requests</Link>
       <div className="mt-4 flex flex-col md:flex-row gap-6 md:items-end print:hidden">
         <div className="w-28 h-28 rounded-xl bg-white/5 overflow-hidden flex-shrink-0">
           {d.song.artwork_url && <img src={d.song.artwork_url} alt="" className="w-full h-full object-cover" />}
@@ -69,7 +69,7 @@ export default function SyncDealPage() {
         <div className="flex-1 min-w-0">
           <p className="text-xs uppercase tracking-[0.25em]" style={{ color: GOLD }}>Sync · {d.number}</p>
           <h1 className="text-3xl md:text-5xl font-black tracking-tight">{d.song.title}</h1>
-          <p className="text-[#A0A8C0] mt-1">
+          <p className="text-[#B9BDD0] mt-1">
             <Link href={`/a/${d.artist.slug}`} className="hover:text-white">{d.artist.name}</Link> → {d.client.name}{d.client.company ? `, ${d.client.company}` : ""}
           </p>
         </div>
@@ -78,7 +78,7 @@ export default function SyncDealPage() {
           {d.fee_credits !== null && (
             <div className="mt-2">
               <div className="text-3xl font-black font-mono" style={{ color: GOLD }}>◈ {d.fee_credits.toLocaleString()}</div>
-              <div className="text-xs text-[#A0A8C0]">{usd(d.fee_credits)} · {d.offer_by === "artist" ? "artist's counter" : "client's offer"}</div>
+              <div className="text-xs text-[#B9BDD0]">{usd(d.fee_credits)} · {d.offer_by === "artist" ? "artist's counter" : "client's offer"}</div>
             </div>
           )}
         </div>
@@ -88,17 +88,17 @@ export default function SyncDealPage() {
         <div className="space-y-6 min-w-0">
           {d.license && <LicenseDoc d={d} onDownload={download} />}
 
-          <section className="rounded-2xl border border-white/8 bg-[#12151E] p-5 print:hidden">
+          <section className="rounded-2xl border border-white/8 bg-[#111118] p-5 print:hidden">
             <h2 className="font-bold mb-3">The request</h2>
             <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
               {[["Project", d.project], ["Use", d.use_label], ["How it's used", d.use_detail], ["Media", d.media], ["Territory", d.territory], ["Term", d.term]]
                 .filter(([, v]) => v).map(([k, v]) => (
-                  <div key={k as string}><dt className="text-[11px] uppercase tracking-wider text-[#5A607A]">{k}</dt><dd>{v}</dd></div>
+                  <div key={k as string}><dt className="text-[11px] uppercase tracking-wider text-[#7A7F96]">{k}</dt><dd>{v}</dd></div>
                 ))}
             </dl>
           </section>
 
-          <section className="rounded-2xl border border-white/8 bg-[#12151E] p-5 print:hidden">
+          <section className="rounded-2xl border border-white/8 bg-[#111118] p-5 print:hidden">
             <h2 className="font-bold mb-3">History</h2>
             <ol className="space-y-3">
               {d.history.map((h, i) => (
@@ -107,8 +107,8 @@ export default function SyncDealPage() {
                   <div>
                     <span className="font-semibold">{h.by === "client" ? d.client.name : h.by === "artist" ? d.artist.name : h.by === "approver" ? "A rights holder" : "Bazzy"}</span>{" "}
                     {EVENT[h.event] ?? h.event}{h.fee !== undefined && <span className="font-mono" style={{ color: GOLD }}> ◈ {h.fee.toLocaleString()}</span>}
-                    <span className="text-[11px] text-[#5A607A] ml-2">{new Date(h.at).toLocaleString()}</span>
-                    {h.note && <p className="text-[#A0A8C0] whitespace-pre-wrap mt-0.5">{h.note}</p>}
+                    <span className="text-[11px] text-[#7A7F96] ml-2">{new Date(h.at).toLocaleString()}</span>
+                    {h.note && <p className="text-[#B9BDD0] whitespace-pre-wrap mt-0.5">{h.note}</p>}
                   </div>
                 </li>
               ))}
@@ -118,17 +118,17 @@ export default function SyncDealPage() {
 
         <aside className="space-y-4 print:hidden">
           {d.approvals.length > 0 && (
-            <section className="rounded-2xl border border-white/8 bg-[#12151E] p-5">
+            <section className="rounded-2xl border border-white/8 bg-[#111118] p-5">
               <h2 className="font-bold mb-1">Rights holders</h2>
-              <p className="text-[11px] text-[#5A607A] mb-3">Everyone on the master and the publishing says yes before it closes.</p>
+              <p className="text-[11px] text-[#7A7F96] mb-3">Everyone on the master and the publishing says yes before it closes.</p>
               <ul className="space-y-2 text-sm">
                 {d.approvals.map((a, i) => (
                   <li key={i} className="flex items-center gap-2">
-                    <span className={a.state === "approved" ? "text-[#3DCC7E]" : a.state === "declined" ? "text-[#FF8C8C]" : "text-[#5A607A]"}>
+                    <span className={a.state === "approved" ? "text-[#3DCC7E]" : a.state === "declined" ? "text-[#FF8C8C]" : "text-[#7A7F96]"}>
                       {a.state === "approved" ? "✓" : a.state === "declined" ? "✕" : "○"}
                     </span>
                     <span className="flex-1 truncate">{a.name}</span>
-                    <span className="text-[10px] uppercase tracking-wider text-[#5A607A]">{a.side}</span>
+                    <span className="text-[10px] uppercase tracking-wider text-[#7A7F96]">{a.side}</span>
                   </li>
                 ))}
               </ul>
@@ -136,17 +136,17 @@ export default function SyncDealPage() {
           )}
 
           {d.actions.filter((a) => a !== "download").length > 0 && (
-            <section className="rounded-2xl border border-[#F5C842]/25 bg-[#12151E] p-5 space-y-3">
+            <section className="rounded-2xl border border-[#F5C842]/25 bg-[#111118] p-5 space-y-3">
               <h2 className="font-bold">{d.role === "approver" ? "Your approval" : "Your move"}</h2>
               {d.role === "client" && d.held_credits !== undefined && d.held_credits > 0 && (
-                <p className="text-xs text-[#A0A8C0]">◈ {d.held_credits.toLocaleString()} held from your wallet. Back to you if it doesn't close.</p>
+                <p className="text-xs text-[#B9BDD0]">◈ {d.held_credits.toLocaleString()} held from your wallet. Back to you if it doesn't close.</p>
               )}
               {(can("offer") || can("counter")) && (
                 <label className="block">
-                  <span className="text-xs font-semibold text-[#A0A8C0]">{can("counter") ? "Counter with (credits)" : d.status === "open" ? "Your offer (credits)" : "New offer (credits)"}</span>
+                  <span className="text-xs font-semibold text-[#B9BDD0]">{can("counter") ? "Counter with (credits)" : d.status === "open" ? "Your offer (credits)" : "New offer (credits)"}</span>
                   <input type="number" min={1} step={1} className={`${input} font-mono`} value={fee} placeholder="e.g. 150000 = $1,500"
                          onChange={(e) => setFee(e.target.value === "" ? "" : Number(e.target.value))} />
-                  {feeOk && <span className="text-[11px] text-[#5A607A]">{usd(fee as number)}</span>}
+                  {feeOk && <span className="text-[11px] text-[#7A7F96]">{usd(fee as number)}</span>}
                 </label>
               )}
               <textarea rows={2} maxLength={2000} className={`${input} resize-none`} placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -181,20 +181,20 @@ function Gold(p: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button {...p} className="rounded-full px-4 py-2 text-sm font-bold text-black disabled:opacity-40" style={{ background: GOLD }} />;
 }
 function Ghost(p: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button {...p} className="rounded-full px-4 py-2 text-sm border border-white/20 text-[#C8CDE0] hover:border-white/40 disabled:opacity-40" />;
+  return <button {...p} className="rounded-full px-4 py-2 text-sm border border-white/20 text-[#D6D8E2] hover:border-white/40 disabled:opacity-40" />;
 }
 
 /** The license and the cue sheet, printable (Print → Save as PDF). */
 function LicenseDoc({ d, onDownload }: { d: SyncDeal; onDownload: () => void }) {
   const L = d.license!;
-  const row = (k: string, v?: string | number | null) => v ? <tr><td className="py-1 pr-4 text-[#5A607A] print:text-gray-500 align-top whitespace-nowrap">{k}</td><td className="py-1">{v}</td></tr> : null;
+  const row = (k: string, v?: string | number | null) => v ? <tr><td className="py-1 pr-4 text-[#7A7F96] print:text-gray-500 align-top whitespace-nowrap">{k}</td><td className="py-1">{v}</td></tr> : null;
   return (
-    <section className="rounded-2xl border border-[#3DCC7E]/30 bg-[#12151E] p-6 print:border-0 print:bg-white print:text-black print:p-0">
+    <section className="rounded-2xl border border-[#3DCC7E]/30 bg-[#111118] p-6 print:border-0 print:bg-white print:text-black print:p-0">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-[11px] uppercase tracking-[0.25em] text-[#3DCC7E] print:text-black">Bazzy Music · Sync license</p>
           <h2 className="text-2xl font-black">{L.number}</h2>
-          <p className="text-xs text-[#A0A8C0] print:text-gray-600">Issued {L.date}</p>
+          <p className="text-xs text-[#B9BDD0] print:text-gray-600">Issued {L.date}</p>
           <div className="flex flex-wrap gap-2 mt-4 print:hidden">
             <button onClick={onDownload} className="rounded-full px-4 py-2 text-sm font-bold text-black bg-[#3DCC7E]">Download master</button>
             <button onClick={() => window.print()} className="rounded-full px-4 py-2 text-sm border border-white/20">Print / PDF</button>
@@ -227,18 +227,18 @@ function LicenseDoc({ d, onDownload }: { d: SyncDeal; onDownload: () => void }) 
             {L.royalty_free ? "Royalty-free · paid in full · " : ""}Clearance code
           </p>
           <p className="font-mono text-lg font-black mt-0.5 select-all">{L.clearance.code}</p>
-          <p className="text-xs text-[#A0A8C0] print:text-gray-700 mt-1">
+          <p className="text-xs text-[#B9BDD0] print:text-gray-700 mt-1">
             If YouTube, Instagram or TikTok claims the music, dispute it with this code. Anyone can check it at{" "}
             <a href={L.clearance.verify_url} className="underline break-all">{L.clearance.verify_url}</a>
           </p>
         </div>
       )}
-      <p className="mt-4 text-xs text-[#A0A8C0] print:text-gray-700 leading-relaxed">{L.rights}</p>
+      <p className="mt-4 text-xs text-[#B9BDD0] print:text-gray-700 leading-relaxed">{L.rights}</p>
 
-      <h3 className="mt-6 font-bold">Cue sheet{L.royalty_free && <span className="ml-2 text-xs font-normal text-[#5A607A]">for your records — not required for a royalty-free license</span>}</h3>
+      <h3 className="mt-6 font-bold">Cue sheet{L.royalty_free && <span className="ml-2 text-xs font-normal text-[#7A7F96]">for your records — not required for a royalty-free license</span>}</h3>
       <div className="overflow-x-auto">
         <table className="mt-2 text-xs w-full border-collapse">
-          <thead><tr className="text-left text-[#5A607A] print:text-gray-500">
+          <thead><tr className="text-left text-[#7A7F96] print:text-gray-500">
             <th className="py-1 pr-3">Title</th><th className="py-1 pr-3">Writers</th><th className="py-1 pr-3">Publisher</th>
             <th className="py-1 pr-3">PRO</th><th className="py-1 pr-3">IPI</th><th className="py-1 pr-3">Share</th><th className="py-1 pr-3">Use</th><th className="py-1">Duration</th>
           </tr></thead>
@@ -258,7 +258,7 @@ function LicenseDoc({ d, onDownload }: { d: SyncDeal; onDownload: () => void }) 
           </tbody>
         </table>
       </div>
-      <p className="mt-4 text-[11px] text-[#5A607A] print:text-gray-500">
+      <p className="mt-4 text-[11px] text-[#7A7F96] print:text-gray-500">
         Approved by {L.approved_by.map((a) => `${a.name} (${a.side})`).join(", ")}.
       </p>
     </section>

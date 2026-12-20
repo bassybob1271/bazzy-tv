@@ -63,19 +63,19 @@ export default function WalletPage() {
   return (
     <div className="max-w-4xl mx-auto px-6 py-12 fade-up">
       <h1 className="text-3xl font-black mb-2">Wallet</h1>
-      <p className="text-[#A0A8C0] mb-10">One wallet for every Bazzy app: films, live-show tickets, BazzyBox storage and Bazzy Chat.</p>
+      <p className="text-[#B9BDD0] mb-10">One wallet for every Bazzy app: films, live-show tickets, BazzyBox storage and Bazzy Chat.</p>
 
       {/* Balance card */}
       {wallet && (
-        <div className="mb-10 p-8 rounded-2xl bg-gradient-to-br from-[#1A1D2E] to-[#12151E] border border-white/8">
-          <p className="text-sm text-[#5A607A] mb-2 uppercase tracking-wider">Current Balance</p>
+        <div className="mb-10 p-8 rounded-2xl bg-gradient-to-br from-[#16161F] to-[#111118] border border-white/8">
+          <p className="text-sm text-[#7A7F96] mb-2 uppercase tracking-wider">Current Balance</p>
           <div className="flex items-baseline gap-3">
             <span className="text-6xl font-black font-mono" style={{ color: wallet.credit_balance < 100 ? "#E05252" : "#3DCC7E" }}>
               ◈ {wallet.credit_balance.toLocaleString()}
             </span>
-            <span className="text-[#5A607A]">credits</span>
+            <span className="text-[#7A7F96]">credits</span>
           </div>
-          <p className="text-sm text-[#5A607A] mt-2">
+          <p className="text-sm text-[#7A7F96] mt-2">
             ≈ ${(wallet.credit_balance / 100).toFixed(2)} value · {wallet.credit_balance} minutes of streaming
           </p>
         </div>
@@ -110,7 +110,7 @@ export default function WalletPage() {
                     ◈ {baseCredits.toLocaleString()}
                   </p>
                   {hasBonus && (
-                    <p className="text-xs text-[#5A607A]">+ {bonusCredits.toLocaleString()} bonus = {(baseCredits + bonusCredits).toLocaleString()} total</p>
+                    <p className="text-xs text-[#7A7F96]">+ {bonusCredits.toLocaleString()} bonus = {(baseCredits + bonusCredits).toLocaleString()} total</p>
                   )}
                 </div>
                 <button
@@ -125,7 +125,7 @@ export default function WalletPage() {
             );
           })}
         </div>
-        <p className="text-xs text-[#5A607A] mt-4">
+        <p className="text-xs text-[#7A7F96] mt-4">
           Payments processed securely by Stripe. Credits are non-refundable once used.
         </p>
       </section>
@@ -134,14 +134,14 @@ export default function WalletPage() {
       <section>
         <h2 className="text-xl font-bold mb-6">Transaction History</h2>
         {transactions.length === 0 ? (
-          <p className="text-[#5A607A]">No transactions yet.</p>
+          <p className="text-[#7A7F96]">No transactions yet.</p>
         ) : (
           <div className="rounded-xl border border-white/8 overflow-hidden">
             {transactions.map((tx, i) => (
               <div key={tx.id} className={`flex items-center justify-between px-5 py-4 ${i > 0 ? "border-t border-white/5" : ""}`}>
                 <div>
                   <p className="text-sm font-medium text-white">{tx.description ?? tx.transaction_type}</p>
-                  <p className="text-xs text-[#5A607A]">{new Date(tx.created_at).toLocaleString()}</p>
+                  <p className="text-xs text-[#7A7F96]">{new Date(tx.created_at).toLocaleString()}</p>
                 </div>
                 <span className={`font-mono font-bold text-sm ${tx.credits_delta > 0 ? "text-[#3DCC7E]" : "text-[#E05252]"}`}>
                   {tx.credits_delta > 0 ? "+" : ""}◈ {(tx.credits_delta ?? 0).toLocaleString()}

@@ -93,17 +93,17 @@ export function PreJoin({
   })();
   const locked = waiting && !(meeting.is_host && startEarly);
   const opensLabel = opensAt ? new Date(opensAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
-  const sel = "w-full h-10 bg-[#0A0C14] border border-white/10 rounded-lg px-3 text-sm focus:outline-none focus:border-[#F5C842] [color-scheme:dark]";
+  const sel = "w-full h-10 bg-[#07070A] border border-white/10 rounded-lg px-3 text-sm focus:outline-none focus:border-[#F5C842] [color-scheme:dark]";
 
   return (
     <div className="min-h-screen grid place-items-center px-4 py-10 bg-[radial-gradient(ellipse_at_30%_0%,rgba(245,200,66,.12),transparent_60%)]">
       <div className="w-full max-w-5xl grid lg:grid-cols-[1.4fr_1fr] gap-8 items-center fade-up">
         <div>
-          <div className="relative aspect-video rounded-2xl overflow-hidden bg-[#12151E] ring-1 ring-white/10">
+          <div className="relative aspect-video rounded-2xl overflow-hidden bg-[#111118] ring-1 ring-white/10">
             {cam && !camError ? (
               <video ref={videoRef} autoPlay playsInline muted className="absolute inset-0 w-full h-full object-cover -scale-x-100" />
             ) : (
-              <div className="absolute inset-0 grid place-items-center text-sm text-[#A0A8C0] px-6 text-center">
+              <div className="absolute inset-0 grid place-items-center text-sm text-[#B9BDD0] px-6 text-center">
                 {camError || "Camera is off"}
               </div>
             )}
@@ -146,7 +146,7 @@ export function PreJoin({
                 className="text-xs px-3 py-1.5 rounded-full border border-[#F5C842]/40 text-[#F5C842] hover:bg-[#F5C842]/10">+ Apple / Outlook</a>
             </div>
           )}
-          <p className="text-sm text-[#A0A8C0] mb-7">Hosted by {meeting.host_name} · <button type="button" title="Copy meeting ID"
+          <p className="text-sm text-[#B9BDD0] mb-7">Hosted by {meeting.host_name} · <button type="button" title="Copy meeting ID"
             onClick={async () => { if ((await copyText(meeting.code, "Meeting ID:")) === "copied") { setIdCopied(true); setTimeout(() => setIdCopied(false), 1600); } }}
             className="font-mono text-[#F5C842] hover:underline">{idCopied ? "ID copied ✓" : `${meeting.code} ⧉`}</button></p>
 
@@ -154,20 +154,20 @@ export function PreJoin({
             <p className="text-[#E9D9A0]">This meeting has ended.</p>
           ) : guestBlocked ? (
             <div className="space-y-3">
-              <p className="text-sm text-[#A0A8C0]">This meeting is for Bazzy members. Sign in to join.</p>
+              <p className="text-sm text-[#B9BDD0]">This meeting is for Bazzy members. Sign in to join.</p>
               <a href={`/auth/login?redirect=${encodeURIComponent(`/m/${meeting.code}`)}`}
                 className="inline-block h-12 leading-[3rem] px-8 rounded-full bg-[#F5C842] text-black font-bold hover:bg-[#FFD966]">Sign in</a>
             </div>
           ) : (
             <>
               {signedIn ? (
-                <p className="text-sm text-[#A0A8C0] mb-5">Joining as <span className="text-white font-semibold">{memberName ?? "you"}</span></p>
+                <p className="text-sm text-[#B9BDD0] mb-5">Joining as <span className="text-white font-semibold">{memberName ?? "you"}</span></p>
               ) : (
                 <div className="mb-5">
                   <input value={name} onChange={(e) => setName(e.target.value)} maxLength={50} required placeholder="Your name"
                     aria-label="Your name"
-                    className="w-full h-12 bg-[#0A0C14] border border-white/15 rounded-full px-5 text-sm focus:outline-none focus:border-[#F5C842]" />
-                  <p className="text-xs text-[#5A607A] mt-2">
+                    className="w-full h-12 bg-[#07070A] border border-white/15 rounded-full px-5 text-sm focus:outline-none focus:border-[#F5C842]" />
+                  <p className="text-xs text-[#7A7F96] mt-2">
                     Joining as a guest. <a className="text-[#F5C842] hover:underline" href={`/auth/login?redirect=${encodeURIComponent(`/m/${meeting.code}`)}`}>Sign in</a> to use your Bazzy name.
                   </p>
                 </div>
@@ -176,7 +176,7 @@ export function PreJoin({
                 <div className="mb-5 rounded-2xl border border-[#F5C842]/30 bg-[#F5C842]/5 p-4">
                   <p className="text-xs uppercase tracking-[.14em] text-[#E9D9A0] mb-1">Doors open in</p>
                   <p className="text-4xl font-black text-[#F5C842] tabular-nums" aria-live="polite">{countdown}</p>
-                  <p className="text-xs text-[#A0A8C0] mt-2">
+                  <p className="text-xs text-[#B9BDD0] mt-2">
                     You can join from {opensLabel}, 10 minutes before the start. Keep this page open: the button unlocks by itself.
                   </p>
                 </div>
@@ -187,7 +187,7 @@ export function PreJoin({
               </button>
               {waiting && meeting.is_host && !startEarly && (
                 <button type="button" onClick={() => setStartEarly(true)}
-                  className="block mx-auto lg:mx-0 mt-3 text-sm text-[#A0A8C0] hover:text-white underline underline-offset-4">
+                  className="block mx-auto lg:mx-0 mt-3 text-sm text-[#B9BDD0] hover:text-white underline underline-offset-4">
                   You're the host: start early anyway
                 </button>
               )}

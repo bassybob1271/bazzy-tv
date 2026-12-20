@@ -54,7 +54,7 @@ function CtrlButton({
         : active ? "bg-[#F5C842] text-black hover:bg-[#FFD966]"
         : on ? "bg-white/10 hover:bg-white/20" : "bg-[#E05252]/90 hover:bg-[#E05252]"
       }`}>{icon}</span>
-      <span className="hidden md:block text-[10px] text-[#A0A8C0] group-hover:text-white whitespace-nowrap">{label}</span>
+      <span className="hidden md:block text-[10px] text-[#B9BDD0] group-hover:text-white whitespace-nowrap">{label}</span>
     </button>
   );
 }
@@ -294,20 +294,20 @@ export function MeetingRoom({
         <span className="text-lg font-black tracking-tight">B<span className="text-[#F5C842]">C</span></span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold truncate">{meeting.title}</p>
-          <p className="text-[11px] text-[#5A607A] font-mono truncate">
+          <p className="text-[11px] text-[#7A7F96] font-mono truncate">
             <button onClick={copyId} title="Copy meeting ID" className="text-[#F5C842] hover:underline">{idCopied ? "ID copied ✓" : `${meeting.code} ⧉`}</button> · {clock}{" · "}<TimeBadge time={time} left={left} />{meeting.locked ? " · 🔒 locked" : ""}{musicMode ? " · 🎚 music mode" : ""}</p>
         </div>
         <button onClick={copyInvite} className="text-xs px-3 py-1.5 rounded-full border border-[#F5C842]/40 text-[#F5C842] hover:bg-[#F5C842]/10 whitespace-nowrap">
           {copied ? "Link copied ✓" : "Invite"}
         </button>
-        <span className="hidden sm:inline text-xs text-[#A0A8C0] whitespace-nowrap">👥 {everyone.length}</span>
+        <span className="hidden sm:inline text-xs text-[#B9BDD0] whitespace-nowrap">👥 {everyone.length}</span>
       </div>
 
       {/* Stage + side panel */}
       <div className="flex-1 min-h-0 flex relative">
         <div className="flex-1 min-w-0 p-2 md:p-3">
           {connecting ? (
-            <div className="h-full grid place-items-center text-[#A0A8C0]">Connecting…</div>
+            <div className="h-full grid place-items-center text-[#B9BDD0]">Connecting…</div>
           ) : sharer ? (
             <div className="h-full flex flex-col lg:flex-row gap-2 md:gap-3">
               <div className="flex-1 min-h-0">
@@ -337,23 +337,23 @@ export function MeetingRoom({
           <aside className="absolute inset-0 md:static md:w-[340px] flex-none flex flex-col bg-[#0E1018] md:border-l border-white/5 z-20">
             <div className="flex items-center h-12 px-4 border-b border-white/5">
               <p className="font-semibold flex-1">{panel === "chat" ? "In-meeting chat" : `People (${everyone.length})`}</p>
-              <button onClick={() => setPanel(null)} className="text-[#A0A8C0] hover:text-white" aria-label="Close panel">✕</button>
+              <button onClick={() => setPanel(null)} className="text-[#B9BDD0] hover:text-white" aria-label="Close panel">✕</button>
             </div>
 
             {panel === "chat" ? (
               <>
                 <div className="flex-1 overflow-auto p-4 space-y-3">
-                  {messages.length === 0 && <p className="text-sm text-[#5A607A]">Messages are seen by everyone in the meeting and aren't saved after it ends.</p>}
+                  {messages.length === 0 && <p className="text-sm text-[#7A7F96]">Messages are seen by everyone in the meeting and aren't saved after it ends.</p>}
                   {messages.map((m) => (
                     <div key={m.id} className={m.mine ? "text-right" : ""}>
-                      <p className="text-[11px] text-[#5A607A] mb-0.5">{m.mine ? "You" : m.name} · {new Date(m.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>
+                      <p className="text-[11px] text-[#7A7F96] mb-0.5">{m.mine ? "You" : m.name} · {new Date(m.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>
                       <p className={`inline-block max-w-[90%] text-sm px-3 py-2 rounded-2xl whitespace-pre-wrap break-words text-left ${m.mine ? "bg-[#F5C842] text-black" : "bg-white/8"}`}>{m.text}</p>
                     </div>
                   ))}
                 </div>
                 <form onSubmit={send} className="p-3 border-t border-white/5 flex gap-2">
                   <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} placeholder="Send a message"
-                    aria-label="Message" className="flex-1 h-10 bg-[#0A0C14] border border-white/10 rounded-full px-4 text-sm focus:outline-none focus:border-[#F5C842]" />
+                    aria-label="Message" className="flex-1 h-10 bg-[#07070A] border border-white/10 rounded-full px-4 text-sm focus:outline-none focus:border-[#F5C842]" />
                   <button disabled={!draft.trim()} className="h-10 px-4 rounded-full bg-[#F5C842] text-black text-sm font-bold disabled:opacity-40">Send</button>
                 </form>
               </>
@@ -388,7 +388,7 @@ export function MeetingRoom({
                         style={{ background: `hsl(${hue(p.identity)} 40% 25%)` }}>{initials(p.name || "?")}</span>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm truncate">{p.name}{p === lp ? " (you)" : ""}</p>
-                        <p className="text-[11px] text-[#5A607A]">{isHost(p) ? "Host" : p.identity.startsWith("g-") ? "Guest" : "Member"}</p>
+                        <p className="text-[11px] text-[#7A7F96]">{isHost(p) ? "Host" : p.identity.startsWith("g-") ? "Guest" : "Member"}</p>
                       </div>
                       {hands[p.identity] && <span title="Hand raised">✋</span>}
                       <span title={p.isMicrophoneEnabled ? "Mic on" : "Muted"} className="text-sm">{p.isMicrophoneEnabled ? "🎙" : "🔇"}</span>

@@ -3,15 +3,15 @@
 @tailwind utilities;
 
 :root {
-  --bg-primary: #0A0C14;
-  --bg-card: #12151E;
-  --bg-elevated: #1A1D2E;
-  --accent-blue: #4F8EF7;
+  --bg-primary: #07070A;
+  --bg-card: #111118;
+  --bg-elevated: #16161F;
+  --accent-blue: #F5C842;
   --accent-gold: #F5C842;
   --accent-green: #3DCC7E;
   --text-primary: #FFFFFF;
-  --text-secondary: #A0A8C0;
-  --text-muted: #5A607A;
+  --text-secondary: #B9BDD0;
+  --text-muted: #7A7F96;
   --border: rgba(255,255,255,0.08);
 }
 
@@ -28,7 +28,7 @@ html, body {
 /* Scrollbar */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #2A2D40; border-radius: 3px; }
+::-webkit-scrollbar-thumb { background: #24242F; border-radius: 3px; }
 
 /* Horizontal scroll rail */
 .scroll-x {

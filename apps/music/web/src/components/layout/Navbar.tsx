@@ -82,7 +82,7 @@ export function Navbar() {
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled || menuOpen ? "bg-[#0A0C14]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
+        scrolled || menuOpen ? "bg-[#07070A]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
       }`}
     >
       <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-3 xl:gap-6">
@@ -120,7 +120,7 @@ export function Navbar() {
               key={l.href}
               href={l.href}
               className={`px-2.5 xl:px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap transition-colors ${
-                pathname === l.href ? "text-white bg-white/10" : "text-[#A0A8C0] hover:text-white hover:bg-white/5"
+                pathname === l.href ? "text-white bg-white/10" : "text-[#B9BDD0] hover:text-white hover:bg-white/5"
               }`}
             >
               {l.label}
@@ -132,7 +132,7 @@ export function Navbar() {
           {industry && (
             <a href={ADMIN.href}
                   className={`px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap transition-colors ${
-                    pathname === "/studio" ? "text-white bg-white/10" : "text-[#A0A8C0] hover:text-white hover:bg-white/5"}`}>
+                    pathname === "/studio" ? "text-white bg-white/10" : "text-[#B9BDD0] hover:text-white hover:bg-white/5"}`}>
               {ADMIN.label}
             </a>
           )}
@@ -149,19 +149,19 @@ export function Navbar() {
 
         <div className="relative hidden lg:block 2xl:hidden flex-shrink-0" ref={appsRef}>
           <button onClick={() => setAppsOpen(!appsOpen)} aria-haspopup="menu" aria-expanded={appsOpen}
-                  className="px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap text-[#A0A8C0] hover:text-white hover:bg-white/5">
+                  className="px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap text-[#B9BDD0] hover:text-white hover:bg-white/5">
             Bazzy apps <span className="text-[10px]">▾</span>
           </button>
           {appsOpen && (
-            <div role="menu" className="absolute right-0 mt-2 w-60 rounded-xl border border-white/10 bg-[#12151E] shadow-2xl py-1.5 text-sm">
+            <div role="menu" className="absolute right-0 mt-2 w-60 rounded-xl border border-white/10 bg-[#111118] shadow-2xl py-1.5 text-sm">
               {SISTER_SITES.map((s) => (
                 <a key={s.label} role="menuitem" href={s.href} className="block px-4 py-2 hover:bg-white/5">
-                  {s.label} <span className="text-[11px] text-[#5A607A]">· {s.hint}</span>
+                  {s.label} <span className="text-[11px] text-[#7A7F96]">· {s.hint}</span>
                 </a>
               ))}
               {isAuthenticated && (
                 <button role="menuitem" onClick={() => { setAppsOpen(false); if (window.confirm("Sign out?")) logout(); }}
-                        className="w-full text-left px-4 py-2 mt-1 border-t border-white/5 text-[#A0A8C0] hover:bg-white/5 hover:text-white">
+                        className="w-full text-left px-4 py-2 mt-1 border-t border-white/5 text-[#B9BDD0] hover:bg-white/5 hover:text-white">
                   Sign out
                 </button>
               )}
@@ -175,7 +175,7 @@ export function Navbar() {
               key={s.label}
               href={s.href}
               title={s.hint}
-              className="px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap text-[#A0A8C0] hover:text-white hover:bg-white/5 transition-colors"
+              className="px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap text-[#B9BDD0] hover:text-white hover:bg-white/5 transition-colors"
             >
               {s.label}
             </a>
@@ -198,14 +198,14 @@ export function Navbar() {
             )}
             <button
               onClick={() => { if (window.confirm("Sign out?")) logout(); }}
-              className="hidden 2xl:inline-flex text-xs px-3 py-1.5 rounded-full border border-white/20 bg-black/40 text-[#A0A8C0] font-semibold hover:text-white hover:border-white/40 transition-colors whitespace-nowrap"
+              className="hidden 2xl:inline-flex text-xs px-3 py-1.5 rounded-full border border-white/20 bg-black/40 text-[#B9BDD0] font-semibold hover:text-white hover:border-white/40 transition-colors whitespace-nowrap"
             >
               Sign out
             </button>
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <Link href="/auth/login" className="text-sm text-[#A0A8C0] hover:text-white transition-colors px-3 py-1.5">
+            <Link href="/auth/login" className="text-sm text-[#B9BDD0] hover:text-white transition-colors px-3 py-1.5">
               Sign in
             </Link>
             <Link
@@ -223,7 +223,7 @@ export function Navbar() {
       </div>
 
       {menuOpen && (
-        <div className="lg:hidden bg-[#0A0C14]/98 border-t border-white/5 px-4 pb-4">
+        <div className="lg:hidden bg-[#07070A]/98 border-t border-white/5 px-4 pb-4">
           <a href={HOME_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
             Bazzy home
           </a>
@@ -232,7 +232,7 @@ export function Navbar() {
               key={l.href}
               href={l.href}
               onClick={() => setMenuOpen(false)}
-              className="block py-2.5 text-sm text-[#A0A8C0] hover:text-white border-b border-white/5"
+              className="block py-2.5 text-sm text-[#B9BDD0] hover:text-white border-b border-white/5"
             >
               {l.label}
               {l.href === "/messages" && unread > 0 && (
@@ -241,8 +241,8 @@ export function Navbar() {
             </Link>
           ))}
           {SISTER_SITES.map((s) => (
-            <a key={s.label} href={s.href} className="block py-2.5 text-sm text-[#A0A8C0] hover:text-white border-b border-white/5">
-              {s.label} <span className="text-[#5A607A]">· {s.hint}</span>
+            <a key={s.label} href={s.href} className="block py-2.5 text-sm text-[#B9BDD0] hover:text-white border-b border-white/5">
+              {s.label} <span className="text-[#7A7F96]">· {s.hint}</span>
             </a>
           ))}
           <a href={ABOUT_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
@@ -253,7 +253,7 @@ export function Navbar() {
             <>
 {industry && (
               <a href={ADMIN.href} onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
-                Admin <span className="text-[#5A607A] font-normal">· heat map, analytics, credits</span>
+                Admin <span className="text-[#7A7F96] font-normal">· heat map, analytics, credits</span>
               </a>
               )}
               <Link href="/studio" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
@@ -265,7 +265,7 @@ export function Navbar() {
 
               <button
                 onClick={() => { setMenuOpen(false); if (window.confirm("Sign out?")) logout(); }}
-                className="mt-4 w-full py-2.5 rounded-full border border-white/20 text-sm font-semibold text-[#A0A8C0] hover:text-white hover:border-white/40"
+                className="mt-4 w-full py-2.5 rounded-full border border-white/20 text-sm font-semibold text-[#B9BDD0] hover:text-white hover:border-white/40"
               >
                 Sign out
               </button>
