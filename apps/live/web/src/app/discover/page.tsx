@@ -87,11 +87,11 @@ function DiscoverContent() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder={'e.g. "Kevin Holliday" or "something chill tonight"'}
           className="w-full bg-[#111118] border border-white/10 rounded-2xl px-6 py-4 pr-32 text-white placeholder-[#7A7F96]
-                     focus:outline-none focus:border-[#FF3D7F] text-base"
+                     focus:outline-none focus:border-[#3DCC7E] text-base"
         />
         <button
           type="submit"
-          className="absolute right-3 top-1/2 -translate-y-1/2 px-5 py-2 bg-[#FF3D7F] text-white rounded-xl font-semibold text-sm hover:bg-[#FF6A9C] transition-colors"
+          className="absolute right-3 top-1/2 -translate-y-1/2 px-5 py-2 bg-[#3DCC7E] text-[#07070A] rounded-xl font-semibold text-sm hover:bg-[#5FD995] transition-colors"
         >
           Search
         </button>
@@ -106,7 +106,7 @@ function DiscoverContent() {
               key={m.q}
               onClick={() => { setQuery(m.q); runSearch(m.q); }}
               className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#16161F] border border-white/8
-                         text-sm text-[#B9BDD0] hover:border-[#FF3D7F]/60 hover:text-white transition-all"
+                         text-sm text-[#B9BDD0] hover:border-[#3DCC7E]/60 hover:text-white transition-all"
             >
               <span>{m.emoji}</span>
               <span>{m.label}</span>

@@ -168,7 +168,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
               type="button"
               tabIndex={active ? 0 : -1}
               onClick={() => activate(slide)}
-              className="absolute inset-0 w-full h-full text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF3D7F]"
+              className="absolute inset-0 w-full h-full text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3DCC7E]"
               aria-label={`${t.title}. ${hint}`}
             >
               {/* Poster: event flyers carry their own text, so on wide screens the
@@ -186,7 +186,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
                     <img
                       src={t.poster_url}
                       alt={`${t.title} poster`}
-                      className={`hidden md:block absolute z-10 right-[6%] top-24 h-[calc(100%-12.5rem)] w-auto max-w-[36%] object-contain rounded-xl border-[3px] border-[#FF3D7F] shadow-[0_0_28px_rgba(255, 61, 127,0.45),0_25px_50px_-12px_rgba(0,0,0,0.6)] transition-transform ease-out duration-[6000ms] ${active ? "scale-[1.03]" : "scale-100"}`}
+                      className={`hidden md:block absolute z-10 right-[6%] top-24 h-[calc(100%-12.5rem)] w-auto max-w-[36%] object-contain rounded-xl border-[3px] border-[#3DCC7E] shadow-[0_0_28px_rgba(61, 204, 126,0.45),0_25px_50px_-12px_rgba(0,0,0,0.6)] transition-transform ease-out duration-[6000ms] ${active ? "scale-[1.03]" : "scale-100"}`}
                     />
                   </>
                 ) : (
@@ -214,7 +214,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
                       <span className="w-2 h-2 rounded-full bg-white animate-pulse" /> Live now
                     </span>
                   ) : (
-                    <span className="inline-block text-xs font-bold uppercase tracking-[0.25em] mb-4" style={{ color: slide.advance ? LIVE_RED : "#FF3D7F" }}>
+                    <span className="inline-block text-xs font-bold uppercase tracking-[0.25em] mb-4" style={{ color: slide.advance ? LIVE_RED : "#3DCC7E" }}>
                       {slide.advance ? "Next up" : "Upcoming livestream"} · {countdown(t.starts_at)}
                     </span>
                   )}

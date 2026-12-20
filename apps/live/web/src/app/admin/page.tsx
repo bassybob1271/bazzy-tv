@@ -75,7 +75,7 @@ export default function AdminPage() {
             key={t}
             onClick={() => setTab(t)}
             className={`px-5 py-3 text-sm font-semibold capitalize transition-all border-b-2 -mb-px
-              ${tab === t ? "border-[#FF3D7F] text-white" : "border-transparent text-[#7A7F96] hover:text-[#B9BDD0]"}`}
+              ${tab === t ? "border-[#3DCC7E] text-white" : "border-transparent text-[#7A7F96] hover:text-[#B9BDD0]"}`}
           >
             {t === "queue" ? `Queue (${queue.length})` : t === "clips" ? "Old clips" : t.charAt(0).toUpperCase() + t.slice(1)}
           </button>
@@ -153,7 +153,7 @@ export default function AdminPage() {
           <h2 className="text-lg font-bold mb-5">Platform Overview</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-8">
             {[
-              { label: "Total Users", value: metrics.total_users.toLocaleString(), color: "#FF3D7F" },
+              { label: "Total Users", value: metrics.total_users.toLocaleString(), color: "#3DCC7E" },
               { label: "Live Titles", value: metrics.live_titles.toLocaleString(), color: "#3DCC7E" },
               { label: "Transactions", value: metrics.total_transactions.toLocaleString(), color: "#F5C842" },
               { label: "Total Credits Sold", value: `◈ ${metrics.total_credits_sold.toLocaleString()}`, color: "#9B72CF" },
@@ -173,7 +173,7 @@ export default function AdminPage() {
               <div className="flex justify-between"><span>Payment processing</span><span className="text-[#E05252]">-3%</span></div>
               <div className="flex justify-between"><span>CDN / delivery</span><span className="text-[#E05252]">-7%</span></div>
               <div className="flex justify-between font-semibold text-white"><span>→ Performing artist</span><span className="text-[#3DCC7E]">80%</span></div>
-              <div className="flex justify-between"><span>Platform ops</span><span className="text-[#FF3D7F]">10%</span></div>
+              <div className="flex justify-between"><span>Platform ops</span><span className="text-[#3DCC7E]">10%</span></div>
               <div className="flex justify-between"><span>Reserve pool</span><span className="text-[#F5C842]">10%</span></div>
             </div>
           </div>

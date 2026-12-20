@@ -15,7 +15,7 @@ import { ShareButton } from "@/components/ui/ShareButton";
 
 const STATE_STYLE: Record<string, string> = {
   on_air: "text-white",
-  scheduled: "bg-[#FF3D7F]/20 text-[#FF3D7F]",
+  scheduled: "bg-[#3DCC7E]/20 text-[#3DCC7E]",
   ended: "bg-white/10 text-[#7A7F96]",
 };
 
@@ -441,7 +441,7 @@ export function LivestreamManager() {
                   <button
                     onClick={async () => { try { await api.live.setSlider(s.id, !s.on_slider); load(); } catch (e: any) { alert(e.message ?? "Couldn't change the slider"); } }}
                     title="Once any show is on the slider, only promoted shows (and whatever is on air) appear there"
-                    className={`text-xs px-3 py-1.5 rounded-full border ${s.on_slider ? "border-[#FF3D7F] bg-[#FF3D7F]/15 text-[#FF3D7F] font-semibold" : "border-white/15 text-[#B9BDD0] hover:text-white"}`}
+                    className={`text-xs px-3 py-1.5 rounded-full border ${s.on_slider ? "border-[#3DCC7E] bg-[#3DCC7E]/15 text-[#3DCC7E] font-semibold" : "border-white/15 text-[#B9BDD0] hover:text-white"}`}
                   >
                     {s.on_slider ? "★ On slider" : "☆ Add to slider"}
                   </button>

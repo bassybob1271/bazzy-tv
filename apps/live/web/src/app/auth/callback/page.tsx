@@ -27,7 +27,7 @@ export default function AuthCallback() {
     <div className="min-h-screen grid place-items-center bg-[#07070A] text-[#B9BDD0] text-sm px-4 text-center">
       {error ? (
         <p>
-          {error} <a href="/auth/login" className="text-[#FF3D7F] hover:underline">Back to sign in</a>
+          {error} <a href="/auth/login" className="text-[#3DCC7E] hover:underline">Back to sign in</a>
         </p>
       ) : (
         <p>Signing you in…</p>

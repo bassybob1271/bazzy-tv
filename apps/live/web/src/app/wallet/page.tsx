@@ -46,7 +46,7 @@ export default function WalletPage() {
   }
 
   const tierColors: Record<string, string> = {
-    starter: "#FF3D7F",
+    starter: "#3DCC7E",
     plus: "#3DCC7E",
     pro: "#F5C842",
     cinephile: "#9B72CF",
@@ -86,7 +86,7 @@ export default function WalletPage() {
         <h2 className="text-xl font-bold mb-6">Add Credits</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {(tiers as any[]).map((tier: any) => {
-            const color = tierColors[tier.id] ?? "#FF3D7F";
+            const color = tierColors[tier.id] ?? "#3DCC7E";
             const hasBonus = (tier.bonus_credits ?? tier.bonus ?? 0) > 0;
             const baseCredits = tier.base_credits ?? tier.credits ?? 0;
             const bonusCredits = tier.bonus_credits ?? tier.bonus ?? 0;

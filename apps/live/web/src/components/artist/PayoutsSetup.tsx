@@ -53,7 +53,7 @@ export function PayoutsSetup({ onChange }: { onChange?: () => void }) {
     const instance = SC.init({
       publishableKey: first.publishable_key,
       fetchClientSecret: async () => (await api.filmmaker.payoutsSession()).client_secret,
-      appearance: { overlays: "dialog", variables: { colorPrimary: "#FF3D7F", colorBackground: "#111118", colorText: "#FFFFFF", colorSecondaryText: "#B9BDD0", borderRadius: "12px", fontFamily: "inherit" } },
+      appearance: { overlays: "dialog", variables: { colorPrimary: "#3DCC7E", colorBackground: "#111118", colorText: "#FFFFFF", colorSecondaryText: "#B9BDD0", borderRadius: "12px", fontFamily: "inherit" } },
     });
     const el = instance.create(kind);
     if (kind === "account-onboarding") el.setOnExit(() => { setOpen(false); refresh(); });
@@ -94,7 +94,7 @@ export function PayoutsSetup({ onChange }: { onChange?: () => void }) {
           <button onClick={dashboard} className="px-5 py-2.5 rounded-full border border-white/15 text-sm font-semibold hover:border-white/30">Payout dashboard ↗</button>
         ) : (
           <button onClick={start} disabled={busy || open}
-            className="px-5 py-2.5 bg-[#FF3D7F] text-white font-bold rounded-full text-sm hover:bg-[#FF6A9C] disabled:opacity-60">
+            className="px-5 py-2.5 bg-[#3DCC7E] text-[#07070A] font-bold rounded-full text-sm hover:bg-[#5FD995] disabled:opacity-60">
             {busy ? "Opening…" : status === "not_started" ? "Set up payouts" : "Finish payout setup"}
           </button>
         )}

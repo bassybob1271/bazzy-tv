@@ -41,7 +41,7 @@ window.BAZZY_APPS = {
    PICTURE: the Bazzy waveform running edge to edge behind the title, with three tall door-cards beneath it.
    COLOUR and TYPE: black stage, Bazzy crimson #850B1E brand mark, door accents from the waveform (orange, magenta, violet); Archivo for display, Inter for text.
    LAYOUT: logo bar, full-bleed hero (title over the wave), five doors in one row (a swipeable row on tablets and phones), a short "one account" band, footer. */
-:root{color-scheme:dark;--bg:#07070a;--panel:#111118;--ink:#fff;--ink2:#b9bdd0;--mute:#7a7f96;--line:rgba(255,255,255,.09);--brand:#850B1E;--video:#ff8a3d;--live:#ff3d7f;--box:#a77bff;--chat:#f5c842;--music:#e8629a}
+:root{color-scheme:dark;--bg:#07070a;--panel:#111118;--ink:#fff;--ink2:#b9bdd0;--mute:#7a7f96;--line:rgba(255,255,255,.09);--brand:#850B1E;--video:#ff8a3d;--live:#3dcc7e;--box:#a77bff;--chat:#f5c842;--music:#e8629a}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -68,7 +68,7 @@ header{position:absolute;inset:0 0 auto;z-index:5}
 .hero .wrap{position:relative;z-index:1}
 .hero .wrap{padding-block:120px 80px;width:100%}
 .kick{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--ink2);margin-bottom:18px}
-.kick i{width:8px;height:8px;border-radius:50%;background:var(--live);box-shadow:0 0 0 0 rgba(255,61,127,.7);animation:pulse 2s infinite}
+.kick i{width:8px;height:8px;border-radius:50%;background:var(--live);box-shadow:0 0 0 0 rgba(61,204,126,.7);animation:pulse 2s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 10px rgba(255,61,127,0)}100%{box-shadow:0 0 0 0 rgba(255,61,127,0)}}
 h1{font:900 clamp(52px,9vw,118px)/.92 Archivo,Inter,sans-serif;letter-spacing:-.035em;margin:0 0 20px;text-wrap:balance;text-shadow:0 6px 40px rgba(0,0,0,.6)}
 .lede{font-size:clamp(17px,2vw,21px);color:#e3e5ee;max-width:620px;margin:0 0 30px;text-shadow:0 2px 20px rgba(0,0,0,.8)}
@@ -197,8 +197,8 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
   <a class="door live" data-link="live" href="#">
     <span class="status" data-status="live"></span>
     <svg class="icon" viewBox="0 0 320 120" aria-hidden="true">
-      <circle cx="60" cy="60" r="16" fill="#ff3d7f"/><circle cx="60" cy="60" r="32" fill="none" stroke="#ff3d7f" stroke-width="3" opacity=".55"/><circle cx="60" cy="60" r="50" fill="none" stroke="#ff3d7f" stroke-width="3" opacity=".25"/>
-      <path d="M130 60h18l10-30 14 60 14-44 10 24 10-10h18l10-22 12 44 10-22h34" fill="none" stroke="#ff3d7f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <circle cx="60" cy="60" r="16" fill="#3dcc7e"/><circle cx="60" cy="60" r="32" fill="none" stroke="#3dcc7e" stroke-width="3" opacity=".55"/><circle cx="60" cy="60" r="50" fill="none" stroke="#3dcc7e" stroke-width="3" opacity=".25"/>
+      <path d="M130 60h18l10-30 14 60 14-44 10 24 10-10h18l10-22 12 44 10-22h34" fill="none" stroke="#3dcc7e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span class="eyebrow">Watch live · Go live</span>
     <h2>Bazzy Live</h2>
     <p>Concerts and live shows from Greenhouse BK in Brooklyn, broadcast worldwide in studio-quality sound and picture. Get a ticket with credits; the band splits the take with the venue, producers and crew.</p>

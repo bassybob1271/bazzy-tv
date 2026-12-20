@@ -109,10 +109,10 @@ export default function HomePage() {
             No ads. No algorithms built to addict. Just the show, live from the room.
           </p>
           <div className="flex flex-wrap gap-4">
-            <Link href="/auth/register" className="px-6 py-2.5 bg-[#FF3D7F] text-white font-bold rounded-full hover:bg-[#FF6A9C] transition-colors text-sm">
+            <Link href="/auth/register" className="px-6 py-2.5 bg-[#3DCC7E] text-[#07070A] font-bold rounded-full hover:bg-[#5FD995] transition-colors text-sm">
               Get Tickets — $10 for 1,000 credits
             </Link>
-            <Link href="/auth/register?role=artist" className="px-6 py-2.5 border border-[#FF3D7F]/40 text-[#FF3D7F] font-semibold rounded-full hover:bg-[#FF3D7F]/10 transition-colors text-sm">
+            <Link href="/auth/register?role=artist" className="px-6 py-2.5 border border-[#3DCC7E]/40 text-[#3DCC7E] font-semibold rounded-full hover:bg-[#3DCC7E]/10 transition-colors text-sm">
               I'm an Artist →
             </Link>
           </div>

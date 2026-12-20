@@ -68,7 +68,7 @@ function LoginForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FF3D7F] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#3DCC7E] transition-colors"
                 placeholder="you@example.com"
               />
             </div>
@@ -79,7 +79,7 @@ function LoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FF3D7F] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#3DCC7E] transition-colors"
                 placeholder="••••••••"
               />
             </div>
@@ -87,7 +87,7 @@ function LoginForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 bg-[#FF3D7F] text-white font-bold rounded-xl hover:bg-[#FF6A9C] transition-colors disabled:opacity-60 mt-2"
+              className="w-full py-3 bg-[#3DCC7E] text-[#07070A] font-bold rounded-xl hover:bg-[#5FD995] transition-colors disabled:opacity-60 mt-2"
             >
               {loading ? "Signing in…" : "Sign In"}
             </button>
@@ -95,7 +95,7 @@ function LoginForm() {
 
           <p className="text-sm text-center text-[#7A7F96] mt-6">
             Don't have an account?{" "}
-            <Link href="/auth/register" className="text-[#FF3D7F] hover:underline">Join Bazzy Live</Link>
+            <Link href="/auth/register" className="text-[#3DCC7E] hover:underline">Join Bazzy Live</Link>
           </p>
         </div>
 

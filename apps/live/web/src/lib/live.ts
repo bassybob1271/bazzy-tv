@@ -9,7 +9,7 @@ export const CATEGORIES = [
   { slug: "concerts",       label: "Concerts",           emoji: "🎤", color: "#E33B3B" },
   { slug: "album_releases", label: "Album Releases",     emoji: "💿", color: "#F5C842" },
   { slug: "listening",      label: "Listening Sessions", emoji: "🎧", color: "#E8629A" },
-  { slug: "screenings",     label: "Screenings",         emoji: "🎬", color: "#FF3D7F" },
+  { slug: "screenings",     label: "Screenings",         emoji: "🎬", color: "#3DCC7E" },
   { slug: "sound_baths",    label: "Sound Baths",        emoji: "🌊", color: "#3DCC7E" },
 ] as const;
 

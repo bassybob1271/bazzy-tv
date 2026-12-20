@@ -198,12 +198,12 @@ export default function WatchPage() {
       <div className="text-center py-24 px-6">
         <p className="text-5xl mb-4">🎬</p>
         <h2 className="text-xl font-bold mb-2">Livestream not found</h2>
-        <button onClick={() => router.back()} className="text-[#FF3D7F] hover:underline">← Go back</button>
+        <button onClick={() => router.back()} className="text-[#3DCC7E] hover:underline">← Go back</button>
       </div>
     );
   }
 
-  const accent = CAT_COLORS[title.category] ?? "#FF3D7F";
+  const accent = CAT_COLORS[title.category] ?? "#3DCC7E";
   const onAir = isOnAir(title);
   const upcoming = isUpcoming(title);
   const replay = isReplay(title);
@@ -359,7 +359,7 @@ export default function WatchPage() {
                       {!canAffordRent && (
                         <button
                           onClick={() => router.push("/wallet")}
-                          className="text-sm text-[#FF3D7F] hover:underline"
+                          className="text-sm text-[#3DCC7E] hover:underline"
                         >
                           + Add credits
                         </button>

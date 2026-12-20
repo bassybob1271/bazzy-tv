@@ -137,7 +137,7 @@ export function Navbar() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search artists, shows or a vibe…"
               className="bg-white/8 border border-white/10 rounded-full px-4 py-1.5 text-sm text-white placeholder-[#7A7F96]
-                         w-56 focus:w-64 focus:outline-none focus:border-[#FF3D7F] transition-all duration-300"
+                         w-56 focus:w-64 focus:outline-none focus:border-[#3DCC7E] transition-all duration-300"
             />
             <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7A7F96] hover:text-white">
               🔍
@@ -167,7 +167,7 @@ export function Navbar() {
             <Link
               href="/wallet"
               aria-label="Add credits"
-              className="text-xs px-3 py-1.5 rounded-full bg-[#FF3D7F] text-white font-semibold hover:bg-[#FF6A9C] transition-colors whitespace-nowrap"
+              className="text-xs px-3 py-1.5 rounded-full bg-[#3DCC7E] text-[#07070A] font-semibold hover:bg-[#5FD995] transition-colors whitespace-nowrap"
             >
               +<span className="max-sm:hidden"> Credits</span>
             </Link>
@@ -180,7 +180,7 @@ export function Navbar() {
             </Link>
             <Link
               href="/auth/register"
-              className="text-sm px-4 py-1.5 rounded-full bg-[#FF3D7F] text-white font-semibold hover:bg-[#FF6A9C] transition-colors"
+              className="text-sm px-4 py-1.5 rounded-full bg-[#3DCC7E] text-[#07070A] font-semibold hover:bg-[#5FD995] transition-colors"
             >
               Join
             </Link>
@@ -207,7 +207,7 @@ export function Navbar() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search artists, shows or a vibe…"
-              className="w-full bg-white/8 border border-white/10 rounded-lg px-4 py-2 text-sm text-white placeholder-[#7A7F96] focus:outline-none focus:border-[#FF3D7F]"
+              className="w-full bg-white/8 border border-white/10 rounded-lg px-4 py-2 text-sm text-white placeholder-[#7A7F96] focus:outline-none focus:border-[#3DCC7E]"
             />
           </form>
           {/* Browse: Home, Discover and the show types as small chips instead of a long list */}

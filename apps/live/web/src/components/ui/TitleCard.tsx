@@ -13,7 +13,7 @@ interface TitleCardProps {
 }
 
 export function TitleCard({ title, size = "md", onRemoved }: TitleCardProps) {
-  const accent = CAT_COLORS[title.category] ?? "#FF3D7F";
+  const accent = CAT_COLORS[title.category] ?? "#3DCC7E";
   const role = useStore((s) => s.role);
   const [removing, setRemoving] = useState(false);
   const canRemove = role === "admin" && isReplay(title);
@@ -98,7 +98,7 @@ export function TitleCard({ title, size = "md", onRemoved }: TitleCardProps) {
 
         {/* Meta */}
         <div>
-          <p className="text-white text-sm font-medium leading-tight line-clamp-2 min-h-[2.5em] break-words group-hover:text-[#FF3D7F] transition-colors" title={title.title}>
+          <p className="text-white text-sm font-medium leading-tight line-clamp-2 min-h-[2.5em] break-words group-hover:text-[#3DCC7E] transition-colors" title={title.title}>
             {title.title}
           </p>
           {title.performer_name && title.performer_name !== title.title && (

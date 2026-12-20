@@ -52,7 +52,7 @@ function RegisterForm() {
               type="button"
               onClick={() => setAsFilmmaker(false)}
               className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border transition-all
-                ${!asFilmmaker ? "bg-[#FF3D7F] text-white border-[#FF3D7F]" : "bg-transparent text-[#7A7F96] border-white/10"}`}
+                ${!asFilmmaker ? "bg-[#3DCC7E] text-[#07070A] border-[#3DCC7E]" : "bg-transparent text-[#7A7F96] border-white/10"}`}
             >
               👁 Viewer
             </button>
@@ -81,33 +81,33 @@ function RegisterForm() {
             <div>
               <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Display Name</label>
               <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required
-                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FF3D7F] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#3DCC7E] transition-colors"
                 placeholder="Your name" />
             </div>
             <div>
               <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Email</label>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
-                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FF3D7F] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#3DCC7E] transition-colors"
                 placeholder="you@example.com" />
             </div>
             <div>
               <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Password</label>
               <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8}
-                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FF3D7F] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#3DCC7E] transition-colors"
                 placeholder="Min 8 characters" />
             </div>
             {asFilmmaker && (
               <div>
                 <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Bio (optional)</label>
                 <textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={3}
-                  className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FF3D7F] transition-colors resize-none"
+                  className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#3DCC7E] transition-colors resize-none"
                   placeholder="Tell us about your work…" />
               </div>
             )}
 
             <button type="submit" disabled={loading}
               className={`w-full py-3 font-bold rounded-xl transition-colors disabled:opacity-60 mt-2
-                ${asFilmmaker ? "bg-[#9B72CF] hover:bg-[#B086E5] text-white" : "bg-[#FF3D7F] hover:bg-[#FF6A9C] text-white"}`}>
+                ${asFilmmaker ? "bg-[#9B72CF] hover:bg-[#B086E5] text-white" : "bg-[#3DCC7E] hover:bg-[#5FD995] text-[#07070A]"}`}>
               {loading ? "Creating account…" : asFilmmaker ? "Join as Artist" : "Start Watching"}
             </button>
           </form>
@@ -120,7 +120,7 @@ function RegisterForm() {
 
           <p className="text-sm text-center text-[#7A7F96] mt-6">
             Already have an account?{" "}
-            <Link href="/auth/login" className="text-[#FF3D7F] hover:underline">Sign in</Link>
+            <Link href="/auth/login" className="text-[#3DCC7E] hover:underline">Sign in</Link>
           </p>
         </div>
       </div>

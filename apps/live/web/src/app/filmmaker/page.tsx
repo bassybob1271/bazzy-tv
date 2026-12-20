@@ -6,7 +6,7 @@ import { api, FilmmakerDashboard, Payout } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { LivestreamManager } from "@/components/artist/LivestreamManager";
 
-function StatCard({ label, value, sub, color = "#FF3D7F" }: { label: string; value: string; sub?: string; color?: string }) {
+function StatCard({ label, value, sub, color = "#3DCC7E" }: { label: string; value: string; sub?: string; color?: string }) {
   return (
     <div className="p-6 rounded-xl bg-[#111118] border border-white/8">
       <p className="text-xs text-[#7A7F96] uppercase tracking-wider mb-2">{label}</p>
@@ -120,7 +120,7 @@ export default function FilmmakerPage() {
         <StatCard label="Total Earned" value={`◈ ${dash.total_earned_credits.toLocaleString()}`} sub={`$${dash.total_paid_out_usd.toFixed(2)} paid out`} color="#3DCC7E" />
         <StatCard label="Pending Payout" value={`$${dash.unsettled_usd.toFixed(2)}`} sub="Min $25 to withdraw" color={payoutReady ? "#F5C842" : "#7A7F96"} />
         <StatCard label="Livestreams" value={String(dash.titles.length)} sub={`${liveCount} listed`} />
-        <StatCard label="Total Views" value={totalViews.toLocaleString()} sub="All time" color="#FF3D7F" />
+        <StatCard label="Total Views" value={totalViews.toLocaleString()} sub="All time" color="#3DCC7E" />
       </div>
 
       <PayoutsSetup />

@@ -15,7 +15,7 @@ const config: Config = {
           elevated: "#16161F",
         },
         accent: {
-          blue: "#FF3D7F",
+          blue: "#3DCC7E",
           gold: "#F5C842",
           green: "#3DCC7E",
           red: "#E05252",
