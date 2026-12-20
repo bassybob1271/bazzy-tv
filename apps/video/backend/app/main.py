@@ -66,6 +66,9 @@ async def lifespan(app: FastAPI):
                     ALTER TABLE titles ADD COLUMN IF NOT EXISTS playback_id VARCHAR(32);
                     ALTER TABLE titles ADD COLUMN IF NOT EXISTS stream_key VARCHAR(64);
                     ALTER TABLE titles ADD COLUMN IF NOT EXISTS on_slider BOOLEAN NOT NULL DEFAULT false;
+                    ALTER TABLE titles ADD COLUMN IF NOT EXISTS preroll_on BOOLEAN NOT NULL DEFAULT false;
+                    ALTER TABLE titles ADD COLUMN IF NOT EXISTS preroll_message VARCHAR(120);
+                    ALTER TABLE titles ADD COLUMN IF NOT EXISTS postroll_message VARCHAR(120);
                     ALTER TABLE titles ADD COLUMN IF NOT EXISTS replay_state VARCHAR(16);
                     CREATE UNIQUE INDEX IF NOT EXISTS ix_titles_playback_id ON titles (playback_id);
                     CREATE INDEX IF NOT EXISTS ix_titles_starts_at ON titles (starts_at);

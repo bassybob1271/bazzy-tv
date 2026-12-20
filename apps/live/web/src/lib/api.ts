@@ -128,6 +128,9 @@ export const api = {
     /** Take a show off the site (hidden, not deleted) / put it back */
     remove: (id: string) => request<{ status: string }>(`/live/${id}/remove`, { method: "POST" }),
     restore: (id: string) => request<{ status: string }>(`/live/${id}/restore`, { method: "POST" }),
+    /** Run or stop the pre-roll (colour bars, message, countdown to the show time) on viewers' players */
+    preroll: (id: string, body: { on: boolean; message?: string; starts_at?: string; postroll_message?: string }) =>
+      request<Roll>(`/live/${id}/preroll`, { method: "POST", body: JSON.stringify(body) }),
     /** Promote a show on the home slider (once any is promoted, only promoted shows appear there) */
     setSlider: (id: string, on: boolean) =>
       request<{ on_slider: boolean }>(`/live/${id}/slider`, { method: "POST", body: JSON.stringify({ on }) }),
@@ -220,13 +223,15 @@ export interface Title {
 export interface HomeRails { upcoming: Title[]; previous: Title[];
   concerts: Title[]; album_releases: Title[]; listening: Title[];
   screenings: Title[]; sound_baths: Title[]; }
-export interface Playback { live_state: "scheduled" | "on_air" | "ended"; hls_url: string | null; token: string | null; starts_at?: string; replay_state?: string | null; }
+export interface Roll { preroll: { on: boolean; message: string; starts_at: string | null }; postroll: { message: string } }
+export interface Playback extends Partial<Roll> { live_state: "scheduled" | "on_air" | "ended"; hls_url: string | null; token: string | null; starts_at?: string; replay_state?: string | null; }
 export interface IngestInfo { server_url: string; other_servers?: string[]; public_server?: string | null; stream_key: string; playback_id: string; }
 export interface MyLivestream { id: string; slug: string; title: string; status: string;
   live_state: "scheduled" | "on_air" | "ended"; starts_at: string | null;
   performer_name: string | null; venue: string | null; rent_credits: number; view_count: number;
   synopsis?: string | null; category?: string; poster_url?: string | null; is_free?: boolean;
-  on_slider?: boolean; ingest: IngestInfo | null; }
+  on_slider?: boolean; ingest: IngestInfo | null;
+  preroll_on?: boolean; preroll_message?: string | null; postroll_message?: string | null; }
 export interface NewLivestream { title: string; synopsis?: string; category: string;
   performer_name?: string; venue?: string; starts_at: string; rent_credits?: number;
   is_free?: boolean; poster_url?: string; }

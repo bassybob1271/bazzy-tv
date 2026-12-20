@@ -39,6 +39,10 @@ MAX_CAMS = 8
 HOLD_NS = int(float(os.environ.get("MIX_HOLD_SECONDS", 2)) * Gst.SECOND)   # last picture held this long
 RETRY_MS = 3000
 VIDEO_KBPS = int(os.environ.get("MIX_VIDEO_KBPS", 4500))
+# NDI: the program goes out on the network as one NDI source (e.g. into a YoloBox NDI input), and with
+# MIX_NDI_EACH=1 every phone also goes out as its own source. Needs NDI's runtime (libndi) installed.
+NDI_NAME = os.environ.get("MIX_NDI", "").strip()            # e.g. "Bazzy Phones"; empty = off
+NDI_EACH = os.environ.get("MIX_NDI_EACH", "") in ("1", "true", "yes")
 
 Gst.init(None)
 _out_lock = threading.Lock()
@@ -246,6 +250,55 @@ class Mixer:
         self.pipe.set_state(Gst.State.PLAYING)
         self.show_only(self.program)
         self.apply_audio()
+        self.ndi = {}
+        if NDI_NAME:
+            self.start_ndi("pgm", NDI_NAME, "bbpgm", "bbpgma")
+            if NDI_EACH:
+                for n in range(1, MAX_CAMS + 1):
+                    self.start_ndi(n, f"{NDI_NAME} {n}", f"bbv{n}", f"bba{n}")
+
+    # ── NDI out ─────────────────────────────────────────────────────────────────────────────────
+    def start_ndi(self, key, name, vch, ach):
+        if not has("ndisink"):
+            log("ndi: GStreamer has no NDI plugin")
+            return False
+        desc = (
+            f"intervideosrc channel={vch} timeout={HOLD_NS} ! videoconvert ! {VCAPS} ! videoconvert ! "
+            f"video/x-raw,format=UYVY ! queue max-size-buffers=3 leaky=downstream ! ndisinkcombiner name=c ! "
+            f'ndisink ndi-name="{name}" '
+            f"interaudiosrc channel={ach} ! audioconvert ! audioresample ! {ACAPS} ! audioconvert ! "
+            f"queue max-size-time=200000000 leaky=downstream ! c.audio"
+        )
+        try:
+            p = Gst.parse_launch(desc)
+        except GLib.Error as e:
+            log(f"ndi {name}: {e}")
+            return False
+        self.ndi[key] = p
+
+        def on_msg(_bus, msg):
+            if msg.type in (Gst.MessageType.ERROR, Gst.MessageType.EOS) and self.ndi.get(key) is p:
+                err = msg.parse_error()[0].message if msg.type == Gst.MessageType.ERROR else "ended"
+                log(f"ndi {name}: {err}; retrying (is NDI's runtime installed?)")
+                p.get_bus().remove_signal_watch()
+                p.set_state(Gst.State.NULL)
+                self.ndi.pop(key, None)
+                GLib.timeout_add(10000, lambda: self.start_ndi(key, name, vch, ach))
+        bus = p.get_bus()
+        bus.add_signal_watch()
+        bus.connect("message", on_msg)
+        if p.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
+            on_msg(None, Gst.Message.new_eos(p))
+            return False
+        log(f"ndi: sending \"{name}\"")
+        emit(type="ndi", name=name, on=True)
+        return False
+
+    def stop_ndi(self):
+        for p in list(self.ndi.values()):
+            p.get_bus().remove_signal_watch()
+            p.set_state(Gst.State.NULL)
+        self.ndi.clear()
 
     def check_cams(self):
         for c in self.cams:
@@ -487,6 +540,7 @@ if __name__ == "__main__":
     finally:
         mixer.set_output(None)
         mixer.set_bus(None)
+        mixer.stop_ndi()
         for cam in mixer.cams:
             cam.stop()
         mixer.pipe.set_state(Gst.State.NULL)

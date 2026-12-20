@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bazzy · Countdown</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; }
+  body.mouse { cursor: default; }
+  video { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; }
+  .bar { position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); height: 25.9vh; background: #000;
+         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2vh; }
+  .title { color: #fff; font: 800 min(5.9vh, 4.6vw)/1 -apple-system, "Helvetica Neue", Arial, sans-serif; letter-spacing: .04em; }
+  .tc { color: #f5c842; font: 700 min(12vh, 9.5vw)/1 ui-monospace, Menlo, "SF Mono", monospace; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .set { position: fixed; right: 2vw; bottom: 2vh; color: #fff; background: #000c; border: 1px solid #fff4; border-radius: 10px;
+         padding: 10px 12px; font: 15px -apple-system, sans-serif; display: none; gap: 8px; align-items: center; }
+  body.mouse .set { display: flex; }
+  .set input { font: inherit; width: 110px; padding: 5px 7px; border-radius: 6px; border: 1px solid #fff4; background: #111; color: #fff; }
+  .set button { font: inherit; padding: 5px 10px; border-radius: 6px; border: 0; background: #c8213b; color: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+<video id="v" src="/preroll/bars.mp4" autoplay muted loop playsinline></video>
+<div class="bar"><div class="title" id="title">GET READY FOR BAZZY</div><div class="tc" id="tc">00:00:00:00</div></div>
+<div class="set">Show at <input id="at" placeholder="8:00 pm"> <button id="ok">Set</button> <span id="note"></span>
+  <span style="opacity:.6">· double-click: full screen</span></div>
+<script>
+// Counts down to the show time from this computer's clock, in SMPTE style (hours:minutes:seconds:frames at 30 fps).
+// Set the time with ?at=20:00 (or 8pm, 8:30 pm) in the address, or in the box that shows when the mouse moves.
+const FPS = 30, $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
+if (q.get('title')) $('title').textContent = q.get('title');
+function parse(s) {
+  const m = String(s || '').trim().toLowerCase().match(/^(\d{1,2})(?::(\d\d))?\s*(am|pm)?$/);
+  if (!m) return null;
+  let h = Number(m[1]) % (m[3] ? 12 : 24); if (m[3] === 'pm') h += 12;
+  const d = new Date(); d.setHours(h, Number(m[2] || 0), 0, 0);
+  if (d - Date.now() < -6 * 3600e3) d.setDate(d.getDate() + 1);   // a time well past today means tomorrow
+  return d;
+}
+let target = parse(q.get('at') || localStorage.getItem('bazzyShowAt'));
+$('at').value = q.get('at') || localStorage.getItem('bazzyShowAt') || '';
+const two = (n) => String(n).padStart(2, '0');
+function tick() {
+  let ms = target ? Math.max(0, target - Date.now()) : 0;
+  const f = Math.floor((ms % 1000) / (1000 / FPS)), s = Math.floor(ms / 1000);
+  $('tc').textContent = `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}:${two(f)}`;
+  requestAnimationFrame(tick);
+}
+tick();
+$('ok').onclick = () => {
+  const d = parse($('at').value);
+  if (!d) { $('note').textContent = 'try 8:00 pm or 20:00'; return; }
+  target = d; localStorage.setItem('bazzyShowAt', $('at').value); $('note').textContent = '✓';
+};
+$('at').onkeydown = (e) => { if (e.key === 'Enter') $('ok').click(); };
+let hide;
+addEventListener('mousemove', () => { document.body.classList.add('mouse'); clearTimeout(hide); hide = setTimeout(() => document.body.classList.remove('mouse'), 2500); });
+addEventListener('dblclick', (e) => { if (e.target.closest('.set')) return; document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); });
+</script>
+</body>
+</html>

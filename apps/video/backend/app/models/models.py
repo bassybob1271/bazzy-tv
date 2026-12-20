@@ -233,6 +233,11 @@ class Title(Base):
     playback_id    = Column(String(32), unique=True, index=True)  # public: /hls/live/<playback_id>/
     stream_key     = Column(String(64))                  # secret: only the artist's ATEM knows it
     on_slider      = Column(Boolean, nullable=False, default=False, server_default="false")  # promoted on Live's home slider
+    # Pre-roll / post-roll on Bazzy Live's player: colour bars with a message (and, before the show, a countdown
+    # to starts_at). The engineer runs the pre-roll from the switcher; the post-roll shows once the show ends.
+    preroll_on       = Column(Boolean, nullable=False, default=False, server_default="false")
+    preroll_message  = Column(String(120))
+    postroll_message = Column(String(120))
 
     @property
     def is_show(self) -> bool:
