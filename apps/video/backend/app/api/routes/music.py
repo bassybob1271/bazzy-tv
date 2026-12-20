@@ -1324,13 +1324,58 @@ def reply_link(m: MusicMessage) -> str:
     return f"{settings.MUSIC_SITE_URL.rstrip('/')}/reply?t={tok}"
 
 
-DEMO_MAIL_DOMAIN = "@demo.bazzy.tv"   # invented demo people: their messages wait in the Bazzy inbox only
+DEMO_MAIL_DOMAIN = "@demo.bazzy.tv"   # invented demo people: no email; they answer in the Bazzy inbox themselves
+
+
+def _is_demo_person(u: Optional[User]) -> bool:
+    return bool(u and u.email and u.email.lower().endswith(DEMO_MAIL_DOMAIN))
+
+
+# A closed demo loop: write to an invented demo person through a song's credits (or reply to one) and they
+# answer in your Bazzy inbox a little later, in the spirit of what you sent. Nothing leaves Bazzy.
+_DEMO_ANSWERS = {
+    "hire": ["Thanks for reaching out{about}! I'm open in the next few weeks. What's the timeline and budget?",
+             "Love that you found me through the credits{about}. Send me a reference track and dates and I'll quote you.",
+             "Sounds great. I usually do this as a flat fee per song; happy to talk. When do you need it?"],
+    "sync": ["Thanks for the interest{about}. Master and publishing are both set on the song, so the rate on the page works for us.",
+             "Appreciate the offer{about}! Can you tell me a little more about the campaign and where it will run?"],
+    "vip":  ["You're the best, thanks for being in the VIP crew 🙏", "See you at the show! I'll play that one for you."],
+    "message": ["Hey, thanks for the message{about}! Means a lot.", "Appreciate you reaching out. Let's keep in touch here.",
+                "Thank you! Happy to connect{about}."],
+}
+_DEMO_FOLLOWUPS = ["Perfect, talk soon.", "Got it, thanks!", "Sounds good to me. 🙌", "Great, let's do it."]
+
+
+def _demo_answer(sender_id: str, demo_id: str, reply_to_id: str, kind: str, subject: Optional[str], track_id: Optional[str], about: str,
+                 first: bool):
+    """A demo person answers after 15–45 seconds (fire and forget; on its own database session)."""
+    import asyncio, random
+    from app.db.database import AsyncSessionLocal
+
+    async def run():
+        await asyncio.sleep(random.uniform(15, 45))
+        try:
+            async with AsyncSessionLocal() as db:
+                pool = _DEMO_ANSWERS.get(kind) or _DEMO_ANSWERS["message"]
+                text = (random.choice(pool) if first else random.choice(_DEMO_FOLLOWUPS)).replace("{about}", about)
+                db.add(MusicMessage(id=str(uuid.uuid4()), sender_id=demo_id, recipient_id=sender_id, track_id=track_id,
+                                    reply_to_id=reply_to_id, kind=kind if kind in _DEMO_ANSWERS else "message", subject=subject, text=text))
+                await db.commit()
+        except Exception:
+            pass   # a demo nicety: never let it disturb anything real
+
+    try:
+        asyncio.get_running_loop().create_task(run())
+    except RuntimeError:
+        pass
 
 
 async def _deliver(db: AsyncSession, m: MusicMessage, sender: User, recipient: User, about: str, is_reply: bool):
     """Email the message on (with a private reply link). It's also in both people's Bazzy inbox."""
     from app.services import mailer
-    if recipient.email.lower().endswith(DEMO_MAIL_DOMAIN):
+    if _is_demo_person(recipient):
+        if not _is_demo_person(sender):
+            _demo_answer(sender.id, recipient.id, m.id, m.kind or "message", m.subject, m.track_id, about, first=not is_reply)
         return
     who = sender.display_name or "A Bazzy member"
     link = reply_link(m)
@@ -1581,9 +1626,12 @@ async def send_in_inbox(member_id: str, req: InboxSendIn, me: User = Depends(get
         # I'm one of their VIPs: a direct line, within my daily limit and while they take VIP messages
         from app.api.routes.music_vip import guard_vip_message
         await guard_vip_message(db, them.id, me)
-        db.add(MusicMessage(id=str(uuid.uuid4()), sender_id=me.id, recipient_id=them.id, kind="vip", subject="VIP",
-                            reply_to_id=last_theirs.id if last_theirs else None, text=req.text.strip()))
+        vm = MusicMessage(id=str(uuid.uuid4()), sender_id=me.id, recipient_id=them.id, kind="vip", subject="VIP",
+                          reply_to_id=last_theirs.id if last_theirs else None, text=req.text.strip())
+        db.add(vm)
         await db.commit()
+        if _is_demo_person(them) and not _is_demo_person(me):
+            _demo_answer(me.id, them.id, vm.id, "vip", "VIP", None, "", first=True)
         return {"status": "sent"}
     if not last_theirs:
         await message_member(member_id, MemberMessageIn(text=req.text, track_id=req.track_id, kind=req.kind, subject=req.subject), me, db)
