@@ -197,10 +197,11 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
         className="absolute right-2 bottom-12 sm:right-3 sm:bottom-16 md:right-5 md:bottom-20 w-[42px] sm:w-[54px] md:w-[72px] opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
 
 
-      {/* Greenhouse logo (white), bottom left, through the whole show; the bars card carries its own */}
-      {!(prerollUp && status !== "ended") && status !== "ended" && (
+      {/* Greenhouse logo (white), bottom left, level with the Bazzy logo (same height, centres lined up),
+          through the whole show and over the bars */}
+      {(
         <img src="/brand/greenhouse-white.png" alt="" aria-hidden="true" draggable={false}
-          className="absolute left-2 bottom-12 sm:left-3 sm:bottom-16 md:left-5 md:bottom-20 w-[34px] sm:w-[44px] md:w-[58px] opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
+          className="absolute left-2 bottom-14 sm:left-3 sm:bottom-[75px] md:left-5 md:bottom-[94px] w-[26px] sm:w-[33px] md:w-[44px] opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
       )}
 
       {/* LIVE badge */}
@@ -213,11 +214,11 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
 
       {/* Pre-roll: bars + message + countdown over the picture; the stream's sound (walk-in music) plays on */}
       {prerollUp && status !== "ended" && (
-        <BarsCard message={pre!.message} countTo={pre!.starts_at} />
+        <BarsCard message={pre!.message} countTo={pre!.starts_at} logo={null} />
       )}
       {/* Post-roll: the show has ended */}
       {status === "ended" && (
-        <BarsCard message={roll.postroll?.message || "THANKS FOR WATCHING"} note="The replay will appear on this page." />
+        <BarsCard message={roll.postroll?.message || "THANKS FOR WATCHING"} note="The replay will appear on this page." logo={null} />
       )}
 
       {/* Taster over (or no taster for visitors right now): ask for a free account */}
