@@ -15,7 +15,12 @@ export function smpte(ms: number) {
   return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}:${two(f)}`;
 }
 
-export function BarsCard({ message, countTo, note }: { message: string; countTo?: string | null; note?: string }) {
+/** Greenhouse logo in a home preview box: level with the Bazzy logo there (bottom right, w-9/md:w-12). */
+export const GH_BOX = "absolute left-2 bottom-3 md:left-2.5 md:bottom-4 w-7 md:w-9";
+
+export function BarsCard({ message, countTo, note, logo = GH_BOX }: { message: string; countTo?: string | null; note?: string;
+  /** where the Greenhouse logo sits; null when the player draws its own (level with its Bazzy logo) */
+  logo?: string | null }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!countTo) return;
@@ -30,8 +35,8 @@ export function BarsCard({ message, countTo, note }: { message: string; countTo?
     <div className="absolute inset-0 z-10 bg-black overflow-hidden pointer-events-none select-none">
       <video src="/brand/bars-loop.mp4" autoPlay muted loop playsInline className="absolute inset-0 w-full h-full object-cover" />
       {/* Greenhouse logo (white), lower left over the red bar */}
-      <img src="/brand/greenhouse-white.png" alt="" draggable={false}
-        className="absolute left-[2.6%] bottom-[4.6%] w-[9%] drop-shadow-[0_0_6px_rgba(0,0,0,0.35)]" />
+      {logo && <img src="/brand/greenhouse-white.png" alt="" draggable={false}
+        className={`${logo} drop-shadow-[0_0_6px_rgba(0,0,0,0.35)]`} />}
       <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 min-h-[30%] py-[2.2cqw] bg-black flex flex-col items-center justify-center gap-[1.2cqw] text-center px-[4cqw]">
         <div className="text-white font-extrabold tracking-wide leading-[1.1] text-[3.6cqw] [text-wrap:balance] max-w-[80cqw]">
           {message}

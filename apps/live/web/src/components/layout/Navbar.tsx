@@ -99,13 +99,6 @@ export function Navbar() {
               {l.label}
             </Link>
           ))}
-          <a
-            href={ABOUT_URL}
-            className="hidden md:block px-3 py-1.5 rounded text-sm font-semibold whitespace-nowrap text-white hover:bg-white/5 transition-colors"
-          >
-            About
-          </a>
-          <span data-bazzy-install="" className="hidden md:inline-flex ml-1" suppressHydrationWarning />
         </nav>
 
         {/* Spacer */}
@@ -123,10 +116,11 @@ export function Navbar() {
               {s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label}
             </a>
           ))}
-          <a href={ABOUT_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
+          {/* About + Install app: once, on the right (phones get them in the menu) */}
+          <a href={ABOUT_URL} className="hidden md:block px-3 py-1.5 rounded text-sm font-semibold whitespace-nowrap text-white hover:bg-white/5 transition-colors">
             About
           </a>
-          <span data-bazzy-install="" className="block py-2.5 border-b border-white/5" suppressHydrationWarning />
+          <span data-bazzy-install="" className="hidden md:inline-flex ml-1" suppressHydrationWarning />
         </nav>
 
         {/* Search */}
@@ -225,6 +219,10 @@ export function Navbar() {
               </Link>
             ))}
           </div>
+          <a href={ABOUT_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
+            About
+          </a>
+          <span data-bazzy-install="" className="block py-2.5 border-b border-white/5" suppressHydrationWarning />
           {isAuthenticated && (
             <>
               <Link href="/filmmaker" onClick={() => setMenuOpen(false)}
