@@ -7,6 +7,8 @@
  * again to go to the show's page at the ticket button. Shows without a
  * preview go straight to tickets; a show that's on air opens the player.
  */
+import { useRolls } from "@/components/player/useRolls";
+import { PrerollPreview } from "@/components/home/PrerollPreview";
 import { Preroll } from "@/components/player/Preroll";
 import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -108,6 +110,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
   const [previewing, setPreviewing] = useState<string | null>(null); // title id
   // A preview box (live show or off-air replays) sits top left: the slide text makes room for it.
   const [reelUp, setReelUp] = useState(false);
+  const rolls = useRolls();   // a pre-roll running: its bars and countdown take the preview box
   const boxed = !!current || reelUp;
 
   const count = slides.length;
@@ -255,7 +258,9 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
       <div className="absolute inset-x-0 top-20 z-30 pointer-events-none">
         <div className="max-w-[1440px] mx-auto px-6 md:px-16">
           <div className="pointer-events-auto w-fit">
-            {current ? <NowLivePreview show={current} /> : <ReelPreview onChange={setReelUp} />}
+            {current ? <NowLivePreview show={current} roll={rolls.find((r) => r.id === current.id)} />
+              : rolls[0] ? <PrerollPreview roll={rolls[0]} onChange={setReelUp} />
+              : <ReelPreview onChange={setReelUp} />}
           </div>
         </div>
       </div>

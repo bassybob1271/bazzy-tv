@@ -535,6 +535,17 @@ async def set_preroll(
     return _roll(t)
 
 
+@router.get("/rolls")
+async def running_prerolls(db: AsyncSession = Depends(get_db)):
+    """Public: shows with a pre-roll running right now, so the home page and show pages can put the bars up
+    even before the stream starts (nothing secret here: what viewers will see anyway)."""
+    rows = (await db.execute(select(Title).where(
+        Title.preroll_on.is_(True), Title.status == ContentStatus.LIVE, Title.live_state != LiveState.ENDED,
+    ))).scalars().all()
+    return [{"id": t.id, "slug": t.slug, "title": t.title, "performer_name": t.performer_name,
+             "live_state": t.live_state.value if t.live_state else None, **_roll(t)["preroll"]} for t in rows]
+
+
 def _roll(t: Title) -> dict:
     return {"preroll": {"on": bool(t.preroll_on), "message": t.preroll_message or "GET READY FOR BAZZY",
                         "starts_at": t.starts_at},

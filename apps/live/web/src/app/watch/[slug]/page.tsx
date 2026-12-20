@@ -8,6 +8,8 @@ import { Preroll } from "@/components/player/Preroll";
 import { TitleCard } from "@/components/ui/TitleCard";
 import { ShareButton } from "@/components/ui/ShareButton";
 import { LivePlayer } from "@/components/player/LivePlayer";
+import { BarsCard } from "@/components/player/BarsCard";
+import { useRolls } from "@/components/player/useRolls";
 import { CAT_COLORS, LIVE_RED, categoryLabel, countdown, hasReplay, isNoShow, isOnAir, isReplay, isUpcoming, showTime } from "@/lib/live";
 
 function StarRating({ value, onRate }: { value: number; onRate: (v: number) => void }) {
@@ -61,6 +63,7 @@ export default function WatchPage() {
   const [inWatchlist, setInWatchlist] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
   const [showPlayer, setShowPlayer] = useState(false);
+  const rolls = useRolls();
   const [highlightRent, setHighlightRent] = useState(false);
 
   // The player opens at the top of the page; on phones the Play button is
@@ -216,8 +219,20 @@ export default function WatchPage() {
 
   return (
     <div className="max-w-[1440px] mx-auto fade-up">
+      {/* Pre-roll running before the stream starts: the bars and countdown in place of the poster */}
+      {!showPlayer && !onAir && title && rolls.some((r) => r.id === title.id) && (() => {
+        const r = rolls.find((x) => x.id === title.id)!;
+        return (
+          <div className="bg-black">
+            <div className="relative aspect-video w-full max-h-[75vh] mx-auto [container-type:inline-size]">
+              <BarsCard message={r.message} countTo={r.starts_at} />
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Hero backdrop */}
-      {!showPlayer && (
+      {!showPlayer && !(!onAir && title && rolls.some((r) => r.id === title.id)) && (
         <div className="relative h-[55vh] min-h-[400px] overflow-hidden">
           {title.backdrop_url ? (
             <img src={title.backdrop_url} alt="" className="w-full h-full object-cover" />
