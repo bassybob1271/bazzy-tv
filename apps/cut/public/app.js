@@ -205,6 +205,7 @@ v.ondblclick = () => {
 // buttons never keep the keyboard focus: otherwise Space both presses the focused button and
 // toggles play, and the two cancel out (play "sticks")
 document.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+for (const el of document.querySelectorAll('input[type=checkbox], input[type=range]')) el.addEventListener('change', () => el.blur());
 const playLabel = () => ($('play').textContent = v.paused ? '▶︎' : v.readyState < 3 ? '…' : '❚❚');
 v.onplay = playLabel; v.onpause = playLabel; v.onplaying = playLabel; v.onwaiting = playLabel; v.oncanplay = playLabel;
 let flashT;
@@ -313,7 +314,7 @@ $('unCut').onclick = () => removeCut(selCut);
 $('undo').onclick = undo;
 
 document.addEventListener('keydown', (e) => {
-  if ($('ed').hidden || e.target.tagName === 'INPUT') return;
+  if ($('ed').hidden || (e.target.tagName === 'INPUT' && !/^(checkbox|range|radio)$/.test(e.target.type)) || /^(TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const k = e.key;
   if (k === ' ') { e.preventDefault(); if (!e.repeat) togglePlay(); }
   else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); seek(v.currentTime + (k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 60 : 5)); }
