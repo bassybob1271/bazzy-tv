@@ -93,6 +93,9 @@ function LoginForm() {
             </button>
           </form>
 
+          <p className="text-sm text-center mt-4">
+            <a href="https://video.bazzy.tv/auth/forgot" className="text-[#F5C842] hover:underline">Forgot password?</a>
+          </p>
           <p className="text-sm text-center text-[#7A7F96] mt-6">
             Don't have an account?{" "}
             <Link href="/auth/register" className="text-[#F5C842] hover:underline">Join Bazzy Chat</Link>

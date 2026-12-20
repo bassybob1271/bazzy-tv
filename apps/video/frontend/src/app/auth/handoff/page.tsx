@@ -38,6 +38,10 @@ function Handoff() {
     if (isAuthenticated && token && userId && role && stillValid(token)) {
       const f = new URLSearchParams({ token, user_id: userId, role, next });
       window.location.replace(`${peer}/auth/callback#${f}`);
+    } else if (params.get("login") === "1") {
+      // Not signed in here yet: sign in (Google, Apple or password), then come back through this handoff
+      const back = `/auth/handoff?to=${encodeURIComponent(params.get("to") ?? "")}&next=${encodeURIComponent(next)}`;
+      window.location.replace(`/auth/login?redirect=${encodeURIComponent(back)}`);
     } else {
       window.location.replace(`${peer}${next}${next.includes("?") ? "&" : "?"}sso=none`);
     }

@@ -84,8 +84,8 @@ button.ip.ok{color:#07070a;background:var(--cyan)}
     <div class="tag">Bazzy staff only</div>
     <h1>Team</h1>
     <p class="sub" style="margin:0">The back office for the Bazzy crew. Sign in with your Bazzy TV account.</p>
-    <a class="btn full" href="https://video.bazzy.tv/auth/handoff?to=team&amp;next=/">Continue with Bazzy TV</a>
-    <p class="muted" style="font-size:12.5px;margin:10px 0 0;text-align:center">Uses the account you're signed in with on video.bazzy.tv, Google sign-in included.</p>
+    <a class="btn full" href="https://video.bazzy.tv/auth/handoff?to=team&amp;next=/&amp;login=1">Sign in with Google or Bazzy TV</a>
+    <p class="muted" style="font-size:12.5px;margin:10px 0 0;text-align:center">Takes you to Bazzy TV's sign-in (Google, Apple or password) and brings you straight back.</p>
     <div class="muted" style="display:flex;align-items:center;gap:10px;margin:18px 0 0;font-size:12px"><span style="flex:1;height:1px;background:var(--line)"></span>or with a password<span style="flex:1;height:1px;background:var(--line)"></span></div>
     <label for="email">Email</label>
     <input id="email" name="username" type="email" required autocomplete="username" inputmode="email">
@@ -93,6 +93,7 @@ button.ip.ok{color:#07070a;background:var(--cyan)}
     <input id="pw" name="password" type="password" required autocomplete="current-password">
     <button class="btn full ghost" id="go" type="submit">Open</button>
     <div class="err" id="err" role="alert"></div>
+    <p class="muted" style="font-size:12.5px;margin:6px 0 0">Forgot it? <a href="https://video.bazzy.tv/auth/forgot">Reset your password</a>.</p>
   </form>
 </main>
 
@@ -159,7 +160,7 @@ button.ip.ok{color:#07070a;background:var(--cyan)}
     try {
       const body = new URLSearchParams({ username: $("email").value.trim(), password: $("pw").value });
       const r = await fetch(`${API}/auth/token`, { method: "POST", body });
-      if (r.status === 401) throw new Error("That email and password don't match. If you sign in with Google, use Continue with Bazzy TV.");
+      if (r.status === 401) throw new Error("That email and password don't match. Signed up with Google? Use Sign in with Google or Bazzy TV above.");
       if (!r.ok) throw new Error(r.status >= 500 ? `Bazzy is restarting (${r.status}). Try again in a minute.` : `Sign-in failed (${r.status}).`);
       token = (await r.json()).access_token;
       sessionStorage.setItem(KEY, token);
