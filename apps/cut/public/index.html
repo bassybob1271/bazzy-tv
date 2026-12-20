@@ -5,12 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bazzy Cut</title>
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="brand/icons/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="brand/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Bazzy Cut">
+<script src="brand/icons/bazzy-install.js" defer></script>
+<meta name="theme-color" content="#E8711E">
 </head>
 <body>
 <header>
   <b class="logo">BAZZY <span>CUT</span></b>
   <span id="title" class="dim">Pick a recording</span>
   <span class="grow"></span>
+  <span data-bazzy-install></span>
   <button id="back" hidden>← Recordings</button>
 </header>
 
@@ -35,6 +42,17 @@
       <div id="anal"></div>
       <p id="pv" class="dim"></p>
       <div id="sugg"></div>
+      <div id="smart">
+        <hr>
+        <div class="row"><b>Still shots</b><span class="grow"></span><button id="stFind">Find still shots</button></div>
+        <div id="stStat" class="dim"></div>
+        <hr>
+        <b>Supercut</b>
+        <div class="row"><input id="scFrom" placeholder="8:20 pm" style="width:80px"><span class="dim">to</span><input id="scTo" placeholder="9:20 pm" style="width:80px"></div>
+        <div class="row"><input id="scLen" value="3.5" style="width:44px"><span class="dim">min · clips</span><input id="scMin" value="3" style="width:34px"><span class="dim">–</span><input id="scMax" value="8" style="width:34px"><span class="dim">s</span></div>
+        <div class="row"><label class="dim"><input type="checkbox" id="scEdit" checked> skip what's cut</label><span class="grow"></span><button id="scGo" class="red">Make supercut</button></div>
+        <div id="scStat" class="dim"></div>
+      </div>
       <hr>
       <label class="dim">Version name</label>
       <input id="vname" placeholder="Full show">

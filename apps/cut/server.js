@@ -262,6 +262,8 @@ const keepsOf = (cuts, duration) => {
 
 // ── Export: a new file in "Edits" beside the original ────────────────────────────────────────────
 const exports_ = new Map();   // id → { progress, done, error, file }
+// still-shot finder and the energy supercut (smart.js)
+const S = require('./smart')({ FFMPEG, CACHE, VIDEO_EXT, fileFor: (id) => fileFor(id), probe, cacheDir, log });
 
 async function exportEdit(id, version, mode) {
   const cur = exports_.get(id);
@@ -332,7 +334,7 @@ async function exportEdit(id, version, mode) {
 }
 
 // ── HTTP ─────────────────────────────────────────────────────────────────────────────────────────
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg',
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
   '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.m4v': 'video/mp4', '.mkv': 'video/x-matroska', '.ts': 'video/mp2t' };
 
 const send = (res, code, body, type = 'application/json') => {
@@ -395,6 +397,7 @@ const server = http.createServer(async (req, res) => {
         id, name: path.basename(p), info, marks, edit: await readEdit(p), clock: await readClock(p),
         analyzing: job && !job.done ? job.progress : null, analyzeError: job?.error || null, export: exports_.get(id) || null,
         preview: fs.existsSync(previewOf(p)) ? 'ready' : proxies.get(id) ? proxies.get(id) : null,
+        stills: await S.stillsOf(id), stillsJob: S.stillJobs.get(id) || null, supercut: S.superJobs.get(id) || null,
       });
     }
     if (what === 'peaks') { const st = await fsp.stat(p); return send(res, 200, await fsp.readFile(path.join(cacheDir(p, st), 'peaks.bin')), 'application/octet-stream'); }
@@ -414,6 +417,8 @@ const server = http.createServer(async (req, res) => {
       await fsp.rename(tmp, p + '.bazzycut.json');
       return send(res, 200, { ok: true, edit, keeps: keepsOf(edit.cuts, info.duration) });
     }
+    if (what === 'stills' && req.method === 'POST') return send(res, 200, await S.findStills(id));
+    if (what === 'supercut' && req.method === 'POST') return send(res, 200, await S.supercut(id, await body(req)));
     if (what === 'export' && req.method === 'POST') { const b = await body(req); return send(res, 200, await exportEdit(id, b.name, b.mode === 'exact' ? 'exact' : 'fast')); }
     return send(res, 404, { error: 'Not found' });
   } catch (e) {
