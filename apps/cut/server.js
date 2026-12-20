@@ -312,14 +312,19 @@ async function body(req) {
 }
 
 // the recording itself, with byte ranges so the player can seek anywhere in a 9-hour file
+let lastUA = '';
 async function stream(req, res, p) {
+  const ua = String(req.headers['user-agent'] || '');
+  if (ua !== lastUA) { lastUA = ua; log(`player: ${/Safari/.test(ua) && !/Chrome/.test(ua) ? 'Safari' : /Chrome/.test(ua) ? 'Chrome' : ua.slice(0, 40)}, range ${req.headers.range || 'none'}`); }
   const st = await fsp.stat(p);
   const type = TYPES[path.extname(p).toLowerCase()] || 'application/octet-stream';
   const m = String(req.headers.range || '').match(/bytes=(\d*)-(\d*)/);
   if (!m) { res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Accept-Ranges': 'bytes' }); return fs.createReadStream(p).pipe(res); }
-  let start = m[1] ? Number(m[1]) : st.size - Number(m[2]);
-  let end = m[1] && m[2] ? Number(m[2]) : st.size - 1;
-  end = Math.min(end, st.size - 1, start + 32 * 1024 * 1024 - 1);
+  // a range the browser spelled out is sent exactly (Safari stalls on anything else); an open-ended one
+  // ("bytes=N-", Chrome) gets 32 MB at a time
+  const start = m[1] ? Number(m[1]) : Math.max(0, st.size - Number(m[2]));
+  let end = m[1] && m[2] ? Number(m[2]) : m[1] ? start + 32 * 1024 * 1024 - 1 : st.size - 1;
+  end = Math.min(end, st.size - 1);
   if (start > end || start < 0) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
   res.writeHead(206, { 'Content-Type': type, 'Content-Length': end - start + 1, 'Accept-Ranges': 'bytes',
     'Content-Range': `bytes ${start}-${end}/${st.size}` });
