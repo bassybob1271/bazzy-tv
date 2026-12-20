@@ -172,23 +172,55 @@ wanted() {
 }
 
 # Convert the first video that isn't ready yet. Returns 1 when everything is ready.
+# Does a video have sound? 0 yes, 1 no (it really has none), 2 can't tell right now (BazzyBox restarting,
+# a network hiccup). Only a clear "no" gets a silent soundtrack; "can't tell" waits and tries again, so a
+# passing hiccup never leaves a concert clip looping without sound.
+has_audio() {
+  local src=$1; shift
+  local out rc
+  if [ -n "$FP" ]; then
+    out=$("$FP" -v error "$@" -select_streams a -show_entries stream=index -of csv=p=0 "$src" < /dev/null 2>/dev/null); rc=$?
+    [ $rc -ne 0 ] && return 2
+    [ -n "$out" ] && return 0 || return 1
+  fi
+  out=$("$FF" -nostdin -hide_banner "$@" -i "$src" < /dev/null 2>&1)
+  grep -q "Input #0" <<<"$out" || return 2
+  grep -q "Stream #.*Audio" <<<"$out" && return 0 || return 1
+}
+
 prepare_next() {
   local src out name
   while IFS=$'\t' read -r src out name; do
-    [ -s "$out" ] && continue
-    grep -Fxq "$out" "$READY/failed.txt" 2>/dev/null && continue
-    log "INF reel: preparing $name"
     local hdr=()
     case "$src" in http*) hdr=(-headers "X-Box-Internal: $(box_key)"$'\r\n') ;; esac
-    local vf; vf=$(clip_vf "$name")
-    local amap=(-map 0:v:0 -map 0:a:0) extra=()
-    if [ -z "$FP" ] || ! "$FP" -v error ${hdr[@]+"${hdr[@]}"} -select_streams a -show_entries stream=index -of csv=p=0 "$src" < /dev/null 2>/dev/null | grep -q .; then
-      amap=(-map 0:v:0 -map 1:a:0 -shortest); extra=(-f lavfi -i anullsrc=r=48000:cl=stereo)
+    if [ -s "$out" ]; then
+      # A clip made silent because its video had no sound: every 15 minutes, check whether it has sound now
+      # (a re-upload, or the first check was wrong) and remake it if so.
+      if [ -e "$out.noaudio" ] && [ -n "$(find "$out.noaudio" -mmin +15 2>/dev/null)" ]; then
+        touch "$out.noaudio"
+        if has_audio "$src" ${hdr[@]+"${hdr[@]}"}; then
+          log "INF reel: $name has sound now, remaking its clip"
+          rm -f "$out" "$out.noaudio"
+        fi
+      fi
+      [ -s "$out" ] && continue
     fi
+    grep -Fxq "$out" "$READY/failed.txt" 2>/dev/null && continue
+    local vf; vf=$(clip_vf "$name")
+    local amap=(-map 0:v:0 -map 0:a:0) extra=() silent=0
+    has_audio "$src" ${hdr[@]+"${hdr[@]}"}
+    case $? in
+      0) ;;
+      1) amap=(-map 0:v:0 -map 1:a:0 -shortest); extra=(-f lavfi -i anullsrc=r=48000:cl=stereo); silent=1
+         log "INF reel: $name has no sound; its clip plays silent" ;;
+      *) log "WRN reel: can't read $name right now; trying again shortly"; continue ;;
+    esac
+    log "INF reel: preparing $name"
     # A clip from START_SEC in; if the video is shorter than that, from the top.
     if { "$FF" -nostdin -loglevel error -y -ss "$START_SEC" ${hdr[@]+"${hdr[@]}"} -i "$src" ${extra[@]+"${extra[@]}"} -t "$MAX_SEC" "${amap[@]}" -vf "$vf" "${PREP_V[@]}" "${AUD[@]}" -movflags +faststart "$out.part.mp4" < /dev/null && [ "$(stat -f%z "$out.part.mp4" 2>/dev/null || echo 0)" -gt 2000 ]; } ||
        "$FF" -nostdin -loglevel error -y ${hdr[@]+"${hdr[@]}"} -i "$src" ${extra[@]+"${extra[@]}"} -t "$MAX_SEC" "${amap[@]}" -vf "$vf" "${PREP_V[@]}" "${AUD[@]}" -movflags +faststart "$out.part.mp4" < /dev/null; then
       mv "$out.part.mp4" "$out"
+      if [ $silent = 1 ]; then touch "$out.noaudio"; else rm -f "$out.noaudio"; fi
     else
       rm -f "$out.part.mp4"; printf '%s\n' "$out" >> "$READY/failed.txt"; log "ERR reel: couldn't convert $name, skipped"
     fi
@@ -208,12 +240,20 @@ build_list() {
   [ -s "$READY/list.next" ] || return 0
   for c in "$READY"/*.mp4; do
     [ -e "$c" ] || continue
-    cut -f2 "$READY/wanted.tsv" | grep -Fxq "$c" || rm -f "$c"
+    cut -f2 "$READY/wanted.tsv" | grep -Fxq "$c" || rm -f "$c" "$c.noaudio"
   done
 }
 
 # Older versions copied full-size originals here; they're no longer needed.
 for old in "$PL_DIR"/*; do [ -f "$old" ] && rm -f "$old"; done
+
+# Clips made silent by mistake before this check existed (a BazzyBox hiccup while converting): a clip that
+# is pure silence and isn't marked as a video with no sound is remade from its video.
+for c in "$READY"/*.mp4; do
+  [ -e "$c" ] && [ ! -e "$c.noaudio" ] || continue
+  peak=$("$FF" -nostdin -hide_banner -i "$c" -map 0:a:0 -af volumedetect -f null - 2>&1 | awk '/max_volume/{print int($5)}')
+  if [ -n "$peak" ] && [ "$peak" -le -90 ]; then log "INF reel: $(basename "$c") is silent, remaking it"; rm -f "$c"; fi
+done
 
 log "INF reel: starting (playlist ${DEFAULT_PLAYLIST} or $(head -1 "$PL_FILE" 2>/dev/null), folder $DIR)"
 pid=""
