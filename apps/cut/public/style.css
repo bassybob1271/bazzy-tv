@@ -37,3 +37,8 @@ canvas { display: block; width: 100%; background: var(--panel); border-radius: 6
 .player:fullscreen { max-height: none; border-radius: 0; aspect-ratio: auto; }
 .player:fullscreen video { object-fit: contain; }
 .player video { cursor: zoom-in; } .player:fullscreen video { cursor: zoom-out; }
+.audio { background: #0f1117; border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin: 8px 0; }
+.meters { display: grid; gap: 3px; }
+.meters .m { height: 8px; background: #1c1f29; border-radius: 3px; overflow: hidden; }
+.meters i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #3ecf6e 0 70%, #f5c14b 70% 88%, #ff3b48 88%); background-size: 260px 100%; transition: width .05s; }
+.audio .row { margin: 6px 0 0; } .audio input[type=range] { flex: 1; } #volv { min-width: 40px; text-align: right; }

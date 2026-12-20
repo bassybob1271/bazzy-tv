@@ -253,6 +253,48 @@ v.ontimeupdate = () => {
   draw();
 };
 
+// ── Sound: meters (left / right) and a volume that can boost quiet recordings to 200% ─────────────
+let actx = null, gain = null, anL = null, anR = null;
+function audioSetup() {
+  if (actx) { actx.resume(); return; }
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = actx.createMediaElementSource(v);
+    gain = actx.createGain();
+    const split = actx.createChannelSplitter(2);
+    anL = actx.createAnalyser(); anR = actx.createAnalyser(); anL.fftSize = anR.fftSize = 1024;
+    src.connect(gain); gain.connect(actx.destination); gain.connect(split);
+    split.connect(anL, 0); split.connect(anR, 1);
+    applyVol(); meterLoop();
+  } catch (e) { $('snote').textContent = 'Meters unavailable in this browser'; }
+}
+const level = (an, buf) => { an.getFloatTimeDomainData(buf); let p = 0; for (const x of buf) p = Math.max(p, Math.abs(x)); return p; };
+function meterLoop() {
+  const b = new Float32Array(1024);
+  let silentFor = 0;
+  const tick = () => {
+    const l = level(anL, b), r = level(anR, b);
+    const w = (p) => Math.max(0, Math.min(100, (20 * Math.log10(p || 1e-6) + 60) / 60 * 100));   // -60…0 dB
+    $('mL').style.width = w(l) + '%'; $('mR').style.width = w(r) + '%';
+    // the page is sending sound: say where to look if nothing is heard
+    if (!v.paused && !v.muted && Math.max(l, r) > 0.02) silentFor = 0; else silentFor++;
+    $('snote').textContent = v.muted ? (v.playbackRate > 2 ? 'Sound off above 2× (press 1 for normal speed)' : 'Muted')
+      : !v.paused && silentFor > 120 ? 'Silent here in the recording' : !v.paused ? "Meters moving but can't hear it? Check the Mac's sound output (menu bar speaker)" : '';
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+function applyVol() {
+  const n = Number($('vol').value);
+  $('volv').textContent = n + '%';
+  if (gain) gain.gain.value = n / 100; else v.volume = Math.min(1, n / 100);
+  $('mute').textContent = v.muted || n === 0 ? '🔇' : '🔊';
+}
+$('vol').oninput = () => { if (v.muted && v.playbackRate <= 2) v.muted = false; applyVol(); };
+$('mute').onclick = () => { v.muted = !v.muted; applyVol(); };
+v.addEventListener('play', audioSetup);
+v.addEventListener('volumechange', applyVol);
+
 // Review speed: sound is muted above 2× (it's just noise), the playhead keeps skipping cuts
 const RATES = [1, 2, 4, 8, 16];
 function setRate(r) {
@@ -275,6 +317,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key;
   if (k === ' ') { e.preventDefault(); if (!e.repeat) togglePlay(); }
   else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); seek(v.currentTime + (k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 60 : 5)); }
+  else if (k === 'm' || k === 'M') $('mute').onclick();
   else if (k === 'l' || k === 'L') faster();
   else if (k === 'j' || k === 'J') slower();
   else if (k === 'k' || k === 'K') v.pause();

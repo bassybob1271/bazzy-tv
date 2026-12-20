@@ -27,6 +27,11 @@
       <div class="stat"><span>After cuts</span><b id="sEdit">–</b></div>
       <div class="stat"><span>Cuts</span><b id="sCuts">0</b></div>
       <label class="row"><input type="checkbox" id="preview" checked> Play the edit (skip cuts)</label>
+      <div class="audio">
+        <div class="meters"><div class="m"><i id="mL"></i></div><div class="m"><i id="mR"></i></div></div>
+        <div class="row"><button id="mute" title="M">🔊</button><input type="range" id="vol" min="0" max="200" value="100"><span id="volv" class="dim">100%</span></div>
+        <p id="snote" class="dim"></p>
+      </div>
       <div id="anal"></div>
       <p id="pv" class="dim"></p>
       <div id="sugg"></div>
@@ -58,7 +63,7 @@
   </div>
   <canvas id="over" height="22"></canvas>
   <canvas id="tl" height="170"></canvas>
-  <p class="dim keys">Double-click the picture for full screen (Esc to come back) · Space play · J / K / L slower, pause, faster (review at up to 16×) · 1–5 speed · ←/→ 5 s (⇧ 1 min) · drag on the timeline to select · I / O set in and out · X cut · click a cut and Delete to restore it · scroll to zoom, ⇧scroll to move · ⌘Z undo</p>
+  <p class="dim keys">Double-click the picture for full screen (Esc to come back) · M mute · Space play · J / K / L slower, pause, faster (review at up to 16×) · 1–5 speed · ←/→ 5 s (⇧ 1 min) · drag on the timeline to select · I / O set in and out · X cut · click a cut and Delete to restore it · scroll to zoom, ⇧scroll to move · ⌘Z undo</p>
 </main>
 <script src="app.js"></script>
 </body>
