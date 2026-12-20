@@ -36,7 +36,7 @@ export function SoundBubble({ muted, onToggle }: { muted: boolean; onToggle: () 
     <button
       type="button"
       onClick={onToggle}
-      className="flex-none h-7 px-2.5 rounded-full bg-black/55 backdrop-blur border border-white/20 flex items-center gap-1.5
+      className="flex-none h-7 px-2.5 rounded-full bg-black/55 backdrop-blur border border-white/20 flex items-center gap-1.5 whitespace-nowrap
                  text-[11px] font-semibold text-white hover:bg-black/80 hover:border-white/40 transition-colors"
       aria-label={muted ? "Turn sound on" : "Mute"}
       title={muted ? "Turn sound on" : "Mute"}

@@ -21,6 +21,21 @@ import { ReelPreview } from "@/components/home/ReelPreview";
 
 const ROTATE_MS = 5000;
 
+/** Show titles stay on one line: the longer the title, the smaller the type, then "…". */
+function titleSize(title: string, boxed: boolean, big: boolean) {
+  const n = title.length;
+  if (n <= 16) return boxed ? "text-2xl md:text-4xl xl:text-5xl" : big ? "text-4xl md:text-5xl xl:text-7xl" : "text-4xl md:text-5xl xl:text-6xl";
+  if (n <= 28) return "text-3xl md:text-4xl xl:text-5xl";
+  if (n <= 44) return "text-2xl md:text-3xl xl:text-4xl";
+  return "text-xl md:text-2xl xl:text-3xl";
+}
+
+/** The artist line repeats the title when every name in it is already in the title ("A, B & C" vs "A · B · C"). */
+function sameNames(performers: string, title: string) {
+  const t = title.toLowerCase();
+  return performers.split(/\s*(?:·|,|&|\band\b|\+)\s*/i).map((x) => x.trim().toLowerCase()).filter(Boolean).every((n) => t.includes(n));
+}
+
 export interface Slide {
   title: Title;
   /** Show this pane as "next up" (the soonest show) */
@@ -221,8 +236,8 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
                       {slide.advance ? "Next up" : "Upcoming livestream"} · {countdown(t.starts_at)}
                     </span>
                   )}
-                  <h2 className={`font-black leading-[1.02] mb-3 text-balance break-words line-clamp-3 ${boxed ? "text-2xl md:text-4xl xl:text-5xl" : slide.advance ? "text-4xl md:text-5xl xl:text-7xl" : "text-4xl md:text-5xl xl:text-6xl"}`}>{t.title}</h2>
-                  {t.performer_name && t.performer_name !== t.title && (
+                  <h2 title={t.title} className={`font-black leading-[1.1] mb-3 whitespace-nowrap overflow-hidden text-ellipsis ${titleSize(t.title, boxed, !!slide.advance)}`}>{t.title}</h2>
+                  {t.performer_name && !sameNames(t.performer_name, t.title) && (
                     <p className="text-white text-lg md:text-xl xl:text-2xl font-semibold mb-3 line-clamp-2 text-balance">{t.performer_name}</p>
                   )}
                   <p className="text-white/85 text-sm md:text-lg mb-1">{showTime(t.starts_at)}</p>

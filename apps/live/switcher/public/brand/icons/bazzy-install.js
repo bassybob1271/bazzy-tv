@@ -59,11 +59,16 @@
     var slots = document.querySelectorAll('[data-bazzy-install]'), seen = false;
     slots.forEach(function (s) { if (!s.firstChild) s.appendChild(button()); if (s.offsetParent !== null) seen = true; });
     if (seen) return;   // a slot shows on screen (menu bar); otherwise (phones: menu closed) add the corner pill
-    if (store.get('bz-install-closed') || document.querySelector('.bz-pill')) return;
+    // Phones: a small "Add app" pill, once per visit, that slides away by itself after 10 s so it never
+    // sits on top of buttons like Get tickets (the full button is always in the ☰ menu).
+    var seenThisVisit = false; try { seenThisVisit = sessionStorage.getItem('bz-pill') === '1'; sessionStorage.setItem('bz-pill', '1'); } catch (e) {}
+    if (seenThisVisit || store.get('bz-install-closed') || document.querySelector('.bz-pill')) return;
     var p = document.createElement('div'); p.className = 'bz-pill';
     var x = document.createElement('button'); x.className = 'bz-x'; x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.textContent = '×';
     x.onclick = function () { store.set('bz-install-closed', '1'); p.remove(); };
-    p.appendChild(button()); p.appendChild(x); document.body.appendChild(p);
+    var pb = button(); pb.lastChild.textContent = phone ? 'Add app' : 'Install app';
+    p.appendChild(pb); p.appendChild(x); document.body.appendChild(p);
+    setTimeout(function () { p.style.transition = 'opacity .4s'; p.style.opacity = '0'; setTimeout(function () { p.remove(); }, 450); }, 10000);
   }
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; });
   window.addEventListener('appinstalled', function () { document.querySelectorAll('.bz-inst,.bz-pill').forEach(function (el) { el.remove(); }); });
