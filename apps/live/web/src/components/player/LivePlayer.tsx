@@ -12,6 +12,8 @@ import Hls from "hls.js";
 import { api, Title, Roll } from "@/lib/api";
 import { BarsCard } from "./BarsCard";
 import { LIVE_RED } from "@/lib/live";
+import { useStore } from "@/store/useStore";
+import { JoinCard } from "./JoinCard";
 
 const RETRY_MS = 5000;
 
@@ -33,6 +35,30 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
   }, [title.id]);
   const pre = roll.preroll;
   const prerollUp = !!pre?.on && (!pre.starts_at || new Date(pre.starts_at).getTime() > now);
+
+  // Free taster for visitors who aren't signed in: the pre-roll is free, then `taster` seconds of the show
+  // (kept per show in this browser, so a reload doesn't start it over), then the free-account card.
+  const { isAuthenticated } = useStore();
+  const [taster, setTaster] = useState<number | null>(null);
+  const [tasterOver, setTasterOver] = useState(false);
+  const [hard, setHard] = useState(true);            // false on free shows: keep playing, just invite
+  const [invite, setInvite] = useState(false);       // the closable free-account invite (free shows)
+  const stopRef = useRef<() => void>(() => {});
+  const tasterKey = `bazzy-taster-${title.id}`;
+  useEffect(() => {
+    if (taster == null || tasterOver || isAuthenticated) return;
+    const t = setInterval(() => {
+      const v = videoRef.current;
+      if (!v || v.paused || prerollUp || status !== "playing") return;
+      const used = Number(localStorage.getItem(tasterKey) || 0) + 1;
+      localStorage.setItem(tasterKey, String(used));
+      if (used >= taster) {
+        setTasterOver(true);
+        if (hard) stopRef.current(); else setInvite(true);
+      }
+    }, 1000);
+    return () => clearInterval(t);
+  }, [taster, tasterOver, isAuthenticated, prerollUp, status, tasterKey, hard]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -70,6 +96,14 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
       }
       if (cancelled) return;
       setRoll({ preroll: pb.preroll, postroll: pb.postroll });
+      if (pb.preview_seconds) {
+        setTaster(pb.preview_seconds);
+        setHard(pb.preview_hard !== false);
+        const pre = pb.preroll, bars = !!pre?.on && (!pre.starts_at || new Date(pre.starts_at).getTime() > Date.now());
+        if (pb.preview_hard !== false && !bars && Number(localStorage.getItem(`bazzy-taster-${title.id}`) || 0) >= pb.preview_seconds) {
+          setTasterOver(true); return;   // already had the taster for this show
+        }
+      }
       if (pb.live_state === "ended") { setStatus("ended"); onEnded?.(); return; }
       if (pb.live_state !== "on_air" || !pb.hls_url) { scheduleRetry(); return; }
 
@@ -108,6 +142,15 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
       }
     }
 
+    stopRef.current = () => {
+      cancelled = true;
+      if (retry) clearTimeout(retry);
+      hls?.destroy();
+      hls = null;
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    };
     start();
     return () => {
       cancelled = true;
@@ -177,7 +220,11 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
         <BarsCard message={roll.postroll?.message || "THANKS FOR WATCHING"} note="The replay will appear on this page." />
       )}
 
-      {status !== "playing" && status !== "ended" && !prerollUp && (
+      {/* Taster over (or no taster for visitors right now): ask for a free account */}
+      {!isAuthenticated && ((tasterOver && hard) || status === "error") && <JoinCard slug={title.slug} />}
+      {!isAuthenticated && invite && <JoinCard slug={title.slug} small onClose={() => setInvite(false)} />}
+
+      {status !== "playing" && status !== "ended" && !prerollUp && !(tasterOver && hard) && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 text-center p-6">
           {status === "error" ? (
             <p className="text-sm text-white">{message}</p>

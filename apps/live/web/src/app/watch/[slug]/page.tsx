@@ -137,7 +137,8 @@ export default function WatchPage() {
   }, [slug, liveState, replayPending]);
 
   // Arriving from the home page's "now live" box or a replay card (?play=1): open the player
-  const autoPlay = !!title && hasAccess && (title.live_state === "on_air" || hasReplay(title));
+  const autoPlay = !!title && ((hasAccess && (title.live_state === "on_air" || hasReplay(title)))
+    || (!isAuthenticated && title.live_state === "on_air"));
   useEffect(() => {
     if (!autoPlay || new URLSearchParams(window.location.search).get("play") !== "1") return;
     setShowPlayer(true);
@@ -211,7 +212,8 @@ export default function WatchPage() {
   const upcoming = isUpcoming(title);
   const replay = isReplay(title);
   // Upcoming: a ticket is confirmed but there's nothing to play yet
-  const canPlay = hasAccess && (onAir || (replay && !!title.hls_master_url));
+  // Visitors who aren't signed in can open a show that's on air: the player gives them the free taster
+  const canPlay = (hasAccess && (onAir || (replay && !!title.hls_master_url))) || (!isAuthenticated && onAir);
   // While on air, joining costs join_credits (100) instead of the full ticket
   const ticketPrice = title.live_state === "on_air" ? (title.join_credits ?? title.rent_credits) : title.rent_credits;
   const canAffordRent = creditBalance >= ticketPrice;

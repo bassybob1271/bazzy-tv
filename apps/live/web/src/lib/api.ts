@@ -228,7 +228,11 @@ export interface HomeRails { upcoming: Title[]; previous: Title[];
 export interface RunningRoll { id: string; slug: string; title: string; performer_name: string | null; live_state: string | null;
   on: boolean; message: string; starts_at: string | null; }
 export interface Roll { preroll: { on: boolean; message: string; starts_at: string | null }; postroll: { message: string } }
-export interface Playback extends Partial<Roll> { live_state: "scheduled" | "on_air" | "ended"; hls_url: string | null; token: string | null; starts_at?: string; replay_state?: string | null; }
+export interface Playback extends Partial<Roll> { live_state: "scheduled" | "on_air" | "ended"; hls_url: string | null; token: string | null; starts_at?: string; replay_state?: string | null;
+  /** Not signed in: seconds of free taster before the player asks for a free account */
+  preview_seconds?: number;
+  /** Ticketed show: the taster ends the picture. Free show: it only brings up an invite the viewer can close. */
+  preview_hard?: boolean; }
 export interface IngestInfo { server_url: string; other_servers?: string[]; public_server?: string | null; stream_key: string; playback_id: string; }
 export interface MyLivestream { id: string; slug: string; title: string; status: string;
   live_state: "scheduled" | "on_air" | "ended"; starts_at: string | null;

@@ -27,7 +27,8 @@ function RegisterForm() {
       // Auto-login
       const res = await api.auth.login(email, password);
       login(res.access_token, res.user_id, res.role);
-      router.push(asFilmmaker ? "/filmmaker" : "/");
+      const next = searchParams.get("redirect");
+      router.push(asFilmmaker ? "/filmmaker" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
     } catch (e: any) {
       setError(e.message ?? "Registration failed");
     } finally {

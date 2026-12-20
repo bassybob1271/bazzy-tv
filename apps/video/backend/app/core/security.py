@@ -13,6 +13,7 @@ from app.models.models import User
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token")
+oauth2_optional = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token", auto_error=False)
 
 
 def hash_password(password: str) -> str:
@@ -78,3 +79,16 @@ async def get_admin_user(current_user: User = Depends(get_current_user)) -> User
     if current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Admin access required")
     return current_user
+
+
+async def get_optional_user(
+    token: Optional[str] = Depends(oauth2_optional),
+    db: AsyncSession = Depends(get_db),
+) -> Optional[User]:
+    """The signed-in user, or None for a visitor with no (or a bad) sign-in."""
+    if not token:
+        return None
+    try:
+        return await get_current_user(token=token, db=db)
+    except HTTPException:
+        return None
