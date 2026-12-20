@@ -128,6 +128,8 @@ export const api = {
     /** Take a show off the site (hidden, not deleted) / put it back */
     remove: (id: string) => request<{ status: string }>(`/live/${id}/remove`, { method: "POST" }),
     restore: (id: string) => request<{ status: string }>(`/live/${id}/restore`, { method: "POST" }),
+    /** Shows with a pre-roll running right now (public) */
+    rolls: () => request<RunningRoll[]>("/live/rolls"),
     /** Run or stop the pre-roll (colour bars, message, countdown to the show time) on viewers' players */
     preroll: (id: string, body: { on: boolean; message?: string; starts_at?: string; postroll_message?: string }) =>
       request<Roll>(`/live/${id}/preroll`, { method: "POST", body: JSON.stringify(body) }),
@@ -223,6 +225,8 @@ export interface Title {
 export interface HomeRails { upcoming: Title[]; previous: Title[];
   concerts: Title[]; album_releases: Title[]; listening: Title[];
   screenings: Title[]; sound_baths: Title[]; }
+export interface RunningRoll { id: string; slug: string; title: string; performer_name: string | null; live_state: string | null;
+  on: boolean; message: string; starts_at: string | null; }
 export interface Roll { preroll: { on: boolean; message: string; starts_at: string | null }; postroll: { message: string } }
 export interface Playback extends Partial<Roll> { live_state: "scheduled" | "on_air" | "ended"; hls_url: string | null; token: string | null; starts_at?: string; replay_state?: string | null; }
 export interface IngestInfo { server_url: string; other_servers?: string[]; public_server?: string | null; stream_key: string; playback_id: string; }

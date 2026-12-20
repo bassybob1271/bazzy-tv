@@ -7,6 +7,8 @@
  * sound, which anyone may watch. It starts muted (browsers block auto-playing sound);
  * the small sound bubble under the box turns it on. The full-quality show needs a ticket or a join.
  */
+import { BarsCard } from "@/components/player/BarsCard";
+import type { RunningRoll } from "@/lib/api";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Hls from "hls.js";
@@ -117,7 +119,7 @@ export function PreviewVideo({ src, muted = true }: { src: string; muted?: boole
   );
 }
 
-export function NowLivePreview({ show }: { show: Title }) {
+export function NowLivePreview({ show, roll }: { show: Title; roll?: RunningRoll }) {
   const router = useRouter();
   const { isAuthenticated, fetchWallet } = useStore();
   const [joining, setJoining] = useState(false);
@@ -145,7 +147,9 @@ export function NowLivePreview({ show }: { show: Title }) {
   return (
     // 16:9 box with only the LIVE badge on the video; the artist's name and Join sit below it
     <div className="w-56 sm:w-64 md:w-80 xl:w-96">
-    <div className="group relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60">
+    <div className="group relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60 [container-type:inline-size]">
+      {/* Pre-roll running: the bars and countdown over the picture (the walk-in music still plays) */}
+      {roll && <BarsCard message={roll.message} countTo={roll.starts_at} />}
       <button
         type="button"
         onClick={join}
