@@ -386,17 +386,16 @@ tl.addEventListener('wheel', (e) => {
 tl.onmousedown = (e) => {
   const x0 = e.offsetX, t0 = tOf(x0);
   const edge = cuts.findIndex((c) => Math.abs(xOf(c.start) - x0) < 6 || Math.abs(xOf(c.end) - x0) < 6);
-  let mode, which;
-  if (edge >= 0) { mode = 'edge'; which = Math.abs(xOf(cuts[edge].start) - x0) < 6 ? 'start' : 'end'; pushUndo(); }
-  else {
-    const inside = cuts.findIndex((c) => t0 >= c.start && t0 <= c.end);
-    if (inside >= 0 && e.offsetY < ROW.wave[1]) { selCut = inside; sel = null; draw(); }
-    mode = 'range'; selCut = inside; seek(t0);
-  }
+  // a click always moves the playhead; only a drag that starts on a cut's edge moves that edge
+  const which = edge >= 0 ? (Math.abs(xOf(cuts[edge].start) - x0) < 6 ? 'start' : 'end') : null;
+  const inside = cuts.findIndex((c) => t0 >= c.start && t0 <= c.end);
+  selCut = inside; sel = null; seek(t0);
+  let mode = null;   // decided once the mouse moves: 'edge' or 'range'
   const mm = (ev) => {
-    const r = tl.getBoundingClientRect(), t = tOf(ev.clientX - r.left);
+    const r = tl.getBoundingClientRect(), x = ev.clientX - r.left, t = tOf(x);
+    if (!mode) { if (Math.abs(x - x0) <= 3) return; mode = edge >= 0 ? 'edge' : 'range'; if (mode === 'edge') pushUndo(); }
     if (mode === 'edge') { cuts[edge][which] = t; draw(); }
-    else if (Math.abs(ev.clientX - r.left - x0) > 4) { sel = { start: Math.min(t0, t), end: Math.max(t0, t) }; selCut = -1; draw(); }
+    else { sel = { start: Math.min(t0, t), end: Math.max(t0, t) }; selCut = -1; draw(); }
   };
   const mu = () => { window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); if (mode === 'edge') { normalize(); changed(); } };
   window.addEventListener('mousemove', mm); window.addEventListener('mouseup', mu);
