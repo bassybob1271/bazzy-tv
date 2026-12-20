@@ -221,7 +221,9 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
 
       {!demoLogin && <div className="grid lg:grid-cols-2 gap-6">
         <MessageFans center={center} miles={miles} areaName={areaName} track={track} tracks={tracks} onSent={() => { load(); setSentKey((k) => k + 1); }} />
-        <PresaleForm center={center} miles={miles} areaName={areaName} onMade={load} />
+        <PresaleForm center={center} miles={miles} areaName={areaName} onMade={load} cities={data?.cities ?? []}
+          onCity={(c) => { setCenter({ lat: c.lat, lng: c.lng, label: c.city }); map.current?.flyTo([c.lat, c.lng], 6); }}
+          onMiles={setMiles} />
       </div>}
 
       {!demoLogin && <SentMessages key={sentKey} />}
@@ -367,7 +369,30 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent }: {
   );
 }
 
-function PresaleForm({ center, miles, areaName, onMade }: { center: { lat: number; lng: number } | null; miles: number; areaName: string; onMade: () => void }) {
+/** Unlocked cities (gold at 10,000 listeners, platinum at 100,000) first, then every other city with listeners. */
+function TourCityPicker({ cities, value, onPick }: { cities: FanCity[]; value: string; onPick: (c: FanCity) => void }) {
+  const key = (c: FanCity) => `${c.city}|${c.region ?? ""}|${c.country ?? ""}`;
+  const sorted = [...cities].sort((a, b) => b.listeners - a.listeners);
+  const unlocked = sorted.filter((c) => c.listeners >= 10_000);
+  const others = sorted.filter((c) => c.listeners < 10_000).slice(0, 200);
+  const label = (c: FanCity) => `${c.listeners >= 100_000 ? "💿 " : c.listeners >= 10_000 ? "🏆 " : ""}${c.city}${c.region ? `, ${c.region}` : ""} · ${c.listeners.toLocaleString()}`;
+  return (
+    <select className={inputCls} value={value}
+            onChange={(e) => { const c = cities.find((x) => key(x) === e.target.value); if (c) onPick(c); }}>
+      <option value="">Pick a city…</option>
+      {unlocked.length > 0 && <optgroup label="Unlocked cities">{unlocked.map((c) => <option key={key(c)} value={key(c)}>{label(c)}</option>)}</optgroup>}
+      {others.length > 0 && <optgroup label={unlocked.length ? "Other cities with listeners" : "Cities with listeners"}>{others.map((c) => <option key={key(c)} value={key(c)}>{label(c)}</option>)}</optgroup>}
+    </select>
+  );
+}
+
+function PresaleForm({ center, miles, areaName, onMade, cities, onCity, onMiles }: {
+  center: { lat: number; lng: number } | null; miles: number; areaName: string; onMade: () => void;
+  cities: FanCity[]; onCity: (c: FanCity) => void; onMiles: (m: number) => void;
+}) {
+  const [picked, setPicked] = useState("");
+  // Picking on the map (tap a city or drag a circle) clears the list choice unless it's the same city
+  useEffect(() => { if (!center) setPicked(""); }, [center]);
   const [f, setF] = useState({ city: "", venue: "", show_date: "", price: 2500, goal: 100, capacity: "" as number | "", days: 30, note: "" });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -387,7 +412,25 @@ function PresaleForm({ center, miles, areaName, onMade }: { center: { lat: numbe
 
   return (
     <Card title="Tour presale" sub="Sell the show before you book it. Fans' credits are held; hit the goal and it's on and you're paid. Miss it and everyone's refunded automatically.">
-      {!center ? <p className="text-sm text-[#B9BDD0]">Pick a city on the map first.</p> : (
+      {/* Where: pick a city from the list (no map needed) and set the reach; tapping the map or ◯ Circle also works */}
+      <div className="grid sm:grid-cols-[1fr_190px] gap-3 mb-3">
+        <Field label="Tour city" hint={cities.length ? "Unlocked cities first" : undefined}>
+          {cities.length ? <TourCityPicker cities={cities} value={picked} onPick={(c) => { setPicked(`${c.city}|${c.region ?? ""}|${c.country ?? ""}`); onCity(c); }} />
+            : <p className="text-sm text-[#7A7F96] py-2">No listener cities yet.</p>}
+        </Field>
+        <Field label="Reach (miles)" hint="100 mi minimum">
+          <div className="flex gap-2">
+            <select className={`${inputCls} font-mono`} value={RADII.includes(miles) ? String(miles) : "custom"}
+                    onChange={(e) => { if (e.target.value !== "custom") onMiles(Number(e.target.value)); }}>
+              {RADII.map((r) => <option key={r} value={r}>{r.toLocaleString()} mi</option>)}
+              <option value="custom">Custom</option>
+            </select>
+            <input type="number" min={100} max={12500} step={25} className={`${inputCls} font-mono w-24`} value={miles}
+                   onChange={(e) => { const v = Number(e.target.value); if (v) onMiles(Math.min(12500, Math.max(100, v))); }} aria-label="Reach in miles" />
+          </div>
+        </Field>
+      </div>
+      {!center ? <p className="text-sm text-[#B9BDD0]">Pick a tour city above, tap one on the map, or press ◯ Circle and drag out an area.</p> : (
         <div className="space-y-3">
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="City"><input className={inputCls} value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
