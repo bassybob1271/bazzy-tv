@@ -26,7 +26,7 @@ function RegisterForm() {
     setError("");
     setLoading(true);
     try {
-      await api.auth.register({ email, password, display_name: displayName, is_filmmaker: asFilmmaker, bio: asFilmmaker ? bio : undefined });
+      await api.auth.register({ email: email.trim().toLowerCase(), password, display_name: displayName, is_filmmaker: asFilmmaker, bio: asFilmmaker ? bio : undefined });
       // Auto-login
       const res = await api.auth.login(email, password);
       login(res.access_token, res.user_id, res.role);
@@ -86,7 +86,7 @@ function RegisterForm() {
             </div>
             <div>
               <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Email</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email"
                 className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FF8A3D] transition-colors"
                 placeholder="you@example.com" />
             </div>

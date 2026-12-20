@@ -24,7 +24,7 @@ function LoginForm() {
     setError("");
     setLoading(true);
     try {
-      const res = await api.auth.login(email, password);
+      const res = await api.auth.login(email.trim().toLowerCase(), password);
       login(res.access_token, res.user_id, res.role);
       router.push(redirect);
     } catch (e: any) {
@@ -66,6 +66,7 @@ function LoginForm() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email"
                 required
                 className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FF8A3D] transition-colors"
                 placeholder="you@example.com"
