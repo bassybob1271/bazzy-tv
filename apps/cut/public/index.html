@@ -44,6 +44,9 @@
   <div class="bar">
     <button id="play">▶︎</button>
     <span id="tc" class="tc">0:00:00</span>
+    <span id="clk" class="dim tc"></span>
+    <input id="goto" placeholder="go to 8:00 pm or 5:43:18" style="width:170px">
+    <span class="speeds" id="speeds"><button data-r="1" class="on">1×</button><button data-r="2">2×</button><button data-r="4">4×</button><button data-r="8">8×</button><button data-r="16">16×</button></span>
     <button id="mIn" title="I">In [</button>
     <button id="mOut" title="O">Out ]</button>
     <button id="doCut" class="red" title="X / Delete">✂ Cut selection</button>
@@ -54,7 +57,7 @@
   </div>
   <canvas id="over" height="22"></canvas>
   <canvas id="tl" height="170"></canvas>
-  <p class="dim keys">Space play · ←/→ 5 s (⇧ 1 min) · drag on the timeline to select · I / O set in and out · X cut · click a cut and Delete to restore it · scroll to zoom, ⇧scroll to move · ⌘Z undo</p>
+  <p class="dim keys">Space play · J / K / L slower, pause, faster (review at up to 16×) · 1–5 speed · ←/→ 5 s (⇧ 1 min) · drag on the timeline to select · I / O set in and out · X cut · click a cut and Delete to restore it · scroll to zoom, ⇧scroll to move · ⌘Z undo</p>
 </main>
 <script src="app.js"></script>
 </body>

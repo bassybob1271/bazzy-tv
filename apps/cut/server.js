@@ -118,7 +118,9 @@ async function analyze(id) {
     `[t]select='not(mod(n\\,${THUMB_EVERY}))',setpts=N/TB[th]`;
   // Only key pictures are decoded (one every ~2 s): hundreds of times faster than every frame, and plenty
   // to spot black or frozen stretches and to make the timeline pictures.
-  const args = ['-hide_banner', '-nostdin', '-skip_frame', 'nokey', '-hwaccel', 'videotoolbox', '-i', p, '-filter_complex',
+  const args = ['-hide_banner', '-nostdin', '-skip_frame', 'nokey', '-hwaccel', 'videotoolbox',
+    '-reinit_filter', '0',   // joined recordings change format where runs meet; keep one picture count throughout
+    '-i', p, '-filter_complex',
     vf + (info.hasAudio ? `;[0:a]aformat=channel_layouts=mono,silencedetect=n=-45dB:d=8,aresample=8000[a]` : ''),
     '-map', '[th]', '-fps_mode', 'passthrough', '-q:v', '6', path.join(dir, 'thumbs', '%05d.jpg')];
   if (info.hasAudio) args.push('-map', '[a]', '-f', 's16le', '-acodec', 'pcm_s16le', 'pipe:1');
@@ -139,12 +141,13 @@ async function analyze(id) {
       if (++n >= per) { peaks.push(Math.round((acc / 32768) * 255)); acc = 0; n = 0; }
     }
   });
-  let err = '', open = {};
+  let err = '', open = {}, tail = [];
   pr.stderr.on('data', (d) => {
     err += d;
     let i;
     while ((i = err.indexOf('\n')) >= 0) {
       const line = err.slice(0, i); err = err.slice(i + 1);
+      if (!/=|silence_|black_|freeze_|lavfi/.test(line)) { tail.push(line); if (tail.length > 3) tail.shift(); }
       let m;
       if ((m = line.match(/out_time_us=(\d+)/)) && info.duration) job.progress = Math.min(0.99, Number(m[1]) / 1e6 / info.duration);
       if ((m = line.match(/black_start:([\d.]+) black_end:([\d.]+)/))) marks.push({ start: +m[1], end: +m[2], reason: 'black' });
@@ -156,7 +159,7 @@ async function analyze(id) {
   });
   pr.on('close', async (code) => {
     try {
-      if (code !== 0) throw new Error(`ffmpeg stopped (${code})`);
+      if (code !== 0) throw new Error(`ffmpeg stopped (${code}): ${tail.join(' ').slice(0, 300)}`);
       // still open at the end of the file
       if (open.freeze != null) marks.push({ start: open.freeze, end: info.duration, reason: 'frozen' });
       if (open.silence != null) marks.push({ start: open.silence, end: info.duration, reason: 'silent' });
@@ -189,6 +192,14 @@ function suggest(marks, duration) {
     } else out.push({ start: m.start, end: Math.min(m.end, duration), reasons: [m.reason] });
   }
   return out.map((s) => ({ start: +s.start.toFixed(2), end: +s.end.toFixed(2), reasons: s.reasons }));
+}
+
+// Wall-clock times: "<file>.clock.json" = [{offset, clock: "2026-12-19T20:41:36", length}] for a recording
+// joined from timed pieces (the joined file itself has lost them); a file named by its start time works too
+async function readClock(p) {
+  try { return JSON.parse(await fsp.readFile(p + '.clock.json', 'utf8')); } catch {}
+  const m = path.basename(p).match(/(\d{4}-\d\d-\d\d)_(\d\d)-(\d\d)-(\d\d)/);
+  return m ? [{ offset: 0, clock: `${m[1]}T${m[2]}:${m[3]}:${m[4]}`, length: 1e9 }] : null;
 }
 
 // ── Edits (the keep / cut list), next to the recording ────────────────────────────────────────────
@@ -337,7 +348,7 @@ const server = http.createServer(async (req, res) => {
       const info = marks?.info || await probe(p);
       const job = analyses.get(id);
       return send(res, 200, {
-        id, name: path.basename(p), info, marks, edit: await readEdit(p),
+        id, name: path.basename(p), info, marks, edit: await readEdit(p), clock: await readClock(p),
         analyzing: job && !job.done ? job.progress : null, analyzeError: job?.error || null, export: exports_.get(id) || null,
       });
     }

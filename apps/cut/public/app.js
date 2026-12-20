@@ -58,6 +58,7 @@ async function open(id) {
   undoStack = []; sel = null; selCut = -1; markIn = null; thumbs.clear(); peaks = null;
   view = [0, rec.info.duration];
   v.src = `/api/rec/${id}/media`;
+  setTimeout(() => setRate(1));
   if (rec.marks) await loadMarks(); else startAnalysis();
   showExport(rec.export);
   stats(); draw();
@@ -68,6 +69,14 @@ async function loadMarks() {
   peaksPerSec = rec.marks.peaksPerSec;
   try { peaks = new Uint8Array(await (await fetch(`/api/rec/${rec.id}/peaks`)).arrayBuffer()); } catch {}
   $('anal').innerHTML = '';
+  if (!rec.edit && !cuts.length && !rec.autoDone) {
+    rec.autoDone = true;
+    const black = (rec.marks.suggestions || []).filter((x) => x.reasons.includes('black'));
+    if (black.length) {
+      pushUndo(); for (const x of black) cuts.push({ start: x.start, end: x.end }); normalize(); changed();
+      $('anal').innerHTML = `<p class="dim">✂ Bazzy cut ${black.length} black stretch${black.length === 1 ? '' : 'es'} for you. Undo (⌘Z) to bring them back.</p>`;
+    }
+  }
   listSuggestions();
   draw();
 }
@@ -95,6 +104,19 @@ function listSuggestions() {
   box.innerHTML = s.length
     ? `<div class="row"><b>${open.length} suggested cut${open.length === 1 ? '' : 's'}</b><span class="grow"></span>${open.length ? '<button id="cutAll" class="red">Cut all</button>' : ''}</div>`
     : '<p class="dim">Bazzy found nothing to cut.</p>';
+  // one click per kind of junk
+  const kinds = document.createElement('div');
+  kinds.className = 'row';
+  for (const r of ['black', 'frozen', 'silent']) {
+    const of = open.filter((x) => x.reasons.includes(r));
+    if (!of.length) continue;
+    const b = document.createElement('button');
+    b.className = 'red';
+    b.textContent = `Cut all ${WHY[r].replace(' picture', '')} (${of.length} · ${fmt(of.reduce((t, x) => t + x.end - x.start, 0))})`;
+    b.onclick = () => { pushUndo(); for (const x of of) cuts.push({ start: x.start, end: x.end }); normalize(); changed(); };
+    kinds.appendChild(b);
+  }
+  if (kinds.children.length) { kinds.style.flexWrap = 'wrap'; box.appendChild(kinds); }
   for (const x of open) {
     const d = document.createElement('div');
     d.className = 's';
@@ -144,8 +166,40 @@ const seek = (t) => { v.currentTime = Math.max(0, Math.min(rec.info.duration - 0
 $('play').onclick = () => (v.paused ? v.play() : v.pause());
 v.onplay = () => ($('play').textContent = '❚❚'); v.onpause = () => ($('play').textContent = '▶︎');
 let flashT;
+// file position ↔ wall clock (when the recording has clock times)
+const clockAt = (t) => {
+  const c = rec?.clock; if (!c) return null;
+  let p = c[0]; for (const x of c) { if (x.offset <= t) p = x; else break; }
+  return new Date(new Date(p.clock).getTime() + (t - p.offset) * 1000);
+};
+const offsetAt = (h, m) => {   // the first moment in the file at that time of day
+  const c = rec?.clock; if (!c) return null;
+  for (const x of c) {
+    const s = new Date(x.clock), want = new Date(s); want.setHours(h, m, 0, 0);
+    const d = (want - s) / 1000;
+    if (d >= 0 && d < x.length) return x.offset + d;
+  }
+  return null;
+};
+const clockText = (t) => { const d = clockAt(t); return d ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''; };
+$('goto').onkeydown = (e) => {
+  if (e.key !== 'Enter') return;
+  const q = e.target.value.trim().toLowerCase();
+  let m;
+  if ((m = q.match(/^(\d{1,2})(?::(\d\d))?\s*(am|pm)$/))) {
+    let h = Number(m[1]) % 12 + (m[3] === 'pm' ? 12 : 0);
+    const t = offsetAt(h, Number(m[2] || 0));
+    if (t == null) { e.target.value = 'not in this recording'; return; }
+    seek(t); focusRange(t - 300, t + 3600);
+  } else if ((m = q.match(/^(?:(\d+):)?(\d{1,2}):(\d\d)$/))) {
+    const t = Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+    seek(t); focusRange(t - 300, t + 3600);
+  }
+  e.target.blur();
+};
 v.ontimeupdate = () => {
   $('tc').textContent = fmt(v.currentTime, true);
+  $('clk').textContent = clockText(v.currentTime);
   if ($('preview').checked && !v.paused) {
     const c = cuts.find((c) => v.currentTime >= c.start && v.currentTime < c.end - 0.05);
     if (c) { v.currentTime = c.end; $('cutflash').hidden = false; clearTimeout(flashT); flashT = setTimeout(() => ($('cutflash').hidden = true), 700); }
@@ -154,6 +208,17 @@ v.ontimeupdate = () => {
   if (!v.paused && (v.currentTime > view[1] || v.currentTime < view[0])) { const w = view[1] - view[0]; view = clampView(v.currentTime - w * 0.1, v.currentTime + w * 0.9); }
   draw();
 };
+
+// Review speed: sound is muted above 2× (it's just noise), the playhead keeps skipping cuts
+const RATES = [1, 2, 4, 8, 16];
+function setRate(r) {
+  r = RATES.includes(r) ? r : 1;
+  v.playbackRate = r; v.muted = r > 2;
+  for (const b of $('speeds').children) b.classList.toggle('on', Number(b.dataset.r) === r);
+}
+for (const b of $('speeds').children) b.onclick = () => { setRate(Number(b.dataset.r)); if (v.paused) v.play(); };
+const faster = () => { setRate(RATES[Math.min(RATES.length - 1, RATES.indexOf(v.playbackRate) + 1)] || 1); if (v.paused) v.play(); };
+const slower = () => setRate(RATES[Math.max(0, RATES.indexOf(v.playbackRate) - 1)] || 1);
 
 $('mIn').onclick = () => { markIn = v.currentTime; sel = null; draw(); };
 $('mOut').onclick = () => { if (markIn != null && v.currentTime > markIn) { sel = { start: markIn, end: v.currentTime }; markIn = null; draw(); } };
@@ -166,6 +231,10 @@ document.addEventListener('keydown', (e) => {
   const k = e.key;
   if (k === ' ') { e.preventDefault(); v.paused ? v.play() : v.pause(); }
   else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); seek(v.currentTime + (k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 60 : 5)); }
+  else if (k === 'l' || k === 'L') faster();
+  else if (k === 'j' || k === 'J') slower();
+  else if (k === 'k' || k === 'K') v.pause();
+  else if (k >= '1' && k <= '5') { setRate(RATES[Number(k) - 1]); if (v.paused) v.play(); }
   else if (k === 'i' || k === 'I') $('mIn').onclick();
   else if (k === 'o' || k === 'O') $('mOut').onclick();
   else if (k === 'x' || k === 'X') $('doCut').onclick();
@@ -212,7 +281,7 @@ function paint() {
   // ruler
   g.fillStyle = '#8a8d9a'; g.font = '11px -apple-system, sans-serif';
   const st = niceStep(b - a);
-  for (let t = Math.ceil(a / st) * st; t <= b; t += st) { const x = xOf(t); g.fillRect(x, 12, 1, 6); g.fillText(fmt(t), x + 3, 11); }
+  for (let t = Math.ceil(a / st) * st; t <= b; t += st) { const x = xOf(t); g.fillRect(x, 12, 1, 6); g.fillText(rec.clock ? clockText(t) || fmt(t) : fmt(t), x + 3, 11); }
 
   // thumbnails
   if (rec.marks) {
