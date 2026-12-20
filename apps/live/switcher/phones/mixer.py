@@ -125,10 +125,10 @@ class Camera:
         desc = (
             f"fdsrc fd={self.proc.stdout.fileno()} ! queue max-size-time=0 max-size-bytes=4000000 ! decodebin name=d "
             f"d. ! queue max-size-time=500000000 leaky=downstream ! videoconvert ! videoscale add-borders=true ! "
-            f"videorate drop-only=false ! {VCAPS} ! intervideosink channel=bbv{self.n} "
+            f"videorate drop-only=false ! {VCAPS} ! intervideosink channel=bbv{self.n} async=false "
             f"d. ! queue max-size-time=500000000 leaky=downstream ! audioconvert ! audioresample ! {ACAPS} ! "
-            f"interaudiosink channel=bba{self.n}"
-        )
+            f"interaudiosink channel=bba{self.n} async=false"
+        )   # async=false: a phone with no sound (browser cameras send picture only) mustn't hold the picture
         try:
             self.pipe = Gst.parse_launch(desc)
         except GLib.Error as e:

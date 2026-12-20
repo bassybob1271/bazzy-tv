@@ -37,6 +37,8 @@ export default function BrowserCam({ rtmp, name }: { rtmp: string; name: string 
   const [state, setState] = useState<State>("idle");
   const [error, setError] = useState("");
   const [facing, setFacing] = useState<"environment" | "user">("environment");
+  const facingRef = useRef<"environment" | "user">("environment");
+  useEffect(() => { facingRef.current = facing; }, [facing]);
   const [portrait, setPortrait] = useState(false);
   const whip = typeof window !== "undefined" ? whipFromRtmp(rtmp, window.location.origin) : null;
 
@@ -51,7 +53,13 @@ export default function BrowserCam({ rtmp, name }: { rtmp: string; name: string 
     try { if ("wakeLock" in navigator && !wake.current) wake.current = await (navigator as any).wakeLock.request("screen"); } catch {}
   }, []);
   useEffect(() => {
-    const v = () => { if (document.visibilityState === "visible" && want.current) { wake.current = null; keepAwake(); } };
+    const v = () => {
+      if (document.visibilityState !== "visible" || !want.current) return;
+      wake.current = null; keepAwake();
+      const dead = media.current?.getVideoTracks().every((t) => t.readyState === "ended" || t.muted);
+      const st = pc.current?.connectionState;
+      if (dead || !st || st === "failed" || st === "disconnected" || st === "closed") { setState("retrying"); connectRef.current?.(); }
+    };
     document.addEventListener("visibilitychange", v);
     return () => document.removeEventListener("visibilitychange", v);
   }, [keepAwake]);
@@ -66,6 +74,7 @@ export default function BrowserCam({ rtmp, name }: { rtmp: string; name: string 
     return s;
   };
 
+  const connectRef = useRef<(() => void) | null>(null);
   const hangUp = () => {
     if (retry.current) { clearTimeout(retry.current); retry.current = null; }
     try { pc.current?.close(); } catch {}
@@ -75,6 +84,14 @@ export default function BrowserCam({ rtmp, name }: { rtmp: string; name: string 
   const connect = useCallback(async () => {
     if (!whip || !media.current) return;
     hangUp();
+    // iPhones stop the camera when the phone locks, the page goes to the background or another app takes it:
+    // a stopped camera connects but sends nothing, so open it again first
+    if (media.current.getVideoTracks().every((t) => t.readyState === "ended" || t.muted)) {
+      try {
+        media.current.getTracks().forEach((t) => t.stop());
+        media.current = await getMedia(facingRef.current);
+      } catch {}
+    }
     const p = new RTCPeerConnection();
     pc.current = p;
     for (const t of media.current.getTracks()) p.addTransceiver(t, { direction: "sendonly", streams: [media.current] });
@@ -119,6 +136,7 @@ export default function BrowserCam({ rtmp, name }: { rtmp: string; name: string 
       if (!retry.current) retry.current = setTimeout(() => { retry.current = null; if (want.current) connect(); }, 3000);
     }
   }, [whip]);
+  useEffect(() => { connectRef.current = connect; }, [connect]);
 
   const start = async () => {
     setError(""); setState("starting"); want.current = true;

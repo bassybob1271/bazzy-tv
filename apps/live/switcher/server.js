@@ -48,6 +48,12 @@ const MODE = process.env.MODE === 'phones' ? 'phones' : 'atem';
 // full screen on its second screen, cabled into this ATEM input.
 const PHONES_BUS_INPUT = MODE === 'atem' ? Number(process.env.PHONES_BUS_INPUT || 0) : 0;
 const PHONES_LOCAL_WS = process.env.PHONES_LOCAL_WS || 'ws://127.0.0.1:8086/ws';
+// Server cut (hybrid, no cable to the ATEM): the ATEM streams into the phones mixer's camera slot
+// PHONES_SERVER_CUT (live/<show>_cam8), and the mixer's output is the show. iPhone buttons cut the stream to a
+// phone; camera buttons put the ATEM back. Nothing is cabled into PHONES_BUS_INPUT, it's only the buttons' id.
+const PHONES_SERVER_CUT = PHONES_BUS_INPUT ? Number(process.env.PHONES_SERVER_CUT || 0) : 0;
+// Phones bridge: the ATEM's slot in this mixer (same number as PHONES_SERVER_CUT on the ATEM bridge)
+const PHONES_ATEM_SLOT = MODE === 'phones' ? Number(process.env.PHONES_ATEM_SLOT || 0) : 0;
 let mergeSources = null;   // set by the hybrid layer
 const publicSources = () => (mergeSources ? mergeSources(loadSources()) : loadSources());
 
@@ -146,6 +152,7 @@ function realSwitcher(onChange) {
         case 'ftb': return atem.fadeToBlack(ME);
         case 'style': return atem.setTransitionStyle({ nextStyle: cmd.style }, ME);
         case 'stream': return cmd.on ? atem.startStreaming() : atem.stopStreaming();
+        case 'streamkey': return atem.setStreamingService({ key: cmd.key });   // server cut: the ATEM's slot in the mixer
         case 'record': return cmd.on ? atem.startRecording() : atem.stopRecording();
         case 'camera': {
           const pkt = ccPacket(cmd);
@@ -199,8 +206,8 @@ function phonesSwitcher(onChange) {
   let show = null;
   try { show = JSON.parse(fs.readFileSync(SHOW_FILE, 'utf8')); } catch {}
   const st = {
-    mode: 'phones', connected: false, program: 1, preview: 2, inTransition: false, transitionStyle: 0,
-    ftb: false, ftbInTransition: false, output: 'off', audio: 0, cams: {}, error: null,
+    mode: 'phones', connected: false, program: PHONES_ATEM_SLOT || 1, preview: PHONES_ATEM_SLOT ? 1 : 2, inTransition: false, transitionStyle: 0,
+    ftb: false, ftbInTransition: false, output: 'off', audio: PHONES_ATEM_SLOT, cams: {}, error: null,
   };
   let mixer = null, buf = '', backoff = 1000;
   // Phone names: "Phone 1…" on their own; numbered after the ATEM's cameras in hybrid ("iPhone 5…" when the
@@ -215,7 +222,7 @@ function phonesSwitcher(onChange) {
   };
   const configure = () => {
     if (!show) return toMixer({ type: 'cams', base: null, count: 0 });
-    toMixer({ type: 'cams', base: `${RTMP}/live/${show.pid}_cam`, query: SECRET ? `?internal=${SECRET}` : '', count: camCount() });
+    toMixer({ type: 'cams', base: `${RTMP}/live/${show.pid}_cam`, query: SECRET ? `?internal=${SECRET}` : '', count: Math.max(camCount(), PHONES_ATEM_SLOT) });
     toMixer({ type: 'take', input: st.program, style: 'cut' });
     toMixer({ type: 'audio', input: st.audio });
   };
@@ -394,13 +401,43 @@ const switcher = PHONES_BUS_INPUT ? hybridSwitcher(baseSwitcher, pushState) : ba
 function hybridSwitcher(base, onChange) {
   const BUS = PHONES_BUS_INPUT;
   let ph = { state: {}, sources: [] }, link = null, linked = false, pending = null;
+  const CUT = PHONES_SERVER_CUT;
+  let srv = 0;   // server cut: the phone on the stream, 0 = the ATEM
+  // Server cut: the ATEM streams into the mixer (live/<show>_cam<CUT>, the show's own key). It can only be
+  // changed while the ATEM isn't streaming. The show and key come from the phones bridge's file on this Mac.
+  let keySet = '';
+  const syncKey = () => {
+    if (!CUT) return Promise.resolve();
+    let sh = null;
+    try { sh = JSON.parse(fs.readFileSync(path.join(path.dirname(SOURCES_FILE), 'phones-show.json'), 'utf8')); } catch {}
+    if (!sh?.pid || !sh?.key) return Promise.resolve();
+    const want = `${sh.pid}_cam${CUT}?key=${sh.key}`;
+    if (want === keySet) return Promise.resolve();
+    const b = base.snapshot();
+    if (!b.connected || b.streaming == null) { setTimeout(syncKey, 3000); return Promise.resolve(); }   // ATEM not talking yet
+    const live = [2, 4].includes(b.streaming);
+    if (live) { console.log('[hybrid] server cut: stop the stream to move the ATEM to this show'); return Promise.resolve(); }
+    return base.exec({ type: 'streamkey', key: want })
+      .then(() => { keySet = want; console.log(`[hybrid] server cut: the ATEM streams to ${sh.title || sh.pid}`); })
+      .catch((e) => console.error('[hybrid] stream key:', e.message || e));
+  };
   const tell = (m) => { if (link && link.readyState === WebSocket.OPEN) link.send(JSON.stringify(m)); };
   const connect = () => {
     const ws = new WebSocket(PHONES_LOCAL_WS);
     link = ws;
     ws.on('open', () => {
-      linked = true; console.log(`[hybrid] phones linked: input ${BUS} shows the phones`);
-      tell({ type: 'display', on: true }); onChange();
+      linked = true;
+      if (CUT) {   // the mixer starts on the ATEM, with the ATEM's (the board's) sound for the whole show
+        console.log(`[hybrid] phones linked: server cut, the ATEM is the mixer's camera ${CUT}`);
+        srv = 0; tell({ type: 'display', on: false }); tell({ type: 'program', input: CUT }); tell({ type: 'audio', input: CUT });
+        // the mixer (re)started while the ATEM is on air: the show is the mixer's output, so put it back on
+        if ([2, 4].includes(base.snapshot().streaming)) tell({ type: 'stream', on: true });
+        syncKey();
+      } else {
+        console.log(`[hybrid] phones linked: input ${BUS} shows the phones`);
+        tell({ type: 'display', on: true });
+      }
+      onChange();
     });
     ws.on('message', (raw) => {
       let m; try { m = JSON.parse(raw); } catch { return; }
@@ -424,6 +461,16 @@ function hybridSwitcher(base, onChange) {
       ...b.sources.filter((x) => x.input > BUS),
     ],
   });
+  if (CUT) {
+    // The show is the mixer's output: whenever the ATEM is on air and the mixer isn't sending (it restarted,
+    // or the ATEM bridge came up first), turn the mixer's output back on
+    setInterval(() => {
+      if (linked && [2, 4].includes(base.snapshot().streaming) && (ph.state.output || 'off') === 'off') {
+        console.log('[hybrid] server cut: ATEM on air, mixer output off: turning it on'); tell({ type: 'stream', on: true });
+      }
+    }, 3000);
+    return serverCut();
+  }
   return {
     ...base,
     snapshot() {
@@ -473,6 +520,70 @@ function hybridSwitcher(base, onChange) {
       }
     },
   };
+
+  // Server cut: iPhone buttons switch the stream to that phone inside the phones mixer; camera buttons and
+  // CUT / AUTO back from a phone put the ATEM's picture back on. FTB and ON AIR act on the mixer's output.
+  function serverCut() {
+    const pvwOf = () => base.snapshot().preview;
+    return {
+      ...base,
+      snapshot() {
+        const b = base.snapshot();
+        return {
+          ...b,
+          program: srv ? BUS : b.program,
+          preview: pending ? BUS : b.preview,
+          ftb: !!ph.state.ftb, ftbInTransition: !!ph.state.ftbInTransition,
+          inTransition: !!(b.inTransition || ph.state.inTransition),
+          hybrid: {
+            input: BUS, linked, live: srv || null, next: pending, cams: ph.state.cams || {}, serverCut: true,
+            output: ph.state.output || 'off', atemIn: !!ph.state.cams?.[String(CUT)],
+            show: ph.state.show?.title || null, showId: ph.state.show?.id || null, display: null,
+          },
+        };
+      },
+      async exec(cmd) {
+        // input 5 itself has nothing cabled in this mode: a bare "input 5" means a phone (the first one that's on)
+        const firstOn = () => Number(Object.keys(ph.state.cams || {}).find((k) => ph.state.cams[k] && Number(k) !== CUT)) || 0;
+        const phone = cmd.input === BUS ? Number(cmd.phone) || pending || srv || firstOn() : 0;
+        if (cmd.input === BUS && !phone && ['preview', 'program'].includes(cmd.type)) throw new Error('No phone is on yet');
+        switch (cmd.type) {
+          case 'preview':
+            if (phone) { pending = phone; onChange(); return; }
+            pending = null; return base.exec(cmd);
+          case 'program':
+            pending = null;
+            if (phone) { srv = phone; tell({ type: 'program', input: phone }); onChange(); return; }
+            await base.exec(cmd);
+            if (srv) { srv = 0; tell({ type: 'program', input: CUT }); }
+            onChange(); return;
+          case 'cut':
+          case 'auto': {
+            const to = pending ? pending : srv ? CUT : 0;
+            if (!to) return base.exec(cmd);                 // camera to camera: the ATEM's own
+            // back to the camera in preview (not the phones' input: nothing is cabled into it in this mode)
+            if (to === CUT && pvwOf() !== BUS) await base.exec({ type: 'program', input: pvwOf() });
+            srv = to === CUT ? 0 : to; pending = null;
+            if (cmd.type === 'cut') tell({ type: 'program', input: to });
+            else { tell({ type: 'preview', input: to }); tell({ type: 'auto' }); }
+            onChange(); return;
+          }
+          case 'ftb': tell({ type: 'ftb' }); return;
+          case 'stream':
+            if (cmd.on) { await syncKey(); tell({ type: 'stream', on: true }); await base.exec(cmd); }
+            else { tell({ type: 'stream', on: false }); await base.exec(cmd); }
+            onChange(); return;
+          case 'show':
+            tell(cmd); setTimeout(syncKey, 1500); onChange(); return;
+          case 'style':
+            tell({ type: 'style', style: cmd.style === 1 ? 1 : 0 });
+            return base.exec(cmd);
+          default:
+            return base.exec(cmd);
+        }
+      },
+    };
+  }
 }
 
 async function run(cmd, reply) {

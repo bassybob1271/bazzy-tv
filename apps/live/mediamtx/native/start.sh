@@ -69,6 +69,10 @@ sed -e "s#recordPath: /recordings/#recordPath: \"$ROOT/recordings/#; /recordPath
     -e "s#sh /hooks/on_ready.sh#sh '$BIN/on_ready.sh'#" \
     -e "s#sh /hooks/on_notready.sh#sh '$BIN/on_notready.sh'#" \
     "$HERE/../mediamtx.yml" >> "$BIN/mediamtx.yml"
+# Phone cameras (WebRTC): offer phones only this Mac's network addresses (Ethernet, Wi-Fi), never Tailscale
+# or other tunnels, which phones on the venue Wi-Fi can't reach
+IFACES=$(ifconfig -l | tr ' ' '\n' | grep -E '^en[0-9]+$' | paste -sd, - | sed 's/,/, /g')
+[ -n "$IFACES" ] && printf 'webrtcIPsFromInterfacesList: [%s]\n' "$IFACES" >> "$BIN/mediamtx.yml"
 
 cd "$BIN"
 
