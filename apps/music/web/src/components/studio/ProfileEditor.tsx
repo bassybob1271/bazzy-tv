@@ -53,7 +53,7 @@ export function ProfileEditor({ artist, suggested, cfg, onSaved }: {
     <div className="space-y-6">
       <Card title="Artist page" sub={artist ? `music.bazzy.tv/a/${artist.slug}` : "Set up your page to start releasing."}
             right={artist && (
-              <span className={`text-xs rounded-full px-3 py-1 ${f.is_published ? "bg-[#3DCC7E]/15 text-[#3DCC7E]" : "bg-white/10 text-[#A0A8C0]"}`}>
+              <span className={`text-xs rounded-full px-3 py-1 ${f.is_published ? "bg-[#3DCC7E]/15 text-[#3DCC7E]" : "bg-white/10 text-[#B9BDD0]"}`}>
                 {f.is_published ? "Public" : "Hidden"}
               </span>
             )}>
@@ -107,7 +107,7 @@ export function ProfileEditor({ artist, suggested, cfg, onSaved }: {
         {artist && (f.is_published
           ? <Btn kind="ghost" onClick={() => save(false)}>Hide page</Btn>
           : <Btn kind="ghost" onClick={() => save(true)}>Make page public</Btn>)}
-        {artist && <a href={`/a/${artist.slug}`} className="text-sm text-[#A0A8C0] hover:text-white underline">View page</a>}
+        {artist && <a href={`/a/${artist.slug}`} className="text-sm text-[#B9BDD0] hover:text-white underline">View page</a>}
         {msg && <span className={`text-sm ${msg === "Saved" ? "text-[#3DCC7E]" : "text-[#FF8C8C]"}`}>{msg}</span>}
       </div>
     </div>

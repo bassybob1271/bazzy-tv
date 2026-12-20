@@ -32,17 +32,17 @@ export function EditMeeting({ m, onSaved, onCancel }: { m: Meeting; onSaved: (m:
     <form onSubmit={save} className="w-full space-y-4 pt-4 mt-1 border-t border-white/8">
       <div className="grid md:grid-cols-[1fr_auto] gap-3 items-end">
         <label className="block">
-          <span className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">Title</span>
+          <span className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Title</span>
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} autoFocus
-            className="w-full h-11 bg-[#0A0C14] border border-white/10 rounded-xl px-4 text-sm focus:outline-none focus:border-[#F5C842]" />
+            className="w-full h-11 bg-[#07070A] border border-white/10 rounded-xl px-4 text-sm focus:outline-none focus:border-[#F5C842]" />
         </label>
-        <label className="flex items-center gap-2 h-11 text-sm text-[#A0A8C0]">
+        <label className="flex items-center gap-2 h-11 text-sm text-[#B9BDD0]">
           <input type="checkbox" checked={guests} onChange={(e) => setGuests(e.target.checked)} className="accent-[#F5C842] w-4 h-4" />
           Guests can join
         </label>
       </div>
       <div>
-        <span className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">
+        <span className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">
           {m.starts_at ? "Day and time" : "Day and time (optional: makes this a scheduled meeting)"}
         </span>
         <SchedulePicker value={at} onChange={setAt} />
@@ -55,7 +55,7 @@ export function EditMeeting({ m, onSaved, onCancel }: { m: Meeting; onSaved: (m:
       )}
       {error && <p className="text-sm text-[#E05252]">{error}</p>}
       <div className="flex gap-2 justify-end">
-        <button type="button" onClick={onCancel} className="h-10 px-5 rounded-xl text-sm text-[#A0A8C0] hover:text-white">Cancel</button>
+        <button type="button" onClick={onCancel} className="h-10 px-5 rounded-xl text-sm text-[#B9BDD0] hover:text-white">Cancel</button>
         <button disabled={busy} className="h-10 px-6 rounded-xl bg-[#F5C842] text-black text-sm font-bold hover:bg-[#FFD966] disabled:opacity-50">
           {busy ? "Saving…" : "Save changes"}
         </button>

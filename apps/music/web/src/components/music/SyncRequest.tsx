@@ -5,7 +5,7 @@ import { api, ApiError, Track } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 
 const GOLD = "#F5C842";
-const input = "w-full rounded-lg bg-[#0A0C14] border border-white/10 px-3 py-2 text-sm placeholder:text-[#5A607A] focus:outline-none focus:border-[#F5C842]";
+const input = "w-full rounded-lg bg-[#07070A] border border-white/10 px-3 py-2 text-sm placeholder:text-[#7A7F96] focus:outline-none focus:border-[#F5C842]";
 const USES = [
   { value: "film", label: "Film" }, { value: "tv", label: "TV" }, { value: "ad", label: "Advertising" },
   { value: "trailer", label: "Trailer / promo" }, { value: "game", label: "Video game" }, { value: "web", label: "Online / social" },
@@ -68,33 +68,33 @@ function SyncDialog({ track, artistName, onClose }: { track: Track; artistName: 
   return (
     <div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm grid place-items-center p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label="Sync this song">
       <form onSubmit={send} onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#F5C842]/25 bg-[#12151E] p-5 md:p-6 shadow-2xl">
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#F5C842]/25 bg-[#111118] p-5 md:p-6 shadow-2xl">
         <p className="text-[11px] uppercase tracking-[0.25em]" style={{ color: GOLD }}>Sync this song</p>
         <h2 className="text-2xl font-black mt-1">{track.title}</h2>
-        <p className="text-sm text-[#A0A8C0] mt-1">
+        <p className="text-sm text-[#B9BDD0] mt-1">
           Tell {artistName} what it's for. Once they say they're interested, you make an offer in credits. It's held from your wallet and
           only paid when every rights holder has approved. Then you get the license, the cue sheet and the master.
         </p>
         <div className="mt-5 space-y-3">
-          <label className="block"><span className="text-xs font-semibold text-[#A0A8C0]">Project *</span>
+          <label className="block"><span className="text-xs font-semibold text-[#B9BDD0]">Project *</span>
             <input required minLength={2} maxLength={300} className={input} value={f.project} onChange={set("project")} placeholder="Film, show, campaign, game…" /></label>
           <div className="grid sm:grid-cols-2 gap-3">
-            <label className="block"><span className="text-xs font-semibold text-[#A0A8C0]">Company / production</span>
+            <label className="block"><span className="text-xs font-semibold text-[#B9BDD0]">Company / production</span>
               <input maxLength={200} className={input} value={f.company} onChange={set("company")} /></label>
-            <label className="block"><span className="text-xs font-semibold text-[#A0A8C0]">Use</span>
+            <label className="block"><span className="text-xs font-semibold text-[#B9BDD0]">Use</span>
               <select className={input} value={f.use_type} onChange={set("use_type")}>{USES.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}</select></label>
           </div>
-          <label className="block"><span className="text-xs font-semibold text-[#A0A8C0]">How it's used</span>
+          <label className="block"><span className="text-xs font-semibold text-[#B9BDD0]">How it's used</span>
             <input maxLength={2000} className={input} value={f.use_detail} onChange={set("use_detail")} placeholder="Scene, length of the cue, background or featured…" /></label>
           <div className="grid sm:grid-cols-3 gap-3">
-            <label className="block"><span className="text-xs font-semibold text-[#A0A8C0]">Media</span>
+            <label className="block"><span className="text-xs font-semibold text-[#B9BDD0]">Media</span>
               <input maxLength={300} className={input} value={f.media} onChange={set("media")} placeholder="Streaming, broadcast…" /></label>
-            <label className="block"><span className="text-xs font-semibold text-[#A0A8C0]">Territory</span>
+            <label className="block"><span className="text-xs font-semibold text-[#B9BDD0]">Territory</span>
               <input required minLength={2} maxLength={120} className={input} value={f.territory} onChange={set("territory")} /></label>
-            <label className="block"><span className="text-xs font-semibold text-[#A0A8C0]">Term</span>
+            <label className="block"><span className="text-xs font-semibold text-[#B9BDD0]">Term</span>
               <input required minLength={2} maxLength={60} className={input} value={f.term} onChange={set("term")} /></label>
           </div>
-          <label className="block"><span className="text-xs font-semibold text-[#A0A8C0]">Note to the artist</span>
+          <label className="block"><span className="text-xs font-semibold text-[#B9BDD0]">Note to the artist</span>
             <textarea rows={3} maxLength={2000} className={`${input} resize-none`} value={f.note} onChange={set("note")} /></label>
         </div>
         {err && <p className="mt-3 text-sm text-[#FF8C8C]">{err}</p>}
@@ -103,7 +103,7 @@ function SyncDialog({ track, artistName, onClose }: { track: Track; artistName: 
                   className="rounded-full px-5 py-2 text-sm font-bold text-black disabled:opacity-40" style={{ background: GOLD }}>
             {busy ? "Sending…" : "Send request"}
           </button>
-          <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm border border-white/20 text-[#C8CDE0]">Cancel</button>
+          <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm border border-white/20 text-[#D6D8E2]">Cancel</button>
         </div>
       </form>
     </div>
@@ -176,10 +176,10 @@ function LicenseNowDialog({ track, onClose }: { track: Track; onClose: () => voi
   return (
     <div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm grid place-items-center p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label="License now">
       <form onSubmit={buy} onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#3DCC7E]/30 bg-[#12151E] p-5 md:p-6 shadow-2xl">
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#3DCC7E]/30 bg-[#111118] p-5 md:p-6 shadow-2xl">
         <p className="text-[11px] uppercase tracking-[0.25em]" style={{ color: MINT }}>⚡ License now</p>
         <h2 className="text-2xl font-black mt-1">{track.title}</h2>
-        <p className="text-sm text-[#A0A8C0] mt-1">
+        <p className="text-sm text-[#B9BDD0] mt-1">
           Royalty-free: pay once, nothing more owed. No cue sheets, no reporting. Pre-cleared by every rights holder, and the license, master
           and a clearance code for any platform claim are yours straight away. Human music, and the artist keeps most of the fee.
         </p>
@@ -191,25 +191,25 @@ function LicenseNowDialog({ track, onClose }: { track: Track; onClose: () => voi
                 <span className="font-bold">{x.name}</span>
                 <span className="text-xl font-black" style={{ color: MINT }}>${x.usd}</span>
               </div>
-              <p className="text-xs text-[#A0A8C0] mt-1">{x.for}</p>
+              <p className="text-xs text-[#B9BDD0] mt-1">{x.for}</p>
             </button>
           ))}
-          {!tiers.length && <p className="text-sm text-[#5A607A]">Loading…</p>}
+          {!tiers.length && <p className="text-sm text-[#7A7F96]">Loading…</p>}
         </div>
         {t && (
-          <dl className="mt-4 rounded-xl bg-[#0A0C14] border border-white/5 p-3 text-xs grid grid-cols-[88px_1fr] gap-x-3 gap-y-1.5">
-            <dt className="text-[#5A607A]">Covers</dt><dd className="text-[#C8CEE0]">{t.use}</dd>
-            <dt className="text-[#5A607A]">Media</dt><dd className="text-[#C8CEE0]">{t.media}</dd>
-            <dt className="text-[#5A607A]">Territory</dt><dd className="text-[#C8CEE0]">{t.territory}</dd>
-            <dt className="text-[#5A607A]">Term</dt><dd className="text-[#C8CEE0]">{t.term}</dd>
-            <dt className="text-[#5A607A]">Not covered</dt><dd className="text-[#C8CEE0]">{t.not_covered}</dd>
+          <dl className="mt-4 rounded-xl bg-[#07070A] border border-white/5 p-3 text-xs grid grid-cols-[88px_1fr] gap-x-3 gap-y-1.5">
+            <dt className="text-[#7A7F96]">Covers</dt><dd className="text-[#C8CEE0]">{t.use}</dd>
+            <dt className="text-[#7A7F96]">Media</dt><dd className="text-[#C8CEE0]">{t.media}</dd>
+            <dt className="text-[#7A7F96]">Territory</dt><dd className="text-[#C8CEE0]">{t.territory}</dd>
+            <dt className="text-[#7A7F96]">Term</dt><dd className="text-[#C8CEE0]">{t.term}</dd>
+            <dt className="text-[#7A7F96]">Not covered</dt><dd className="text-[#C8CEE0]">{t.not_covered}</dd>
           </dl>
         )}
         <div className="mt-4 space-y-3">
-          <label className="block"><span className="text-xs font-semibold text-[#A0A8C0]">{tier === "indie_film" ? "Film title *" : "Campaign or project *"}</span>
+          <label className="block"><span className="text-xs font-semibold text-[#B9BDD0]">{tier === "indie_film" ? "Film title *" : "Campaign or project *"}</span>
             <input required minLength={2} maxLength={300} className={input.replace("#F5C842", "#3DCC7E")} value={f.project}
                    onChange={(e) => setF({ ...f, project: e.target.value })} placeholder={tier === "indie_film" ? "Bayou Nights (short)" : "Spring menu launch"} /></label>
-          <label className="block"><span className="text-xs font-semibold text-[#A0A8C0]">Business, brand or production</span>
+          <label className="block"><span className="text-xs font-semibold text-[#B9BDD0]">Business, brand or production</span>
             <input maxLength={200} className={input.replace("#F5C842", "#3DCC7E")} value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} /></label>
           <label className="flex items-start gap-2 text-sm text-[#C8CEE0]">
             <input type="checkbox" className="mt-1 accent-[#3DCC7E]" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
@@ -222,9 +222,9 @@ function LicenseNowDialog({ track, onClose }: { track: Track; onClose: () => voi
                   className="rounded-full px-5 py-2 text-sm font-bold text-black disabled:opacity-40" style={{ background: MINT }}>
             {busy ? "Licensing…" : t ? `Pay $${t.usd} · ◈ ${t.credits.toLocaleString()}` : "Pay"}
           </button>
-          <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm border border-white/20 text-[#C8CDE0]">Cancel</button>
+          <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm border border-white/20 text-[#D6D8E2]">Cancel</button>
         </div>
-        <p className="mt-3 text-[11px] text-[#5A607A]">Need TV, a big-budget film or something custom? Use “Sync this song” to make an offer instead.</p>
+        <p className="mt-3 text-[11px] text-[#7A7F96]">Need TV, a big-budget film or something custom? Use “Sync this song” to make an offer instead.</p>
       </form>
     </div>
   );

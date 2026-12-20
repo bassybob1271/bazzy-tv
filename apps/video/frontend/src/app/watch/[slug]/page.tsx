@@ -8,7 +8,7 @@ import { Preroll } from "@/components/player/Preroll";
 import { TitleCard } from "@/components/ui/TitleCard";
 
 const CAT_COLORS: Record<string, string> = {
-  documentary: "#4F8EF7",
+  documentary: "#FF8A3D",
   romance: "#E8629A",
   crime: "#E05252",
   horror: "#9B72CF",
@@ -30,7 +30,7 @@ function StarRating({ value, onRate }: { value: number; onRate: (v: number) => v
           onMouseLeave={() => setHover(0)}
           onClick={() => onRate(s)}
           className="text-xl transition-transform hover:scale-125"
-          style={{ color: s <= (hover || value) ? "#F5C842" : "#2A2D40" }}
+          style={{ color: s <= (hover || value) ? "#F5C842" : "#24242F" }}
         >
           ★
         </button>
@@ -160,12 +160,12 @@ export default function WatchPage() {
       <div className="text-center py-24 px-6">
         <p className="text-5xl mb-4">🎬</p>
         <h2 className="text-xl font-bold mb-2">Title not found</h2>
-        <button onClick={() => router.back()} className="text-[#4F8EF7] hover:underline">← Go back</button>
+        <button onClick={() => router.back()} className="text-[#FF8A3D] hover:underline">← Go back</button>
       </div>
     );
   }
 
-  const accent = CAT_COLORS[title.category] ?? "#4F8EF7";
+  const accent = CAT_COLORS[title.category] ?? "#FF8A3D";
   const canAffordRent = creditBalance >= title.rent_credits;
   const canAffordBuy = creditBalance >= title.buy_credits;
 
@@ -177,9 +177,9 @@ export default function WatchPage() {
           {title.backdrop_url ? (
             <img src={title.backdrop_url} alt="" className="w-full h-full object-cover" />
           ) : (
-            <div className="w-full h-full" style={{ background: `linear-gradient(135deg, ${accent}22, #0A0C14)` }} />
+            <div className="w-full h-full" style={{ background: `linear-gradient(135deg, ${accent}22, #07070A)` }} />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0A0C14] via-black/40 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#07070A] via-black/40 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-r from-black/60 to-transparent" />
 
           {/* Play button overlay */}
@@ -234,20 +234,20 @@ export default function WatchPage() {
               <span className="text-xs font-bold uppercase px-2 py-1 rounded" style={{ background: `${accent}33`, color: accent }}>
                 {title.category.replace("_", " ")}
               </span>
-              {title.year && <span className="text-[#5A607A] text-sm">{title.year}</span>}
-              {title.runtime_minutes && <span className="text-[#5A607A] text-sm">{title.runtime_minutes} min</span>}
+              {title.year && <span className="text-[#7A7F96] text-sm">{title.year}</span>}
+              {title.runtime_minutes && <span className="text-[#7A7F96] text-sm">{title.runtime_minutes} min</span>}
               {title.is_free && <span className="text-xs font-bold bg-[#3DCC7E] text-black px-2 py-0.5 rounded">FREE</span>}
             </div>
 
             <h1 className="text-3xl md:text-5xl font-black mb-4 leading-tight">{title.title}</h1>
 
             {title.synopsis && (
-              <p className="text-[#A0A8C0] leading-relaxed mb-6 max-w-2xl">{title.synopsis}</p>
+              <p className="text-[#B9BDD0] leading-relaxed mb-6 max-w-2xl">{title.synopsis}</p>
             )}
 
             {/* Filmmaker */}
             {(title as any).filmmaker_name && (
-              <p className="text-sm text-[#5A607A] mb-6">
+              <p className="text-sm text-[#7A7F96] mb-6">
                 Directed by <span className="text-white">{(title as any).filmmaker_name}</span>
               </p>
             )}
@@ -256,7 +256,7 @@ export default function WatchPage() {
             <div
               id="rent"
               className={`flex flex-wrap items-center gap-4 mb-8 scroll-mt-24 rounded-2xl transition-shadow duration-500
-                ${highlightRent ? "ring-2 ring-[#4F8EF7] ring-offset-8 ring-offset-[#0A0C14]" : ""}`}
+                ${highlightRent ? "ring-2 ring-[#FF8A3D] ring-offset-8 ring-offset-[#07070A]" : ""}`}
             >
               {hasAccess ? (
                 <button
@@ -270,7 +270,7 @@ export default function WatchPage() {
                   {!isAuthenticated ? (
                     <button
                       onClick={() => router.push("/auth/login")}
-                      className="px-8 py-3 bg-[#4F8EF7] text-white font-bold rounded-full hover:bg-[#6AA0FF] transition-colors"
+                      className="px-8 py-3 bg-[#FF8A3D] text-[#07070A] font-bold rounded-full hover:bg-[#FFA463] transition-colors"
                     >
                       Sign in to watch
                     </button>
@@ -280,7 +280,7 @@ export default function WatchPage() {
                         onClick={handleRent}
                         disabled={purchasing || !canAffordRent}
                         className={`flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm transition-all
-                          ${canAffordRent ? "bg-[#4F8EF7] text-white hover:bg-[#6AA0FF]" : "bg-white/10 text-[#5A607A] cursor-not-allowed"}`}
+                          ${canAffordRent ? "bg-[#FF8A3D] text-[#07070A] hover:bg-[#FFA463]" : "bg-white/10 text-[#7A7F96] cursor-not-allowed"}`}
                       >
                         <span>Rent</span>
                         <span className="font-mono">◈ {title.rent_credits}</span>
@@ -289,7 +289,7 @@ export default function WatchPage() {
                         onClick={handleBuy}
                         disabled={purchasing || !canAffordBuy}
                         className={`flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm border transition-all
-                          ${canAffordBuy ? "border-[#F5C842]/50 text-[#F5C842] hover:bg-[#F5C842]/10" : "border-white/10 text-[#5A607A] cursor-not-allowed"}`}
+                          ${canAffordBuy ? "border-[#F5C842]/50 text-[#F5C842] hover:bg-[#F5C842]/10" : "border-white/10 text-[#7A7F96] cursor-not-allowed"}`}
                       >
                         <span>Buy</span>
                         <span className="font-mono">◈ {title.buy_credits}</span>
@@ -297,7 +297,7 @@ export default function WatchPage() {
                       {!canAffordRent && (
                         <button
                           onClick={() => router.push("/wallet")}
-                          className="text-sm text-[#4F8EF7] hover:underline"
+                          className="text-sm text-[#FF8A3D] hover:underline"
                         >
                           + Add credits
                         </button>
@@ -311,7 +311,7 @@ export default function WatchPage() {
               <button
                 onClick={handleWatchlist}
                 className={`flex items-center gap-1.5 px-4 py-3 rounded-full text-sm border transition-all
-                  ${inWatchlist ? "border-[#3DCC7E]/50 text-[#3DCC7E] bg-[#3DCC7E]/10" : "border-white/10 text-[#A0A8C0] hover:border-white/30"}`}
+                  ${inWatchlist ? "border-[#3DCC7E]/50 text-[#3DCC7E] bg-[#3DCC7E]/10" : "border-white/10 text-[#B9BDD0] hover:border-white/30"}`}
               >
                 {inWatchlist ? "✓ Saved" : "+ Watchlist"}
               </button>
@@ -320,13 +320,13 @@ export default function WatchPage() {
             {/* Rating */}
             {isAuthenticated && (
               <div className="flex items-center gap-3 mb-2">
-                <span className="text-sm text-[#5A607A]">Rate this:</span>
+                <span className="text-sm text-[#7A7F96]">Rate this:</span>
                 <StarRating value={userRating} onRate={handleVote} />
               </div>
             )}
 
             {/* Algo stats */}
-            <div className="flex gap-6 mt-6 text-sm text-[#5A607A]">
+            <div className="flex gap-6 mt-6 text-sm text-[#7A7F96]">
               <span>Completion {Math.round(title.completion_rate * 100)}%</span>
               <span>Fan Score {Math.round(title.fan_vote_score * 100)}%</span>
             </div>

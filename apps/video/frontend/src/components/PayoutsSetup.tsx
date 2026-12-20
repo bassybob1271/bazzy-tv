@@ -53,7 +53,7 @@ export function PayoutsSetup({ onChange }: { onChange?: () => void }) {
     const instance = SC.init({
       publishableKey: first.publishable_key,
       fetchClientSecret: async () => (await api.filmmaker.payoutsSession()).client_secret,
-      appearance: { overlays: "dialog", variables: { colorPrimary: "#4F8EF7", colorBackground: "#12151E", colorText: "#FFFFFF", colorSecondaryText: "#A0A8C0", borderRadius: "12px", fontFamily: "inherit" } },
+      appearance: { overlays: "dialog", variables: { colorPrimary: "#FF8A3D", colorBackground: "#111118", colorText: "#FFFFFF", colorSecondaryText: "#B9BDD0", borderRadius: "12px", fontFamily: "inherit" } },
     });
     const el = instance.create(kind);
     if (kind === "account-onboarding") el.setOnExit(() => { setOpen(false); refresh(); });
@@ -80,12 +80,12 @@ export function PayoutsSetup({ onChange }: { onChange?: () => void }) {
 
   const on = status === "active" || status === "legacy";
   return (
-    <section className="mb-10 p-6 rounded-xl bg-[#12151E] border border-white/8">
+    <section className="mb-10 p-6 rounded-xl bg-[#111118] border border-white/8">
       <div ref={banner} className="mb-3 empty:hidden" />
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex-1 min-w-[200px]">
           <h2 className="font-bold mb-1">Payouts</h2>
-          <p className="text-sm text-[#A0A8C0]">
+          <p className="text-sm text-[#B9BDD0]">
             <span className={on ? "text-[#3DCC7E]" : "text-[#F5C842]"}>● {LABEL[status] ?? status}</span>
             {!on && " · Add your bank details with Stripe to get paid what you earn, including split shares."}
           </p>
@@ -94,7 +94,7 @@ export function PayoutsSetup({ onChange }: { onChange?: () => void }) {
           <button onClick={dashboard} className="px-5 py-2.5 rounded-full border border-white/15 text-sm font-semibold hover:border-white/30">Payout dashboard ↗</button>
         ) : (
           <button onClick={start} disabled={busy || open}
-            className="px-5 py-2.5 bg-[#4F8EF7] text-white font-bold rounded-full text-sm hover:bg-[#6AA0FF] disabled:opacity-60">
+            className="px-5 py-2.5 bg-[#FF8A3D] text-[#07070A] font-bold rounded-full text-sm hover:bg-[#FFA463] disabled:opacity-60">
             {busy ? "Opening…" : status === "not_started" ? "Set up payouts" : "Finish payout setup"}
           </button>
         )}

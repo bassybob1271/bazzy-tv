@@ -15,8 +15,8 @@ import { ShareButton } from "@/components/ui/ShareButton";
 
 const STATE_STYLE: Record<string, string> = {
   on_air: "text-white",
-  scheduled: "bg-[#4F8EF7]/20 text-[#4F8EF7]",
-  ended: "bg-white/10 text-[#5A607A]",
+  scheduled: "bg-[#FF3D7F]/20 text-[#FF3D7F]",
+  ended: "bg-white/10 text-[#7A7F96]",
 };
 
 function CopyField({ label, value, secret = false }: { label: string; value: string; secret?: boolean }) {
@@ -24,13 +24,13 @@ function CopyField({ label, value, secret = false }: { label: string; value: str
   const [copied, setCopied] = useState(false);
   return (
     <div>
-      <p className="text-[11px] uppercase tracking-wider text-[#5A607A] mb-1">{label}</p>
+      <p className="text-[11px] uppercase tracking-wider text-[#7A7F96] mb-1">{label}</p>
       <div className="flex items-center gap-2">
         <code className="flex-1 min-w-0 truncate px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-white font-mono">
           {shown ? value : "•".repeat(Math.min(value.length, 32))}
         </code>
         {secret && (
-          <button onClick={() => setShown(!shown)} className="text-xs text-[#A0A8C0] hover:text-white px-2">
+          <button onClick={() => setShown(!shown)} className="text-xs text-[#B9BDD0] hover:text-white px-2">
             {shown ? "Hide" : "Show"}
           </button>
         )}
@@ -94,20 +94,20 @@ function AtemSetup({ show, onChange }: { show: MyLivestream; onChange: () => voi
       ))}
       <CopyField label="Stream key" value={show.ingest.stream_key} secret />
       <p className="text-xs font-semibold text-white">OBS (any Mac in the studio)</p>
-      <ol className="text-xs text-[#A0A8C0] space-y-1 list-decimal list-inside">
+      <ol className="text-xs text-[#B9BDD0] space-y-1 list-decimal list-inside">
         <li>OBS → <b className="text-white">Settings → Stream</b>: Service <b className="text-white">Custom</b>, paste the server and the whole stream key.</li>
         <li>Output: about 5,000 kbps video, <b className="text-white">keyframe interval 2 s</b>, <b className="text-white">AAC 320 kbps, 48 kHz audio</b> (music is the show).</li>
         <li>Press <b className="text-white">Start Streaming</b>. The show goes LIVE NOW here within a few seconds.</li>
       </ol>
       <PhoneSetup ingest={show.ingest} />
       <p className="text-xs font-semibold text-white">ATEM switcher</p>
-      <ol className="text-xs text-[#A0A8C0] space-y-1 list-decimal list-inside">
+      <ol className="text-xs text-[#B9BDD0] space-y-1 list-decimal list-inside">
         <li>In ATEM Software Control, open <b className="text-white">Output → Live Stream</b>.</li>
         <li>Platform: load the downloaded file and pick <b className="text-white">Bazzy Live</b> (or choose Custom and paste the server).</li>
         <li>Paste the stream key, pick a quality, and press <b className="text-white">ON AIR</b>. The show goes live here within a few seconds.</li>
       </ol>
       <div className="flex gap-3 pt-1">
-        <button onClick={rotate} disabled={busy} className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-[#A0A8C0] hover:text-white">
+        <button onClick={rotate} disabled={busy} className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-[#B9BDD0] hover:text-white">
           New stream key
         </button>
         {show.live_state !== "ended" && (
@@ -131,7 +131,7 @@ function PhoneSetup({ ingest }: { ingest: IngestInfo }) {
       {!ingest.public_server && (
         <p className="text-xs text-[#F5C842]">Phones need to be on the studio Wi-Fi for now (no public stream address is set up yet).</p>
       )}
-      <ol className="text-xs text-[#A0A8C0] space-y-1 list-decimal list-inside">
+      <ol className="text-xs text-[#B9BDD0] space-y-1 list-decimal list-inside">
         <li>Install <b className="text-white">Larix Broadcaster</b> from the App Store or Google Play.</li>
         <li>Open this page on the phone and tap <b className="text-white">Add to Larix</b> (or copy the URL into Larix → Settings → Connections → +).</li>
         <li>In Larix, turn the phone sideways and tap the big red button. You&apos;re LIVE NOW within a few seconds.</li>
@@ -163,15 +163,15 @@ function GoLiveForm({ onDone }: { onDone: (id: string, status: string) => void }
     }
   }
   return (
-    <form onSubmit={go} className="mb-6 p-5 rounded-xl bg-[#12151E] border border-[#E33B3B]/30 space-y-3">
-      <p className="text-sm text-[#A0A8C0]">A show that starts now. It appears in your list below; press its Go live button when you&apos;re ready.</p>
+    <form onSubmit={go} className="mb-6 p-5 rounded-xl bg-[#111118] border border-[#E33B3B]/30 space-y-3">
+      <p className="text-sm text-[#B9BDD0]">A show that starts now. It appears in your list below; press its Go live button when you&apos;re ready.</p>
       <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Show name (optional)"
-        className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-[#5A607A]" />
+        className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-[#7A7F96]" />
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <label className="flex items-center gap-2"><input type="radio" checked={free} onChange={() => setFree(true)} /> Free</label>
         <label className="flex items-center gap-2"><input type="radio" checked={!free} onChange={() => setFree(false)} /> Ticket</label>
         {!free && (
-          <label className="flex items-center gap-2 text-[#A0A8C0]">◈
+          <label className="flex items-center gap-2 text-[#B9BDD0]">◈
             <input type="number" min={0} value={price} onChange={(e) => setPrice(Number(e.target.value))}
               className="w-24 bg-black/40 border border-white/10 rounded-lg px-2 py-1 text-white" /> credits
           </label>
@@ -213,7 +213,7 @@ function PosterPicker({ file, current, onPick }: { file: File | null; current?: 
           className="px-3 py-2 rounded-lg border border-white/15 text-xs text-white hover:border-white/30">
           {src ? "Change photo" : "Add photo"}
         </button>
-        <p className="text-[11px] text-[#5A607A] mt-1 truncate">{file ? file.name : "JPG, PNG or WebP, up to 15 MB"}</p>
+        <p className="text-[11px] text-[#7A7F96] mt-1 truncate">{file ? file.name : "JPG, PNG or WebP, up to 15 MB"}</p>
       </div>
     </div>
   );
@@ -264,16 +264,16 @@ function ShowForm({ show, onDone }: { show?: MyLivestream; onDone: () => void })
     }
   }
 
-  const input = "w-full bg-[#0A0C14] border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-[#5A607A] focus:outline-none focus:border-[#E33B3B]";
+  const input = "w-full bg-[#07070A] border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-[#7A7F96] focus:outline-none focus:border-[#E33B3B]";
   return (
-    <form onSubmit={submit} className="p-4 md:p-6 rounded-xl bg-[#12151E] border border-white/8 grid grid-cols-1 gap-4 md:grid-cols-2 mb-6">
+    <form onSubmit={submit} className="p-4 md:p-6 rounded-xl bg-[#111118] border border-white/8 grid grid-cols-1 gap-4 md:grid-cols-2 mb-6">
       <input className={input} placeholder="Show title" required value={form.title} onChange={(e) => set("title", e.target.value)} />
       <input className={input} placeholder="Performing artist(s)" value={form.performer_name} onChange={(e) => set("performer_name", e.target.value)} />
       <div className="flex flex-wrap gap-2 items-center">
         <input className={`${input} !w-auto flex-1 min-w-[8.5rem]`} type="date" required value={form.date} onChange={(e) => set("date", e.target.value)} disabled={started} aria-label="Start date" />
         <input className={`${input} !w-32`} type="time" step={300} required value={form.time} onChange={(e) => set("time", e.target.value)} disabled={started} aria-label="Start time" />
         {!show && <button type="button" onClick={() => { const n = new Date(); set("date", localDate(n)); set("time", localTime(n)); }}
-          className="shrink-0 px-3 py-2 rounded-lg border border-white/15 text-xs text-[#A0A8C0] hover:text-white hover:border-white/30">
+          className="shrink-0 px-3 py-2 rounded-lg border border-white/15 text-xs text-[#B9BDD0] hover:text-white hover:border-white/30">
           Start now
         </button>}
       </div>
@@ -283,7 +283,7 @@ function ShowForm({ show, onDone }: { show?: MyLivestream; onDone: () => void })
       <input className={input} placeholder="Venue" value={form.venue} onChange={(e) => set("venue", e.target.value)} />
       <PosterPicker file={photo} current={show?.poster_url} onPick={setPhoto} />
       <textarea className={`${input} md:col-span-2`} rows={2} placeholder="About the show" value={form.synopsis} onChange={(e) => set("synopsis", e.target.value)} />
-      {show?.is_free ? <p className="text-sm text-[#A0A8C0]">Free show</p> : <label className="flex items-center gap-2 text-sm text-[#A0A8C0]">
+      {show?.is_free ? <p className="text-sm text-[#B9BDD0]">Free show</p> : <label className="flex items-center gap-2 text-sm text-[#B9BDD0]">
         Ticket
         <input className={`${input} !w-24`} type="number" min={0} value={form.rent_credits} onChange={(e) => set("rent_credits", Number(e.target.value))} />
         credits
@@ -291,7 +291,7 @@ function ShowForm({ show, onDone }: { show?: MyLivestream; onDone: () => void })
       <button type="submit" disabled={saving} className="md:justify-self-end px-6 py-2.5 rounded-full font-bold text-sm text-white" style={{ background: LIVE_RED }}>
         {show ? (saving ? "Saving…" : "Save changes") : saving ? "Scheduling…" : "Schedule livestream"}
       </button>
-      <p className="md:col-span-2 text-xs text-[#5A607A]">
+      <p className="md:col-span-2 text-xs text-[#7A7F96]">
         {show
           ? "The show's link and stream key stay the same. A new ticket price applies to tickets sold from now on."
           : "New shows are listed once an admin approves them. 80% of every ticket goes to you."}
@@ -360,18 +360,18 @@ export function LivestreamManager() {
       {scheduling && <ShowForm onDone={() => { setScheduling(false); load(); }} />}
 
       {shows.length === 0 ? (
-        <div className="text-center py-16 text-[#5A607A]">
+        <div className="text-center py-16 text-[#7A7F96]">
           <p className="text-4xl mb-3">🎤</p>
           <p>No livestreams scheduled yet.</p>
         </div>
       ) : (
         <div className="space-y-3">
           {shows.map((s) => (
-            <div key={s.id} className="p-5 rounded-xl bg-[#12151E] border border-white/8">
+            <div key={s.id} className="p-5 rounded-xl bg-[#111118] border border-white/8">
               <div className="flex flex-wrap items-center gap-4">
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-white truncate">{s.title}</p>
-                  <p className="text-xs text-[#5A607A]">
+                  <p className="text-xs text-[#7A7F96]">
                     {showTime(s.starts_at)}{s.status !== "live" && ` · ${s.status === "review" ? "awaiting approval" : s.status === "takedown" ? "removed from the site" : s.status}`}
                   </p>
                 </div>
@@ -410,7 +410,7 @@ export function LivestreamManager() {
                     : `${BAZZY_TV}/splits?show=${encodeURIComponent(s.id)}&name=${encodeURIComponent(s.title)}`;
                   return (
                     <>
-                      <span className={`text-xs ${sp ? "text-[#3DCC7E]" : "text-[#5A607A]"}`}>
+                      <span className={`text-xs ${sp ? "text-[#3DCC7E]" : "text-[#7A7F96]"}`}>
                         {sp ? `Split: ${sp.shares.length} ${sp.shares.length === 1 ? "person" : "people"}` : "No split · 100% to you"}
                       </span>
                       <a href={href} className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-white hover:bg-white/5">
@@ -441,7 +441,7 @@ export function LivestreamManager() {
                   <button
                     onClick={async () => { try { await api.live.setSlider(s.id, !s.on_slider); load(); } catch (e: any) { alert(e.message ?? "Couldn't change the slider"); } }}
                     title="Once any show is on the slider, only promoted shows (and whatever is on air) appear there"
-                    className={`text-xs px-3 py-1.5 rounded-full border ${s.on_slider ? "border-[#4F8EF7] bg-[#4F8EF7]/15 text-[#4F8EF7] font-semibold" : "border-white/15 text-[#A0A8C0] hover:text-white"}`}
+                    className={`text-xs px-3 py-1.5 rounded-full border ${s.on_slider ? "border-[#FF3D7F] bg-[#FF3D7F]/15 text-[#FF3D7F] font-semibold" : "border-white/15 text-[#B9BDD0] hover:text-white"}`}
                   >
                     {s.on_slider ? "★ On slider" : "☆ Add to slider"}
                   </button>
@@ -452,7 +452,7 @@ export function LivestreamManager() {
                       if (!window.confirm(`Delete "${s.title}"? It comes off Bazzy Live and out of this list. To do it again, just make a new show.`)) return;
                       try { await api.live.remove(s.id); load(); } catch (e: any) { alert(e.message ?? "Couldn't delete it"); }
                     }}
-                    className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-[#A0A8C0] hover:text-[#E33B3B] hover:border-[#E33B3B]/40"
+                    className="text-xs px-3 py-1.5 rounded-full border border-white/15 text-[#B9BDD0] hover:text-[#E33B3B] hover:border-[#E33B3B]/40"
                   >
                     Delete
                   </button>

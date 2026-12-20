@@ -25,7 +25,7 @@ export default function Tour() {
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
 
-  if (!t) return <div className="h-[70vh] grid place-items-center text-[#5A607A]">{err || "Loading…"}</div>;
+  if (!t) return <div className="h-[70vh] grid place-items-center text-[#7A7F96]">{err || "Loading…"}</div>;
   return (
     <div className="max-w-xl mx-auto px-4 pt-28 pb-24">
       <div className="flex items-center gap-4">
@@ -39,7 +39,7 @@ export default function Tour() {
       </div>
       <p className="mt-6 text-lg whitespace-pre-wrap text-[#E8ECF7]">{t.text}</p>
 
-      <div className="mt-8 rounded-2xl border border-[#F5C842]/30 bg-[#12151E] p-6 text-center">
+      <div className="mt-8 rounded-2xl border border-[#F5C842]/30 bg-[#111118] p-6 text-center">
         <h2 className="text-2xl font-black">Should {t.artist.name} play your city?</h2>
         {t.voted ? (
           <p className="mt-3 text-[#3DCC7E] font-semibold">You're counted{t.voted_city ? ` for ${t.voted_city}` : ""}. Thanks!</p>
@@ -48,7 +48,7 @@ export default function Tour() {
             {busy ? "…" : "Come to my city"}
           </button>
         )}
-        <p className="mt-3 text-xs text-[#5A607A]">{t.votes.toLocaleString()} fan{t.votes === 1 ? "" : "s"} asked so far. Your city comes from where you listen, never your address.</p>
+        <p className="mt-3 text-xs text-[#7A7F96]">{t.votes.toLocaleString()} fan{t.votes === 1 ? "" : "s"} asked so far. Your city comes from where you listen, never your address.</p>
       </div>
 
       {t.presales.length > 0 && (

@@ -34,11 +34,11 @@ function LoginForm() {
   }
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-4 bg-[#0A0C14]">
+    <div className="relative min-h-screen flex items-center justify-center px-4 bg-[#07070A]">
       <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
         <PhotoBackdrop n={2} />
-        <div className="absolute inset-0 bg-[#0A0C14]/75" />
-        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-b from-transparent to-[#0A0C14]" />
+        <div className="absolute inset-0 bg-[#07070A]/75" />
+        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-b from-transparent to-[#07070A]" />
       </div>
       <div className="relative w-full max-w-md fade-up">
         {/* Logo */}
@@ -46,9 +46,9 @@ function LoginForm() {
           <span className="text-3xl font-black text-white">BAZZY<span className="text-[#E8629A]">MUSIC</span></span>
         </Link>
 
-        <div className="bg-[#12151E] border border-white/8 rounded-2xl p-8">
+        <div className="bg-[#111118] border border-white/8 rounded-2xl p-8">
           <h1 className="text-2xl font-black mb-2">Welcome back</h1>
-          <p className="text-[#A0A8C0] text-sm mb-8">Sign in to keep listening.</p>
+          <p className="text-[#B9BDD0] text-sm mb-8">Sign in to keep listening.</p>
 
           {!error && searchParams.get("expired") && (
             <div className="mb-5 p-3 rounded-lg bg-[#E8629A]/10 border border-[#E8629A]/30 text-[#E8629A] text-sm">
@@ -68,24 +68,24 @@ function LoginForm() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">Email</label>
+              <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full bg-[#0A0C14] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#E8629A] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#E8629A] transition-colors"
                 placeholder="you@example.com"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">Password</label>
+              <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Password</label>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="w-full bg-[#0A0C14] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#E8629A] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#E8629A] transition-colors"
                 placeholder="••••••••"
               />
             </div>
@@ -99,13 +99,13 @@ function LoginForm() {
             </button>
           </form>
 
-          <p className="text-sm text-center text-[#5A607A] mt-6">
+          <p className="text-sm text-center text-[#7A7F96] mt-6">
             Don't have an account?{" "}
             <Link href="/auth/register" className="text-[#E8629A] hover:underline">Join Bazzy Music</Link>
           </p>
         </div>
 
-        <p className="text-center text-xs text-[#2A2D40] mt-6">
+        <p className="text-center text-xs text-[#24242F] mt-6">
           80% of every credit goes to the performing artist.
         </p>
       </div>

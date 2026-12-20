@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Title } from "@/lib/api";
 
 const CAT_COLORS: Record<string, string> = {
-  documentary: "#4F8EF7",
+  documentary: "#FF8A3D",
   romance: "#E8629A",
   crime: "#E05252",
   horror: "#9B72CF",
@@ -20,14 +20,14 @@ interface TitleCardProps {
 }
 
 export function TitleCard({ title, size = "md" }: TitleCardProps) {
-  const accent = CAT_COLORS[title.category] ?? "#4F8EF7";
+  const accent = CAT_COLORS[title.category] ?? "#FF8A3D";
   const w = size === "fill" ? "w-full" : size === "sm" ? "w-36" : size === "lg" ? "w-56" : "w-44";
 
   return (
     <Link href={`/watch/${title.slug}`}>
       <div className={`${w} flex-shrink-0 group cursor-pointer`}>
         {/* Poster */}
-        <div className="relative aspect-[2/3] rounded overflow-hidden bg-[#12151E] mb-2">
+        <div className="relative aspect-[2/3] rounded overflow-hidden bg-[#111118] mb-2">
           {title.poster_url ? (
             <img
               src={title.poster_url}
@@ -64,7 +64,7 @@ export function TitleCard({ title, size = "md" }: TitleCardProps) {
 
         {/* Meta */}
         <div>
-          <p className="text-white text-sm font-medium leading-tight line-clamp-2 group-hover:text-[#4F8EF7] transition-colors">
+          <p className="text-white text-sm font-medium leading-tight line-clamp-2 group-hover:text-[#FF8A3D] transition-colors">
             {title.title}
           </p>
           <div className="flex items-center gap-2 mt-1 text-[11px] text-[#7A8095]">

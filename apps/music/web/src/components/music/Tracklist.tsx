@@ -18,7 +18,7 @@ export function queueFor(release: Release, artist: ArtistCard, art?: TrackArt): 
 
 function AccessTag({ t }: { t: Track }) {
   const k = t.access?.kind;
-  if (k === "owner") return <span className="text-[10px] uppercase tracking-wider text-[#5A607A]">yours</span>;
+  if (k === "owner") return <span className="text-[10px] uppercase tracking-wider text-[#7A7F96]">yours</span>;
   if (k === "buy") return <span className="text-[10px] uppercase tracking-wider text-[#3DCC7E]">owned</span>;
   if (k === "play") return <span className="text-[10px] uppercase tracking-wider text-[#3DCC7E]">free replays</span>;
   return <span className="text-xs font-mono text-[#F5C842]" title="Credits per listen">◈ {t.play_credits}</span>;
@@ -51,7 +51,7 @@ export function Tracklist({ release, artist, onChange, art, plays = false, flat 
   }
 
   return (
-    <ol className={flat ? "" : "divide-y divide-white/5 rounded-xl border border-white/8 bg-[#12151E]/60"}>
+    <ol className={flat ? "" : "divide-y divide-white/5 rounded-xl border border-white/8 bg-[#111118]/60"}>
       {release.tracks.map((t0, i) => {
         // A song played just now is unlocked for replays: take its access from the player
         const fromPlayer = queue.find((q) => q.track.id === t0.id)?.track.access;
@@ -69,31 +69,31 @@ export function Tracklist({ release, artist, onChange, art, plays = false, flat 
               >
                 {isCur && playing ? "❚❚" : "▶"}
               </button>
-              <span className="w-5 text-right text-xs text-[#5A607A] font-mono flex-shrink-0">{i + 1}</span>
+              <span className="w-5 text-right text-xs text-[#7A7F96] font-mono flex-shrink-0">{i + 1}</span>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {art && (art[t.id]?.artwork ? <img src={art[t.id].artwork!} alt="" className="w-10 h-10 rounded object-cover flex-shrink-0" /> : <span className="w-10 h-10 rounded bg-[#1A1D2E] flex-shrink-0" />)}
+              {art && (art[t.id]?.artwork ? <img src={art[t.id].artwork!} alt="" className="w-10 h-10 rounded object-cover flex-shrink-0" /> : <span className="w-10 h-10 rounded bg-[#16161F] flex-shrink-0" />)}
               <div className="min-w-0 flex-1">
                 <div className={`text-sm truncate ${isCur ? "text-[#E8629A] font-semibold" : "font-medium"}`}>
-                  {t.title} {t.explicit && <span className="ml-1 text-[9px] px-1 rounded bg-white/15 text-[#A0A8C0] align-middle">E</span>}
+                  {t.title} {t.explicit && <span className="ml-1 text-[9px] px-1 rounded bg-white/15 text-[#B9BDD0] align-middle">E</span>}
                 </div>
                 {(() => {
                   // A few of the people on it, each once, besides the artist
                   const names = Array.from(new Set(t.credits.map((c) => c.name))).filter((n) => n !== artist.name).slice(0, 3);
-                  return names.length > 0 && <div className="text-[11px] text-[#5A607A] truncate">{names.join(", ")}</div>;
+                  return names.length > 0 && <div className="text-[11px] text-[#7A7F96] truncate">{names.join(", ")}</div>;
                 })()}
               </div>
               <button
                 onClick={() => setOpen(open === t.id ? null : t.id)}
                 aria-expanded={open === t.id}
                 className={`hidden sm:inline-flex text-[11px] px-2.5 py-1 rounded-full border transition-colors ${
-                  open === t.id ? "border-[#E8629A] text-[#E8629A]" : "border-white/15 text-[#A0A8C0] hover:text-white"}`}
+                  open === t.id ? "border-[#E8629A] text-[#E8629A]" : "border-white/15 text-[#B9BDD0] hover:text-white"}`}
               >
                 Credits {open === t.id ? "▴" : "▾"}
               </button>
               {t.has_audio && release.status === "published" && <AddToPlaylist trackId={t.id} trackTitle={t.title} />}
-              {plays && <span className="hidden md:block w-24 text-right text-xs font-mono text-[#A0A8C0] flex-shrink-0" title="Plays">{t.plays.toLocaleString()}</span>}
+              {plays && <span className="hidden md:block w-24 text-right text-xs font-mono text-[#B9BDD0] flex-shrink-0" title="Plays">{t.plays.toLocaleString()}</span>}
               <AccessTag t={t} />
-              <span className="w-11 text-right text-xs font-mono text-[#5A607A] flex-shrink-0">{fmtTime(t.duration_sec)}</span>
+              <span className="w-11 text-right text-xs font-mono text-[#7A7F96] flex-shrink-0">{fmtTime(t.duration_sec)}</span>
               {!t.access?.kind || t.access.kind === "play" ? (
                 <button
                   onClick={() => buy(t)}
@@ -104,7 +104,7 @@ export function Tracklist({ release, artist, onChange, art, plays = false, flat 
                   {busy === t.id ? "…" : `Buy ◈ ${t.buy_credits}`}
                 </button>
               ) : <span className="hidden md:block w-[74px]" />}
-              <button onClick={() => setOpen(open === t.id ? null : t.id)} className="sm:hidden text-[#A0A8C0] px-1" aria-label="Credits">
+              <button onClick={() => setOpen(open === t.id ? null : t.id)} className="sm:hidden text-[#B9BDD0] px-1" aria-label="Credits">
                 ⓘ
               </button>
             </div>
@@ -123,7 +123,7 @@ export function Tracklist({ release, artist, onChange, art, plays = false, flat 
                   ) : <span className="text-sm font-semibold text-[#3DCC7E]">✓ Owned</span>}
                   <LicenseNowButton track={t} big />
                   {t.sync_ready ? <SyncButton track={t} artistName={artist.name} big />
-                    : <span className="text-[11px] text-[#5A607A]">Not open for sync yet</span>}
+                    : <span className="text-[11px] text-[#7A7F96]">Not open for sync yet</span>}
                 </>
               ) : undefined} />
             )}

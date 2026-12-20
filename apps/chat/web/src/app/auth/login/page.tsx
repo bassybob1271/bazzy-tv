@@ -33,16 +33,16 @@ function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-[#0A0C14]">
+    <div className="min-h-screen flex items-center justify-center px-4 bg-[#07070A]">
       <div className="w-full max-w-md fade-up">
         {/* Logo */}
         <Link href="/" className="flex items-center justify-center gap-2 mb-10">
           <span className="text-3xl font-black text-white">BAZZY<span className="text-[#F5C842]">CHAT</span></span>
         </Link>
 
-        <div className="bg-[#12151E] border border-white/8 rounded-2xl p-8">
+        <div className="bg-[#111118] border border-white/8 rounded-2xl p-8">
           <h1 className="text-2xl font-black mb-2">Welcome back</h1>
-          <p className="text-[#A0A8C0] text-sm mb-8">Sign in to continue watching.</p>
+          <p className="text-[#B9BDD0] text-sm mb-8">Sign in to continue watching.</p>
 
           {!error && searchParams.get("expired") && (
             <div className="mb-5 p-3 rounded-lg bg-[#F5C842]/10 border border-[#F5C842]/30 text-[#F5C842] text-sm">
@@ -62,24 +62,24 @@ function LoginForm() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">Email</label>
+              <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full bg-[#0A0C14] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#F5C842] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#F5C842] transition-colors"
                 placeholder="you@example.com"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#5A607A] uppercase tracking-wider mb-1.5">Password</label>
+              <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Password</label>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="w-full bg-[#0A0C14] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#F5C842] transition-colors"
+                className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#F5C842] transition-colors"
                 placeholder="••••••••"
               />
             </div>
@@ -93,13 +93,13 @@ function LoginForm() {
             </button>
           </form>
 
-          <p className="text-sm text-center text-[#5A607A] mt-6">
+          <p className="text-sm text-center text-[#7A7F96] mt-6">
             Don't have an account?{" "}
             <Link href="/auth/register" className="text-[#F5C842] hover:underline">Join Bazzy Chat</Link>
           </p>
         </div>
 
-        <p className="text-center text-xs text-[#2A2D40] mt-6">
+        <p className="text-center text-xs text-[#24242F] mt-6">
           80% of every credit goes to the performing artist.
         </p>
       </div>

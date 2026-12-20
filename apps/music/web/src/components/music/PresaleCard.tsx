@@ -36,21 +36,21 @@ export function PresaleCard({ p: p0 }: { p: Presale }) {
   }
 
   return (
-    <div className="rounded-2xl border border-[#F5C842]/25 bg-[#12151E] p-5">
+    <div className="rounded-2xl border border-[#F5C842]/25 bg-[#111118] p-5">
       <div className="flex flex-wrap items-baseline gap-2">
         <p className="text-[11px] uppercase tracking-[0.25em]" style={{ color: GOLD }}>Tour presale</p>
         <span className={`ml-auto text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded ${
-          p.status === "confirmed" ? "bg-[#3DCC7E]/15 text-[#3DCC7E]" : p.status === "open" ? "bg-[#F5C842]/15 text-[#F5C842]" : "bg-white/10 text-[#A0A8C0]"}`}>
+          p.status === "confirmed" ? "bg-[#3DCC7E]/15 text-[#3DCC7E]" : p.status === "open" ? "bg-[#F5C842]/15 text-[#F5C842]" : "bg-white/10 text-[#B9BDD0]"}`}>
           {p.status === "open" ? `${left} day${left === 1 ? "" : "s"} left` : p.status === "confirmed" ? "It's on!" : p.status}
         </span>
       </div>
       <h3 className="text-2xl font-black mt-1">{p.artist.name} in {p.city}</h3>
-      <p className="text-sm text-[#A0A8C0]">{[p.venue, p.show_date].filter(Boolean).join(" · ") || "Venue and date once it's on"}</p>
-      {p.note && <p className="text-sm text-[#C8CDE0] mt-2 whitespace-pre-wrap">{p.note}</p>}
+      <p className="text-sm text-[#B9BDD0]">{[p.venue, p.show_date].filter(Boolean).join(" · ") || "Venue and date once it's on"}</p>
+      {p.note && <p className="text-sm text-[#D6D8E2] mt-2 whitespace-pre-wrap">{p.note}</p>}
       <div className="mt-4 h-2.5 rounded-full bg-white/10 overflow-hidden">
         <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: pct >= 100 ? "#3DCC7E" : `linear-gradient(90deg, ${PINK}, ${GOLD})` }} />
       </div>
-      <div className="mt-2 text-xs text-[#A0A8C0]">
+      <div className="mt-2 text-xs text-[#B9BDD0]">
         <b className="text-white">{p.committed}</b> of {p.goal} fans needed · ◈ {p.price_credits.toLocaleString()} ({usd(p.price_credits)}) a ticket
         {p.capacity ? ` · ${Math.max(0, p.capacity - p.committed)} left` : ""}
       </div>
@@ -58,17 +58,17 @@ export function PresaleCard({ p: p0 }: { p: Presale }) {
       {p.status === "open" && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <select value={n} onChange={(e) => setN(Number(e.target.value))} aria-label="Tickets"
-                  className="rounded-lg bg-[#0A0C14] border border-white/10 px-2 py-2 text-sm">
+                  className="rounded-lg bg-[#07070A] border border-white/10 px-2 py-2 text-sm">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((k) => <option key={k} value={k}>{k}</option>)}
           </select>
           <button onClick={commit} disabled={busy} className="rounded-full px-5 py-2 text-sm font-bold text-black disabled:opacity-40" style={{ background: GOLD }}>
             {busy ? "…" : `I'm in · ◈ ${(p.price_credits * n).toLocaleString()}`}
           </button>
-          {(p.my_tickets ?? 0) > 0 && <button onClick={letGo} disabled={busy} className="text-xs text-[#A0A8C0] underline">Let mine go</button>}
+          {(p.my_tickets ?? 0) > 0 && <button onClick={letGo} disabled={busy} className="text-xs text-[#B9BDD0] underline">Let mine go</button>}
         </div>
       )}
-      <p className="mt-3 text-[11px] text-[#5A607A]">Nothing is charged for good unless {p.goal} fans commit by {new Date(p.deadline).toLocaleDateString()}. If not, every credit comes back automatically.</p>
-      {msg && <p className="mt-2 text-sm text-[#C8CDE0]">{msg}</p>}
+      <p className="mt-3 text-[11px] text-[#7A7F96]">Nothing is charged for good unless {p.goal} fans commit by {new Date(p.deadline).toLocaleDateString()}. If not, every credit comes back automatically.</p>
+      {msg && <p className="mt-2 text-sm text-[#D6D8E2]">{msg}</p>}
     </div>
   );
 }

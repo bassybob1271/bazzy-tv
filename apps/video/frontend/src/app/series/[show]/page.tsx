@@ -21,7 +21,7 @@ export default function ShowPage() {
   if (error) {
     return (
       <div className="max-w-[1440px] mx-auto px-6 md:px-16 py-20 text-center">
-        <p className="text-[#A0A8C0] mb-6">That show isn't available.</p>
+        <p className="text-[#B9BDD0] mb-6">That show isn't available.</p>
         <Link href="/series" className="text-[#D4A373] font-semibold">← All Vintage TV Series</Link>
       </div>
     );
@@ -43,7 +43,7 @@ export default function ShowPage() {
         <p className="text-sm text-[#D4A373] font-semibold mt-1">
           {data.years} · {total} episodes{data.seasons.length > 1 ? ` · ${data.seasons.length} seasons` : ""}
         </p>
-        <p className="text-[#A0A8C0] mt-3 max-w-2xl">{data.blurb}</p>
+        <p className="text-[#B9BDD0] mt-3 max-w-2xl">{data.blurb}</p>
       </header>
 
       {data.seasons.length > 1 && (
@@ -54,7 +54,7 @@ export default function ShowPage() {
                     style={{
                       borderColor: i === active ? "#D4A373" : "rgba(255,255,255,0.08)",
                       background: i === active ? "#D4A37322" : "transparent",
-                      color: i === active ? "#D4A373" : "#A0A8C0",
+                      color: i === active ? "#D4A373" : "#B9BDD0",
                     }}>
               {s.label} <span className="opacity-60">({s.episodes.length})</span>
             </button>
@@ -62,7 +62,7 @@ export default function ShowPage() {
         </div>
       )}
 
-      <ol className="divide-y divide-white/5 rounded-2xl border border-white/8 bg-[#12151E] overflow-hidden">
+      <ol className="divide-y divide-white/5 rounded-2xl border border-white/8 bg-[#111118] overflow-hidden">
         {season.episodes.map((ep) => (
           <li key={ep.id}>
             <Link href={`/watch/${ep.slug}`}

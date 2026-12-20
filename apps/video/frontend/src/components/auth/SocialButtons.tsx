@@ -28,7 +28,7 @@ export function SocialButtons({ next = "/", verb = "Continue" }: { next?: string
       {providers.google && (
         <a
           href={api.auth.socialStartUrl("google", next)}
-          className="w-full flex items-center justify-center gap-3 py-3 rounded-xl bg-[#0A0C14] border border-white/15 text-white font-semibold text-sm hover:border-white/40 transition-colors"
+          className="w-full flex items-center justify-center gap-3 py-3 rounded-xl bg-[#07070A] border border-white/15 text-white font-semibold text-sm hover:border-white/40 transition-colors"
         >
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18">
             <path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z" />
@@ -39,7 +39,7 @@ export function SocialButtons({ next = "/", verb = "Continue" }: { next?: string
           {verb} with Google
         </a>
       )}
-      <div className="flex items-center gap-3 pt-1 text-xs text-[#5A607A]">
+      <div className="flex items-center gap-3 pt-1 text-xs text-[#7A7F96]">
         <span className="h-px flex-1 bg-white/10" />or use email<span className="h-px flex-1 bg-white/10" />
       </div>
     </div>

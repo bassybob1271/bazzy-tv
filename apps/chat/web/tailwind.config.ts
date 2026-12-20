@@ -10,12 +10,12 @@ const config: Config = {
     extend: {
       colors: {
         bg: {
-          primary: "#0A0C14",
-          card: "#12151E",
-          elevated: "#1A1D2E",
+          primary: "#07070A",
+          card: "#111118",
+          elevated: "#16161F",
         },
         accent: {
-          blue: "#4F8EF7",
+          blue: "#F5C842",
           gold: "#F5C842",
           green: "#3DCC7E",
           red: "#E05252",
@@ -24,8 +24,8 @@ const config: Config = {
         },
         btext: {
           primary: "#FFFFFF",
-          secondary: "#A0A8C0",
-          muted: "#5A607A",
+          secondary: "#B9BDD0",
+          muted: "#7A7F96",
         },
       },
       fontFamily: {

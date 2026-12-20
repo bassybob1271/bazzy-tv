@@ -73,7 +73,7 @@ export default function PublishFromBoxPage() {
       <div className="max-w-xl mx-auto px-6 py-20 text-center">
         <p className="text-5xl mb-4">{done.destination === "live_concerts" ? "🎤" : "🎬"}</p>
         <h1 className="text-2xl font-black mb-3">On its way to Bazzy TV</h1>
-        <p className="text-[#A0A8C0] mb-8">
+        <p className="text-[#B9BDD0] mb-8">
           “{title}” is copying over from BazzyBox now. Once it’s converted it goes to review, then
           {done.destination === "live_concerts" ? " into the Live Concerts row." : " into the catalog."} The file stays in your BazzyBox.
         </p>
@@ -88,12 +88,12 @@ export default function PublishFromBoxPage() {
   return (
     <div className="max-w-2xl mx-auto px-6 py-12">
       <h1 className="text-3xl font-black mb-2">Publish to Bazzy TV</h1>
-      <p className="text-[#A0A8C0] mb-8">
+      <p className="text-[#B9BDD0] mb-8">
         From your BazzyBox. Bazzy TV copies the video, converts it for streaming and sends it to review before it goes live.
       </p>
 
       {!link && (
-        <div className="mb-8 p-5 rounded-xl bg-[#12151E] border border-white/8 text-sm text-[#A0A8C0]">
+        <div className="mb-8 p-5 rounded-xl bg-[#111118] border border-white/8 text-sm text-[#B9BDD0]">
           Open <a className="text-[#D4A373] font-semibold" href={BOX_URL}>BazzyBox</a>, right-click a video and choose
           <b className="text-white"> Publish…</b> It comes back here with the video ready to go. Or paste a BazzyBox share link below.
         </div>

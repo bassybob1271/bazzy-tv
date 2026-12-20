@@ -44,7 +44,7 @@ export function Tile({
 
   return (
     <div
-      className={`relative w-full h-full min-h-0 rounded-2xl overflow-hidden bg-[#12151E] transition-shadow ${
+      className={`relative w-full h-full min-h-0 rounded-2xl overflow-hidden bg-[#111118] transition-shadow ${
         speaking && !isScreen ? "ring-[3px] ring-[#F5C842] shadow-[0_0_30px_-6px_rgba(245,200,66,.6)]" : "ring-1 ring-white/8"
       }`}
       style={track ? undefined : { background: `linear-gradient(135deg, hsl(${hue(participant.identity)} 40% 20%), #0d0f17)` }}

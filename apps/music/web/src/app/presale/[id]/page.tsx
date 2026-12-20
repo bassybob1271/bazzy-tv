@@ -15,10 +15,10 @@ export default function PresalePage() {
   return (
     <div className="max-w-xl mx-auto px-4 pt-28 pb-24">
       {err && <p className="text-[#FF8C8C]">{err}</p>}
-      {!p && !err && <p className="text-[#5A607A]">Loading…</p>}
+      {!p && !err && <p className="text-[#7A7F96]">Loading…</p>}
       {p && <>
         <PresaleCard p={p} />
-        <Link href={`/a/${p.artist.slug}`} className="block mt-4 text-sm text-[#A0A8C0] hover:text-white">More from {p.artist.name} →</Link>
+        <Link href={`/a/${p.artist.slug}`} className="block mt-4 text-sm text-[#B9BDD0] hover:text-white">More from {p.artist.name} →</Link>
       </>}
     </div>
   );

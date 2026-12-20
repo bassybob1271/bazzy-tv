@@ -21,7 +21,7 @@ function StarRating({ value, onRate }: { value: number; onRate: (v: number) => v
           onMouseLeave={() => setHover(0)}
           onClick={() => onRate(s)}
           className="text-xl transition-transform hover:scale-125"
-          style={{ color: s <= (hover || value) ? "#F5C842" : "#2A2D40" }}
+          style={{ color: s <= (hover || value) ? "#F5C842" : "#24242F" }}
         >
           ★
         </button>
@@ -198,12 +198,12 @@ export default function WatchPage() {
       <div className="text-center py-24 px-6">
         <p className="text-5xl mb-4">🎬</p>
         <h2 className="text-xl font-bold mb-2">Livestream not found</h2>
-        <button onClick={() => router.back()} className="text-[#4F8EF7] hover:underline">← Go back</button>
+        <button onClick={() => router.back()} className="text-[#FF3D7F] hover:underline">← Go back</button>
       </div>
     );
   }
 
-  const accent = CAT_COLORS[title.category] ?? "#4F8EF7";
+  const accent = CAT_COLORS[title.category] ?? "#FF3D7F";
   const onAir = isOnAir(title);
   const upcoming = isUpcoming(title);
   const replay = isReplay(title);
@@ -224,9 +224,9 @@ export default function WatchPage() {
           ) : title.poster_url ? (
             <img src={title.poster_url} alt="" className="w-full h-full object-cover object-[center_30%] blur-xl scale-110 opacity-70" />
           ) : (
-            <div className="w-full h-full" style={{ background: `linear-gradient(135deg, ${accent}22, #0A0C14)` }} />
+            <div className="w-full h-full" style={{ background: `linear-gradient(135deg, ${accent}22, #07070A)` }} />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0A0C14] via-black/40 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#07070A] via-black/40 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-r from-black/60 to-transparent" />
 
           {/* Play button overlay */}
@@ -283,29 +283,29 @@ export default function WatchPage() {
                 </span>
               )}
               {upcoming && <span className="text-xs font-bold uppercase text-[#E33B3B]">Upcoming · {countdown(title.starts_at)}</span>}
-              {replay && <span className="text-xs font-bold uppercase text-[#5A607A]">Replay</span>}
-              {title.runtime_minutes && <span className="text-[#5A607A] text-sm">{title.runtime_minutes} min</span>}
+              {replay && <span className="text-xs font-bold uppercase text-[#7A7F96]">Replay</span>}
+              {title.runtime_minutes && <span className="text-[#7A7F96] text-sm">{title.runtime_minutes} min</span>}
               {title.is_free && <span className="text-xs font-bold bg-[#3DCC7E] text-black px-2 py-0.5 rounded">FREE</span>}
             </div>
 
             <h1 className="text-3xl md:text-5xl font-black mb-4 leading-tight">{title.title}</h1>
 
             {title.synopsis && (
-              <p className="text-[#A0A8C0] leading-relaxed mb-6 max-w-2xl">{title.synopsis}</p>
+              <p className="text-[#B9BDD0] leading-relaxed mb-6 max-w-2xl">{title.synopsis}</p>
             )}
 
             {/* Who, when, where */}
-            <div className="text-sm text-[#A0A8C0] mb-6 space-y-1">
+            <div className="text-sm text-[#B9BDD0] mb-6 space-y-1">
               {title.performer_name && <p className="text-white text-lg font-semibold">{title.performer_name}</p>}
               {title.starts_at && <p>{replay ? "Streamed " : ""}{showTime(title.starts_at)}</p>}
-              {title.venue && <p className="text-[#5A607A]">{title.venue}</p>}
+              {title.venue && <p className="text-[#7A7F96]">{title.venue}</p>}
             </div>
 
             {/* Action row */}
             <div
               id="rent"
               className={`flex flex-wrap items-center gap-4 mb-8 scroll-mt-24 rounded-2xl transition-shadow duration-500
-                ${highlightRent ? "ring-2 ring-[#E33B3B] ring-offset-8 ring-offset-[#0A0C14]" : ""}`}
+                ${highlightRent ? "ring-2 ring-[#E33B3B] ring-offset-8 ring-offset-[#07070A]" : ""}`}
             >
               {hasAccess ? (
                 canPlay ? (
@@ -316,7 +316,7 @@ export default function WatchPage() {
                     {onAir ? "● Watch live" : "▶ Play replay"}
                   </button>
                 ) : replay ? (
-                  <div className="px-6 py-3 rounded-full bg-white/5 border border-white/15 text-[#A0A8C0] font-semibold text-sm">
+                  <div className="px-6 py-3 rounded-full bg-white/5 border border-white/15 text-[#B9BDD0] font-semibold text-sm">
                     {replayPending ? "⏳ The replay is being made — it plays here in a few minutes"
                       : "This show's replay isn't available"}
                   </div>
@@ -340,7 +340,7 @@ export default function WatchPage() {
                         onClick={handleRent}
                         disabled={purchasing || !canAffordRent}
                         className={`flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm transition-all
-                          ${canAffordRent ? "bg-[#E33B3B] text-white hover:bg-[#F25555]" : "bg-white/10 text-[#5A607A] cursor-not-allowed"}`}
+                          ${canAffordRent ? "bg-[#E33B3B] text-white hover:bg-[#F25555]" : "bg-white/10 text-[#7A7F96] cursor-not-allowed"}`}
                       >
                         <span>{replay ? "Rent replay" : onAir ? "Join now" : "Get ticket"}</span>
                         <span className="font-mono">◈ {ticketPrice}</span>
@@ -350,7 +350,7 @@ export default function WatchPage() {
                           onClick={handleBuy}
                           disabled={purchasing || !canAffordBuy}
                           className={`flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm border transition-all
-                            ${canAffordBuy ? "border-[#F5C842]/50 text-[#F5C842] hover:bg-[#F5C842]/10" : "border-white/10 text-[#5A607A] cursor-not-allowed"}`}
+                            ${canAffordBuy ? "border-[#F5C842]/50 text-[#F5C842] hover:bg-[#F5C842]/10" : "border-white/10 text-[#7A7F96] cursor-not-allowed"}`}
                         >
                           <span>Buy replay</span>
                           <span className="font-mono">◈ {title.buy_credits}</span>
@@ -359,7 +359,7 @@ export default function WatchPage() {
                       {!canAffordRent && (
                         <button
                           onClick={() => router.push("/wallet")}
-                          className="text-sm text-[#4F8EF7] hover:underline"
+                          className="text-sm text-[#FF3D7F] hover:underline"
                         >
                           + Add credits
                         </button>
@@ -373,18 +373,18 @@ export default function WatchPage() {
               <button
                 onClick={handleWatchlist}
                 className={`flex items-center gap-1.5 px-4 py-3 rounded-full text-sm border transition-all
-                  ${inWatchlist ? "border-[#3DCC7E]/50 text-[#3DCC7E] bg-[#3DCC7E]/10" : "border-white/10 text-[#A0A8C0] hover:border-white/30"}`}
+                  ${inWatchlist ? "border-[#3DCC7E]/50 text-[#3DCC7E] bg-[#3DCC7E]/10" : "border-white/10 text-[#B9BDD0] hover:border-white/30"}`}
               >
                 {inWatchlist ? "✓ Saved" : "+ Watchlist"}
               </button>
               <ShareButton slug={title.slug} title={title.title}
-                className="px-4 py-3 rounded-full text-sm border border-white/10 text-[#A0A8C0] hover:border-white/30 transition-all" />
+                className="px-4 py-3 rounded-full text-sm border border-white/10 text-[#B9BDD0] hover:border-white/30 transition-all" />
             </div>
 
             {/* Admin: keep Previous Shows clean */}
             {role === "admin" && replay && (
               <div className="flex flex-wrap items-center gap-3 mb-6 text-sm">
-                <span className="text-[#5A607A] text-xs uppercase font-bold">Admin</span>
+                <span className="text-[#7A7F96] text-xs uppercase font-bold">Admin</span>
                 {(title.replay_state === "failed" || title.replay_state === "none" || title.hls_master_url) && (
                   <button
                     onClick={async () => {
@@ -411,17 +411,17 @@ export default function WatchPage() {
             {/* Rating */}
             {isAuthenticated && (
               <div className="flex items-center gap-3 mb-2">
-                <span className="text-sm text-[#5A607A]">Rate this:</span>
+                <span className="text-sm text-[#7A7F96]">Rate this:</span>
                 <StarRating value={userRating} onRate={handleVote} />
               </div>
             )}
 
             {!hasAccess && !replay && !title.is_free && (
-              <p className="text-xs text-[#5A607A] -mt-4 mb-6">{onAir ? "Joining" : "Ticket"} includes 30 days of replay · 80% goes to the performing artist</p>
+              <p className="text-xs text-[#7A7F96] -mt-4 mb-6">{onAir ? "Joining" : "Ticket"} includes 30 days of replay · 80% goes to the performing artist</p>
             )}
 
             {/* Algo stats */}
-            {replay && <div className="flex gap-6 mt-6 text-sm text-[#5A607A]">
+            {replay && <div className="flex gap-6 mt-6 text-sm text-[#7A7F96]">
               <span>Completion {Math.round(title.completion_rate * 100)}%</span>
               <span>Fan Score {Math.round(title.fan_vote_score * 100)}%</span>
             </div>}

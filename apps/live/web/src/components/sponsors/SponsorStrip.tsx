@@ -49,7 +49,7 @@ export function SponsorStrip({ site, fixed = false, skip = [] }: { site: "music"
   const card = (x: Board) => {
     const inner = (
       <div className="flex items-center justify-center gap-3 h-full px-4 text-[13px] text-[#8A90A8] min-w-0">
-        <span className="uppercase tracking-[0.18em] text-[10px] text-[#5A607A] flex-shrink-0">{x.local ? "Local sponsor" : "Supported by"}</span>
+        <span className="uppercase tracking-[0.18em] text-[10px] text-[#7A7F96] flex-shrink-0">{x.local ? "Local sponsor" : "Supported by"}</span>
         {x.logo && <img src={x.logo} alt="" className="h-5 max-w-[84px] object-contain flex-shrink-0 opacity-90" />}
         <span className="font-semibold text-[#D4D8E6] flex-shrink-0">{x.name}</span>
         {x.line && <span className="truncate hidden sm:inline">· {x.line}</span>}

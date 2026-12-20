@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { api, FilmmakerDashboard, Payout } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 
-function StatCard({ label, value, sub, color = "#4F8EF7" }: { label: string; value: string; sub?: string; color?: string }) {
+function StatCard({ label, value, sub, color = "#FF8A3D" }: { label: string; value: string; sub?: string; color?: string }) {
   return (
-    <div className="p-6 rounded-xl bg-[#12151E] border border-white/8">
-      <p className="text-xs text-[#5A607A] uppercase tracking-wider mb-2">{label}</p>
+    <div className="p-6 rounded-xl bg-[#111118] border border-white/8">
+      <p className="text-xs text-[#7A7F96] uppercase tracking-wider mb-2">{label}</p>
       <p className="text-3xl font-black font-mono" style={{ color }}>{value}</p>
-      {sub && <p className="text-xs text-[#5A607A] mt-1">{sub}</p>}
+      {sub && <p className="text-xs text-[#7A7F96] mt-1">{sub}</p>}
     </div>
   );
 }
@@ -112,24 +112,24 @@ export default function FilmmakerPage() {
       <div className="flex items-start justify-between mb-10">
         <div>
           <h1 className="text-3xl font-black mb-1">Filmmaker Dashboard</h1>
-          <p className="text-[#A0A8C0]">Your earnings, analytics, and payout management.</p>
+          <p className="text-[#B9BDD0]">Your earnings, analytics, and payout management.</p>
         </div>
       </div>
 
       {/* Stats row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
         <StatCard label="Total Earned" value={`◈ ${dash.total_earned_credits.toLocaleString()}`} sub={`$${dash.total_paid_out_usd.toFixed(2)} paid out`} color="#3DCC7E" />
-        <StatCard label="Pending Payout" value={`$${dash.unsettled_usd.toFixed(2)}`} sub="Min $25 to withdraw" color={payoutReady ? "#F5C842" : "#5A607A"} />
+        <StatCard label="Pending Payout" value={`$${dash.unsettled_usd.toFixed(2)}`} sub="Min $25 to withdraw" color={payoutReady ? "#F5C842" : "#7A7F96"} />
         <StatCard label="Titles" value={String(dash.titles.length)} sub={`${liveCount} live`} />
-        <StatCard label="Total Views" value={totalViews.toLocaleString()} sub="All time" color="#4F8EF7" />
+        <StatCard label="Total Views" value={totalViews.toLocaleString()} sub="All time" color="#FF8A3D" />
       </div>
 
       {/* Spend earnings: one wallet for films, Live and Box */}
-      <div className="mb-4 p-6 rounded-xl bg-[#1A1D2E] border border-[#4F8EF7]/25">
+      <div className="mb-4 p-6 rounded-xl bg-[#16161F] border border-[#FF8A3D]/25">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h2 className="font-bold mb-1">Spend your earnings</h2>
-            <p className="text-sm text-[#A0A8C0]">
+            <p className="text-sm text-[#B9BDD0]">
               Move earned credits into your Bazzy wallet to rent and buy films, get into Bazzy Live concerts and pay for BazzyBox storage.
               {typeof dash.wallet_credits === "number" && ` Wallet: ${dash.wallet_credits.toLocaleString()} credits.`}
             </p>
@@ -138,7 +138,7 @@ export default function FilmmakerPage() {
             onClick={handleMoveToWallet}
             disabled={dash.unsettled_credits <= 0 || moving}
             className={`flex-shrink-0 px-6 py-2.5 rounded-full font-bold text-sm transition-all
-              ${dash.unsettled_credits > 0 ? "bg-[#4F8EF7] text-white hover:bg-[#6AA0FF]" : "bg-white/10 text-[#5A607A] cursor-not-allowed"}`}
+              ${dash.unsettled_credits > 0 ? "bg-[#FF8A3D] text-[#07070A] hover:bg-[#FFA463]" : "bg-white/10 text-[#7A7F96] cursor-not-allowed"}`}
           >
             {moving ? "Moving…" : `Move ${dash.unsettled_credits.toLocaleString()} credits →`}
           </button>
@@ -148,11 +148,11 @@ export default function FilmmakerPage() {
       <PayoutsSetup />
 
       {/* Payout action */}
-      <div className="mb-10 p-6 rounded-xl bg-[#1A1D2E] border border-[#F5C842]/20">
+      <div className="mb-10 p-6 rounded-xl bg-[#16161F] border border-[#F5C842]/20">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h2 className="font-bold mb-1">Request Payout</h2>
-            <p className="text-sm text-[#A0A8C0]">
+            <p className="text-sm text-[#B9BDD0]">
               {payoutReady
                 ? `You have $${dash.unsettled_usd.toFixed(2)} ready to withdraw.`
                 : `Earn $25 to request a payout. You have $${dash.unsettled_usd.toFixed(2)} so far.`}
@@ -162,7 +162,7 @@ export default function FilmmakerPage() {
             onClick={handlePayout}
             disabled={!payoutReady || !dash.stripe_connected || requestingPayout}
             className={`flex-shrink-0 px-6 py-2.5 rounded-full font-bold text-sm transition-all
-              ${payoutReady && dash.stripe_connected ? "bg-[#F5C842] text-black hover:bg-[#FFDA50]" : "bg-white/10 text-[#5A607A] cursor-not-allowed"}`}
+              ${payoutReady && dash.stripe_connected ? "bg-[#F5C842] text-black hover:bg-[#FFDA50]" : "bg-white/10 text-[#7A7F96] cursor-not-allowed"}`}
           >
             {requestingPayout ? "Processing…" : "Withdraw →"}
           </button>
@@ -176,13 +176,13 @@ export default function FilmmakerPage() {
       <section>
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-xl font-bold">Your Titles</h2>
-          <a href="/filmmaker/upload" className="text-sm px-4 py-2 rounded-full border border-[#4F8EF7]/40 text-[#4F8EF7] hover:bg-[#4F8EF7]/10 transition-colors">
+          <a href="/filmmaker/upload" className="text-sm px-4 py-2 rounded-full border border-[#FF8A3D]/40 text-[#FF8A3D] hover:bg-[#FF8A3D]/10 transition-colors">
             + Upload New
           </a>
         </div>
 
         {dash.titles.length === 0 ? (
-          <div className="text-center py-16 text-[#5A607A]">
+          <div className="text-center py-16 text-[#7A7F96]">
             <p className="text-4xl mb-3">🎬</p>
             <p>No titles uploaded yet.</p>
           </div>
@@ -190,7 +190,7 @@ export default function FilmmakerPage() {
           <div className="rounded-xl border border-white/8 overflow-hidden">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/8 text-[#5A607A] text-left">
+                <tr className="border-b border-white/8 text-[#7A7F96] text-left">
                   <th className="px-5 py-3 font-medium">Title</th>
                   <th className="px-5 py-3 font-medium">Status</th>
                   <th className="px-5 py-3 font-medium text-right">Views</th>
@@ -206,13 +206,13 @@ export default function FilmmakerPage() {
                       <span className={`text-xs px-2 py-0.5 rounded font-bold uppercase
                         ${t.status === "live" ? "bg-[#3DCC7E]/20 text-[#3DCC7E]"
                         : t.status === "transcoding" ? "bg-[#F5C842]/20 text-[#F5C842]"
-                        : "bg-white/10 text-[#5A607A]"}`}>
+                        : "bg-white/10 text-[#7A7F96]"}`}>
                         {t.status}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-right text-[#A0A8C0]">{(t.view_count ?? 0).toLocaleString()}</td>
+                    <td className="px-5 py-4 text-right text-[#B9BDD0]">{(t.view_count ?? 0).toLocaleString()}</td>
                     <td className="px-5 py-4 text-right text-[#3DCC7E] font-mono">◈ {(t.total_credits_earned ?? 0).toLocaleString()}</td>
-                    <td className="px-5 py-4 text-right text-[#A0A8C0]">{Math.round((t.completion_rate ?? 0) * 100)}%</td>
+                    <td className="px-5 py-4 text-right text-[#B9BDD0]">{Math.round((t.completion_rate ?? 0) * 100)}%</td>
                   </tr>
                 ))}
               </tbody>
@@ -230,11 +230,11 @@ export default function FilmmakerPage() {
               <div key={p.id} className={`flex items-center justify-between px-5 py-4 ${i > 0 ? "border-t border-white/5" : ""}`}>
                 <div>
                   <p className="text-sm font-medium text-white capitalize">{p.status}</p>
-                  <p className="text-xs text-[#5A607A]">{new Date(p.created_at).toLocaleString()}</p>
+                  <p className="text-xs text-[#7A7F96]">{new Date(p.created_at).toLocaleString()}</p>
                 </div>
                 <div className="text-right">
                   <p className="font-mono font-bold text-[#3DCC7E] text-sm">${p.amount_usd.toFixed(2)}</p>
-                  {p.paid_at && <p className="text-xs text-[#5A607A]">Paid {new Date(p.paid_at).toLocaleDateString()}</p>}
+                  {p.paid_at && <p className="text-xs text-[#7A7F96]">Paid {new Date(p.paid_at).toLocaleDateString()}</p>}
                 </div>
               </div>
             ))}

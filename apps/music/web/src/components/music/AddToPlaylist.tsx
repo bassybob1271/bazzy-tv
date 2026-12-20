@@ -43,7 +43,7 @@ export function AddToPlaylist({ trackId, trackTitle, className = "" }: { trackId
     <div ref={box} className={`relative ${className}`}>
       <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Add ${trackTitle} to a playlist`} title="Add to a playlist"
               className={`w-7 h-7 grid place-items-center rounded-full border text-sm leading-none transition-colors ${
-                open ? "border-[#E8629A] text-[#E8629A]" : "border-white/15 text-[#A0A8C0] hover:text-white hover:border-white/40"}`}>
+                open ? "border-[#E8629A] text-[#E8629A]" : "border-white/15 text-[#B9BDD0] hover:text-white hover:border-white/40"}`}>
         +
       </button>
       {open && (
@@ -56,7 +56,7 @@ export function AddToPlaylist({ trackId, trackTitle, className = "" }: { trackId
             </Link>
           ) : (
             <>
-              {mine === null && !err && <div className="text-xs text-[#5A607A] py-1">Loading…</div>}
+              {mine === null && !err && <div className="text-xs text-[#7A7F96] py-1">Loading…</div>}
               {mine && mine.length > 0 && (
                 <ul className="max-h-56 overflow-y-auto -mx-1 mb-2">
                   {mine.map((p) => {
@@ -67,7 +67,7 @@ export function AddToPlaylist({ trackId, trackTitle, className = "" }: { trackId
                                 className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/5 text-left disabled:opacity-50">
                           <span className={`w-4 h-4 rounded grid place-items-center text-[10px] flex-shrink-0 ${on ? "bg-[#E8629A] text-black" : "border border-white/25"}`}>{on ? "✓" : ""}</span>
                           <span className="truncate flex-1">{p.name}</span>
-                          <span className="text-[10px] text-[#5A607A] font-mono">{p.song_count}</span>
+                          <span className="text-[10px] text-[#7A7F96] font-mono">{p.song_count}</span>
                         </button>
                       </li>
                     );
@@ -77,13 +77,13 @@ export function AddToPlaylist({ trackId, trackTitle, className = "" }: { trackId
               <form onSubmit={(e) => { e.preventDefault(); makeNew(); }} className="flex gap-1.5">
                 <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="New playlist"
                        aria-label="New playlist name"
-                       className="flex-1 min-w-0 rounded-lg bg-[#0A0C14] border border-white/10 px-2.5 py-1.5 text-sm placeholder:text-[#5A607A] focus:outline-none focus:border-[#E8629A]" />
+                       className="flex-1 min-w-0 rounded-lg bg-[#07070A] border border-white/10 px-2.5 py-1.5 text-sm placeholder:text-[#7A7F96] focus:outline-none focus:border-[#E8629A]" />
                 <button type="submit" disabled={!name.trim() || busy === "new"} className="rounded-lg bg-[#E8629A] text-black font-bold px-3 text-sm disabled:opacity-40">
                   {busy === "new" ? "…" : "Make"}
                 </button>
               </form>
               {err && <div className="text-xs text-[#FF8C8C] mt-2">{err}</div>}
-              <Link href="/library#playlists" className="block mt-2 text-[11px] text-[#A0A8C0] hover:text-white">All my playlists →</Link>
+              <Link href="/library#playlists" className="block mt-2 text-[11px] text-[#B9BDD0] hover:text-white">All my playlists →</Link>
             </>
           )}
         </div>

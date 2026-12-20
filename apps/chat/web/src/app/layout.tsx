@@ -4,7 +4,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { SessionHandoff } from "@/components/auth/SessionHandoff";
 import { Shell } from "@/components/layout/Shell";
 
-export const viewport: Viewport = { themeColor: "#0A0C14" };
+export const viewport: Viewport = { themeColor: "#07070A" };
 
 export const metadata: Metadata = {
   title: "Bazzy Chat — Meet face to face",
@@ -32,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className="min-h-screen bg-[#0A0C14] text-white antialiased">
+      <body className="min-h-screen bg-[#07070A] text-white antialiased">
         <Navbar />
         <SessionHandoff />
         <Shell>{children}</Shell>

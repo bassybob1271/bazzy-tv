@@ -28,8 +28,8 @@ export function Dropdown({ label, count, children, wide, inlineIn }: { label: st
   }, [open, inlineIn]);
   const body = (
     <div ref={panel} className={inlineIn
-      ? "mt-4 w-full max-w-3xl rounded-xl border border-white/10 bg-[#12151E]/95 backdrop-blur shadow-2xl p-4 md:p-5"
-      : `absolute z-50 mt-2 left-0 ${wide ? "w-[min(92vw,560px)]" : "w-[min(92vw,360px)]"} rounded-xl border border-white/10 bg-[#12151E] shadow-2xl p-4 max-h-[70vh] overflow-y-auto`}>
+      ? "mt-4 w-full max-w-3xl rounded-xl border border-white/10 bg-[#111118]/95 backdrop-blur shadow-2xl p-4 md:p-5"
+      : `absolute z-50 mt-2 left-0 ${wide ? "w-[min(92vw,560px)]" : "w-[min(92vw,360px)]"} rounded-xl border border-white/10 bg-[#111118] shadow-2xl p-4 max-h-[70vh] overflow-y-auto`}>
       {children}
     </div>
   );
@@ -42,7 +42,7 @@ export function Dropdown({ label, count, children, wide, inlineIn }: { label: st
           open ? "border-[#E8629A] text-[#E8629A] bg-[#E8629A]/10" : "border-white/20 bg-black/40 hover:border-white/40"}`}
       >
         {label}
-        {count !== undefined && <span className="text-[11px] font-mono text-[#A0A8C0]">{count}</span>}
+        {count !== undefined && <span className="text-[11px] font-mono text-[#B9BDD0]">{count}</span>}
         <span className="text-[10px]">{open ? "▴" : "▾"}</span>
       </button>
       {open && (inlineIn ? (host ? createPortal(body, host) : null) : body)}

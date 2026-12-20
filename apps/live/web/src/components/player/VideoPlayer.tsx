@@ -167,18 +167,18 @@ export function VideoPlayer({ title, onComplete }: VideoPlayerProps) {
           }}
         >
           <div
-            className="h-full bg-[#4F8EF7] rounded"
+            className="h-full bg-[#FF3D7F] rounded"
             style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }}
           />
         </div>
 
         <div className="flex items-center gap-4 text-white text-sm">
-          <button onClick={togglePlay} className="hover:text-[#4F8EF7] transition-colors text-lg px-1" aria-label={isPlaying ? "Pause" : "Play"}>
+          <button onClick={togglePlay} className="hover:text-[#FF3D7F] transition-colors text-lg px-1" aria-label={isPlaying ? "Pause" : "Play"}>
             {isPlaying ? "⏸" : "▶"}
           </button>
           <button
             onClick={() => { const v = videoRef.current; if (v) { v.muted = !v.muted; setMuted(v.muted); } }}
-            className="hover:text-[#4F8EF7] transition-colors text-lg px-1"
+            className="hover:text-[#FF3D7F] transition-colors text-lg px-1"
             aria-label={muted ? "Unmute" : "Mute"}
           >
             {muted ? "🔇" : "🔊"}
