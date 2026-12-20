@@ -47,33 +47,33 @@ export function Pricing() {
     <section id="pass" className="max-w-[1200px] mx-auto px-5 md:px-8 mt-14 scroll-mt-24">
       <p className="text-xs uppercase tracking-[.14em] font-bold text-[#F5C842] mb-2">Pricing</p>
       <h2 className="text-2xl md:text-3xl font-black mb-2">Free to start. No subscription.</h2>
-      <p className="text-[#A0A8C0] mb-6 max-w-2xl">Pay from the same Bazzy wallet as films, shows and BazzyBox. Nothing renews by itself, and guests never pay.</p>
+      <p className="text-[#B9BDD0] mb-6 max-w-2xl">Pay from the same Bazzy wallet as films, shows and BazzyBox. Nothing renews by itself, and guests never pay.</p>
 
       <div className="grid md:grid-cols-3 gap-4">
-        <div className="p-6 rounded-2xl bg-[#12151E] border border-white/8">
+        <div className="p-6 rounded-2xl bg-[#111118] border border-white/8">
           <p className="font-bold text-lg">Free</p>
           <p className="text-3xl font-black mt-1">$0</p>
-          <ul className="text-sm text-[#A0A8C0] mt-4 space-y-2">
+          <ul className="text-sm text-[#B9BDD0] mt-4 space-y-2">
             <li>✓ One {free}-minute meeting a day</li>
             <li>✓ Guests join with just their name</li>
             <li>✓ Music mode, screen share, chat</li>
           </ul>
           {info && !info.active && (
-            <p className={`mt-5 text-sm font-semibold ${info.free_today_available ? "text-[#4ADE80]" : "text-[#A0A8C0]"}`}>
+            <p className={`mt-5 text-sm font-semibold ${info.free_today_available ? "text-[#4ADE80]" : "text-[#B9BDD0]"}`}>
               {info.free_today_available ? "✓ Today's free meeting is ready" : "Today's free meeting is used. Back at midnight (Eastern)."}
             </p>
           )}
         </div>
 
-        <div className="p-6 rounded-2xl bg-[#12151E] border border-white/8">
+        <div className="p-6 rounded-2xl bg-[#111118] border border-white/8">
           <p className="font-bold text-lg">Keep going</p>
-          <p className="text-3xl font-black mt-1">from 25¢<span className="text-base font-semibold text-[#A0A8C0]">/hour</span></p>
-          <p className="text-sm text-[#A0A8C0] mt-2">After the free meeting, or when its time runs low, the host taps +15 min, +30 min or +1 hr. Priced by who's in the room:</p>
+          <p className="text-3xl font-black mt-1">from 25¢<span className="text-base font-semibold text-[#B9BDD0]">/hour</span></p>
+          <p className="text-sm text-[#B9BDD0] mt-2">After the free meeting, or when its time runs low, the host taps +15 min, +30 min or +1 hr. Priced by who's in the room:</p>
           <table className="w-full text-sm mt-3">
             <tbody>
               {bands.map((b) => (
                 <tr key={b.up_to ?? "more"} className="border-t border-white/5">
-                  <td className="py-1.5 text-[#A0A8C0]">{b.up_to === 2 ? "One-to-one" : b.up_to ? `Up to ${b.up_to} people` : "More than 50"}</td>
+                  <td className="py-1.5 text-[#B9BDD0]">{b.up_to === 2 ? "One-to-one" : b.up_to ? `Up to ${b.up_to} people` : "More than 50"}</td>
                   <td className="py-1.5 text-right font-mono">{usd(b.credits_per_hour)}/hr</td>
                 </tr>
               ))}
@@ -81,11 +81,11 @@ export function Pricing() {
           </table>
         </div>
 
-        <div className="p-6 rounded-2xl bg-gradient-to-b from-[#F5C842]/15 to-[#12151E] border border-[#F5C842]/50 relative">
+        <div className="p-6 rounded-2xl bg-gradient-to-b from-[#F5C842]/15 to-[#111118] border border-[#F5C842]/50 relative">
           <span className="absolute -top-3 left-6 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F5C842] text-black">BEST FOR REGULARS</span>
           <p className="font-bold text-lg">Chat Pass</p>
-          <p className="text-3xl font-black mt-1">{usd(price)}<span className="text-base font-semibold text-[#A0A8C0]"> / 30 days</span></p>
-          <ul className="text-sm text-[#A0A8C0] mt-4 space-y-2">
+          <p className="text-3xl font-black mt-1">{usd(price)}<span className="text-base font-semibold text-[#B9BDD0]"> / 30 days</span></p>
+          <ul className="text-sm text-[#B9BDD0] mt-4 space-y-2">
             <li>✓ No time limit on any meeting you host</li>
             <li>✓ Bring the whole band, the client, the crew</li>
             <li>✓ Doesn't renew: buy again when you want it</li>

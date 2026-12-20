@@ -31,14 +31,14 @@ export function FanMessageActions({ blastId }: { blastId: string }) {
             {e}
           </button>
         ))}
-        {!m.allow_replies && <span className="ml-2 text-[10px] text-[#5A607A]">Sent to all listeners · react to answer</span>}
+        {!m.allow_replies && <span className="ml-2 text-[10px] text-[#7A7F96]">Sent to all listeners · react to answer</span>}
       </div>
       {m.allow_replies && (m.my_reply ? (
-        <p className="text-xs text-[#A0A8C0]">You replied: <span className="text-white">“{m.my_reply}”</span></p>
+        <p className="text-xs text-[#B9BDD0]">You replied: <span className="text-white">“{m.my_reply}”</span></p>
       ) : (
         <div className="flex gap-2">
           <input value={text} onChange={(e) => setText(e.target.value)} maxLength={m.reply_max} placeholder="One reply to the artist…"
-                 className="flex-1 min-w-0 rounded-full bg-[#0A0C14] border border-white/10 px-3 py-1.5 text-sm placeholder:text-[#5A607A] focus:outline-none focus:border-[#E8629A]" />
+                 className="flex-1 min-w-0 rounded-full bg-[#07070A] border border-white/10 px-3 py-1.5 text-sm placeholder:text-[#7A7F96] focus:outline-none focus:border-[#E8629A]" />
           <button onClick={reply} disabled={busy || !text.trim()} className="rounded-full px-3 py-1.5 text-xs font-bold bg-[#E8629A] text-black disabled:opacity-40">Send</button>
         </div>
       ))}

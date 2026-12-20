@@ -14,7 +14,7 @@ export function LandingHero() {
       />
 
       {/* Overlay — fades into the page background */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#0A0C14]/80 via-[#0A0C14]/60 to-[#0A0C14]" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#07070A]/80 via-[#07070A]/60 to-[#07070A]" />
 
       {/* Red glow */}
       <div
@@ -44,7 +44,7 @@ export function LandingHero() {
           </h1>
 
           <p
-            className="text-xl md:text-2xl text-[#A0A8C0] mb-12 max-w-2xl mx-auto bz-slide-up"
+            className="text-xl md:text-2xl text-[#B9BDD0] mb-12 max-w-2xl mx-auto bz-slide-up"
             style={{ animationDelay: "0.2s" }}
           >
             Cinema for the Community. Industry for the filmmaker, movies for people.
@@ -71,7 +71,7 @@ export function LandingHero() {
             </Link>
           </div>
 
-          <p className="mt-8 text-sm text-[#A0A8C0] bz-fade-in" style={{ animationDelay: "0.5s" }}>
+          <p className="mt-8 text-sm text-[#B9BDD0] bz-fade-in" style={{ animationDelay: "0.5s" }}>
             $10 = 1,000 credits • 80% goes to filmmakers
           </p>
         </div>

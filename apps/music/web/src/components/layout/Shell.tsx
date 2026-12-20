@@ -8,7 +8,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <main className="pt-16 pb-28">{children}</main>
-      <footer className="border-t border-white/5 px-6 pt-10 pb-32 text-center text-xs text-[#5A607A]">
+      <footer className="border-t border-white/5 px-6 pt-10 pb-32 text-center text-xs text-[#7A7F96]">
         <p className="mb-2">
           <span className="text-white font-semibold">BAZZY <span className="text-[#E8629A]">MUSIC</span></span> — releases, credits and
           splits on the Bazzy TV platform. One account, one wallet.

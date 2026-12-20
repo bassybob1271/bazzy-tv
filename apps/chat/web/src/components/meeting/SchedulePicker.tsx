@@ -58,7 +58,7 @@ export function SchedulePicker({ value, onChange }: { value: Date | null; onChan
   return (
     <div className="grid sm:grid-cols-[minmax(0,1fr)_200px] gap-4">
       {/* Month */}
-      <div className="rounded-xl bg-[#0A0C14] border border-white/10 p-3">
+      <div className="rounded-xl bg-[#07070A] border border-white/10 p-3">
         <div className="flex items-center justify-between mb-2">
           <button type="button" disabled={!canGoBack} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
             aria-label="Previous month" className="w-9 h-9 rounded-full hover:bg-white/10 disabled:opacity-25">‹</button>
@@ -66,7 +66,7 @@ export function SchedulePicker({ value, onChange }: { value: Date | null; onChan
           <button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
             aria-label="Next month" className="w-9 h-9 rounded-full hover:bg-white/10">›</button>
         </div>
-        <div className="grid grid-cols-7 text-center text-[11px] text-[#5A607A] mb-1">
+        <div className="grid grid-cols-7 text-center text-[11px] text-[#7A7F96] mb-1">
           {DAYS.map((d) => <span key={d}>{d}</span>)}
         </div>
         <div className="grid grid-cols-7 gap-1">
@@ -97,8 +97,8 @@ export function SchedulePicker({ value, onChange }: { value: Date | null; onChan
       </div>
 
       {/* Times */}
-      <div className="rounded-xl bg-[#0A0C14] border border-white/10 p-3 flex flex-col min-h-0">
-        <p className="text-xs text-[#5A607A] uppercase tracking-wider mb-2">{day ? day.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : "Pick a day"}</p>
+      <div className="rounded-xl bg-[#07070A] border border-white/10 p-3 flex flex-col min-h-0">
+        <p className="text-xs text-[#7A7F96] uppercase tracking-wider mb-2">{day ? day.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : "Pick a day"}</p>
         <div className="grid grid-cols-2 sm:grid-cols-1 gap-1.5 overflow-y-auto max-h-[300px] pr-1">
           {SLOTS.map((m) => {
             const ok = slotOk(day, m);
@@ -114,7 +114,7 @@ export function SchedulePicker({ value, onChange }: { value: Date | null; onChan
             );
           })}
         </div>
-        <p className="text-[11px] text-[#5A607A] mt-2">Times in {tz}</p>
+        <p className="text-[11px] text-[#7A7F96] mt-2">Times in {tz}</p>
       </div>
     </div>
   );

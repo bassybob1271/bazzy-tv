@@ -79,7 +79,7 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
     <>
       {/* The slim bar that stays at the top */}
       <div className={`fixed top-16 left-0 right-0 z-40 transition-all duration-300 ${stuck ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0 pointer-events-none"}`}>
-        <div className="bg-[#12151E]/95 backdrop-blur-md border-b border-white/10">
+        <div className="bg-[#111118]/95 backdrop-blur-md border-b border-white/10">
           <div className="max-w-6xl mx-auto px-4 md:px-8 h-16 flex items-center gap-4">
             {popQueue.length > 0 && <PlayDisc size={44} on={popPlaying} label={`Play ${a.name}`} onClick={() => playOrToggle(popQueue, Math.max(0, popQueue.findIndex((x) => x.track.id === current)))} />}
             <span className="text-2xl font-black tracking-tight truncate">{a.name}</span>
@@ -99,7 +99,7 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
                 </div>
                 <Tracklist release={popRelease} artist={card} art={art} plays flat onChange={onChange} />
                 {popular.length > 5 && (
-                  <button onClick={() => setMore(!more)} className="mt-3 ml-3 text-sm font-semibold text-[#A0A8C0] hover:text-white">{more ? "Show less" : "See more"}</button>
+                  <button onClick={() => setMore(!more)} className="mt-3 ml-3 text-sm font-semibold text-[#B9BDD0] hover:text-white">{more ? "Show less" : "See more"}</button>
                 )}
               </section>
             )}
@@ -113,8 +113,8 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
               <section>
                 <h2 className="text-2xl md:text-3xl font-black tracking-tight mb-4">Artist pick</h2>
                 {"release" in pick && pick.release ? (
-                  <div className="group rounded-2xl border border-white/8 bg-[#12151E] p-3 hover:bg-[#161a26] transition-colors">
-                    <div className="relative aspect-square rounded-xl overflow-hidden bg-[#1A1D2E] shadow-xl">
+                  <div className="group rounded-2xl border border-white/8 bg-[#111118] p-3 hover:bg-[#161a26] transition-colors">
+                    <div className="relative aspect-square rounded-xl overflow-hidden bg-[#16161F] shadow-xl">
                       <Link href={`/r/${pick.release.id}`} aria-label={pick.release.title} className="absolute inset-0">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         {pick.release.artwork_url && <img src={pick.release.artwork_url} alt="" className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500" />}
@@ -130,7 +130,7 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
                     </div>
                     <Link href={`/r/${pick.release.id}`} className="block px-1 pt-3 pb-1">
                       <div className="font-black text-xl leading-tight hover:underline">{pick.release.title}</div>
-                      <div className="text-sm text-[#A0A8C0] mt-0.5">{kindLabel(pick.release.kind)}{year(pick.release) ? ` · ${year(pick.release)}` : ""} · {pick.release.tracks.length} {pick.release.tracks.length === 1 ? "song" : "songs"}</div>
+                      <div className="text-sm text-[#B9BDD0] mt-0.5">{kindLabel(pick.release.kind)}{year(pick.release) ? ` · ${year(pick.release)}` : ""} · {pick.release.tracks.length} {pick.release.tracks.length === 1 ? "song" : "songs"}</div>
                     </Link>
                   </div>
                 ) : "video" in pick && pick.video ? (
@@ -156,13 +156,13 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
                       className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${chip === k ? "bg-white text-black" : "bg-white/10 text-white hover:bg-white/20"}`}>{l}</button>
             ))}
           </div>
-          {disco.length === 0 ? <p className="text-sm text-[#5A607A]">{shown.length ? "Nothing here yet." : "No releases yet."}</p> : (
+          {disco.length === 0 ? <p className="text-sm text-[#7A7F96]">{shown.length ? "Nothing here yet." : "No releases yet."}</p> : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
               {disco.map((r) => {
                 const on = playing && r.tracks.some((t) => t.id === current);
                 return (
                   <div key={r.id} className="group rounded-xl p-2 -m-2 hover:bg-white/[0.04] transition-colors">
-                    <div className="relative aspect-square rounded-lg overflow-hidden bg-[#1A1D2E] shadow-lg">
+                    <div className="relative aspect-square rounded-lg overflow-hidden bg-[#16161F] shadow-lg">
                       <Link href={`/r/${r.id}`} aria-label={r.title} className="absolute inset-0">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         {r.artwork_url && <img src={r.artwork_url} alt="" className="w-full h-full object-cover" />}
@@ -175,7 +175,7 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
                     </div>
                     <Link href={`/r/${r.id}`} className="block">
                       <div className="mt-2.5 font-semibold truncate">{r.title}</div>
-                      <div className="text-sm text-[#A0A8C0]">{[year(r), kindLabel(r.kind)].filter(Boolean).join(" · ")}{r.status !== "published" && <span className="ml-2 text-[#F5C842]">{r.status}</span>}</div>
+                      <div className="text-sm text-[#B9BDD0]">{[year(r), kindLabel(r.kind)].filter(Boolean).join(" · ")}{r.status !== "published" && <span className="ml-2 text-[#F5C842]">{r.status}</span>}</div>
                     </Link>
                   </div>
                 );
@@ -201,20 +201,20 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
         {(a.bio || a.representation.length > 0) && (
           <section className="grid md:grid-cols-[1fr_380px] gap-8">
             {a.bio && (
-              <div className="rounded-2xl border border-white/8 bg-[#12151E] p-6">
+              <div className="rounded-2xl border border-white/8 bg-[#111118] p-6">
                 <h2 className="text-2xl font-black tracking-tight mb-3">About</h2>
-                <p className="text-[#C8CDE0] whitespace-pre-line leading-relaxed">{a.bio}</p>
+                <p className="text-[#D6D8E2] whitespace-pre-line leading-relaxed">{a.bio}</p>
               </div>
             )}
             {a.representation.length > 0 && (
               <div>
                 <h2 className="text-2xl font-black tracking-tight mb-3">Team</h2>
-                <ul className="rounded-2xl border border-white/8 bg-[#12151E] divide-y divide-white/5">
+                <ul className="rounded-2xl border border-white/8 bg-[#111118] divide-y divide-white/5">
                   {a.representation.map((r, i) => (
                     <li key={i} className="px-4 py-3">
                       <div className="text-[11px] uppercase tracking-wider text-[#E8629A]">{r.role}{r.territory ? ` · ${r.territory}` : ""}</div>
-                      <div className="font-semibold text-sm">{r.name}{r.company ? <span className="font-normal text-[#A0A8C0]"> — {r.company}</span> : null}</div>
-                      <div className="text-xs text-[#A0A8C0] flex flex-wrap gap-x-3">
+                      <div className="font-semibold text-sm">{r.name}{r.company ? <span className="font-normal text-[#B9BDD0]"> — {r.company}</span> : null}</div>
+                      <div className="text-xs text-[#B9BDD0] flex flex-wrap gap-x-3">
                         {r.email && <a href={`mailto:${r.email}`} className="hover:text-white underline">{r.email}</a>}
                         {r.phone && <a href={`tel:${r.phone}`} className="hover:text-white">{r.phone}</a>}
                       </div>

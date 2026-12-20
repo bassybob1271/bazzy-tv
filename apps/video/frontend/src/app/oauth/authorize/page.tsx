@@ -92,23 +92,23 @@ function Authorize() {
   }, [hydrated, isAuthenticated, app]);
 
   const shell = (body: React.ReactNode) => (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-[#0A0C14]">
-      <div className="w-full max-w-md bg-[#12151E] border border-white/8 rounded-2xl p-8 text-center">{body}</div>
+    <div className="min-h-screen flex items-center justify-center px-4 bg-[#07070A]">
+      <div className="w-full max-w-md bg-[#111118] border border-white/8 rounded-2xl p-8 text-center">{body}</div>
     </div>
   );
 
-  if (error) return shell(<><h1 className="text-xl font-black mb-2">Can't sign in</h1><p className="text-[#A0A8C0] text-sm">{error}</p></>);
-  if (!app || !hydrated || !isAuthenticated || app.trusted) return shell(<p className="text-[#A0A8C0] text-sm">Signing you in to {app?.name ?? "the app"}…</p>);
+  if (error) return shell(<><h1 className="text-xl font-black mb-2">Can't sign in</h1><p className="text-[#B9BDD0] text-sm">{error}</p></>);
+  if (!app || !hydrated || !isAuthenticated || app.trusted) return shell(<p className="text-[#B9BDD0] text-sm">Signing you in to {app?.name ?? "the app"}…</p>);
 
   return shell(
     <>
       <h1 className="text-2xl font-black mb-2">Sign in to {app.name}</h1>
-      <p className="text-[#A0A8C0] text-sm mb-6">
+      <p className="text-[#B9BDD0] text-sm mb-6">
         {app.name} wants to use your Bazzy TV account. It will see your name and email address.
       </p>
       <div className="flex gap-3">
         <button onClick={deny} disabled={busy} className="flex-1 py-3 rounded-xl border border-white/15 text-white font-semibold text-sm">Cancel</button>
-        <button onClick={approve} disabled={busy} className="flex-1 py-3 rounded-xl bg-[#4F8EF7] text-white font-bold text-sm hover:bg-[#6AA0FF] disabled:opacity-60">
+        <button onClick={approve} disabled={busy} className="flex-1 py-3 rounded-xl bg-[#FF8A3D] text-[#07070A] font-bold text-sm hover:bg-[#FFA463] disabled:opacity-60">
           {busy ? "Signing in…" : "Allow"}
         </button>
       </div>

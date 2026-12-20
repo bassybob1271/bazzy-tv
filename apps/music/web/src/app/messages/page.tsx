@@ -98,25 +98,25 @@ function Messages() {
           <p className="text-xs uppercase tracking-[0.25em] text-[#5B9BFF] mb-2">Private · nobody sees your email</p>
           <h1 className="text-4xl md:text-5xl font-black tracking-tight">Messages</h1>
         </div>
-        <Link href="/library#contact" className="text-xs text-[#A0A8C0] hover:text-white underline">Who can reach me</Link>
+        <Link href="/library#contact" className="text-xs text-[#B9BDD0] hover:text-white underline">Who can reach me</Link>
       </div>
 
-      <div className="grid md:grid-cols-[340px_1fr] rounded-2xl border border-white/8 bg-[#12151E] overflow-hidden min-h-[60vh]">
+      <div className="grid md:grid-cols-[340px_1fr] rounded-2xl border border-white/8 bg-[#111118] overflow-hidden min-h-[60vh]">
         {/* Conversations */}
         <aside className={`border-r border-white/8 ${open ? "hidden md:block" : ""}`}>
           {list && list.some((c) => c.vip) && (
             <div className="flex gap-1 p-2 border-b border-white/8" role="tablist">
               {(["all", "vip"] as const).map((t) => (
                 <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-                        className={`flex-1 text-xs py-1.5 rounded-full ${tab === t ? "bg-white/10 text-white font-semibold" : "text-[#A0A8C0]"}`}>
+                        className={`flex-1 text-xs py-1.5 rounded-full ${tab === t ? "bg-white/10 text-white font-semibold" : "text-[#B9BDD0]"}`}>
                   {t === "all" ? "All" : `★ VIP (${list.filter((c) => c.vip).length})`}
                 </button>
               ))}
             </div>
           )}
-          {list === null && <div className="p-6 text-sm text-[#5A607A]">Loading…</div>}
+          {list === null && <div className="p-6 text-sm text-[#7A7F96]">Loading…</div>}
           {list && list.length === 0 && (
-            <div className="p-6 text-sm text-[#A0A8C0]">
+            <div className="p-6 text-sm text-[#B9BDD0]">
               No messages yet. Names in <span style={{ color: BLUE }}>blue</span> in a song&apos;s Credits are people on Bazzy: tap one to message them or ask to hire them.
             </div>
           )}
@@ -131,14 +131,14 @@ function Messages() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className={`truncate text-sm ${c.unread ? "font-bold text-white" : "font-medium"}`}>{c.with.name}</span>
-                        <span className="ml-auto text-[10px] text-[#5A607A] flex-shrink-0">{when(c.last.at)}</span>
+                        <span className="ml-auto text-[10px] text-[#7A7F96] flex-shrink-0">{when(c.last.at)}</span>
                       </div>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         {c.hire && <HireTag />}
                         {c.vip && <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-[#F5C842] text-black">VIP</span>}
-                        {c.with.demo && <span className="text-[9px] uppercase tracking-wider text-[#5A607A]">demo</span>}
+                        {c.with.demo && <span className="text-[9px] uppercase tracking-wider text-[#7A7F96]">demo</span>}
                       </div>
-                      <div className={`text-xs truncate mt-0.5 ${c.unread ? "text-white" : "text-[#A0A8C0]"}`}>
+                      <div className={`text-xs truncate mt-0.5 ${c.unread ? "text-white" : "text-[#B9BDD0]"}`}>
                         {c.last.from_me && "You: "}{c.last.subject ? `${c.last.subject} · ` : ""}{c.last.text}
                       </div>
                     </div>
@@ -152,17 +152,17 @@ function Messages() {
 
         {/* Open conversation */}
         <section className={`flex flex-col ${open ? "" : "hidden md:flex"}`}>
-          {!open && <div className="m-auto text-sm text-[#5A607A] p-8 text-center">Pick a conversation.</div>}
-          {open && !convo && !err && <div className="m-auto text-sm text-[#5A607A]">Loading…</div>}
+          {!open && <div className="m-auto text-sm text-[#7A7F96] p-8 text-center">Pick a conversation.</div>}
+          {open && !convo && !err && <div className="m-auto text-sm text-[#7A7F96]">Loading…</div>}
           {open && err && !convo && <div className="m-auto text-sm text-[#FF8C8C] p-8">{err}</div>}
           {convo && (
             <>
               <header className="flex items-center gap-3 px-5 py-4 border-b border-white/8">
-                <Link href="/messages" className="md:hidden text-[#A0A8C0] pr-1" aria-label="Back to conversations">←</Link>
+                <Link href="/messages" className="md:hidden text-[#B9BDD0] pr-1" aria-label="Back to conversations">←</Link>
                 <Avatar name={convo.with.name} />
                 <div className="min-w-0">
                   <div className="font-semibold truncate">{convo.with.name}</div>
-                  <div className="text-[11px] text-[#5A607A] truncate">
+                  <div className="text-[11px] text-[#7A7F96] truncate">
                     {first?.subject ?? "Conversation"}
                     {convo.with.artist_slug && <> · <Link href={`/a/${convo.with.artist_slug}`} className="underline hover:text-white">artist page</Link></>}
                   </div>
@@ -182,7 +182,7 @@ function Messages() {
                       {m.from_me && m.subject && <div className="font-semibold mb-1">{m.kind === "hire" ? "Work inquiry · " : ""}{m.subject}</div>}
                       <div className="whitespace-pre-wrap"><Linked text={m.text} /></div>
                       {m.kind === "fans" && m.blast_id && !m.from_me && <FanMessageActions blastId={m.blast_id} />}
-                      <div className={`text-[10px] mt-1 ${m.from_me ? "text-black/60" : "text-[#5A607A]"}`}>
+                      <div className={`text-[10px] mt-1 ${m.from_me ? "text-black/60" : "text-[#7A7F96]"}`}>
                         {when(m.at)}{m.track_title ? ` · about “${m.track_title}”` : ""}
                       </div>
                     </div>
@@ -196,14 +196,14 @@ function Messages() {
                     <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={2}
                               onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); }}
                               placeholder={`Write to ${convo.with.name}…`} aria-label={`Write to ${convo.with.name}`}
-                              className="flex-1 rounded-xl bg-[#0A0C14] border border-white/10 px-3 py-2 text-sm placeholder:text-[#5A607A] focus:outline-none focus:border-[#5B9BFF] resize-none" />
+                              className="flex-1 rounded-xl bg-[#07070A] border border-white/10 px-3 py-2 text-sm placeholder:text-[#7A7F96] focus:outline-none focus:border-[#5B9BFF] resize-none" />
                     <button type="submit" disabled={!text.trim() || busy}
                             className="rounded-full font-bold px-5 py-2 text-sm text-black disabled:opacity-40" style={{ background: BLUE }}>
                       {busy ? "…" : "Send"}
                     </button>
                   </form>
                 ) : (
-                  <p className="text-xs text-[#A0A8C0]">
+                  <p className="text-xs text-[#B9BDD0]">
                     {convo.contact?.via === "none" ? `${convo.with.name} isn't taking messages right now.`
                       : convo.contact?.reason === "sent_today" ? `You've written to ${convo.with.name} today. When they reply, you can keep talking here.`
                       : convo.contact?.reason === "busy" ? `${convo.with.name} has had all the messages they take today. Try again tomorrow.`
@@ -216,11 +216,11 @@ function Messages() {
           )}
         </section>
       </div>
-      <p className="mt-3 text-[11px] text-[#5A607A]">Messages are also emailed with a private reply link. Each person can start one conversation with you a day, up to your daily limit; replies always get through.</p>
+      <p className="mt-3 text-[11px] text-[#7A7F96]">Messages are also emailed with a private reply link. Each person can start one conversation with you a day, up to your daily limit; replies always get through.</p>
     </div>
   );
 }
 
 export default function MessagesPage() {
-  return <Suspense fallback={<div className="h-[60vh] grid place-items-center text-[#5A607A]">Loading…</div>}><Messages /></Suspense>;
+  return <Suspense fallback={<div className="h-[60vh] grid place-items-center text-[#7A7F96]">Loading…</div>}><Messages /></Suspense>;
 }

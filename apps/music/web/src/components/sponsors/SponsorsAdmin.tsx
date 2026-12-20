@@ -64,7 +64,7 @@ export function SponsorsAdmin() {
             </Field>
           )}
           <div className="flex flex-wrap gap-4 text-sm items-center">
-            <span className="text-xs text-[#A0A8C0]">Shows on:</span>
+            <span className="text-xs text-[#B9BDD0]">Shows on:</span>
             {SITES.map(([k, l]) => (
               <label key={k} className="flex items-center gap-2">
                 <input type="checkbox" checked={!edit.sites.length || edit.sites.includes(k)}
@@ -82,7 +82,7 @@ export function SponsorsAdmin() {
             <label className="flex items-center gap-2 text-sm pb-2"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> On</label>
           </div>
           <div className="rounded-lg border border-white/5 bg-[#07080D] h-9 flex items-center justify-center gap-3 text-[13px] text-[#8A90A8]">
-            <span className="uppercase tracking-[0.18em] text-[10px] text-[#5A607A]">{edit.scope === "cities" ? "Local sponsor" : "Supported by"}</span>
+            <span className="uppercase tracking-[0.18em] text-[10px] text-[#7A7F96]">{edit.scope === "cities" ? "Local sponsor" : "Supported by"}</span>
             <span className="font-semibold text-[#C9CEDF]">{edit.name || "Business name"}</span>{edit.line && <span>· {edit.line}</span>}
           </div>
           <div className="flex gap-2">
@@ -92,8 +92,8 @@ export function SponsorsAdmin() {
           </div>
         </div>
       )}
-      {!rows ? <p className="text-sm text-[#5A607A]">Loading…</p> : !rows.length ? (
-        <p className="text-sm text-[#5A607A]">No sponsors yet. Add one and its board shows along the bottom of the sites.</p>
+      {!rows ? <p className="text-sm text-[#7A7F96]">Loading…</p> : !rows.length ? (
+        <p className="text-sm text-[#7A7F96]">No sponsors yet. Add one and its board shows along the bottom of the sites.</p>
       ) : (
         <div className="divide-y divide-white/5">
           {rows.map((r) => (
@@ -101,11 +101,11 @@ export function SponsorsAdmin() {
               <div className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
                 {r.logo ? <img src={r.logo} alt="" className="h-6 w-12 object-contain" /> : <span className="w-12" />}
                 <span className="font-semibold">{r.name}</span>
-                <span className={`text-[10px] px-2 py-0.5 rounded-full ${r.running ? "bg-[#3DCC7E]/15 text-[#3DCC7E]" : "bg-white/5 text-[#5A607A]"}`}>{r.running ? "on air" : "off"}</span>
-                <span className="text-xs text-[#A0A8C0] truncate max-w-[280px]">{r.scope === "national" ? "National" : citiesText(r.cities)}</span>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full ${r.running ? "bg-[#3DCC7E]/15 text-[#3DCC7E]" : "bg-white/5 text-[#7A7F96]"}`}>{r.running ? "on air" : "off"}</span>
+                <span className="text-xs text-[#B9BDD0] truncate max-w-[280px]">{r.scope === "national" ? "National" : citiesText(r.cities)}</span>
                 <span className="ml-auto font-mono text-xs text-[#C9CEDF]">{r.shows.toLocaleString()} views · {r.taps.toLocaleString()} taps</span>
                 <button onClick={() => setStatsFor(statsFor === r.id ? null : r.id)} className="text-xs px-3 py-1 rounded-full border border-[#F5C842]/40 text-[#F5C842]">{statsFor === r.id ? "Hide" : "Where"}</button>
-                <button onClick={() => open(r)} className="text-xs px-3 py-1 rounded-full border border-white/20 text-[#C8CDE0]">Edit</button>
+                <button onClick={() => open(r)} className="text-xs px-3 py-1 rounded-full border border-white/20 text-[#D6D8E2]">Edit</button>
               </div>
               {statsFor === r.id && <SponsorReach id={r.id} />}
             </div>
@@ -147,21 +147,21 @@ function SponsorReach({ id }: { id: string }) {
       <style>{MAP_CSS}</style>
       <div className="flex items-center gap-2 mb-2 text-xs">
         {[7, 30, 90, 365].map((d) => (
-          <button key={d} onClick={() => setDays(d)} className={`px-3 py-1 rounded-full border ${days === d ? "border-[#F5C842] text-[#F5C842]" : "border-white/15 text-[#A0A8C0]"}`}>{d === 365 ? "Year" : `${d} days`}</button>
+          <button key={d} onClick={() => setDays(d)} className={`px-3 py-1 rounded-full border ${days === d ? "border-[#F5C842] text-[#F5C842]" : "border-white/15 text-[#B9BDD0]"}`}>{d === 365 ? "Year" : `${d} days`}</button>
         ))}
-        {s && <span className="ml-auto text-[#A0A8C0]">{s.totals.shows.toLocaleString()} views · {s.totals.taps.toLocaleString()} taps · {s.totals.cities} cities</span>}
+        {s && <span className="ml-auto text-[#B9BDD0]">{s.totals.shows.toLocaleString()} views · {s.totals.taps.toLocaleString()} taps · {s.totals.cities} cities</span>}
       </div>
       <div className="grid md:grid-cols-3 gap-3">
         <div ref={el} className="md:col-span-2 relative z-0 isolate h-[300px] rounded-xl overflow-hidden border border-white/10" />
         <div className="text-xs space-y-1 max-h-[300px] overflow-y-auto">
           {(s?.cities ?? []).slice(0, 25).map((c) => (
             <div key={`${c.city}|${c.country}`} className="flex justify-between gap-2 border-b border-white/5 py-1">
-              <span className="truncate">{c.city}<span className="text-[#5A607A]"> {c.country}</span></span>
+              <span className="truncate">{c.city}<span className="text-[#7A7F96]"> {c.country}</span></span>
               <span className="font-mono text-[#F5C842]">{c.shows.toLocaleString()}</span>
             </div>
           ))}
-          {s && !s.cities.length && <p className="text-[#5A607A]">No views yet in this period.</p>}
-          {s && Object.keys(s.by_site).length > 0 && <p className="text-[#5A607A] pt-2">{Object.entries(s.by_site).map(([k, v]) => `${k}: ${v.toLocaleString()}`).join(" · ")}</p>}
+          {s && !s.cities.length && <p className="text-[#7A7F96]">No views yet in this period.</p>}
+          {s && Object.keys(s.by_site).length > 0 && <p className="text-[#7A7F96] pt-2">{Object.entries(s.by_site).map(([k, v]) => `${k}: ${v.toLocaleString()}`).join(" · ")}</p>}
         </div>
       </div>
     </div>

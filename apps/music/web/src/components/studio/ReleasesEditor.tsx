@@ -50,7 +50,7 @@ function NewRelease({ onDone, fromMazzy, onSent }: { onDone: () => void; fromMaz
       <div className="flex gap-2 mb-4" role="tablist">
         {([["mazzy", "From Mazzy"], ["upload", "Upload files"]] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)}
-                  className={`rounded-full px-4 py-1.5 text-sm ${mode === k ? "bg-[#E8629A] text-black font-bold" : "border border-white/15 text-[#A0A8C0]"}`}>{l}</button>
+                  className={`rounded-full px-4 py-1.5 text-sm ${mode === k ? "bg-[#E8629A] text-black font-bold" : "border border-white/15 text-[#B9BDD0]"}`}>{l}</button>
         ))}
       </div>
       <div className="grid md:grid-cols-[1fr_140px] gap-3">
@@ -72,8 +72,8 @@ function NewRelease({ onDone, fromMazzy, onSent }: { onDone: () => void; fromMaz
         <Btn onClick={go} disabled={busy || !title.trim() || (mode === "mazzy" && !link.trim())}>
           {busy ? "Working…" : mode === "mazzy" ? "Bring it over" : "Create release"}
         </Btn>
-        <a href={BOX} className="text-xs text-[#A0A8C0] underline hover:text-white">Open BazzyBox</a>
-        {msg && <span className="text-sm text-[#A0A8C0]">{msg}</span>}
+        <a href={BOX} className="text-xs text-[#B9BDD0] underline hover:text-white">Open BazzyBox</a>
+        {msg && <span className="text-sm text-[#B9BDD0]">{msg}</span>}
       </div>
     </Card>
   );
@@ -130,13 +130,13 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
       <div className="grid md:grid-cols-[160px_1fr] gap-5">
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {r.artwork_url ? <img src={r.artwork_url} alt="" className="w-40 h-40 rounded-lg object-cover" /> : <div className="w-40 h-40 rounded-lg bg-[#0A0C14] border border-dashed border-white/15 grid place-items-center text-xs text-[#5A607A]">No artwork</div>}
+          {r.artwork_url ? <img src={r.artwork_url} alt="" className="w-40 h-40 rounded-lg object-cover" /> : <div className="w-40 h-40 rounded-lg bg-[#07070A] border border-dashed border-white/15 grid place-items-center text-xs text-[#7A7F96]">No artwork</div>}
           <label className="mt-2 block text-xs text-[#E8629A] cursor-pointer hover:underline">
             {r.artwork_url ? "Replace artwork" : "Add artwork"}
             <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
                    onChange={(e) => e.target.files?.[0] && run(() => api.music.artwork(r.id, e.target.files![0]))} />
           </label>
-          <p className="text-[10px] text-[#5A607A] mt-1">Square, 3000×3000 is best.</p>
+          <p className="text-[10px] text-[#7A7F96] mt-1">Square, 3000×3000 is best.</p>
         </div>
         <div className="space-y-3">
           <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-3">
@@ -155,7 +155,7 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
 
       <ol className="mt-6 divide-y divide-white/5 rounded-xl border border-white/8">
         {r.tracks.length > 0 && (
-          <li className="px-3 py-2 text-[11px] text-[#5A607A]">Click a song to fill in its codes, copyright, credits, publishing and splits.</li>
+          <li className="px-3 py-2 text-[11px] text-[#7A7F96]">Click a song to fill in its codes, copyright, credits, publishing and splits.</li>
         )}
         {r.tracks.map((t, i) => {
           const done = [!!t.isrc, !!(t.p_line || t.c_line), t.credits.length > 1, t.publishing.length > 0, t.splits.length > 0];
@@ -170,22 +170,22 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(isOpen ? null : t.id); } }}
               className={`flex items-center gap-2 px-3 py-3 cursor-pointer select-none transition-colors ${isOpen ? "bg-[#E8629A]/10" : "hover:bg-white/[0.04]"}`}
             >
-              <div className="flex flex-col text-[10px] text-[#5A607A]" onClick={(e) => e.stopPropagation()}>
+              <div className="flex flex-col text-[10px] text-[#7A7F96]" onClick={(e) => e.stopPropagation()}>
                 <button onClick={() => move(i, -1)} aria-label="Move up" className="hover:text-white">▲</button>
                 <button onClick={() => move(i, 1)} aria-label="Move down" className="hover:text-white">▼</button>
               </div>
-              <span className="w-5 text-right text-xs font-mono text-[#5A607A]">{i + 1}</span>
+              <span className="w-5 text-right text-xs font-mono text-[#7A7F96]">{i + 1}</span>
               <span className={`flex-1 min-w-0 text-sm truncate ${isOpen ? "text-[#E8629A] font-semibold" : "font-medium"}`}>{t.title}</span>
-              <span className="hidden sm:flex items-center gap-1.5 text-[10px] text-[#5A607A]" title="Codes · Copyright · Credits · Publishing · Splits">
+              <span className="hidden sm:flex items-center gap-1.5 text-[10px] text-[#7A7F96]" title="Codes · Copyright · Credits · Publishing · Splits">
                 {["ISRC", "©", "Credits", "Pub", "Split"].map((l, k) => (
                   <span key={l} className={`rounded px-1.5 py-0.5 ${done[k] ? "bg-[#3DCC7E]/15 text-[#3DCC7E]" : "bg-white/5"}`}>{l}</span>
                 ))}
               </span>
-              <span className="w-11 text-right text-xs font-mono text-[#5A607A]">{fmtTime(t.duration_sec)}</span>
-              <span className="text-[#A0A8C0] text-xs w-4 text-center">{isOpen ? "▴" : "▾"}</span>
+              <span className="w-11 text-right text-xs font-mono text-[#7A7F96]">{fmtTime(t.duration_sec)}</span>
+              <span className="text-[#B9BDD0] text-xs w-4 text-center">{isOpen ? "▴" : "▾"}</span>
               {!published && (
                 <button onClick={(e) => { e.stopPropagation(); if (confirm(`Remove "${t.title}"?`)) run(() => api.music.deleteTrack(t.id)); }}
-                        aria-label="Remove song" className="text-[#5A607A] hover:text-[#FF8C8C] px-1">✕</button>
+                        aria-label="Remove song" className="text-[#7A7F96] hover:text-[#FF8C8C] px-1">✕</button>
               )}
             </div>
             {isOpen && (

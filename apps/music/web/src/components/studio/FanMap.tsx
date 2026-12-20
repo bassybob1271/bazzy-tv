@@ -103,7 +103,7 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
       const dot = Lf.circleMarker([c.lat, c.lng], dotStyle(k));
       dot.bindTooltip(
         `<b>${c.city}</b>${c.region ? `, ${c.region}` : ""} · <span style="color:${PINK}">${c.listeners.toLocaleString()} listener${c.listeners === 1 ? "" : "s"}</span>` +
-        `<br><span style="color:#A0A8C0">${c.listens.toLocaleString()} listens · ◈ ${fmt(c.earned)} earned</span>` +
+        `<br><span style="color:#B9BDD0">${c.listens.toLocaleString()} listens · ◈ ${fmt(c.earned)} earned</span>` +
         (c.votes ? `<br><span style="color:${GOLD}">${c.votes} want a show here</span>` : ""),
         { direction: "right", offset: [10, 0], className: "bazzy-tip" });
       dot.on("click", (e: any) => { Lf.DomEvent.stopPropagation(e); setCenter({ lat: c.lat, lng: c.lng, label: c.city }); });
@@ -126,7 +126,7 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
       seen.add(`${p.lat},${p.lng}`);
       const mins = Math.max(0, Math.round((Date.now() - new Date(p.at).getTime()) / 60000));
       Lf.marker([p.lat, p.lng], { icon: Lf.divIcon({ className: "", html: '<div class="bz-now"></div>', iconSize: [14, 14] }), zIndexOffset: 1000 })
-        .bindTooltip(`<b>♪ ${p.song}</b><br><span style="color:#A0A8C0">${p.city ?? ""} · ${mins ? `${mins}m ago` : "just now"} · ◈ ${fmt(p.credits)}</span>`,
+        .bindTooltip(`<b>♪ ${p.song}</b><br><span style="color:#B9BDD0">${p.city ?? ""} · ${mins ? `${mins}m ago` : "just now"} · ◈ ${fmt(p.credits)}</span>`,
                      { direction: "top", className: "bazzy-tip" })
         .addTo(pulses.current);
     }
@@ -178,9 +178,9 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
         </select>
         {demo && <span className="text-[10px] uppercase tracking-[0.2em] font-bold px-2 py-1 rounded bg-[#F5C842] text-black">{DEMO_LABEL}</span>}
         {canToggleDemo && !demoLogin && (
-          <label className="flex items-center gap-1.5 text-xs text-[#A0A8C0]"><input type="checkbox" checked={demoSwitch} onChange={(e) => setDemoSwitch(e.target.checked)} /> Demo</label>
+          <label className="flex items-center gap-1.5 text-xs text-[#B9BDD0]"><input type="checkbox" checked={demoSwitch} onChange={(e) => setDemoSwitch(e.target.checked)} /> Demo</label>
         )}
-        <span className="text-xs text-[#5A607A] ml-auto">{demoLogin ? "Demo login: view only." : "Tap a city, or press ◯ Circle and drag out an area, to aim a message or a tour."}</span>
+        <span className="text-xs text-[#7A7F96] ml-auto">{demoLogin ? "Demo login: view only." : "Tap a city, or press ◯ Circle and drag out an area, to aim a message or a tour."}</span>
       </div>
       <RegionPicker value={region} onPick={(r) => { setRegion(r.id); flyToRegion(map.current, r); }} />
 
@@ -190,7 +190,7 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
           <FireworksNote />
           {!demoLogin && <CircleButton on={drawing} has={!!center} onClick={() => setDrawing((d) => !d)} />}
           <CitySearch onPick={(p) => { setRegion(""); flyToPlace(map.current, p); if (!demoLogin && p.kind === "city") setCenter({ lat: p.lat, lng: p.lng, label: p.name }); }} />
-          {crowd && <div className="absolute bottom-3 left-3 z-[500] rounded-md bg-[#0A0C14]/85 border border-white/10 px-2.5 py-1 text-[11px] text-[#A0A8C0]"><span className="inline-block w-1.5 h-1.5 rounded-full bg-[#3DCC7E] mr-1.5 align-middle" />Each dot is someone listening now · placed around the city, not where they are</div>}
+          {crowd && <div className="absolute bottom-3 left-3 z-[500] rounded-md bg-[#07070A]/85 border border-white/10 px-2.5 py-1 text-[11px] text-[#B9BDD0]"><span className="inline-block w-1.5 h-1.5 rounded-full bg-[#3DCC7E] mr-1.5 align-middle" />Each dot is someone listening now · placed around the city, not where they are</div>}
         </div>
         <LiveBar live={live} totals={inViewTotals} scoped={!!region && region !== "world" || (!region && (view?.zoom ?? 2) > 2)} />
       </div>
@@ -198,11 +198,11 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
 
       {center && data && (
         <Card title={`Within ${miles.toLocaleString()} miles of ${areaName}`} sub="Who's listening there, and who you can reach."
-              right={<button onClick={() => setCenter(null)} className="text-xs text-[#A0A8C0] hover:text-white">Clear ✕</button>}>
+              right={<button onClick={() => setCenter(null)} className="text-xs text-[#B9BDD0] hover:text-white">Clear ✕</button>}>
           <div className="flex flex-wrap gap-2 mb-4">
             {RADII.map((r) => (
               <button key={r} onClick={() => setMiles(r)}
-                      className={`text-xs px-3 py-1 rounded-full border ${miles === r ? "border-[#F5C842] text-[#F5C842]" : "border-white/15 text-[#A0A8C0]"}`}>
+                      className={`text-xs px-3 py-1 rounded-full border ${miles === r ? "border-[#F5C842] text-[#F5C842]" : "border-white/15 text-[#B9BDD0]"}`}>
                 {r.toLocaleString()} mi
               </button>
             ))}
@@ -235,7 +235,7 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
             {data.cities.slice(0, 15).map((c: FanCity) => (
               <button key={`${c.city}-${c.country}`} onClick={() => { setCenter({ lat: c.lat, lng: c.lng, label: c.city }); map.current?.flyTo([c.lat, c.lng], 6); }}
                       className="w-full flex items-center gap-3 py-2 text-sm text-left hover:bg-white/[0.03] px-1">
-                <span className="flex-1 truncate">{c.city}<span className="text-[#5A607A]">{c.region ? `, ${c.region}` : ""} {c.country}</span></span>
+                <span className="flex-1 truncate">{c.city}<span className="text-[#7A7F96]">{c.region ? `, ${c.region}` : ""} {c.country}</span></span>
                 <span className="font-mono text-[#E8629A] w-24 text-right">{c.listeners.toLocaleString()} ppl</span>
                 <span className="font-mono text-[#3DCC7E] w-24 text-right">◈ {fmt(c.earned)}</span>
                 <span className="font-mono text-[#F5C842] w-14 text-right">{c.votes ? `★ ${c.votes}` : ""}</span>
@@ -245,7 +245,7 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
         </Card>
       )}
       {data && data.cities.length === 0 && (
-        <p className="text-sm text-[#5A607A]">No listens with a location yet. Cities show up here as fans play your songs.</p>
+        <p className="text-sm text-[#7A7F96]">No listens with a location yet. Cities show up here as fans play your songs.</p>
       )}
     </div>
   );
@@ -254,7 +254,7 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
 function Stat({ k, v, c }: { k: string; v: string; c?: string }) {
   return (
     <div className="rounded-xl bg-black/30 border border-white/5 px-3 py-2.5">
-      <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">{k}</div>
+      <div className="text-[10px] uppercase tracking-wider text-[#7A7F96]">{k}</div>
       <div className="text-lg font-black font-mono" style={{ color: c }}>{v}</div>
     </div>
   );
@@ -282,34 +282,34 @@ function LiveBar({ live, totals, scoped }: { live: LiveCounter | null; totals?: 
   return (
     <div className="bg-[#0B0D14] border-t border-white/10 px-4 md:px-6 py-4 grid grid-cols-2 md:grid-cols-6 gap-4 items-center">
       <div className="col-span-2 md:col-span-2 min-w-0">
-        <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-[#A0A8C0]">
+        <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-[#B9BDD0]">
           <span className="relative flex w-2 h-2"><span className="absolute inline-flex w-full h-full rounded-full bg-[#3DCC7E] opacity-75 animate-ping" /><span className="relative inline-flex w-2 h-2 rounded-full bg-[#3DCC7E]" /></span>
           Fans have spent on your music
         </div>
         <BigCounter value={gross} />
-        <div className="text-xs text-[#5A607A]">{usd(gross)} · ◈ {fmt(live?.paid_credits ?? 0)} paid out to you and your team</div>
+        <div className="text-xs text-[#7A7F96]">{usd(gross)} · ◈ {fmt(live?.paid_credits ?? 0)} paid out to you and your team</div>
       </div>
       <div>
-        <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">Earned today</div>
+        <div className="text-[10px] uppercase tracking-wider text-[#7A7F96]">Earned today</div>
         <div className="text-xl font-black font-mono text-[#3DCC7E] tabular-nums whitespace-nowrap">◈ {fmt(today)}</div>
-        <div className="text-[11px] text-[#5A607A]">{(live?.today.listens ?? 0).toLocaleString()} listens</div>
+        <div className="text-[11px] text-[#7A7F96]">{(live?.today.listens ?? 0).toLocaleString()} listens</div>
       </div>
       <div>
-        <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">Listening now</div>
+        <div className="text-[10px] uppercase tracking-wider text-[#7A7F96]">Listening now</div>
         <div className="text-xl font-black font-mono text-[#E8629A]">{(live?.listening_now ?? 0).toLocaleString()}</div>
-        <div className="text-[11px] text-[#5A607A] truncate">{live?.last?.city ? `latest: ${live.last.city}` : "last 5 minutes"}</div>
+        <div className="text-[11px] text-[#7A7F96] truncate">{live?.last?.city ? `latest: ${live.last.city}` : "last 5 minutes"}</div>
       </div>
       <Link href="/sync" className="group rounded-lg -m-2 p-2 hover:bg-white/5">
-        <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">Sync <span className="group-hover:text-[#F5C842]">→</span></div>
+        <div className="text-[10px] uppercase tracking-wider text-[#7A7F96]">Sync <span className="group-hover:text-[#F5C842]">→</span></div>
         <div className="text-xl font-black font-mono text-[#F5C842]">◈ {fmt(sync?.licensed ?? 0)}</div>
-        <div className="text-[11px] text-[#5A607A]">
+        <div className="text-[11px] text-[#7A7F96]">
           {sync?.waiting ? <span className="text-[#F5C842] font-semibold">{sync.waiting} waiting on you</span> : `${sync?.open ?? 0} open request${sync?.open === 1 ? "" : "s"}`}
         </div>
       </Link>
       <div>
-        <div className="text-[10px] uppercase tracking-wider text-[#5A607A]">{scoped ? "In this region" : "On the map"}</div>
+        <div className="text-[10px] uppercase tracking-wider text-[#7A7F96]">{scoped ? "In this region" : "On the map"}</div>
         <div className="text-xl font-black font-mono">{(totals?.listeners ?? 0).toLocaleString()}</div>
-        <div className="text-[11px] text-[#5A607A]">listeners in {totals?.cities ?? 0} cities</div>
+        <div className="text-[11px] text-[#7A7F96]">listeners in {totals?.cities ?? 0} cities</div>
       </div>
     </div>
   );
@@ -347,11 +347,11 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent }: {
     <Card title="Message your listeners" sub={`To their Bazzy inbox, ${where}${song ? `, who played “${song}”` : ""}. Fans can turn these off.`}>
       <textarea rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className={`${inputCls} resize-none`}
                 placeholder="Say hello, thank them for listening, tell them what's next…" />
-      <label className="mt-3 flex items-start gap-2 text-sm text-[#C8CDE0]">
+      <label className="mt-3 flex items-start gap-2 text-sm text-[#D6D8E2]">
         <input type="checkbox" className="mt-1" checked={askTour} onChange={(e) => setAskTour(e.target.checked)} />
         <span>Ask “Should I tour your city?” It adds a one-tap <span className="text-[#F5C842]">Come to my city</span> button.</span>
       </label>
-      <label className="mt-2 flex items-start gap-2 text-sm text-[#C8CDE0]">
+      <label className="mt-2 flex items-start gap-2 text-sm text-[#D6D8E2]">
         <input type="checkbox" className="mt-1" checked={allowReplies} onChange={(e) => setAllowReplies(e.target.checked)} />
         <span>Let fans reply, once each, in 300 characters. Replies go to your Fan replies folder below, superfans first, never your inbox.
           Otherwise fans answer with a reaction (❤️ 🔥 🙌).</span>
@@ -360,8 +360,8 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent }: {
         <Btn onClick={send} disabled={busy || text.trim().length < 2 || !aud?.listeners || !aud.left_this_week}>
           {busy ? "Sending…" : `Send to ${(aud?.listeners ?? 0).toLocaleString()}`}
         </Btn>
-        <span className="text-[11px] text-[#5A607A]">{aud ? `${aud.left_this_week} of 3 left this week` : ""}</span>
-        {msg && <span className="text-sm text-[#A0A8C0]">{msg}</span>}
+        <span className="text-[11px] text-[#7A7F96]">{aud ? `${aud.left_this_week} of 3 left this week` : ""}</span>
+        {msg && <span className="text-sm text-[#B9BDD0]">{msg}</span>}
       </div>
     </Card>
   );
@@ -387,7 +387,7 @@ function PresaleForm({ center, miles, areaName, onMade }: { center: { lat: numbe
 
   return (
     <Card title="Tour presale" sub="Sell the show before you book it. Fans' credits are held; hit the goal and it's on and you're paid. Miss it and everyone's refunded automatically.">
-      {!center ? <p className="text-sm text-[#A0A8C0]">Pick a city on the map first.</p> : (
+      {!center ? <p className="text-sm text-[#B9BDD0]">Pick a city on the map first.</p> : (
         <div className="space-y-3">
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="City"><input className={inputCls} value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
@@ -405,8 +405,8 @@ function PresaleForm({ center, miles, areaName, onMade }: { center: { lat: numbe
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Btn onClick={make} disabled={busy || f.city.trim().length < 2 || f.price <= 0 || f.goal < 1}>{busy ? "Opening…" : `Open presale · ${miles} mi`}</Btn>
-            <span className="text-[11px] text-[#5A607A]">Goal: {usd(f.price * f.goal)} gross</span>
-            {msg && <span className="text-sm text-[#A0A8C0]">{msg}</span>}
+            <span className="text-[11px] text-[#7A7F96]">Goal: {usd(f.price * f.goal)} gross</span>
+            {msg && <span className="text-sm text-[#B9BDD0]">{msg}</span>}
           </div>
         </div>
       )}
@@ -428,17 +428,17 @@ function Presales({ list, onChange }: { list: Presale[]; onChange: () => void })
             <div key={p.id} className="rounded-xl border border-white/8 bg-black/20 p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-bold">{p.city}</span>
-                {p.venue && <span className="text-sm text-[#A0A8C0]">· {p.venue}</span>}
-                {p.show_date && <span className="text-sm text-[#A0A8C0]">· {p.show_date}</span>}
+                {p.venue && <span className="text-sm text-[#B9BDD0]">· {p.venue}</span>}
+                {p.show_date && <span className="text-sm text-[#B9BDD0]">· {p.show_date}</span>}
                 <span className={`ml-auto text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded ${
-                  p.status === "confirmed" ? "bg-[#3DCC7E]/15 text-[#3DCC7E]" : p.status === "open" ? "bg-[#F5C842]/15 text-[#F5C842]" : "bg-white/10 text-[#A0A8C0]"}`}>
+                  p.status === "confirmed" ? "bg-[#3DCC7E]/15 text-[#3DCC7E]" : p.status === "open" ? "bg-[#F5C842]/15 text-[#F5C842]" : "bg-white/10 text-[#B9BDD0]"}`}>
                   {p.status === "open" ? `closes ${new Date(p.deadline).toLocaleDateString()}` : p.status}
                 </span>
               </div>
               <div className="mt-3 h-2 rounded-full bg-white/10 overflow-hidden">
                 <div className="h-full rounded-full" style={{ width: `${pct}%`, background: pct >= 100 ? "#3DCC7E" : `linear-gradient(90deg, ${PINK}, ${GOLD})` }} />
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#A0A8C0]">
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#B9BDD0]">
                 <span><b className="text-white">{p.committed}</b> / {p.goal} tickets · ◈ {fmt(p.price_credits)} each</span>
                 <a href={p.url} className="underline hover:text-white">Fan page</a>
                 {p.status === "open" && <>
@@ -467,7 +467,7 @@ function SentMessages() {
           <div key={b.id} className="py-3">
             <div className="flex flex-wrap items-center gap-3">
               <p className="flex-1 min-w-[200px] text-sm truncate">{b.text}</p>
-              <span className="text-xs text-[#5A607A]">{b.recipients.toLocaleString()} fans{b.area ? ` · ${b.area}` : ""}</span>
+              <span className="text-xs text-[#7A7F96]">{b.recipients.toLocaleString()} fans{b.area ? ` · ${b.area}` : ""}</span>
               <span className="text-sm font-mono">{Object.entries(b.reactions).map(([e, n]) => `${e} ${n.toLocaleString()}`).join("  ")}</span>
               {b.ask_tour && <span className="text-xs font-mono text-[#F5C842]">★ {b.votes.toLocaleString()}</span>}
               {b.allow_replies && (
@@ -497,17 +497,17 @@ function Replies({ blastId }: { blastId: string }) {
   }
   return (
     <div className="mt-3 rounded-xl bg-black/30 border border-white/5 p-3">
-      <div className="flex items-center gap-3 mb-2 text-xs text-[#A0A8C0]">
+      <div className="flex items-center gap-3 mb-2 text-xs text-[#B9BDD0]">
         <span>Superfans first · {total.toLocaleString()} replies</span>
         <label className="ml-auto flex items-center gap-1.5"><input type="checkbox" checked={starred} onChange={(e) => setStarred(e.target.checked)} /> Starred only</label>
       </div>
       <ul className="space-y-2 max-h-[420px] overflow-y-auto">
         {rows.map((r) => (
           <li key={r.id} className="flex gap-3 text-sm">
-            <button onClick={() => star(r)} aria-label={r.starred ? "Unstar" : "Star"} className={r.starred ? "text-[#F5C842]" : "text-[#5A607A] hover:text-white"}>★</button>
+            <button onClick={() => star(r)} aria-label={r.starred ? "Unstar" : "Star"} className={r.starred ? "text-[#F5C842]" : "text-[#7A7F96] hover:text-white"}>★</button>
             <div className="min-w-0">
-              <div className="text-[11px] text-[#5A607A]">
-                <span className="text-[#C8CDE0] font-semibold">{r.fan.first_name}</span>{r.fan.city ? ` · ${r.fan.city}` : ""}
+              <div className="text-[11px] text-[#7A7F96]">
+                <span className="text-[#D6D8E2] font-semibold">{r.fan.first_name}</span>{r.fan.city ? ` · ${r.fan.city}` : ""}
                 {r.fan.superfan && <span className="ml-1.5 text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-[#E8629A]/15 text-[#E8629A]">Superfan</span>}
                 <span className="ml-1.5">◈ {fmt(r.fan.spent)} on your music</span>
               </div>

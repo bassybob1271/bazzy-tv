@@ -140,7 +140,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
   return (
     <section
       // -mt-16 pulls it under the fixed, transparent navbar so the poster fills the screen
-      className={`group relative -mt-16 h-[100svh] overflow-hidden bg-[#0A0C14] select-none ${boxed ? "min-h-[800px]" : "min-h-[560px]"}`}
+      className={`group relative -mt-16 h-[100svh] overflow-hidden bg-[#07070A] select-none ${boxed ? "min-h-[800px]" : "min-h-[560px]"}`}
       aria-roledescription="carousel"
       aria-label="Upcoming livestreams"
     >
@@ -168,7 +168,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
               type="button"
               tabIndex={active ? 0 : -1}
               onClick={() => activate(slide)}
-              className="absolute inset-0 w-full h-full text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F8EF7]"
+              className="absolute inset-0 w-full h-full text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3DCC7E]"
               aria-label={`${t.title}. ${hint}`}
             >
               {/* Poster: event flyers carry their own text, so on wide screens the
@@ -186,15 +186,15 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
                     <img
                       src={t.poster_url}
                       alt={`${t.title} poster`}
-                      className={`hidden md:block absolute z-10 right-[6%] top-24 h-[calc(100%-12.5rem)] w-auto max-w-[36%] object-contain rounded-xl border-[3px] border-[#4F8EF7] shadow-[0_0_28px_rgba(79,142,247,0.45),0_25px_50px_-12px_rgba(0,0,0,0.6)] transition-transform ease-out duration-[6000ms] ${active ? "scale-[1.03]" : "scale-100"}`}
+                      className={`hidden md:block absolute z-10 right-[6%] top-24 h-[calc(100%-12.5rem)] w-auto max-w-[36%] object-contain rounded-xl border-[3px] border-[#3DCC7E] shadow-[0_0_28px_rgba(61, 204, 126,0.45),0_25px_50px_-12px_rgba(0,0,0,0.6)] transition-transform ease-out duration-[6000ms] ${active ? "scale-[1.03]" : "scale-100"}`}
                     />
                   </>
                 ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-[#1A1D2E] to-[#0A0C14]" />
+                  <div className="w-full h-full bg-gradient-to-br from-[#16161F] to-[#07070A]" />
                 )}
                 {/* Shading so the text reads over any poster */}
                 <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/40 to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0A0C14] via-black/20 to-black/40" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#07070A] via-black/20 to-black/40" />
               </div>
 
               {/* Preview video */}
@@ -214,7 +214,7 @@ export function PreviewSlider({ slides, current }: { slides: Slide[]; current?: 
                       <span className="w-2 h-2 rounded-full bg-white animate-pulse" /> Live now
                     </span>
                   ) : (
-                    <span className="inline-block text-xs font-bold uppercase tracking-[0.25em] mb-4" style={{ color: slide.advance ? LIVE_RED : "#4F8EF7" }}>
+                    <span className="inline-block text-xs font-bold uppercase tracking-[0.25em] mb-4" style={{ color: slide.advance ? LIVE_RED : "#3DCC7E" }}>
                       {slide.advance ? "Next up" : "Upcoming livestream"} · {countdown(t.starts_at)}
                     </span>
                   )}

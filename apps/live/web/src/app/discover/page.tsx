@@ -77,7 +77,7 @@ function DiscoverContent() {
   return (
     <div className="max-w-[1440px] mx-auto px-6 md:px-16 py-10 fade-up">
       <h1 className="text-3xl font-black mb-2">Discover</h1>
-      <p className="text-[#A0A8C0] mb-8">Search an artist or a vibe — or browse livestreams by category.</p>
+      <p className="text-[#B9BDD0] mb-8">Search an artist or a vibe — or browse livestreams by category.</p>
 
       {/* Search bar */}
       <form onSubmit={handleSubmit} className="relative mb-8 max-w-2xl">
@@ -86,12 +86,12 @@ function DiscoverContent() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={'e.g. "Kevin Holliday" or "something chill tonight"'}
-          className="w-full bg-[#12151E] border border-white/10 rounded-2xl px-6 py-4 pr-32 text-white placeholder-[#5A607A]
-                     focus:outline-none focus:border-[#4F8EF7] text-base"
+          className="w-full bg-[#111118] border border-white/10 rounded-2xl px-6 py-4 pr-32 text-white placeholder-[#7A7F96]
+                     focus:outline-none focus:border-[#3DCC7E] text-base"
         />
         <button
           type="submit"
-          className="absolute right-3 top-1/2 -translate-y-1/2 px-5 py-2 bg-[#4F8EF7] text-white rounded-xl font-semibold text-sm hover:bg-[#6AA0FF] transition-colors"
+          className="absolute right-3 top-1/2 -translate-y-1/2 px-5 py-2 bg-[#3DCC7E] text-[#07070A] rounded-xl font-semibold text-sm hover:bg-[#5FD995] transition-colors"
         >
           Search
         </button>
@@ -99,14 +99,14 @@ function DiscoverContent() {
 
       {/* Mood chips */}
       <section className="mb-10">
-        <h2 className="text-sm font-semibold text-[#5A607A] uppercase tracking-wider mb-4">Quick moods</h2>
+        <h2 className="text-sm font-semibold text-[#7A7F96] uppercase tracking-wider mb-4">Quick moods</h2>
         <div className="flex flex-wrap gap-3">
           {MOODS.map((m) => (
             <button
               key={m.q}
               onClick={() => { setQuery(m.q); runSearch(m.q); }}
-              className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#1A1D2E] border border-white/8
-                         text-sm text-[#A0A8C0] hover:border-[#4F8EF7]/60 hover:text-white transition-all"
+              className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#16161F] border border-white/8
+                         text-sm text-[#B9BDD0] hover:border-[#3DCC7E]/60 hover:text-white transition-all"
             >
               <span>{m.emoji}</span>
               <span>{m.label}</span>
@@ -117,7 +117,7 @@ function DiscoverContent() {
 
       {/* Category filters */}
       <section className="mb-10">
-        <h2 className="text-sm font-semibold text-[#5A607A] uppercase tracking-wider mb-4">Browse by category</h2>
+        <h2 className="text-sm font-semibold text-[#7A7F96] uppercase tracking-wider mb-4">Browse by category</h2>
         <div className="flex flex-wrap gap-3">
           {[PREVIOUS_SHOWS, ...CATEGORIES].map((c) => (
             <button
@@ -127,7 +127,7 @@ function DiscoverContent() {
               style={{
                 borderColor: activeCategory === c.slug ? c.color : "rgba(255,255,255,0.08)",
                 background: activeCategory === c.slug ? `${c.color}22` : "transparent",
-                color: activeCategory === c.slug ? c.color : "#A0A8C0",
+                color: activeCategory === c.slug ? c.color : "#B9BDD0",
               }}
             >
               <span>{c.emoji}</span>
@@ -147,7 +147,7 @@ function DiscoverContent() {
       {!loading && hasSearched && results.length === 0 && (
         <div className="text-center py-16">
           <p className="text-4xl mb-4">🎬</p>
-          <p className="text-[#A0A8C0]">
+          <p className="text-[#B9BDD0]">
             {activeCategory === PREVIOUS_SHOWS.slug
               ? "No previous shows yet. When a livestream ends, its replay shows up here."
               : "No livestreams found. Try a different artist, vibe or category."}
@@ -157,7 +157,7 @@ function DiscoverContent() {
 
       {!loading && results.length > 0 && (
         <>
-          <p className="text-sm text-[#5A607A] mb-6">{results.length} titles found</p>
+          <p className="text-sm text-[#7A7F96] mb-6">{results.length} titles found</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
             {results.map((t) => (
               <TitleCard key={t.id} title={t} size="md" onRemoved={(id) => setResults((r) => r.filter((x) => x.id !== id))} />
@@ -167,7 +167,7 @@ function DiscoverContent() {
       )}
 
       {!hasSearched && (
-        <div className="text-center py-20 text-[#5A607A]">
+        <div className="text-center py-20 text-[#7A7F96]">
           <p className="text-5xl mb-4">🎭</p>
           <p>Start by typing a mood or picking a category above.</p>
         </div>

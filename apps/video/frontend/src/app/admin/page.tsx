@@ -75,7 +75,7 @@ export default function AdminPage() {
             key={t}
             onClick={() => setTab(t)}
             className={`px-5 py-3 text-sm font-semibold capitalize transition-all border-b-2 -mb-px
-              ${tab === t ? "border-[#4F8EF7] text-white" : "border-transparent text-[#5A607A] hover:text-[#A0A8C0]"}`}
+              ${tab === t ? "border-[#FF8A3D] text-white" : "border-transparent text-[#7A7F96] hover:text-[#B9BDD0]"}`}
           >
             {t === "queue" ? `Queue (${queue.length})` : t.charAt(0).toUpperCase() + t.slice(1)}
           </button>
@@ -87,19 +87,19 @@ export default function AdminPage() {
         <div>
           <h2 className="text-lg font-bold mb-5">Ingest Review Queue</h2>
           {queue.length === 0 ? (
-            <div className="text-center py-16 text-[#5A607A]">
+            <div className="text-center py-16 text-[#7A7F96]">
               <p className="text-4xl mb-3">✅</p>
               <p>Queue is empty. All good!</p>
             </div>
           ) : (
             <div className="space-y-4">
               {queue.map((item) => (
-                <div key={item.id} className="p-5 rounded-xl bg-[#12151E] border border-white/8">
+                <div key={item.id} className="p-5 rounded-xl bg-[#111118] border border-white/8">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1">
                       <h3 className="font-bold text-white mb-1">{item.title}</h3>
-                      <p className="text-sm text-[#A0A8C0] mb-1">{item.synopsis}</p>
-                      <div className="flex gap-3 text-xs text-[#5A607A]">
+                      <p className="text-sm text-[#B9BDD0] mb-1">{item.synopsis}</p>
+                      <div className="flex gap-3 text-xs text-[#7A7F96]">
                         <span>{item.category}</span>
                         {item.runtime_minutes && <span>{item.runtime_minutes} min</span>}
                         <span>By: {item.filmmaker_name ?? "Unknown"}</span>
@@ -114,7 +114,7 @@ export default function AdminPage() {
                   <div className="flex items-center gap-3 mt-4">
                     <select
                       id={`score-${item.id}`}
-                      className="bg-[#1A1D2E] border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white"
+                      className="bg-[#16161F] border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white"
                       defaultValue="0.7"
                     >
                       {[0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0].map((s) => (
@@ -151,27 +151,27 @@ export default function AdminPage() {
           <h2 className="text-lg font-bold mb-5">Platform Overview</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-8">
             {[
-              { label: "Total Users", value: metrics.total_users.toLocaleString(), color: "#4F8EF7" },
+              { label: "Total Users", value: metrics.total_users.toLocaleString(), color: "#FF8A3D" },
               { label: "Live Titles", value: metrics.live_titles.toLocaleString(), color: "#3DCC7E" },
               { label: "Transactions", value: metrics.total_transactions.toLocaleString(), color: "#F5C842" },
               { label: "Total Credits Sold", value: `◈ ${metrics.total_credits_sold.toLocaleString()}`, color: "#9B72CF" },
               { label: "Paid to Filmmakers", value: `$${metrics.total_filmmaker_paid_usd.toLocaleString()}`, color: "#E8629A" },
             ].map((m) => (
-              <div key={m.label} className="p-5 rounded-xl bg-[#12151E] border border-white/8">
-                <p className="text-xs text-[#5A607A] uppercase tracking-wider mb-2">{m.label}</p>
+              <div key={m.label} className="p-5 rounded-xl bg-[#111118] border border-white/8">
+                <p className="text-xs text-[#7A7F96] uppercase tracking-wider mb-2">{m.label}</p>
                 <p className="text-2xl font-black font-mono" style={{ color: m.color }}>{m.value}</p>
               </div>
             ))}
           </div>
 
           {/* Payout waterfall reminder */}
-          <div className="p-6 rounded-xl bg-[#1A1D2E] border border-white/8 text-sm text-[#A0A8C0]">
+          <div className="p-6 rounded-xl bg-[#16161F] border border-white/8 text-sm text-[#B9BDD0]">
             <h3 className="font-bold text-white mb-3">Payout Waterfall</h3>
             <div className="space-y-2">
               <div className="flex justify-between"><span>Payment processing</span><span className="text-[#E05252]">-3%</span></div>
               <div className="flex justify-between"><span>CDN / delivery</span><span className="text-[#E05252]">-7%</span></div>
               <div className="flex justify-between font-semibold text-white"><span>→ Filmmaker</span><span className="text-[#3DCC7E]">80%</span></div>
-              <div className="flex justify-between"><span>Platform ops</span><span className="text-[#4F8EF7]">10%</span></div>
+              <div className="flex justify-between"><span>Platform ops</span><span className="text-[#FF8A3D]">10%</span></div>
               <div className="flex justify-between"><span>Reserve pool</span><span className="text-[#F5C842]">10%</span></div>
             </div>
           </div>
@@ -183,12 +183,12 @@ export default function AdminPage() {
         <div>
           <h2 className="text-lg font-bold mb-5">Credit Transaction Ledger</h2>
           {ledger.length === 0 ? (
-            <p className="text-[#5A607A]">No transactions yet.</p>
+            <p className="text-[#7A7F96]">No transactions yet.</p>
           ) : (
             <div className="rounded-xl border border-white/8 overflow-hidden">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-white/8 text-[#5A607A] text-left">
+                  <tr className="border-b border-white/8 text-[#7A7F96] text-left">
                     <th className="px-5 py-3 font-medium">User</th>
                     <th className="px-5 py-3 font-medium">Type</th>
                     <th className="px-5 py-3 font-medium">Title</th>
@@ -199,17 +199,17 @@ export default function AdminPage() {
                 <tbody>
                   {ledger.map((tx, i) => (
                     <tr key={tx.id} className={`hover:bg-white/2 ${i > 0 ? "border-t border-white/5" : ""}`}>
-                      <td className="px-5 py-3 text-[#A0A8C0]">{tx.user_email ?? tx.user_id}</td>
+                      <td className="px-5 py-3 text-[#B9BDD0]">{tx.user_email ?? tx.user_id}</td>
                       <td className="px-5 py-3">
-                        <span className="text-xs px-2 py-0.5 rounded bg-white/8 text-[#A0A8C0] font-mono">
+                        <span className="text-xs px-2 py-0.5 rounded bg-white/8 text-[#B9BDD0] font-mono">
                           {tx.transaction_type}
                         </span>
                       </td>
-                      <td className="px-5 py-3 text-[#A0A8C0]">{tx.title ?? "—"}</td>
+                      <td className="px-5 py-3 text-[#B9BDD0]">{tx.title ?? "—"}</td>
                       <td className={`px-5 py-3 text-right font-mono font-bold ${tx.amount > 0 ? "text-[#3DCC7E]" : "text-[#E05252]"}`}>
                         {tx.amount > 0 ? "+" : ""}◈ {tx.amount}
                       </td>
-                      <td className="px-5 py-3 text-right text-[#5A607A] text-xs">
+                      <td className="px-5 py-3 text-right text-[#7A7F96] text-xs">
                         {new Date(tx.created_at).toLocaleString()}
                       </td>
                     </tr>

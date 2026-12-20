@@ -10,7 +10,7 @@ import { api, type SplitSheet, type SplitShareRow, type SplitStatement } from "@
 import { useStore } from "@/store/useStore";
 
 const ROLES = ["band", "venue", "producer", "engineer", "opener", "manager", "lighting", "video", "other"];
-const COLORS = ["#4F8EF7", "#F5C842", "#3DD68C", "#E05297", "#9B7BFF", "#FF8A4C", "#38C6D9", "#C9D25A", "#E05252"];
+const COLORS = ["#FF8A3D", "#F5C842", "#3DD68C", "#E05297", "#9B7BFF", "#FF8A4C", "#38C6D9", "#C9D25A", "#E05252"];
 const blankRow = (): SplitShareRow => ({ email: "", name: "", role: "producer", percent: 0 });
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -108,12 +108,12 @@ export default function SplitsPage() {
       <div className="flex flex-wrap items-end gap-4 mb-8">
         <div className="flex-1 min-w-[260px]">
           <h1 className="text-3xl font-bold">Splits</h1>
-          <p className="text-[#A0A8C0] mt-1 max-w-2xl">
+          <p className="text-[#B9BDD0] mt-1 max-w-2xl">
             Pay everyone who made the show: the venue, producers, engineers, openers, the band. Every ticket or rental is divided automatically.
             Anyone not on Bazzy gets an invite, and their cut waits for them.
           </p>
         </div>
-        <button onClick={startNew} className="px-5 py-2.5 rounded-full bg-[#4F8EF7] text-white font-semibold hover:bg-[#6AA0FF]">
+        <button onClick={startNew} className="px-5 py-2.5 rounded-full bg-[#FF8A3D] text-[#07070A] font-semibold hover:bg-[#FFA463]">
           + New split
         </button>
       </div>
@@ -121,17 +121,17 @@ export default function SplitsPage() {
       <div className="grid lg:grid-cols-[300px_1fr] gap-6">
         {/* Sheets */}
         <aside className="flex flex-col gap-2">
-          {sheets.length === 0 && <p className="text-sm text-[#5A607A] p-4 rounded-xl border border-dashed border-white/10">No splits yet. Make one for your next show.</p>}
+          {sheets.length === 0 && <p className="text-sm text-[#7A7F96] p-4 rounded-xl border border-dashed border-white/10">No splits yet. Make one for your next show.</p>}
           {sheets.map((s) => (
             <button key={s.id} onClick={() => open(s)}
-              className={`text-left p-4 rounded-xl border transition-colors ${statement?.sheet.id === s.id ? "border-[#4F8EF7]/60 bg-[#4F8EF7]/10" : "border-white/10 bg-[#141826] hover:border-white/25"}`}>
+              className={`text-left p-4 rounded-xl border transition-colors ${statement?.sheet.id === s.id ? "border-[#FF8A3D]/60 bg-[#FF8A3D]/10" : "border-white/10 bg-[#141826] hover:border-white/25"}`}>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-[#A0A8C0]">{s.app === "live" ? "Live show" : "Film"}</span>
+                <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-[#B9BDD0]">{s.app === "live" ? "Live show" : "Film"}</span>
                 {!s.owner && <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#F5C842]/15 text-[#F5C842]">You're on it</span>}
               </div>
               <div className="font-semibold mt-1.5 truncate">{s.name}</div>
               <SplitBar shares={s.shares} className="mt-2 h-1.5" />
-              <div className="text-xs text-[#5A607A] mt-1.5">{s.shares.length} {s.shares.length === 1 ? "person" : "people"}</div>
+              <div className="text-xs text-[#7A7F96] mt-1.5">{s.shares.length} {s.shares.length === 1 ? "person" : "people"}</div>
             </button>
           ))}
         </aside>
@@ -198,11 +198,11 @@ export default function SplitsPage() {
                     <div className="relative">
                       <input className="inp pr-6 text-right tabular-nums" type="number" min={0} max={100} step={0.01} value={r.percent}
                         onChange={(e) => setRow(i, { percent: e.target.value === "" ? 0 : Number(e.target.value) })} />
-                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5A607A] text-sm">%</span>
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7A7F96] text-sm">%</span>
                     </div>
                     <button aria-label="Remove" disabled={draft.shares.length === 1}
                       onClick={() => setDraft({ ...draft, shares: draft.shares.filter((_, j) => j !== i) })}
-                      className="h-9 rounded-lg text-[#5A607A] hover:text-[#E05252] disabled:opacity-30">✕</button>
+                      className="h-9 rounded-lg text-[#7A7F96] hover:text-[#E05252] disabled:opacity-30">✕</button>
                   </div>
                 ))}
                 <datalist id="split-roles">{ROLES.map((x) => <option key={x} value={x} />)}</datalist>
@@ -211,7 +211,7 @@ export default function SplitsPage() {
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <button onClick={() => setDraft({ ...draft, shares: [...draft.shares, blankRow()] })} className="px-4 py-2 rounded-full border border-white/15 text-sm hover:border-white/30">+ Add person</button>
                 <button onClick={evenSplit} className="px-4 py-2 rounded-full border border-white/15 text-sm hover:border-white/30">Split evenly</button>
-                <span className="text-xs text-[#5A607A] ml-1">Leftover credits from rounding go to the first line: put the band first.</span>
+                <span className="text-xs text-[#7A7F96] ml-1">Leftover credits from rounding go to the first line: put the band first.</span>
                 {(() => {
                   const missing = [
                     !draft.name && "a name",
@@ -221,13 +221,13 @@ export default function SplitsPage() {
                   return missing.length > 0 && !busy ? <span className="w-full text-right text-xs text-[#F5C842]">Still needed: {missing.join(", ")}.</span> : null;
                 })()}
                 <button onClick={save} disabled={busy || total !== 100 || !draft.name || !draft.source_ref}
-                  className="ml-auto px-6 py-2.5 rounded-full bg-[#4F8EF7] text-white font-semibold disabled:bg-white/10 disabled:text-[#5A607A]">
+                  className="ml-auto px-6 py-2.5 rounded-full bg-[#FF8A3D] text-[#07070A] font-semibold disabled:bg-white/10 disabled:text-[#7A7F96]">
                   {busy ? "Saving…" : draft.id ? "Save changes" : "Create split & send invites"}
                 </button>
               </div>
               {draft.id && (
                 <div className="flex flex-wrap items-center gap-3 mt-3">
-                  <p className="text-xs text-[#5A607A] flex-1">Changes apply to sales from now on. Past sales keep the split they were paid under. New people are emailed an invite.</p>
+                  <p className="text-xs text-[#7A7F96] flex-1">Changes apply to sales from now on. Past sales keep the split they were paid under. New people are emailed an invite.</p>
                   <button
                     onClick={async () => {
                       try {
@@ -250,8 +250,8 @@ export default function SplitsPage() {
             <div className="rounded-2xl bg-[#141826] border border-[#232a40] p-6">
               <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
                 <h2 className="font-semibold text-lg">{statement.sheet.name}</h2>
-                <span className="text-sm text-[#A0A8C0]">{statement.sales.toLocaleString()} {statement.sales === 1 ? "sale" : "sales"}</span>
-                <span className="ml-auto text-sm"><span className="font-mono text-[#F5C842]">{statement.total_credits.toLocaleString()}</span> <span className="text-[#5A607A]">credits paid out</span></span>
+                <span className="text-sm text-[#B9BDD0]">{statement.sales.toLocaleString()} {statement.sales === 1 ? "sale" : "sales"}</span>
+                <span className="ml-auto text-sm"><span className="font-mono text-[#F5C842]">{statement.total_credits.toLocaleString()}</span> <span className="text-[#7A7F96]">credits paid out</span></span>
               </div>
               <div className="mt-4 divide-y divide-white/5">
                 {statement.sheet.shares.map((s, i) => {
@@ -261,7 +261,7 @@ export default function SplitsPage() {
                       <span className="w-2.5 h-2.5 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate">{s.name || s.email}</div>
-                        <div className="text-xs text-[#5A607A] truncate">{s.role} · {s.percent}%{s.name ? ` · ${s.email}` : ""}</div>
+                        <div className="text-xs text-[#7A7F96] truncate">{s.role} · {s.percent}%{s.name ? ` · ${s.email}` : ""}</div>
                       </div>
                       {p && p.held_credits > 0 && (
                         <span className="flex items-center gap-2 text-xs">
@@ -278,12 +278,12 @@ export default function SplitsPage() {
                   );
                 })}
               </div>
-              {statement.recent.length === 0 && <p className="text-sm text-[#5A607A] mt-2">No sales yet. Payments show here as tickets sell.</p>}
+              {statement.recent.length === 0 && <p className="text-sm text-[#7A7F96] mt-2">No sales yet. Payments show here as tickets sell.</p>}
             </div>
           )}
 
           {!draft && !statement && (
-            <div className="rounded-2xl border border-dashed border-white/10 p-10 text-center text-[#5A607A]">
+            <div className="rounded-2xl border border-dashed border-white/10 p-10 text-center text-[#7A7F96]">
               Pick a split, or make a new one for your next show.
             </div>
           )}
@@ -295,7 +295,7 @@ export default function SplitsPage() {
           width: 100%; height: 2.25rem; padding: 0 0.75rem; border-radius: 0.5rem;
           background: #0B0D14; border: 1px solid #232a40; color: #E8ECF7; font-size: 0.875rem;
         }
-        :global(.inp:focus) { outline: none; border-color: #4F8EF7; }
+        :global(.inp:focus) { outline: none; border-color: #FF8A3D; }
         :global(.inp:disabled) { opacity: 0.6; }
       `}</style>
     </main>
@@ -304,7 +304,7 @@ export default function SplitsPage() {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1.5 text-xs text-[#A0A8C0]">
+    <label className="flex flex-col gap-1.5 text-xs text-[#B9BDD0]">
       {label}
       {children}
     </label>

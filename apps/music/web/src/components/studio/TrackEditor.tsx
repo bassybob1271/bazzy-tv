@@ -21,7 +21,7 @@ function Section({ n, title, help, children, badge }: { n: number; title: string
           <h4 className="text-sm font-bold">{title}</h4>
           {badge}
         </div>
-        <p className="text-[11px] text-[#5A607A] mt-1 leading-relaxed">{help}</p>
+        <p className="text-[11px] text-[#7A7F96] mt-1 leading-relaxed">{help}</p>
       </div>
       <div className="min-w-0">{children}</div>
     </section>
@@ -51,7 +51,7 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
   const pubTotal = pub.reduce((s, p) => s + (Number(p.percent) || 0), 0);
   const splitTotal = shares.reduce((s, p) => s + (Number(p.percent) || 0), 0);
   const total = (v: number, need100: boolean) => (
-    <span className={`text-[11px] font-mono ${v > 100 || (need100 && v && v !== 100) ? "text-[#FF8C8C]" : v === 100 ? "text-[#3DCC7E]" : "text-[#5A607A]"}`}>{v}%</span>
+    <span className={`text-[11px] font-mono ${v > 100 || (need100 && v && v !== 100) ? "text-[#FF8C8C]" : v === 100 ? "text-[#3DCC7E]" : "text-[#7A7F96]"}`}>{v}%</span>
   );
 
   async function save() {
@@ -92,7 +92,7 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
           <Field label="ISRC" hint="Recording, e.g. USABC2600001"><input className={`${inputCls} font-mono`} value={t.isrc} onChange={(e) => setT({ ...t, isrc: e.target.value })} /></Field>
           <Field label="ISWC" hint="Composition, e.g. T-123.456.789-0"><input className={`${inputCls} font-mono`} value={t.iswc} onChange={(e) => setT({ ...t, iswc: e.target.value })} /></Field>
         </div>
-        <label className="mt-3 flex items-center gap-2 text-sm text-[#A0A8C0]">
+        <label className="mt-3 flex items-center gap-2 text-sm text-[#B9BDD0]">
           <input type="checkbox" checked={t.explicit} onChange={(e) => setT({ ...t, explicit: e.target.checked })} /> Explicit lyrics
         </label>
       </Section>
@@ -118,7 +118,7 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
           cols={[{ key: "name", placeholder: "Name" }, { key: "role", placeholder: "Role (pick or type)", list: "credit-roles", width: "md:w-56" },
                  { key: "email", placeholder: "Email (private, optional)", type: "email", width: "md:w-60" }]} />
         {credits.some((c) => c.member_id) && (
-          <p className="text-[11px] text-[#5A607A] mt-2">
+          <p className="text-[11px] text-[#7A7F96] mt-2">
             On Bazzy: {credits.filter((c) => c.member_id).map((c) => c.name).join(", ")}
           </p>
         )}
@@ -132,7 +132,7 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
                  { key: "email", placeholder: "Email (private)", type: "email", width: "md:w-52" },
                  { key: "percent", placeholder: "%", type: "number", width: "md:w-20" }]} />
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-white/8 bg-black/20 px-3 py-2.5">
-          <label className="flex items-center gap-2 text-sm text-[#A0A8C0]">
+          <label className="flex items-center gap-2 text-sm text-[#B9BDD0]">
             Publishers are paid
             <input type="number" min={0} max={100} step={0.5} value={pubShare} onChange={(e) => setPubShare(Number(e.target.value))}
                    className={`${inputCls} !w-20 font-mono`} aria-label="Publishing share of each listen" />
@@ -146,7 +146,7 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
 
       <Section n={5} title="Master & sync" badge={track.sync_ready
                  ? <span className="text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-[#3DCC7E]/15 text-[#3DCC7E]">Sync on</span>
-                 : <span className="text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-white/10 text-[#A0A8C0]">Sync off</span>}
+                 : <span className="text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-white/10 text-[#B9BDD0]">Sync off</span>}
                help="Who owns the recording. With the master owner, the ISRC and publishing (with emails) filled in, fans see “Sync this song” and supervisors can license it. Every rights holder approves a deal before it closes.">
         <div className="grid sm:grid-cols-[1fr_1fr_120px] gap-3">
           <Field label="Master owner" hint="Who owns the sound recording: you, your label…">
@@ -163,7 +163,7 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
           <button onClick={() => setMaster({ ...master, owner: artistName })} className="mt-2 text-xs text-[#E8629A] hover:underline">I own the master ({artistName})</button>
         )}
         {!track.sync_ready && (track.sync_missing?.length ?? 0) > 0 && (
-          <p className="mt-2 text-[11px] text-[#A0A8C0]">To turn sync on, add: {track.sync_missing!.join(", ")}.</p>
+          <p className="mt-2 text-[11px] text-[#B9BDD0]">To turn sync on, add: {track.sync_missing!.join(", ")}.</p>
         )}
         {track.sync_ready && <InstantLicenses track={track} />}
       </Section>
@@ -188,11 +188,11 @@ export function TrackEditor({ track, sheet, artistName, onSaved, onClose }: {
         </div>
       </Section>
 
-      <div className="sticky bottom-24 z-10 -mx-4 md:-mx-6 px-4 md:px-6 py-3 bg-[#12151E]/95 backdrop-blur border-t border-white/10 flex flex-wrap items-center gap-3">
+      <div className="sticky bottom-24 z-10 -mx-4 md:-mx-6 px-4 md:px-6 py-3 bg-[#111118]/95 backdrop-blur border-t border-white/10 flex flex-wrap items-center gap-3">
         <Btn onClick={save} disabled={busy}>{busy ? "Saving…" : "Save song"}</Btn>
         <Btn kind="ghost" onClick={onClose}>Close</Btn>
         {track.earned_credits !== undefined && (
-          <span className="text-xs text-[#A0A8C0]">{track.plays.toLocaleString()} plays · ◈ {track.earned_credits.toLocaleString()} paid out</span>
+          <span className="text-xs text-[#B9BDD0]">{track.plays.toLocaleString()} plays · ◈ {track.earned_credits.toLocaleString()} paid out</span>
         )}
         {msg && <span className={`text-sm ${msg === "Saved" ? "text-[#3DCC7E]" : "text-[#FF8C8C]"}`}>{msg}</span>}
       </div>
@@ -229,14 +229,14 @@ function InstantLicenses({ track }: { track: Track }) {
     <div className="mt-4 rounded-xl border border-[#3DCC7E]/25 bg-[#3DCC7E]/[0.04] p-3">
       <div className="flex items-center gap-2">
         <span className="font-bold text-sm">⚡ Instant licenses</span>
-        <span className="text-[11px] text-[#A0A8C0]">Fixed price, royalty-free for the buyer, no back and forth. You're paid the moment it sells, publishers first: no waiting a year on collection societies.</span>
+        <span className="text-[11px] text-[#B9BDD0]">Fixed price, royalty-free for the buyer, no back and forth. You're paid the moment it sells, publishers first: no waiting a year on collection societies.</span>
       </div>
       <div className="mt-2 space-y-2">
         {INSTANT_OPTS.map((o) => (
           <label key={o.key} className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1 accent-[#3DCC7E]" checked={pick.includes(o.key)}
                    onChange={(e) => setPick(e.target.checked ? [...pick, o.key] : pick.filter((k) => k !== o.key))} />
-            <span><b>{o.name} · ${o.usd}</b> <span className="text-[#A0A8C0]">— {o.what}</span></span>
+            <span><b>{o.name} · ${o.usd}</b> <span className="text-[#B9BDD0]">— {o.what}</span></span>
           </label>
         ))}
       </div>
@@ -258,7 +258,7 @@ function InstantLicenses({ track }: { track: Track }) {
       )}
       <div className="mt-3 flex items-center gap-3">
         <Btn onClick={save} disabled={busy || !changed || (turningOn && (!confirm || !direct))}>{busy ? "Saving…" : "Save instant licenses"}</Btn>
-        {msg && <span className="text-xs text-[#A0A8C0]">{msg}</span>}
+        {msg && <span className="text-xs text-[#B9BDD0]">{msg}</span>}
       </div>
     </div>
   );

@@ -128,7 +128,7 @@ export function PreviewSlider({ slides }: { slides: Slide[] }) {
   return (
     <section
       // -mt-16 pulls it under the fixed, transparent navbar so the poster fills the screen
-      className="group relative -mt-16 h-[100svh] min-h-[560px] overflow-hidden bg-[#0A0C14] select-none"
+      className="group relative -mt-16 h-[100svh] min-h-[560px] overflow-hidden bg-[#07070A] select-none"
       aria-roledescription="carousel"
       aria-label="Featured films"
     >
@@ -154,7 +154,7 @@ export function PreviewSlider({ slides }: { slides: Slide[] }) {
               type="button"
               tabIndex={active ? 0 : -1}
               onClick={() => activate(slide)}
-              className="absolute inset-0 w-full h-full text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F8EF7]"
+              className="absolute inset-0 w-full h-full text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF8A3D]"
               aria-label={`${t.title}. ${hint}`}
             >
               {/* Full-screen poster */}
@@ -166,11 +166,11 @@ export function PreviewSlider({ slides }: { slides: Slide[] }) {
                     className={`w-full h-full object-cover object-[center_30%] transition-transform ease-out duration-[6000ms] ${active ? "scale-105" : "scale-100"}`}
                   />
                 ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-[#1A1D2E] to-[#0A0C14]" />
+                  <div className="w-full h-full bg-gradient-to-br from-[#16161F] to-[#07070A]" />
                 )}
                 {/* Shading so the text reads over any poster */}
                 <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/35 to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0A0C14] via-black/20 to-black/40" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#07070A] via-black/20 to-black/40" />
               </div>
 
               {/* Preview video */}
@@ -184,7 +184,7 @@ export function PreviewSlider({ slides }: { slides: Slide[] }) {
                   ${isPreviewing ? "opacity-0" : "opacity-100"}`}
               >
                 <div className="max-w-2xl [text-shadow:0_2px_12px_rgba(0,0,0,0.6)]">
-                  <span className={`inline-block text-xs font-bold uppercase tracking-[0.25em] mb-4 ${slide.advance ? "text-[#E33B3B]" : "text-[#4F8EF7]"}`}>
+                  <span className={`inline-block text-xs font-bold uppercase tracking-[0.25em] mb-4 ${slide.advance ? "text-[#E33B3B]" : "text-[#FF8A3D]"}`}>
                     {slide.advance ? "New on Bazzy" : "Featured"}
                   </span>
                   <h2 className={`font-black leading-[1.02] mb-4 ${slide.advance ? "text-5xl md:text-8xl" : "text-4xl md:text-7xl"}`}>{t.title}</h2>

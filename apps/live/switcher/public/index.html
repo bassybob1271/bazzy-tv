@@ -6,13 +6,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Bazzy Black">
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="brand/icons/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="brand/icons/apple-touch-icon.png">
+<script src="brand/icons/bazzy-install.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
 <title>Bazzy Black Switcher</title>
 <style>
   :root {
-    --bg: #0d0f12; --panel: #171a1f; --line: #2a2f37; --text: #e8eaed; --dim: #8b929c;
-    --pgm: #e5373a; --pvw: #2bb24c; --accent: #f2a516; --iphone: #5aa9ff;
+    --bg: #07070a; --panel: #111118; --line: #24242f; --text: #f4f5f8; --dim: #7a7f96;
+    --pgm: #e5373a; --pvw: #2bb24c; --accent: #f5c842; --iphone: #5aa9ff;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
@@ -112,6 +115,7 @@
     <button class="pill" id="setupBtn">Sources</button>
     <!-- Opens in a new tab so a tap mid-show never leaves the switcher -->
     <a class="pill about" href="https://bazzy.tv/about/black/" target="_blank" rel="noopener">About</a>
+    <span data-bazzy-install></span>
   </header>
 
   <section class="mv">

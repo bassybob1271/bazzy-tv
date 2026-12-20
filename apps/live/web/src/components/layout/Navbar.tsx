@@ -54,7 +54,7 @@ export function Navbar() {
 
   const creditBalance = wallet?.credit_balance ?? 0;
   const creditColor =
-    !wallet ? "text-[#A0A8C0]"
+    !wallet ? "text-[#B9BDD0]"
     : creditBalance < 100 ? "text-[#E05252]"
     : creditBalance < 300 ? "text-[#F5C842]"
     : "text-[#3DCC7E]";
@@ -62,7 +62,7 @@ export function Navbar() {
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled ? "bg-[#0A0C14]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
+        scrolled ? "bg-[#07070A]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
       }`}
     >
       <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-2 md:gap-4">
@@ -93,7 +93,7 @@ export function Navbar() {
               className={`px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap transition-colors ${
                 pathname === l.href
                   ? "text-white bg-white/10"
-                  : "text-[#A0A8C0] hover:text-white hover:bg-white/5"
+                  : "text-[#B9BDD0] hover:text-white hover:bg-white/5"
               }`}
             >
               {l.label}
@@ -105,6 +105,7 @@ export function Navbar() {
           >
             About
           </a>
+          <span data-bazzy-install="" className="hidden md:inline-flex ml-1" suppressHydrationWarning />
         </nav>
 
         {/* Spacer */}
@@ -117,7 +118,7 @@ export function Navbar() {
               key={s.label}
               href={s.href}
               title={s.hint}
-              className={`${s.chat ? "flex" : "hidden lg:flex"} px-2 md:px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap text-[#A0A8C0] hover:text-white hover:bg-white/5 transition-colors`}
+              className={`${s.chat ? "flex" : "hidden lg:flex"} px-2 md:px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap text-[#B9BDD0] hover:text-white hover:bg-white/5 transition-colors`}
             >
               {s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label}
             </a>
@@ -125,10 +126,11 @@ export function Navbar() {
           <a href={ABOUT_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
             About
           </a>
+          <span data-bazzy-install="" className="block py-2.5 border-b border-white/5" suppressHydrationWarning />
         </nav>
 
         {/* Search */}
-        <Link href="/discover" aria-label="Search" title="Search" className="hidden md:flex 2xl:hidden flex-shrink-0 w-8 h-8 items-center justify-center rounded-full text-[#A0A8C0] hover:text-white hover:bg-white/5">🔍</Link>
+        <Link href="/discover" aria-label="Search" title="Search" className="hidden md:flex 2xl:hidden flex-shrink-0 w-8 h-8 items-center justify-center rounded-full text-[#B9BDD0] hover:text-white hover:bg-white/5">🔍</Link>
         <form onSubmit={handleSearch} className="hidden 2xl:flex items-center">
           <div className="relative">
             <input
@@ -136,10 +138,10 @@ export function Navbar() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search artists, shows or a vibe…"
-              className="bg-white/8 border border-white/10 rounded-full px-4 py-1.5 text-sm text-white placeholder-[#5A607A]
-                         w-56 focus:w-64 focus:outline-none focus:border-[#4F8EF7] transition-all duration-300"
+              className="bg-white/8 border border-white/10 rounded-full px-4 py-1.5 text-sm text-white placeholder-[#7A7F96]
+                         w-56 focus:w-64 focus:outline-none focus:border-[#3DCC7E] transition-all duration-300"
             />
-            <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5A607A] hover:text-white">
+            <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7A7F96] hover:text-white">
               🔍
             </button>
           </div>
@@ -167,7 +169,7 @@ export function Navbar() {
             <Link
               href="/wallet"
               aria-label="Add credits"
-              className="text-xs px-3 py-1.5 rounded-full bg-[#4F8EF7] text-white font-semibold hover:bg-[#6AA0FF] transition-colors whitespace-nowrap"
+              className="text-xs px-3 py-1.5 rounded-full bg-[#3DCC7E] text-[#07070A] font-semibold hover:bg-[#5FD995] transition-colors whitespace-nowrap"
             >
               +<span className="max-sm:hidden"> Credits</span>
             </Link>
@@ -175,12 +177,12 @@ export function Navbar() {
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <Link href="/auth/login" className="text-sm text-[#A0A8C0] hover:text-white transition-colors px-3 py-1.5">
+            <Link href="/auth/login" className="text-sm text-[#B9BDD0] hover:text-white transition-colors px-3 py-1.5">
               Sign in
             </Link>
             <Link
               href="/auth/register"
-              className="text-sm px-4 py-1.5 rounded-full bg-[#4F8EF7] text-white font-semibold hover:bg-[#6AA0FF] transition-colors"
+              className="text-sm px-4 py-1.5 rounded-full bg-[#3DCC7E] text-[#07070A] font-semibold hover:bg-[#5FD995] transition-colors"
             >
               Join
             </Link>
@@ -200,14 +202,14 @@ export function Navbar() {
 
       {/* Mobile menu */}
       {menuOpen && (
-        <div className="bg-[#0A0C14] border-t border-white/5 px-4 pb-4 max-h-[calc(100dvh-4rem)] overflow-y-auto lg:absolute lg:top-16 lg:right-4 xl:right-[max(1rem,calc((100vw-1440px)/2+1rem))] lg:w-96 lg:rounded-b-2xl lg:border lg:border-white/10 lg:shadow-2xl lg:shadow-black/60">
+        <div className="bg-[#07070A] border-t border-white/5 px-4 pb-4 max-h-[calc(100dvh-4rem)] overflow-y-auto lg:absolute lg:top-16 lg:right-4 xl:right-[max(1rem,calc((100vw-1440px)/2+1rem))] lg:w-96 lg:rounded-b-2xl lg:border lg:border-white/10 lg:shadow-2xl lg:shadow-black/60">
           <form onSubmit={handleSearch} className="pt-4 pb-2">
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search artists, shows or a vibe…"
-              className="w-full bg-white/8 border border-white/10 rounded-lg px-4 py-2 text-sm text-white placeholder-[#5A607A] focus:outline-none focus:border-[#4F8EF7]"
+              className="w-full bg-white/8 border border-white/10 rounded-lg px-4 py-2 text-sm text-white placeholder-[#7A7F96] focus:outline-none focus:border-[#3DCC7E]"
             />
           </form>
           {/* Browse: Home, Discover and the show types as small chips instead of a long list */}
@@ -217,7 +219,7 @@ export function Navbar() {
                 key={l.href}
                 href={l.href}
                 onClick={() => setMenuOpen(false)}
-                className="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/5 border border-white/10 text-[#A0A8C0] hover:text-white hover:border-white/30"
+                className="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/5 border border-white/10 text-[#B9BDD0] hover:text-white hover:border-white/30"
               >
                 {l.label}
               </Link>
@@ -236,7 +238,7 @@ export function Navbar() {
               {role === "admin" && (
                 <>
                   <Link href="/switcher" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-bold tracking-[.12em] text-white border-b border-white/5">
-                    ◼ BAZZY BLACK <span className="font-normal tracking-normal text-[#A0A8C0]">· Switcher</span>
+                    ◼ BAZZY BLACK <span className="font-normal tracking-normal text-[#B9BDD0]">· Switcher</span>
                   </Link>
                   <Link href="/admin" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm text-white border-b border-white/5">
                     Admin
@@ -253,7 +255,7 @@ export function Navbar() {
             <a
               key={s.label}
               href={s.href}
-              className="block py-2.5 text-sm text-[#A0A8C0] hover:text-white border-b border-white/5"
+              className="block py-2.5 text-sm text-[#B9BDD0] hover:text-white border-b border-white/5"
             >
               {s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label}
             </a>
@@ -266,7 +268,7 @@ export function Navbar() {
           {isAuthenticated && (
             <button
               onClick={() => { setMenuOpen(false); if (window.confirm("Sign out?")) logout(); }}
-              className="mt-4 w-full py-2.5 rounded-full border border-white/20 text-sm font-semibold text-[#A0A8C0] hover:text-white hover:border-white/40"
+              className="mt-4 w-full py-2.5 rounded-full border border-white/20 text-sm font-semibold text-[#B9BDD0] hover:text-white hover:border-white/40"
             >
               Sign out
             </button>

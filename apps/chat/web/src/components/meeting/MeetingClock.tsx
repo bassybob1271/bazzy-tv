@@ -81,7 +81,7 @@ export function KeepGoing({
 
   const timesUp = left === 0;
   return (
-    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 w-[min(94vw,460px)] rounded-2xl bg-[#12151E]/95 border border-[#F5C842]/40 shadow-2xl p-4 backdrop-blur">
+    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 w-[min(94vw,460px)] rounded-2xl bg-[#111118]/95 border border-[#F5C842]/40 shadow-2xl p-4 backdrop-blur">
       <div className="flex items-start gap-3">
         <div className="flex-1">
           <p className="font-bold">
@@ -91,14 +91,14 @@ export function KeepGoing({
               : time!.free_session === false && !time!.credits_spent ? "Today's free meeting is used: add time to start"
               : `${time!.credits_spent ? "Your time" : "Free time"} ends in ${fmtLeft(left!)}`}
           </p>
-          <p className="text-xs text-[#A0A8C0] mt-0.5">
+          <p className="text-xs text-[#B9BDD0] mt-0.5">
             {amHost
               ? "Keep everyone talking: it comes out of your Bazzy wallet. Guests never pay."
               : "The host can keep the meeting going."}
           </p>
         </div>
         {!timesUp && (
-          <button onClick={() => { setHidden(true); onClose?.(); }} aria-label="Hide" className="text-[#5A607A] hover:text-white">✕</button>
+          <button onClick={() => { setHidden(true); onClose?.(); }} aria-label="Hide" className="text-[#7A7F96] hover:text-white">✕</button>
         )}
       </div>
 
@@ -116,7 +116,7 @@ export function KeepGoing({
           {error && <p className="text-xs text-[#E05252] mt-2">{error}</p>}
           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs">
             {needCredits && <a href="/wallet" target="_blank" rel="noreferrer" className="text-[#F5C842] font-bold hover:underline">Add credits (opens a new tab) ↗</a>}
-            <a href="/#pass" target="_blank" rel="noreferrer" className="text-[#A0A8C0] hover:text-white">No time limits: Chat Pass {usd(599)} for 30 days ↗</a>
+            <a href="/#pass" target="_blank" rel="noreferrer" className="text-[#B9BDD0] hover:text-white">No time limits: Chat Pass {usd(599)} for 30 days ↗</a>
           </div>
         </>
       )}

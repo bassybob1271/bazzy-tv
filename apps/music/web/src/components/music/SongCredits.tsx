@@ -31,7 +31,7 @@ export function SongCredits({ track, actions }: { track: Track; actions?: ReactN
       {actions && (
         <div className="flex flex-wrap items-center gap-3 mb-5 pb-4 border-b border-white/5">
           <div className="min-w-0">
-            <div className="text-[11px] uppercase tracking-wider text-[#5A607A]">Credits</div>
+            <div className="text-[11px] uppercase tracking-wider text-[#7A7F96]">Credits</div>
             <div className="font-bold truncate">{track.title}</div>
           </div>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>
@@ -48,7 +48,7 @@ export function SongCredits({ track, actions }: { track: Track; actions?: ReactN
                     {c.member_id
                       ? <CreditContact credit={c} trackId={track.id} trackTitle={track.title} />
                       : <span className="font-medium">{c.name}</span>}{" "}
-                    <span className="text-[#5A607A]">— {c.role}</span>
+                    <span className="text-[#7A7F96]">— {c.role}</span>
                   </li>
                 ))}
               </ul>
@@ -58,7 +58,7 @@ export function SongCredits({ track, actions }: { track: Track; actions?: ReactN
         {(track.isrc || track.iswc || track.p_line || track.c_line || track.plays > 0) && (
           <div>
             <h6 className="text-[11px] uppercase tracking-wider text-[#E8629A] mb-2">Song</h6>
-            <ul className="space-y-1 text-[#A0A8C0]">
+            <ul className="space-y-1 text-[#B9BDD0]">
               {track.isrc && <li>ISRC <span className="font-mono text-white">{track.isrc}</span></li>}
               {track.iswc && <li>ISWC <span className="font-mono text-white">{track.iswc}</span></li>}
               {track.p_line && <li>℗ {track.p_line}</li>}
@@ -70,7 +70,7 @@ export function SongCredits({ track, actions }: { track: Track; actions?: ReactN
         )}
       </div>
       {track.credits.some((c) => c.member_id) && (
-        <p className="mt-4 text-[11px] text-[#5A607A]">
+        <p className="mt-4 text-[11px] text-[#7A7F96]">
           Names in <span className="text-[#5B9BFF]">blue</span> are on Bazzy: tap one to message them or ask to hire them.
         </p>
       )}
@@ -80,7 +80,7 @@ export function SongCredits({ track, actions }: { track: Track; actions?: ReactN
           <h6 className="text-[11px] uppercase tracking-wider text-[#E8629A] mb-2">Publishing</h6>
           <div className="overflow-x-auto rounded-lg border border-white/8">
             <table className="w-full text-xs">
-              <thead className="text-[#5A607A] uppercase tracking-wider">
+              <thead className="text-[#7A7F96] uppercase tracking-wider">
                 <tr className="border-b border-white/8">
                   <th className="text-left font-medium px-3 py-2">Writer / publisher</th>
                   <th className="text-left font-medium px-3 py-2">Share</th>
@@ -99,9 +99,9 @@ export function SongCredits({ track, actions }: { track: Track; actions?: ReactN
                         <span className="font-semibold text-[#E8629A]">{p.percent}%</span>
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-[#A0A8C0]">{p.company || "—"}</td>
-                    <td className="px-3 py-2 text-[#A0A8C0]">{p.pro || "—"}</td>
-                    <td className="px-3 py-2 text-[#A0A8C0] font-mono">{p.ipi || "—"}</td>
+                    <td className="px-3 py-2 text-[#B9BDD0]">{p.company || "—"}</td>
+                    <td className="px-3 py-2 text-[#B9BDD0]">{p.pro || "—"}</td>
+                    <td className="px-3 py-2 text-[#B9BDD0] font-mono">{p.ipi || "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -117,7 +117,7 @@ export function SongCredits({ track, actions }: { track: Track; actions?: ReactN
             {track.splits.map((s, i) => (
               <span key={i} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs">
                 <span className="font-medium">{s.name}</span>
-                <span className="text-[#5A607A]">{s.role}</span>
+                <span className="text-[#7A7F96]">{s.role}</span>
                 <span className="font-mono text-[#3DCC7E]">{s.percent}%</span>
               </span>
             ))}

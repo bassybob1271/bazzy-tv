@@ -69,7 +69,7 @@ export default function MeetingPage() {
           <p className="text-xs uppercase tracking-[.14em] font-bold text-[#F5C842] mb-2">{meeting?.title}</p>
           <p className="text-2xl font-black mb-8">{END_TEXT[ended]}</p>
           {ended === "timeup" && (
-            <p className="text-sm text-[#A0A8C0] -mt-5 mb-8 max-w-md mx-auto">
+            <p className="text-sm text-[#B9BDD0] -mt-5 mb-8 max-w-md mx-auto">
               The host can reopen it and add time from 25¢ an hour, or take the limit off for 30 days with a <Link href="/#pass" className="text-[#F5C842] hover:underline">Chat Pass</Link>.
             </p>
           )}
@@ -77,7 +77,7 @@ export default function MeetingPage() {
             {(ended === "left" || ended === "lost" || ended === "timeup") && (
               <button onClick={() => { setEnded(null); setPass(null); }} className="px-6 h-11 rounded-full bg-[#F5C842] text-black font-bold hover:bg-[#FFD966]">Rejoin</button>
             )}
-            <Link href="/" className="px-6 h-11 inline-grid place-items-center rounded-full border border-white/20 text-[#A0A8C0] hover:text-white">Bazzy Chat home</Link>
+            <Link href="/" className="px-6 h-11 inline-grid place-items-center rounded-full border border-white/20 text-[#B9BDD0] hover:text-white">Bazzy Chat home</Link>
           </div>
         </div>
       </div>
@@ -89,7 +89,7 @@ export default function MeetingPage() {
   }
 
   if (!meeting) {
-    return <div className="min-h-screen grid place-items-center text-[#A0A8C0]">Loading meeting…</div>;
+    return <div className="min-h-screen grid place-items-center text-[#B9BDD0]">Loading meeting…</div>;
   }
 
   return (

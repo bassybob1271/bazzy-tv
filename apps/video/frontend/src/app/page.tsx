@@ -23,7 +23,7 @@ function fold(titles: Title[], shows: SeriesSummary[]): Item[] {
 function SeriesCard({ s }: { s: SeriesSummary }) {
   return (
     <Link href={`/series/${s.show}`} className="group block">
-      <div className="relative aspect-[2/3] rounded overflow-hidden bg-[#12151E] mb-2">
+      <div className="relative aspect-[2/3] rounded overflow-hidden bg-[#111118] mb-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {s.poster_url ? <img src={s.poster_url} alt={s.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
           : <div className="w-full h-full flex items-center justify-center text-4xl">📺</div>}
@@ -70,7 +70,7 @@ function Rail({ label, titles, shows, more, empty }: { label: string; titles: Ti
       </div>
       {items.length > 10 && (
         <div className="px-6 md:px-16 mt-4">
-          <button onClick={() => setAll(!all)} className="text-sm font-semibold text-[#A0A8C0] hover:text-white">
+          <button onClick={() => setAll(!all)} className="text-sm font-semibold text-[#B9BDD0] hover:text-white">
             {all ? "Show less" : `Show all ${items.length}`}
           </button>
         </div>
@@ -97,11 +97,11 @@ const LIVE_URL = (process.env.NEXT_PUBLIC_BAZZY_LIVE_URL || "https://live.bazzy.
 
 /** Live Concerts leads the page, and stays there while it's still empty. */
 const CONCERTS_EMPTY = (
-  <div className="rounded-xl border border-dashed border-white/15 bg-[#12151E] p-6 flex flex-wrap items-center gap-4">
+  <div className="rounded-xl border border-dashed border-white/15 bg-[#111118] p-6 flex flex-wrap items-center gap-4">
     <p className="text-3xl">🎤</p>
     <div className="flex-1 min-w-[14rem]">
       <p className="font-semibold text-white">Recorded concerts from the Greenhouse and beyond are coming here.</p>
-      <p className="text-sm text-[#A0A8C0]">Played a show? Right-click the video in BazzyBox and choose Publish… to put it in this row.</p>
+      <p className="text-sm text-[#B9BDD0]">Played a show? Right-click the video in BazzyBox and choose Publish… to put it in this row.</p>
     </div>
     <a href={LIVE_URL} className="px-5 py-2 rounded-full border border-[#E33B3B]/50 text-[#FF5A5A] text-sm font-bold hover:bg-[#E33B3B]/10">Watch live shows →</a>
   </div>
@@ -136,7 +136,7 @@ export default function HomePage() {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="text-5xl mb-4 animate-pulse">◈</div>
-          <p className="text-[#5A607A]">Loading…</p>
+          <p className="text-[#7A7F96]">Loading…</p>
         </div>
       </div>
     );
@@ -161,26 +161,26 @@ export default function HomePage() {
         <div className="text-center py-24 px-6">
           <p className="text-6xl mb-6">🎬</p>
           <h2 className="text-2xl font-bold mb-3">No titles yet</h2>
-          <p className="text-[#A0A8C0] mb-8">Be the first filmmaker to upload your work.</p>
-          <Link href="/auth/register?role=filmmaker" className="px-8 py-3 bg-[#4F8EF7] text-white font-bold rounded-full hover:bg-[#6AA0FF] transition-colors">
+          <p className="text-[#B9BDD0] mb-8">Be the first filmmaker to upload your work.</p>
+          <Link href="/auth/register?role=filmmaker" className="px-8 py-3 bg-[#FF8A3D] text-[#07070A] font-bold rounded-full hover:bg-[#FFA463] transition-colors">
             Upload Your Film
           </Link>
         </div>
       )}
 
       {/* Co-op pitch banner */}
-      <section className="mx-6 md:mx-16 mb-16 mt-6 rounded-2xl overflow-hidden bg-gradient-to-r from-[#4F8EF7]/15 via-[#1A1D2E] to-[#9B72CF]/15 border border-white/8 p-10">
+      <section className="mx-6 md:mx-16 mb-16 mt-6 rounded-2xl overflow-hidden bg-gradient-to-r from-[#FF8A3D]/15 via-[#16161F] to-[#9B72CF]/15 border border-white/8 p-10">
         <div className="max-w-2xl">
           <h2 className="text-2xl font-black mb-3">80% goes to filmmakers. Always.</h2>
-          <p className="text-[#A0A8C0] mb-6">
+          <p className="text-[#B9BDD0] mb-6">
             Bazzy TV is a cooperative platform. Every credit you spend flows directly to the people who made what you're watching.
             No ads. No algorithms built to addict. Just great cinema.
           </p>
           <div className="flex flex-wrap gap-4">
-            <Link href="/auth/register" className="px-6 py-2.5 bg-[#4F8EF7] text-white font-bold rounded-full hover:bg-[#6AA0FF] transition-colors text-sm">
+            <Link href="/auth/register" className="px-6 py-2.5 bg-[#FF8A3D] text-[#07070A] font-bold rounded-full hover:bg-[#FFA463] transition-colors text-sm">
               Start Watching — $10 for 1,000 credits
             </Link>
-            <Link href="/auth/register?role=filmmaker" className="px-6 py-2.5 border border-[#4F8EF7]/40 text-[#4F8EF7] font-semibold rounded-full hover:bg-[#4F8EF7]/10 transition-colors text-sm">
+            <Link href="/auth/register?role=filmmaker" className="px-6 py-2.5 border border-[#FF8A3D]/40 text-[#FF8A3D] font-semibold rounded-full hover:bg-[#FF8A3D]/10 transition-colors text-sm">
               I'm a Filmmaker →
             </Link>
           </div>
