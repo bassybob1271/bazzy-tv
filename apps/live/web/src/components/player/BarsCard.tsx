@@ -18,22 +18,32 @@ export function smpte(ms: number) {
 /** Greenhouse logo in a home preview box: level with the Bazzy logo there (bottom right, w-9/md:w-12). */
 export const GH_BOX = "absolute left-2 bottom-2.5 md:left-2.5 md:bottom-[13px] w-8 md:w-[42px]";
 
+const NY = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+/** Time of day at the studio as broadcast timecode, hours:minutes:seconds:frames (30 fps). */
+export function timeOfDay(ms: number) {
+  const f = Math.floor((ms % 1000) / (1000 / FPS));
+  return `${NY.format(ms).replace(/^24/, "00")}:${two(f)}`;
+}
+
 export function BarsCard({ message, countTo, note, logo = GH_BOX }: { message: string; countTo?: string | null; note?: string;
   /** where the Greenhouse logo sits; null when the player draws its own (level with its Bazzy logo) */
   logo?: string | null }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!countTo) return;
     let id = 0;
     const tick = () => { setNow(Date.now()); id = requestAnimationFrame(tick); };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [countTo]);
+  }, []);
   const target = countTo ? new Date(countTo).getTime() : NaN;
 
   return (
     <div className="absolute inset-0 z-10 bg-black overflow-hidden pointer-events-none select-none">
       <video src="/brand/bars-loop.mp4" autoPlay muted loop playsInline className="absolute inset-0 w-full h-full object-cover" />
+      {/* Time-of-day timecode (studio time, New York), hh:mm:ss:ff, over the test pattern's own looping counter */}
+      <div className="absolute left-0 top-0 min-w-[9.5cqw] px-[0.6cqw] py-[0.55cqw] bg-[#2a0000] border-r border-b border-black/60 font-mono tabular-nums leading-none text-[#FF9D3D] text-[1.35cqw]">
+        {timeOfDay(now)}
+      </div>
       {/* Greenhouse logo (white), lower left over the red bar */}
       {logo && <img src="/brand/greenhouse-white.png" alt="" draggable={false}
         className={`${logo} drop-shadow-[0_0_6px_rgba(0,0,0,0.35)]`} />}
