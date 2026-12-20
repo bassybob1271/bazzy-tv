@@ -96,6 +96,7 @@ export function Navbar() {
           >
             About
           </a>
+          <span data-bazzy-install="" className="hidden md:inline-flex ml-1" suppressHydrationWarning />
         </nav>
 
         <div className="flex-1" />
@@ -174,6 +175,7 @@ export function Navbar() {
           <a href={ABOUT_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
             About
           </a>
+          <span data-bazzy-install="" className="block py-2.5 border-b border-white/5" suppressHydrationWarning />
           {isAuthenticated && (
             <>
               <Link href="/wallet" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-mono text-[#F5C842] border-b border-white/5">

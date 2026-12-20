@@ -65,6 +65,7 @@ async function open(id, v = '') {
   if (rec.marks) await loadMarks(); else startAnalysis();
   watchPreview(id);
   showExport(rec.export);
+  $('stFind').hidden = false; $('stStat').textContent = ''; $('scStat').textContent = ''; pollSmart();
   stats(); draw();
 }
 
@@ -518,6 +519,60 @@ function pollExport() {
   const id = rec.id;
   exportPoll = setTimeout(async () => { if (rec?.id === id) showExport((await api(`/api/rec/${id}/info`)).export); }, 2000);
 }
+
+// ── Still shots & supercut ───────────────────────────────────────────────────────────────────────
+// a time typed as "8:20 pm" (wall clock) or "1:23:45" (position in the file)
+function parseWhen(q) {
+  q = String(q || '').trim().toLowerCase(); let m;
+  if ((m = q.match(/^(\d{1,2})(?::(\d\d))?\s*(am|pm)$/))) return offsetAt(Number(m[1]) % 12 + (m[3] === 'pm' ? 12 : 0), Number(m[2] || 0));
+  if ((m = q.match(/^(?:(\d+):)?(\d{1,2}):(\d\d)$/))) return Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+  return null;
+}
+// keep the first and last 10% of each still run, cut the middle 80%
+const stillCutsOf = (runs) => runs.map((r) => ({ start: r.start + (r.end - r.start) * 0.1, end: r.end - (r.end - r.start) * 0.1 })).filter((c) => !covered(c));
+function showStills(x) {
+  const runs = x?.stills?.runs;
+  if (runs) {
+    const todo = stillCutsOf(runs), save = todo.reduce((t, c) => t + c.end - c.start, 0);
+    $('stStat').innerHTML = !runs.length ? 'No long still shots found.'
+      : todo.length ? `${runs.length} still shot${runs.length === 1 ? '' : 's'}. <button id="stCut" class="red">Shorten them 80% (−${fmt(save)})</button>`
+      : `✓ ${runs.length} still shots shortened.`;
+    const b = $('stCut'); if (b) b.onclick = () => { pushUndo(); cuts.push(...stillCutsOf(runs)); normalize(); changed(); showStills(x); };
+    $('stFind').hidden = true; return;
+  }
+  const j = x?.stillsJob;
+  if (j && !j.done) { $('stStat').innerHTML = `Looking for still shots… <progress max="1" value="${j.progress}"></progress>`; setTimeout(pollSmart, 3000); }
+  else $('stStat').textContent = j?.error ? 'Could not look: ' + j.error : '';
+}
+function showSuper(j) {
+  $('scGo').disabled = !!(j && !j.done);
+  if (!j) return;
+  $('scStat').innerHTML = j.error ? 'Supercut failed: ' + j.error
+    : j.done ? `✓ ${j.clips} clips, ${fmt(j.length)} → <b>Edits / ${j.file}</b>`
+    : `${j.stage === 'cutting' ? `Cutting ${j.clips} clips…` : 'Listening and watching…'} <progress max="1" value="${j.progress}"></progress>`;
+  if (!j.done) setTimeout(pollSmart, 3000);
+}
+let smartBusy = false;
+async function pollSmart() {
+  if (!rec || smartBusy) return;
+  smartBusy = true;
+  try { const i = await api(`/api/rec/${rec.id}/info`); showStills(i); showSuper(i.supercut); } catch {}
+  smartBusy = false;
+}
+$('stFind').onclick = async () => {
+  try { await api(`/api/rec/${rec.id}/stills`, { method: 'POST' }); } catch (e) { $('stStat').textContent = e.message; return; }
+  pollSmart();
+};
+$('scGo').onclick = async () => {
+  const a = parseWhen($('scFrom').value), b = parseWhen($('scTo').value);
+  if (a == null || b == null || b <= a) { $('scStat').textContent = 'Type a start and end like 8:20 pm and 9:20 pm (or 1:23:45).'; return; }
+  await save();
+  try {
+    showSuper(await api(`/api/rec/${rec.id}/supercut`, { method: 'POST', body: JSON.stringify({
+      start: a, end: b, maxLen: Number($('scLen').value) * 60, minClip: Number($('scMin').value), maxClip: Number($('scMax').value),
+      useEdit: $('scEdit').checked, name: `${$('scFrom').value}-${$('scTo').value}`.replace(/\s+/g, '') }) }));
+  } catch (e) { $('scStat').textContent = e.message; }
+};
 
 // ── Start ─────────────────────────────────────────────────────────────────────────────────────────
 const qs = new URLSearchParams(location.search), r = qs.get('r');
