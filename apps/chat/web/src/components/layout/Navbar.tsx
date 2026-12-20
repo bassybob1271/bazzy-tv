@@ -90,13 +90,6 @@ export function Navbar() {
               {l.label}
             </Link>
           ))}
-          <a
-            href={ABOUT_URL}
-            className="hidden md:block px-3 py-1.5 rounded text-sm font-semibold whitespace-nowrap text-white hover:bg-white/5 transition-colors"
-          >
-            About
-          </a>
-          <span data-bazzy-install="" className="hidden md:inline-flex ml-1" suppressHydrationWarning />
         </nav>
 
         <div className="flex-1" />
@@ -113,6 +106,12 @@ export function Navbar() {
             </a>
           ))}
         </nav>
+
+        {/* About + Install app on the right, after the other Bazzy sites (phones get them in the menu) */}
+        <a href={ABOUT_URL} className="hidden md:block flex-shrink-0 px-3 py-1.5 rounded text-sm font-semibold whitespace-nowrap text-white hover:bg-white/5 transition-colors">
+          About
+        </a>
+        <span data-bazzy-install="" className="hidden md:inline-flex flex-shrink-0 ml-1" suppressHydrationWarning />
 
         {isAuthenticated ? (
           <div className="flex flex-shrink-0 items-center gap-3">
