@@ -3,6 +3,7 @@ import "leaflet/dist/leaflet.css";
 import { createDarkMap, dotStyle, heatStyle, MAP_CSS, milestone } from "./darkMap";
 import { BigCounter, CircleButton, CitySearch, TrophyShelf, FireworksNote, flyToPlace, flyToRegion, inView, RegionPicker, useCrowd, useDragCircle, useMapView, useMilestones, useTicker } from "./mapBits";
 import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
+import { DemoFans, useDemoFans } from "./demoFans";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api, ArtistPage, FanBlast, FanCity, FanMap as FanMapData, FanReply, LiveCounter, Presale } from "@/lib/api";
@@ -33,7 +34,7 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
   const songNames = useMemo(() => artist.releases.flatMap((r) => r.tracks.map((t) => t.title)), [artist]);
   const sim = useDemoSim(demo, "artist", songNames);
   const data: FanMapData | null = demo ? {
-    artist: artist, days: 90, cities: sim.cities, presales: [],
+    artist: artist, days: 90, cities: sim.cities, presales: [],   // presales and area filled in below from the demo fans
     totals: { cities: sim.cities.length, listeners: sim.listeners, listens: sim.cities.reduce((a, c) => a + c.listens, 0),
               credits: sim.cities.reduce((a, c) => a + c.credits, 0), earned: sim.cities.reduce((a, c) => a + c.earned, 0),
               votes: sim.cities.reduce((a, c) => a + c.votes, 0) },
@@ -43,6 +44,9 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
   const [track, setTrack] = useState("");
   const [center, setCenter] = useState<{ lat: number; lng: number; label: string } | null>(null);
   const [miles, setMiles] = useState<number>(100);
+  // Demo: messages and presales are simulated too (nothing is sent, nothing touches credits)
+  const demoFans = useDemoFans(demo, sim.cities, artist);
+  if (demo && data) { data.presales = demoFans.presales; data.area = demoFans.area(center, miles); }
   // Picking a city from either box's list: same as tapping it on the map
   const pickCity = (c: FanCity) => { setCenter({ lat: c.lat, lng: c.lng, label: c.city }); map.current?.flyTo([c.lat, c.lng], 6); };
   const [err, setErr] = useState("");
@@ -221,14 +225,14 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
         </Card>
       )}
 
-      {!demoLogin && <div className="grid lg:grid-cols-2 gap-6">
-        <MessageFans center={center} miles={miles} areaName={areaName} track={track} tracks={tracks} onSent={() => { load(); setSentKey((k) => k + 1); }}
-          cities={data?.cities ?? []} onCity={pickCity} onMiles={setMiles} onClear={() => setCenter(null)} />
-        <PresaleForm center={center} miles={miles} areaName={areaName} onMade={load} cities={data?.cities ?? []} onCity={pickCity} onMiles={setMiles} />
+      {<div className="grid lg:grid-cols-2 gap-6">
+        <MessageFans center={center} miles={miles} areaName={areaName} track={track} tracks={tracks} onSent={() => { if (!demo) load(); setSentKey((k) => k + 1); }}
+          cities={data?.cities ?? []} onCity={pickCity} onMiles={setMiles} onClear={() => setCenter(null)} demo={demo ? demoFans : undefined} />
+        <PresaleForm center={center} miles={miles} areaName={areaName} onMade={() => { if (!demo) load(); }} cities={data?.cities ?? []} onCity={pickCity} onMiles={setMiles} demo={demo ? demoFans : undefined} />
       </div>}
 
-      {!demoLogin && <SentMessages key={sentKey} />}
-      {data && data.presales.length > 0 && <Presales list={data.presales} onChange={load} />}
+      {demo ? <SentMessages key="demo" demo={demoFans} /> : !demoLogin && <SentMessages key={sentKey} />}
+      {data && data.presales.length > 0 && <Presales list={data.presales} onChange={load} demo={demo ? demoFans : undefined} />}
 
       {data && data.cities.length > 0 && <TrophyShelf cities={data.cities} onPick={(c) => map.current?.flyTo([c.lat, c.lng], 6)} />}
 
@@ -318,9 +322,9 @@ function LiveBar({ live, totals, scoped }: { live: LiveCounter | null; totals?: 
   );
 }
 
-function MessageFans({ center, miles, areaName, track, tracks, onSent, cities, onCity, onMiles, onClear }: {
+function MessageFans({ center, miles, areaName, track, tracks, onSent, cities, onCity, onMiles, onClear, demo }: {
   center: Area; miles: number; areaName: string; track: string; tracks: { id: string; title: string }[]; onSent: () => void;
-  cities: FanCity[]; onCity: (c: FanCity) => void; onMiles: (m: number) => void; onClear: () => void;
+  cities: FanCity[]; onCity: (c: FanCity) => void; onMiles: (m: number) => void; onClear: () => void; demo?: DemoFans;
 }) {
   const [text, setText] = useState("");
   const [askTour, setAskTour] = useState(true);
@@ -329,15 +333,25 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent, cities, o
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   useEffect(() => {
+    if (demo) return;
     api.fans.audience({ track_id: track || undefined, ...(center ? { lat: center.lat, lng: center.lng, miles } : {}) }).then(setAud).catch(() => setAud(null));
-  }, [center, miles, track]);
+  }, [center, miles, track, !!demo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Demo: the simulated fans in the area (they grow with the map), and the simulated weekly allowance
+  const demoAud = demo ? { listeners: demo.audience(center, miles, !!track), left_this_week: demo.leftThisWeek } : null;
+  const audNow = demoAud ?? aud;
   const where = center ? `within ${miles.toLocaleString()} mi of ${areaName}` : "everywhere";
   const song = tracks.find((t) => t.id === track)?.title;
 
   async function send() {
-    if (!confirm(`Send this to ${aud?.listeners ?? 0} listeners ${where}${song ? ` who played “${song}”` : ""}?`)) return;
+    if (!confirm(`${demo ? "DEMO: nothing is really sent. " : ""}Send this to ${(audNow?.listeners ?? 0).toLocaleString()} listeners ${where}${song ? ` who played “${song}”` : ""}?`)) return;
     setBusy(true);
     setMsg("");
+    if (demo) {
+      const n = demo.send({ text, ask_tour: askTour, allow_replies: allowReplies, area: center ? `around ${areaName}` : "", center, miles, songPicked: !!track });
+      setMsg(`Demo: sent to ${n.toLocaleString()} simulated listeners. Watch the reactions come in below.`);
+      setText(""); setBusy(false); onSent();
+      return;
+    }
     try {
       const r = await api.fans.message({ text, ask_tour: askTour, allow_replies: allowReplies, track_id: track || undefined, area: center ? `around ${areaName}` : "",
         ...(center ? { lat: center.lat, lng: center.lng, miles } : {}) });
@@ -348,7 +362,7 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent, cities, o
   }
 
   return (
-    <Card title="Message your listeners" sub={`To their Bazzy inbox, ${where}${song ? `, who played “${song}”` : ""}. Fans can turn these off.`}>
+    <Card title="Message your listeners" sub={`To their Bazzy inbox, ${where}${song ? `, who played “${song}”` : ""}. Fans can turn these off.${demo ? " DEMO: simulated fans, nothing is sent." : ""}`}>
       <WhereControls cities={cities} center={center} miles={miles} onCity={onCity} onMiles={onMiles} onClear={onClear}
                      cityLabel="Send to" emptyLabel="Everywhere (all listeners)" />
       <textarea rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className={`${inputCls} resize-none`}
@@ -363,10 +377,10 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent, cities, o
           Otherwise fans answer with a reaction (❤️ 🔥 🙌).</span>
       </label>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Btn onClick={send} disabled={busy || text.trim().length < 2 || !aud?.listeners || !aud.left_this_week}>
-          {busy ? "Sending…" : `Send to ${(aud?.listeners ?? 0).toLocaleString()}`}
+        <Btn onClick={send} disabled={busy || text.trim().length < 2 || !audNow?.listeners || !audNow.left_this_week}>
+          {busy ? "Sending…" : `${demo ? "Demo send" : "Send"} to ${(audNow?.listeners ?? 0).toLocaleString()}`}
         </Btn>
-        <span className="text-[11px] text-[#7A7F96]">{aud ? `${aud.left_this_week} of 3 left this week` : ""}</span>
+        <span className="text-[11px] text-[#7A7F96]">{audNow ? `${audNow.left_this_week} of 3 left this week${demo ? " (demo)" : ""}` : ""}</span>
         {msg && <span className="text-sm text-[#B9BDD0]">{msg}</span>}
       </div>
     </Card>
@@ -421,9 +435,9 @@ function WhereControls({ cities, center, miles, onCity, onMiles, onClear, cityLa
   );
 }
 
-function PresaleForm({ center, miles, areaName, onMade, cities, onCity, onMiles }: {
+function PresaleForm({ center, miles, areaName, onMade, cities, onCity, onMiles, demo }: {
   center: Area; miles: number; areaName: string; onMade: () => void;
-  cities: FanCity[]; onCity: (c: FanCity) => void; onMiles: (m: number) => void;
+  cities: FanCity[]; onCity: (c: FanCity) => void; onMiles: (m: number) => void; demo?: DemoFans;
 }) {
   const [f, setF] = useState({ city: "", venue: "", show_date: "", price: 2500, goal: 100, capacity: "" as number | "", days: 30, note: "" });
   const [busy, setBusy] = useState(false);
@@ -434,6 +448,13 @@ function PresaleForm({ center, miles, areaName, onMade, cities, onCity, onMiles 
     if (!center) return;
     setBusy(true);
     setMsg("");
+    if (demo) {
+      demo.createPresale({ city: f.city.trim(), venue: f.venue.trim(), show_date: f.show_date, lat: center.lat, lng: center.lng, miles,
+        price_credits: f.price, goal: f.goal, capacity: f.capacity === "" ? null : f.capacity, days: f.days, note: f.note });
+      setMsg("Demo presale is open. Watch the tickets fill in under Your presales.");
+      setBusy(false); onMade();
+      return;
+    }
     try {
       await api.fans.createPresale({ city: f.city.trim(), venue: f.venue.trim(), show_date: f.show_date, lat: center.lat, lng: center.lng, miles,
         price_credits: f.price, goal: f.goal, capacity: f.capacity === "" ? null : f.capacity, days: f.days, note: f.note });
@@ -462,7 +483,7 @@ function PresaleForm({ center, miles, areaName, onMade, cities, onCity, onMiles 
             <Field label="Note to fans"><input className={inputCls} maxLength={2000} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Btn onClick={make} disabled={busy || f.city.trim().length < 2 || f.price <= 0 || f.goal < 1}>{busy ? "Opening…" : `Open presale · ${miles} mi`}</Btn>
+            <Btn onClick={make} disabled={busy || f.city.trim().length < 2 || f.price <= 0 || f.goal < 1}>{busy ? "Opening…" : `${demo ? "Open demo presale" : "Open presale"} · ${miles} mi`}</Btn>
             <span className="text-[11px] text-[#7A7F96]">Goal: {usd(f.price * f.goal)} gross</span>
             {msg && <span className="text-sm text-[#B9BDD0]">{msg}</span>}
           </div>
@@ -472,9 +493,10 @@ function PresaleForm({ center, miles, areaName, onMade, cities, onCity, onMiles 
   );
 }
 
-function Presales({ list, onChange }: { list: Presale[]; onChange: () => void }) {
+function Presales({ list, onChange, demo }: { list: Presale[]; onChange: () => void; demo?: DemoFans }) {
   async function act(p: Presale, which: "confirm" | "cancel") {
-    if (!confirm(which === "confirm" ? `Call the ${p.city} show on now? Fans' credits are paid to you.` : `Cancel the ${p.city} presale? Every fan is refunded.`)) return;
+    if (!confirm((demo ? "DEMO: " : "") + (which === "confirm" ? `Call the ${p.city} show on now? Fans' credits are paid to you.` : `Cancel the ${p.city} presale? Every fan is refunded.`))) return;
+    if (demo) { demo.act(p.id, which); return; }
     try { await (which === "confirm" ? api.fans.confirm(p.id) : api.fans.cancel(p.id)); onChange(); } catch (e: any) { alert(e.message); }
   }
   return (
@@ -498,7 +520,7 @@ function Presales({ list, onChange }: { list: Presale[]; onChange: () => void })
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#B9BDD0]">
                 <span><b className="text-white">{p.committed}</b> / {p.goal} tickets · ◈ {fmt(p.price_credits)} each</span>
-                <a href={p.url} className="underline hover:text-white">Fan page</a>
+                {demo ? <span className="text-[#F5C842]">Demo</span> : <a href={p.url} className="underline hover:text-white">Fan page</a>}
                 {p.status === "open" && <>
                   <button onClick={() => act(p, "confirm")} disabled={p.committed < p.goal} className="ml-auto text-[#3DCC7E] disabled:opacity-30">It's on</button>
                   <button onClick={() => act(p, "cancel")} className="text-[#FF8C8C]">Cancel</button>
@@ -513,10 +535,11 @@ function Presales({ list, onChange }: { list: Presale[]; onChange: () => void })
 }
 
 /** What I've sent my listeners and how they answered: reaction totals, show votes and the Fan replies folder. */
-function SentMessages() {
-  const [list, setList] = useState<FanBlast[] | null>(null);
+function SentMessages({ demo }: { demo?: DemoFans }) {
+  const [realList, setList] = useState<FanBlast[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  useEffect(() => { api.fans.blasts().then(setList).catch(() => setList([])); }, []);
+  useEffect(() => { if (!demo) api.fans.blasts().then(setList).catch(() => setList([])); }, [!!demo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = demo ? demo.blasts : realList;
   if (!list || list.length === 0) return null;
   return (
     <Card title="Sent to your listeners" sub="Fan messages are one-way: fans react, or reply once when you ask. None of it lands in your inbox.">
@@ -534,7 +557,7 @@ function SentMessages() {
                 </button>
               )}
             </div>
-            {open === b.id && <Replies blastId={b.id} />}
+            {open === b.id && <Replies blastId={b.id} demo={demo} />}
           </div>
         ))}
       </div>
@@ -542,17 +565,21 @@ function SentMessages() {
   );
 }
 
-function Replies({ blastId }: { blastId: string }) {
-  const [rows, setRows] = useState<FanReply[]>([]);
-  const [total, setTotal] = useState(0);
+function Replies({ blastId, demo }: { blastId: string; demo?: DemoFans }) {
+  if (demo) return <DemoReplies blastId={blastId} demo={demo} />;
+  return <RealReplies blastId={blastId} />;
+}
+
+function DemoReplies({ blastId, demo }: { blastId: string; demo: DemoFans }) {
   const [starred, setStarred] = useState(false);
-  const load = useCallback((offset = 0, keep: FanReply[] = []) =>
-    api.fans.replies(blastId, { offset, starred }).then((r) => { setRows([...keep, ...r.replies]); setTotal(r.total); }).catch(() => {}), [blastId, starred]);
-  useEffect(() => { load(); }, [load]);
-  async function star(r: FanReply) {
-    const s = await api.fans.star(r.id, !r.starred);
-    setRows((x) => x.map((y) => (y.id === r.id ? { ...y, starred: s.starred } : y)));
-  }
+  const all = demo.replies(blastId);
+  const rows = starred ? all.filter((r) => r.starred) : all;
+  return <ReplyList rows={rows} total={all.length} starred={starred} setStarred={setStarred} onStar={(r) => demo.star(r.id)} />;
+}
+
+function ReplyList({ rows, total, starred, setStarred, onStar, more }: {
+  rows: FanReply[]; total: number; starred: boolean; setStarred: (v: boolean) => void; onStar: (r: FanReply) => void; more?: () => void;
+}) {
   return (
     <div className="mt-3 rounded-xl bg-black/30 border border-white/5 p-3">
       <div className="flex items-center gap-3 mb-2 text-xs text-[#B9BDD0]">
@@ -562,7 +589,7 @@ function Replies({ blastId }: { blastId: string }) {
       <ul className="space-y-2 max-h-[420px] overflow-y-auto">
         {rows.map((r) => (
           <li key={r.id} className="flex gap-3 text-sm">
-            <button onClick={() => star(r)} aria-label={r.starred ? "Unstar" : "Star"} className={r.starred ? "text-[#F5C842]" : "text-[#7A7F96] hover:text-white"}>★</button>
+            <button onClick={() => onStar(r)} aria-label={r.starred ? "Unstar" : "Star"} className={r.starred ? "text-[#F5C842]" : "text-[#7A7F96] hover:text-white"}>★</button>
             <div className="min-w-0">
               <div className="text-[11px] text-[#7A7F96]">
                 <span className="text-[#D6D8E2] font-semibold">{r.fan.first_name}</span>{r.fan.city ? ` · ${r.fan.city}` : ""}
@@ -574,9 +601,22 @@ function Replies({ blastId }: { blastId: string }) {
           </li>
         ))}
       </ul>
-      {rows.length < total && !starred && (
-        <button onClick={() => load(rows.length, rows)} className="mt-2 text-xs text-[#E8629A] hover:underline">Show more</button>
-      )}
+      {more && <button onClick={more} className="mt-2 text-xs text-[#E8629A] hover:underline">Show more</button>}
     </div>
   );
+}
+
+function RealReplies({ blastId }: { blastId: string }) {
+  const [rows, setRows] = useState<FanReply[]>([]);
+  const [total, setTotal] = useState(0);
+  const [starred, setStarred] = useState(false);
+  const load = useCallback((offset = 0, keep: FanReply[] = []) =>
+    api.fans.replies(blastId, { offset, starred }).then((r) => { setRows([...keep, ...r.replies]); setTotal(r.total); }).catch(() => {}), [blastId, starred]);
+  useEffect(() => { load(); }, [load]);
+  async function star(r: FanReply) {
+    const s = await api.fans.star(r.id, !r.starred);
+    setRows((x) => x.map((y) => (y.id === r.id ? { ...y, starred: s.starred } : y)));
+  }
+  return <ReplyList rows={rows} total={total} starred={starred} setStarred={setStarred} onStar={star}
+                    more={rows.length < total && !starred ? () => load(rows.length, rows) : undefined} />;
 }
