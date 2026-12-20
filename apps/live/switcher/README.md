@@ -57,3 +57,11 @@ cellular, forward port 1935 on the router to the Mac mini and set a public addre
 An ATEM only switches its HDMI/SDI inputs. Larix phones streaming to Bazzy Live show up under the ATEM
 switcher's Sources → "On air on Bazzy Live now" so their tiles play, but to put a phone on air through the
 ATEM its picture has to reach an ATEM input (a streaming decoder, or a Mac's HDMI out).
+
+## NDI out (phones into a YoloBox or any NDI switcher)
+
+Set `MIX_NDI="Bazzy Phones"` in the phones service's environment and the mixer sends the program (the phone
+picked live on the switcher page, with its sound) as an NDI source of that name. `MIX_NDI_EACH=1` also
+sends every phone as its own source ("Bazzy Phones 1" … "8"). Resolution follows `MIX_WIDTH`/`MIX_HEIGHT`.
+Needs NDI's runtime (libndi, free from ndi.video) on the Mac; without it the mixer keeps running and
+retries NDI every 10 s.
