@@ -202,12 +202,16 @@ export function Navbar() {
 
         {/* Mobile menu toggle */}
         <button
-          className="flex-shrink-0 text-white p-1 ml-1"
+          className="flex-shrink-0 w-11 h-11 -mr-1 ml-1 grid place-items-center rounded-full text-white bg-white/10 border border-white/15 hover:bg-white/20 active:scale-95 transition"
           aria-label="Menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen(!menuOpen)}
         >
-          {menuOpen ? "✕" : "☰"}
+          {menuOpen ? (
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          ) : (
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          )}
         </button>
       </div>
 
