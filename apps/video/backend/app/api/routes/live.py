@@ -26,6 +26,7 @@ from urllib.parse import parse_qs
 from xml.sax.saxutils import escape
 import re
 import secrets
+import time
 import uuid
 
 import structlog
@@ -37,7 +38,7 @@ from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.security import get_creator_user, get_current_user
+from app.core.security import get_creator_user, get_current_user, get_optional_user
 from app.db.database import get_db
 from app.models.models import (
     Title, User, ContentCategory, ContentStatus, LiveState, AccessType, FilmmakerProfile, ContentAccess,
@@ -625,19 +626,54 @@ async def atem_streaming_xml(
 
 # ── Viewer: playback pass ─────────────────────────────────────────────────────
 
+def anon_preview_on() -> bool:
+    until = (settings.ANON_PREVIEW_UNTIL or "").strip()
+    try:
+        return bool(until) and datetime.utcnow().date() <= datetime.fromisoformat(until).date()
+    except ValueError:
+        return False
+
+
+def _anon_playback(t: Title) -> dict:
+    """Not signed in. Free shows: the whole show, no sign-in (after ANON_PREVIEW_SECONDS the player shows a
+    small free-account invite the viewer can close). Ticketed shows: the pre-roll, then ANON_PREVIEW_SECONDS of
+    the show on a pass that runs out soon after (Bunny / MediaMTX stop serving it), then the account card."""
+    if not anon_preview_on() or t.live_state == LiveState.ENDED:
+        raise HTTPException(401, "Not authenticated")
+    secs = settings.ANON_PREVIEW_SECONDS
+    hard = not t.is_free
+    base = {"preview_seconds": secs, "preview_hard": hard, **_roll(t)}
+    if t.live_state == LiveState.SCHEDULED:
+        return {"live_state": "scheduled", "starts_at": t.starts_at, "hls_url": None, "token": None, **base}
+    # Ticketed: room for the player's buffer, then the address stops working. Free: a normal pass.
+    grace = secs + 45 if hard else settings.PLAYBACK_TOKEN_HOURS * 3600
+    if live_cdn.enabled():
+        url = live_cdn.sign_dir(settings.LIVE_CDN_URL, settings.LIVE_CDN_TOKEN_KEY,
+                                f"/live/{t.playback_id}/", "index.m3u8", int(time.time()) + grace)
+        return {"live_state": "on_air", "hls_url": url, "token": None, **base}
+    token = jwt.encode({"typ": PASS_TYPE, "uid": None, "pid": t.playback_id,
+                        "exp": datetime.utcnow() + timedelta(seconds=grace)},
+                       settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    return {"live_state": "on_air", "hls_url": f"{settings.LIVE_HLS_BASE}/live/{t.playback_id}/index.m3u8",
+            "token": token, **base}
+
+
 @router.get("/{title_id}/playback")
 async def playback(
     title_id: str,
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Where to watch, for ticket holders. While on air: the live HLS URL plus a
-    short-lived pass that MediaMTX checks. After the show: the replay."""
+    short-lived pass that MediaMTX checks. After the show: the replay.
+    Visitors who aren't signed in get the free taster while it's on (see _anon_playback)."""
     t = (await db.execute(
         select(Title).where(Title.id == title_id, Title.status == ContentStatus.LIVE)
     )).scalar_one_or_none()
     if not t:
         raise HTTPException(404, "Livestream not found")
+    if current_user is None:
+        return _anon_playback(t)
     if not t.is_free and not await credits_svc.active_access(db, current_user.id, title_id):
         raise HTTPException(402, f"Ticket required ({t.rent_credits} credits)")
 

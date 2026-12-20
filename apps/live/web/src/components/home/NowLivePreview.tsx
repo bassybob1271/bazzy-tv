@@ -22,7 +22,11 @@ const RETRY_MS = 5000;
 function fullScreen(v: HTMLVideoElement | null) {
   if (!v) return;
   const w = v as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
-  if (v.requestFullscreen) v.requestFullscreen().catch(() => w.webkitEnterFullscreen?.());
+  // The whole box goes full screen, so whatever sits over the picture (the pre-roll bars, logos) goes too.
+  // iPhone can only enlarge a bare video, so there it's the picture alone.
+  const box = v.closest(".aspect-video") as HTMLElement | null;
+  if (box?.requestFullscreen) box.requestFullscreen().catch(() => w.webkitEnterFullscreen?.());
+  else if (v.requestFullscreen) v.requestFullscreen().catch(() => w.webkitEnterFullscreen?.());
   else w.webkitEnterFullscreen?.();
 }
 
@@ -127,7 +131,8 @@ export function NowLivePreview({ show, roll }: { show: Title; roll?: RunningRoll
   const price = show.join_credits ?? 100;
 
   async function join() {
-    if (!isAuthenticated) { router.push("/auth/login"); return; }
+    // Not signed in: straight to the show for the free taster (the player asks for an account after it)
+    if (!isAuthenticated) { router.push(`/watch/${show.slug}?play=1`); return; }
     setJoining(true);
     try {
       if (!show.is_free) await api.live.join(show.id);
