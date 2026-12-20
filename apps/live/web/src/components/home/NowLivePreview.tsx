@@ -155,8 +155,8 @@ export function NowLivePreview({ show, roll }: { show: Title; roll?: RunningRoll
 
   return (
     // 16:9 box with only the LIVE badge on the video; the artist's name and Join sit below it
-    <div className="flex flex-col sm:flex-row sm:items-end gap-2 sm:gap-4">
-    <div className="group relative w-56 sm:w-64 md:w-80 xl:w-96 shrink-0 aspect-video rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60 [container-type:inline-size]">
+    <div className="w-56 sm:w-64 md:w-80 xl:w-96">
+    <div className="group relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60 [container-type:inline-size]">
       {/* Pre-roll running: the bars and countdown over the picture (the walk-in music still plays) */}
       {roll && <BarsCard message={roll.message} countTo={roll.starts_at} />}
       {signup && <SignupStrip />}
@@ -182,15 +182,15 @@ export function NowLivePreview({ show, roll }: { show: Title; roll?: RunningRoll
       <img src="/brand/bazzy-bug.png" alt="" className="pointer-events-none absolute right-2 bottom-2 md:right-2.5 md:bottom-2.5 w-9 md:w-12 opacity-80 z-10" />
 
     </div>
-      {/* Artist name + Join below the video */}
-      <div className="sm:pb-1 max-w-[14rem] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
-        <p className="text-white text-sm md:text-base font-bold leading-tight line-clamp-2">{show.performer_name || show.title}</p>
-        <div className="mt-1.5 flex items-center gap-2">
+      {/* One row under the video: artist name on the left, small Join + sound pills in the right corner */}
+      <div className="mt-2 flex items-center gap-2 [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+        <p className="min-w-0 flex-1 text-white text-xs md:text-sm font-bold leading-tight truncate">{show.performer_name || show.title}</p>
+        <div className="shrink-0 flex items-center gap-1.5 [text-shadow:none]">
           <button
             type="button"
             onClick={join}
             disabled={joining}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs md:text-sm font-bold text-white whitespace-nowrap hover:brightness-110 disabled:opacity-60"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] md:text-xs font-bold text-white whitespace-nowrap hover:brightness-110 disabled:opacity-60"
             style={{ background: LIVE_RED }}
           >
             {joining ? "Joining…" : show.is_free ? "Join now · free" : <>Join now <span className="font-mono">◈ {price}</span></>}
