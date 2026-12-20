@@ -121,12 +121,12 @@ export default function BrowserCam({ rtmp, name }: { rtmp: string; name: string 
         throw Object.assign(new Error(msg), { fatal: r.status === 401 || r.status === 400 });
       }
       await p.setRemoteDescription({ type: "answer", sdp: await r.text() });
-      // up to ~4 Mb/s: sharp on the big screen, light on the Wi-Fi
+      // up to 2.5 Mb/s: plenty for the 720p mix, and light on weak stage Wi-Fi
       for (const s of p.getSenders()) {
         if (s.track?.kind !== "video") continue;
         const prm = s.getParameters();
         if (!prm.encodings?.length) prm.encodings = [{}];
-        prm.encodings[0].maxBitrate = 4_000_000;
+        prm.encodings[0].maxBitrate = 2_500_000;   // easy on stage Wi-Fi; the mix is 720p
         try { await s.setParameters(prm); } catch {}
       }
     } catch (e: any) {
