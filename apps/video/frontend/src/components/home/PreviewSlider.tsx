@@ -14,6 +14,15 @@ import { Title } from "@/lib/api";
 
 const ROTATE_MS = 5000;
 
+/** Titles stay on one line: the longer the title, the smaller the type, and "…" if it still doesn't fit. */
+function heroSize(title: string, big: boolean) {
+  const n = title.length;
+  if (n <= 12) return big ? "text-5xl md:text-8xl" : "text-4xl md:text-7xl";
+  if (n <= 18) return "text-4xl md:text-6xl";
+  if (n <= 26) return "text-3xl md:text-5xl";
+  return "text-2xl md:text-4xl";
+}
+
 export interface Slide {
   title: Title;
   /** Show this pane as the advance poster for a new film */
@@ -187,7 +196,7 @@ export function PreviewSlider({ slides }: { slides: Slide[] }) {
                   <span className={`inline-block text-xs font-bold uppercase tracking-[0.25em] mb-4 ${slide.advance ? "text-[#E33B3B]" : "text-[#FF8A3D]"}`}>
                     {slide.advance ? "New on Bazzy" : "Featured"}
                   </span>
-                  <h2 className={`font-black leading-[1.02] mb-4 ${slide.advance ? "text-5xl md:text-8xl" : "text-4xl md:text-7xl"}`}>{t.title}</h2>
+                  <h2 title={t.title} className={`font-black leading-[1.1] mb-4 whitespace-nowrap overflow-hidden text-ellipsis ${heroSize(t.title, !!slide.advance)}`}>{t.title}</h2>
                   {t.synopsis && (
                     <p className="text-white/85 text-base md:text-xl leading-relaxed line-clamp-3 mb-6">{t.synopsis}</p>
                   )}
