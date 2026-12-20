@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bazzy Cut</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <b class="logo">BAZZY <span>CUT</span></b>
+  <span id="title" class="dim">Pick a recording</span>
+  <span class="grow"></span>
+  <button id="back" hidden>← Recordings</button>
+</header>
+
+<main id="lib">
+  <p class="dim">The original is never changed. Your edit is saved next to it, and exports go to an <b>Edits</b> folder beside it.</p>
+  <div id="items"></div>
+</main>
+
+<main id="ed" hidden>
+  <div class="top">
+    <div class="player"><video id="v" playsinline preload="metadata"></video><div id="cutflash" hidden>✂ skipping cut</div></div>
+    <aside>
+      <div class="stat"><span>Original</span><b id="sOrig">–</b></div>
+      <div class="stat"><span>After cuts</span><b id="sEdit">–</b></div>
+      <div class="stat"><span>Cuts</span><b id="sCuts">0</b></div>
+      <label class="row"><input type="checkbox" id="preview" checked> Play the edit (skip cuts)</label>
+      <div id="anal"></div>
+      <div id="sugg"></div>
+      <hr>
+      <label class="dim">Version name</label>
+      <input id="vname" placeholder="Full show">
+      <div class="row">
+        <button id="xFast" title="No re-encode: very quick, each cut lands on the nearest key frame (up to ~2 s off)">Export · fast</button>
+        <button id="xExact" title="Re-encoded with the Mac's hardware encoder, cut to the frame">Export · exact</button>
+      </div>
+      <div id="xStat" class="dim"></div>
+      <p id="saved" class="dim"></p>
+    </aside>
+  </div>
+
+  <div class="bar">
+    <button id="play">▶︎</button>
+    <span id="tc" class="tc">0:00:00</span>
+    <button id="mIn" title="I">In [</button>
+    <button id="mOut" title="O">Out ]</button>
+    <button id="doCut" class="red" title="X / Delete">✂ Cut selection</button>
+    <button id="unCut" title="Restore the selected cut">Restore cut</button>
+    <button id="undo" title="⌘Z">Undo</button>
+    <span class="grow"></span>
+    <button id="zOut">−</button><button id="zFit">Fit</button><button id="zIn">+</button>
+  </div>
+  <canvas id="over" height="22"></canvas>
+  <canvas id="tl" height="170"></canvas>
+  <p class="dim keys">Space play · ←/→ 5 s (⇧ 1 min) · drag on the timeline to select · I / O set in and out · X cut · click a cut and Delete to restore it · scroll to zoom, ⇧scroll to move · ⌘Z undo</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
