@@ -965,9 +965,9 @@ function AddPhones({ show, names, count, cams, onMore, onClose }: {
         ) : (
           <>
             <ol className="text-[13px] text-[#8b929c] mt-2 mb-4 space-y-1 list-decimal list-inside">
-              <li>On each phone, install <b className="text-white">Larix Broadcaster</b> (free, App Store / Google Play).</li>
-              <li>Point the phone&apos;s Camera app at its code and open the link: the phone shows a <b className="text-white">📋 Copy address</b> button and the steps for Larix (⚙ → Connections → + → paste into URL).</li>
-              <li>Turn the phone sideways and tap Larix&apos;s red button. Its tile here turns <b style={{ color: C.pvw }}>● ON</b>.</li>
+              <li>On the venue Wi‑Fi, point the phone&apos;s Camera app at its code and open the link. <b className="text-white">No app needed.</b></li>
+              <li>Tap <b className="text-white">● Start camera</b>, allow the camera, and turn the phone sideways. Its tile here turns <b style={{ color: C.pvw }}>● ON</b>.</li>
+              <li>Or use <b className="text-white">Larix Broadcaster</b> (free app): the same page has a <b className="text-white">📋 Copy address</b> button and the Larix steps.</li>
             </ol>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {Array.from({ length: Math.min(8, count) }, (_, i) => i + 1).map((n) => {

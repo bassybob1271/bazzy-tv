@@ -4,6 +4,8 @@
 const API_INTERNAL_URL = process.env.API_INTERNAL_URL || "http://localhost:8001";
 // Live HLS from MediaMTX (the ATEM feed), served under this site's /hls/
 const MEDIAMTX_INTERNAL_URL = process.env.MEDIAMTX_INTERNAL_URL || "http://localhost:8888";
+// Phone cameras from the browser (WebRTC / WHIP, app/phone/BrowserCam.tsx): MediaMTX's WebRTC port, same host
+const MEDIAMTX_WEBRTC_INTERNAL_URL = process.env.MEDIAMTX_WEBRTC_INTERNAL_URL || MEDIAMTX_INTERNAL_URL.replace(/:8888(\/|$)/, ":8889$1");
 
 const nextConfig = {
   output: "standalone",
@@ -15,6 +17,7 @@ const nextConfig = {
       { source: "/api/:path*/", destination: `${API_INTERNAL_URL}/api/:path*/` },
       { source: "/api/:path*", destination: `${API_INTERNAL_URL}/api/:path*` },
       { source: "/hls/:path*", destination: `${MEDIAMTX_INTERNAL_URL}/:path*` },
+      { source: "/whip/:path*", destination: `${MEDIAMTX_WEBRTC_INTERNAL_URL}/:path*` },
     ];
   },
 };

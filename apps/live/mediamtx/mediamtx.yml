@@ -3,14 +3,22 @@
 #   ATEM ──RTMP :1935──▶ live/<playback_id>           full show, ticket holders only
 #                     └▶ live/<playback_id>_preview   16:9 low-res copy with sound, public
 #                                                     (home page "now live" preview)
+#   phones ──Larix RTMP, or the browser (WebRTC :8889 + UDP :8189)──▶ live/<playback_id>_cam1…8
 #
 # Every publish/read is checked by the API: authHTTPAddress is set from the
 # environment (MTX_AUTHHTTPADDRESS in docker-compose.yml) because it carries
 # the shared secret. Unset keys use MediaMTX defaults.
 
 rtsp: no
-webrtc: no
 srt: no
+
+# Phone cameras straight from the browser (live.bazzy.tv/phone → /whip/ → here). The offer/answer goes
+# through the site; the video itself comes over the venue Wi-Fi to this computer's UDP 8189.
+webrtc: yes
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189   # if the Wi-Fi blocks UDP
+webrtcAllowOrigin: "*"
 
 rtmp: yes
 rtmpAddress: :1935

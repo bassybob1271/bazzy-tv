@@ -2,9 +2,11 @@
 /**
  * What a band phone opens when it scans its code in Bazzy Black · 📱 Phones.
  * Everything is in the address's #fragment (u = stream address, n = phone name, s = show), which browsers
- * never send to a server. Copy the address into Larix (always works), or try Larix's own import links.
+ * never send to a server. Best: stream straight from this page (BrowserCam, no app). Or copy the address into
+ * Larix, or try Larix's own import links.
  */
 import { useEffect, useState } from "react";
+import BrowserCam, { whipFromRtmp } from "./BrowserCam";
 
 const C = { pgm: "#e5373a", pvw: "#2bb24c", accent: "#f2a516", line: "#2a2f37", dim: "#8b929c" };
 
@@ -46,6 +48,8 @@ export default function PhoneCamera() {
           <p className="text-[#8b929c]">This code is missing its stream address. Scan it again from the switcher.</p>
         ) : (
           <>
+            {whipFromRtmp(u, "") && <BrowserCam rtmp={u} name={n} />}
+            {whipFromRtmp(u, "") && <div className="text-[12px] font-black tracking-[.2em] text-[#5a5f6b] pt-2">OR USE THE LARIX APP</div>}
             <ol className="flex flex-col gap-3 text-[15px]">
               <li className="rounded-2xl border p-3.5" style={{ borderColor: C.line }}>
                 <b>1. Get Larix Broadcaster</b> (free): <a className="underline" href="https://apps.apple.com/app/larix-broadcaster/id1042474385">App Store</a>
