@@ -32,16 +32,16 @@ export function BarsCard({ message, countTo, note }: { message: string; countTo?
       {/* Greenhouse logo (white), lower left over the red bar */}
       <img src="/brand/greenhouse-white.png" alt="" draggable={false}
         className="absolute left-[2.1%] bottom-[4.6%] w-[12.5%] drop-shadow-[0_0_6px_rgba(0,0,0,0.35)]" />
-      <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[26%] bg-black flex flex-col items-center justify-center gap-[3%] text-center px-4">
-        <div className="text-white font-extrabold tracking-wide leading-none text-[clamp(14px,4.2cqw,56px)]">
+      <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 min-h-[30%] py-[2.2cqw] bg-black flex flex-col items-center justify-center gap-[1.2cqw] text-center px-[4cqw]">
+        <div className="text-white font-extrabold tracking-wide leading-[1.1] text-[3.6cqw] [text-wrap:balance] max-w-[80cqw]">
           {message}
         </div>
         {!isNaN(target) && (
-          <div className="font-mono font-bold leading-none tabular-nums text-[#F5C842] text-[clamp(26px,8.5cqw,120px)]">
+          <div className="font-mono font-bold leading-none tabular-nums text-[#F5C842] text-[7.5cqw]">
             {smpte(target - now)}
           </div>
         )}
-        {note && <div className="text-white/70 text-[clamp(11px,1.8cqw,22px)]">{note}</div>}
+        {note && <div className="text-white/70 text-[1.8cqw]">{note}</div>}
       </div>
     </div>
   );
