@@ -51,6 +51,7 @@ class DiscoveryService:
             "comedy":         await self.get_by_category(db, ContentCategory.COMEDY, 20),
             "vintage_tv":     await self.get_by_category(db, ContentCategory.VINTAGE_TV, 20),
             "classics":       await self.get_by_category(db, ContentCategory.CLASSICS, 20),
+            "anime":          await self.get_by_category(db, ContentCategory.ANIME, 20),
             "fan_picks":      await self.get_fan_picks(db, limit=20),
         }
 

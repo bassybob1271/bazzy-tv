@@ -183,7 +183,7 @@ export interface Title {
 export interface HomeRails { hero: Title[]; trending: Title[]; new_arrivals: Title[];
   documentary: Title[]; romance: Title[]; crime: Title[]; horror: Title[];
   new_releases: Title[]; fan_picks: Title[]; comedy: Title[]; vintage_tv: Title[]; classics: Title[];
-  live_concerts?: Title[]; }
+  live_concerts?: Title[]; anime?: Title[]; }
 export interface BoxPublishIn { url: string; title: string; synopsis?: string; destination: "live_concerts" | "films";
   category?: string; performer_name?: string; venue?: string; show_date?: string;
   rent_credits?: number; buy_credits?: number; is_free?: boolean; }

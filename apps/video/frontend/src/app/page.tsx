@@ -109,6 +109,13 @@ const CONCERTS_EMPTY = (
   </div>
 );
 
+const ANIME_EMPTY = (
+  <div className="rounded-xl border border-dashed border-white/15 bg-[#111118] p-6 flex items-center gap-4">
+    <p className="text-3xl">🌸</p>
+    <p className="font-semibold text-white">Anime is coming to Bazzy TV. Filmmakers can pick Anime when they upload.</p>
+  </div>
+);
+
 const RAILS: { key: keyof HomeRails; label: string; size?: "sm" | "md" | "lg"; more?: { href: string; label: string }; empty?: React.ReactNode }[] = [
   { key: "live_concerts", label: "🎤 Live Concerts", empty: CONCERTS_EMPTY },
   { key: "new_releases", label: "⚡ New Releases", size: "lg" },
@@ -118,6 +125,7 @@ const RAILS: { key: keyof HomeRails; label: string; size?: "sm" | "md" | "lg"; m
   { key: "comedy",       label: "😂 Comedy" },
   { key: "romance",      label: "💘 Romance" },
   { key: "classics",     label: "🎞️ Classics" },
+  { key: "anime",        label: "🌸 Anime", empty: ANIME_EMPTY },
   { key: "vintage_tv",   label: "📺 Vintage TV Series", more: { href: "/series", label: "Browse by show →" } },
 ];
 

@@ -24,6 +24,7 @@ const CATEGORIES = [
   { slug: "concerts", label: "Live Concerts", emoji: "🎤", color: "#E33B3B" },
   { slug: "vintage_tv", label: "Vintage TV Series", emoji: "📺", color: "#D4A373" },
   { slug: "classics", label: "Classics", emoji: "🎞️", color: "#C9A227" },
+  { slug: "anime", label: "Anime", emoji: "🌸", color: "#FF5FA2" },
 ];
 
 function DiscoverContent() {
