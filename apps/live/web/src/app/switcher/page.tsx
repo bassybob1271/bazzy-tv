@@ -44,7 +44,43 @@ function controlUrl() {
   return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${API_BASE}/switcher/control`;
 }
 
-// ── HLS monitor (camera previews, Larix phones on Bazzy Live) ─────────────────────────────────────
+// ── Real-time tile: WebRTC (WHEP) straight from the stream server, under half a second behind ──────────
+// Works where the browser can reach the stream server's Mac (the venue network); elsewhere the tile falls
+// back to HLS. Returns a stop function, or null if this URL isn't a Bazzy Live path.
+function whepPlay(v: HTMLVideoElement, url: string, pass: string | undefined,
+                  on: { live: () => void; fail: () => void }): (() => void) | null {
+  const m = url.match(/\/(live\/[A-Za-z0-9_]+)\/index\.m3u8/);
+  if (!m || typeof RTCPeerConnection === "undefined") return null;
+  const pc = new RTCPeerConnection();
+  let done = false;
+  const fail = () => { if (done) return; done = true; on.fail(); };
+  const timer = setTimeout(fail, 6000);   // not playing in 6 s: this network can't reach it, use HLS
+  pc.addTransceiver("video", { direction: "recvonly" });
+  pc.ontrack = (e) => { v.srcObject = e.streams[0] ?? new MediaStream([e.track]); v.play().catch(() => {}); };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === "connected") { clearTimeout(timer); on.live(); }
+    if (pc.connectionState === "failed" || pc.connectionState === "disconnected") fail();
+  };
+  (async () => {
+    try {
+      await pc.setLocalDescription(await pc.createOffer());
+      await new Promise<void>((r) => {
+        if (pc.iceGatheringState === "complete") return r();
+        const t = setTimeout(r, 1500);
+        pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } });
+      });
+      const q = pass ? `?jwt=${encodeURIComponent(pass)}` : "";
+      const res = await fetch(`${location.origin}/whip/${m[1]}/whep${q}`, {
+        method: "POST", headers: { "Content-Type": "application/sdp" }, body: pc.localDescription!.sdp,
+      });
+      if (!res.ok) return fail();
+      await pc.setRemoteDescription({ type: "answer", sdp: await res.text() });
+    } catch { fail(); }
+  })();
+  return () => { done = true; clearTimeout(timer); pc.close(); v.srcObject = null; };
+}
+
+// ── Monitor (camera previews, phones): real-time first, HLS if that can't connect ─────────────────
 function Monitor({ url, pass, onStatus }: { url: string; pass?: string; onStatus?: (s: FeedStatus) => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const report = useRef(onStatus);
@@ -55,6 +91,8 @@ function Monitor({ url, pass, onStatus }: { url: string; pass?: string; onStatus
     let hls: Hls | null = null;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let dead = false;
+    let rtc: (() => void) | null = null;
+    let rtcFails = 0;   // after two misses in a row this tile stays on HLS (a network that can't reach the Mac)
     const say = (s: FeedStatus) => report.current?.(s);
     const withPass = (u: string) => {
       if (!pass) return u;
@@ -65,6 +103,15 @@ function Monitor({ url, pass, onStatus }: { url: string; pass?: string; onStatus
     const start = () => {
       if (dead) return;
       clearTimeout(retry);
+      rtc?.(); rtc = null;
+      if (rtcFails < 2) {
+        hls?.destroy(); hls = null;
+        rtc = whepPlay(v, url, pass, {
+          live: () => { rtcFails = 0; say("live"); },
+          fail: () => { rtc?.(); rtc = null; rtcFails++; say("buffering"); retry = setTimeout(start, 1000); },
+        });
+        if (rtc) return;
+      }
       // hls.js wherever it runs (Chrome, Mac Safari, iPadOS 17+): Apple's own player goes black for good
       // when a feed's segment length changes mid-stream (phones and the mixer do that). Native only on
       // iPhones without Media Source.
@@ -96,6 +143,7 @@ function Monitor({ url, pass, onStatus }: { url: string; pass?: string; onStatus
     return () => {
       dead = true;
       clearTimeout(retry);
+      rtc?.();
       hls?.destroy();
       v.removeEventListener("playing", onPlaying);
       v.removeEventListener("waiting", onWait);
