@@ -8,8 +8,8 @@ import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 export const viewport: Viewport = { themeColor: "#07070A" };
 
 export const metadata: Metadata = {
-  manifest: "/brand/icons/manifest.webmanifest",
-  icons: { icon: [{ url: "/brand/icons/favicon-32.png", sizes: "32x32" }, { url: "/brand/icons/favicon-16.png", sizes: "16x16" }], apple: "/brand/icons/apple-touch-icon.png" },
+  manifest: "/brand/icons/manifest.webmanifest?v=2",
+  icons: { icon: [{ url: "/brand/icons/favicon-32.png", sizes: "32x32" }, { url: "/brand/icons/favicon-16.png", sizes: "16x16" }], apple: "/brand/icons/apple-touch-icon.png?v=2" },
   appleWebApp: { capable: true, title: "Bazzy TV", statusBarStyle: "black-translucent" },
   title: "Bazzy TV — Cinema for the Community",
   description:
