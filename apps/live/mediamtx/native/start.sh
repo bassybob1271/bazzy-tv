@@ -73,6 +73,10 @@ sed -e "s#recordPath: /recordings/#recordPath: \"$ROOT/recordings/#; /recordPath
 # or other tunnels, which phones on the venue Wi-Fi can't reach
 IFACES=$(ifconfig -l | tr ' ' '\n' | grep -E '^en[0-9]+$' | paste -sd, - | sed 's/,/, /g')
 [ -n "$IFACES" ] && printf 'webrtcIPsFromInterfacesList: [%s]\n' "$IFACES" >> "$BIN/mediamtx.yml"
+# …plus this Mac's Tailscale address as one extra offer, so a phone running Tailscale can send its camera
+# from anywhere (home, cellular). Phones without Tailscale just skip it.
+TS=$(/Applications/Tailscale.app/Contents/MacOS/Tailscale ip -4 2>/dev/null | head -1)
+[ -n "$TS" ] && printf 'webrtcAdditionalHosts: [%s]\n' "$TS" >> "$BIN/mediamtx.yml"
 
 cd "$BIN"
 
