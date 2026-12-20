@@ -45,6 +45,7 @@
   function click() {
     if (deferred) { deferred.prompt(); deferred.userChoice.then(function () { deferred = null; }); return; }
     if (ios) return sheet('Add ' + name + ' to your home screen', ['Tap the <b>Share</b> button (the square with the arrow) in Safari.', 'Scroll down and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b>. ' + name + ' opens full screen from its icon.']);
+    if (/Ddg\//.test(ua)) return sheet('Install ' + name, ['The DuckDuckGo browser can\'t install apps.', 'Open <b>' + location.host + '</b> in <b>Safari</b> (File → Add to Dock) or <b>Chrome</b> (⋮ menu → Cast, save and share → Install page as app).']);
     if (macSafari) return sheet('Install ' + name, ['In Safari\'s menu bar at the very top of the screen, click <b>File</b>.', 'Choose <b>Add to Dock…</b>, then click <b>Add</b>.', name + ' goes in your Applications folder with its own window and Dock icon.', '<span style="opacity:.7">No <b>Add to Dock</b> in the File menu? It needs Safari 17 (macOS Sonoma) or later, and must be the Safari app itself, not a browser inside another app.</span>']);
     var edge = /Edg\//.test(ua), chrome = /Chrome\//.test(ua) && !edge, firefox = /Firefox\//.test(ua);
     if (chrome) return sheet('Install ' + name, ['Click the <b>⋮</b> menu at the top right of Chrome.', 'Choose <b>Cast, save and share → Install page as app…</b> (or <b>Open in ' + name + '</b> if it\'s already installed).', 'Click <b>Install</b>. ' + name + ' goes in your Applications folder with its own window and Dock icon.']);
