@@ -239,7 +239,7 @@ export default function WatchPage() {
               {title.is_free && <span className="text-xs font-bold bg-[#3DCC7E] text-black px-2 py-0.5 rounded">FREE</span>}
             </div>
 
-            <h1 className="text-3xl md:text-5xl font-black mb-4 leading-tight">{title.title}</h1>
+            <h1 title={title.title} className={`font-black mb-4 leading-tight whitespace-nowrap overflow-hidden text-ellipsis ${title.title.length > 26 ? "text-2xl md:text-4xl" : "text-3xl md:text-5xl"}`}>{title.title}</h1>
 
             {title.synopsis && (
               <p className="text-[#B9BDD0] leading-relaxed mb-6 max-w-2xl">{title.synopsis}</p>

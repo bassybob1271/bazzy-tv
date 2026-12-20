@@ -64,7 +64,7 @@ export function TitleCard({ title, size = "md" }: TitleCardProps) {
 
         {/* Meta */}
         <div>
-          <p className="text-white text-sm font-medium leading-tight line-clamp-2 group-hover:text-[#FF8A3D] transition-colors">
+          <p title={title.title} className="text-white text-sm font-medium leading-tight truncate group-hover:text-[#FF8A3D] transition-colors">
             {title.title}
           </p>
           <div className="flex items-center gap-2 mt-1 text-[11px] text-[#7A8095]">

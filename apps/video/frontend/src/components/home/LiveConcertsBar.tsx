@@ -41,7 +41,7 @@ export function LiveConcertsBar() {
                 {s.live_state === "on_air" ? "LIVE" : s.live_state === "ended" ? "⏪ REPLAY" : "UPCOMING"}
               </span>
             </div>
-            <p className="mt-2 text-sm font-bold text-white leading-tight line-clamp-2">{s.title}</p>
+            <p className="mt-2 text-sm font-bold text-white leading-tight truncate" title={s.title}>{s.title}</p>
             <p className="text-xs text-[#B9BDD0]">{when(s)}{s.is_free ? " · free" : ""}</p>
           </a>
         ))}
