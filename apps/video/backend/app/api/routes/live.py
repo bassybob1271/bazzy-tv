@@ -536,6 +536,28 @@ async def set_preroll(
     return _roll(t)
 
 
+@router.get("/showcase")
+async def showcase(limit: int = Query(5, ge=1, le=12), db: AsyncSession = Depends(get_db)):
+    """Public: a few Bazzy Live shows for the other Bazzy sites (the Live concerts bar on Bazzy TV).
+    On air first, then coming up (soonest first), then replays (newest first). Only shows with a poster,
+    so test shows stay out."""
+    rows = (await db.execute(select(Title).where(
+        Title.status == ContentStatus.LIVE, Title.live_state.is_not(None), Title.poster_url.is_not(None),
+    ).order_by(desc(Title.starts_at)).limit(60))).scalars().all()
+    now = datetime.utcnow()
+    def naive(d): return d.replace(tzinfo=None) if d and d.tzinfo else d
+    on_air = [t for t in rows if t.live_state == LiveState.ON_AIR]
+    soon = sorted([t for t in rows if t.live_state == LiveState.SCHEDULED and t.starts_at
+                   and naive(t.starts_at) > now - timedelta(hours=6)], key=lambda t: naive(t.starts_at))
+    replays = [t for t in rows if t.live_state == LiveState.ENDED and t.replay_state == "ready"]
+    base = settings.LIVE_SITE_URL.rstrip("/")
+    return [{"id": t.id, "slug": t.slug, "title": t.title, "performer_name": t.performer_name, "venue": t.venue,
+             "poster_url": t.poster_url, "starts_at": t.starts_at, "is_free": t.is_free,
+             "live_state": t.live_state.value, "url": f"{base}/watch/{t.slug}",
+             "preview_hls_url": t.preview_hls_url}
+            for t in (on_air + soon + replays)[:limit]]
+
+
 @router.get("/rolls")
 async def running_prerolls(db: AsyncSession = Depends(get_db)):
     """Public: shows with a pre-roll running right now, so the home page and show pages can put the bars up

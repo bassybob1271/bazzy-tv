@@ -76,6 +76,8 @@ export const api = {
   // ── Titles ────────────────────────────────────────────────────────────────
   titles: {
     homeRails: () => request<HomeRails>("/titles/home-rails"),
+    /** A few Bazzy Live shows (on air, coming up, replays) for the Live concerts bar */
+    liveShowcase: (limit = 5) => request<LiveShow[]>(`/live/showcase?limit=${limit}`),
     /** BazzyBox's Publish button: copy a shared video in as a pending title (Live Concerts or Films). */
     publishFromBox: (body: BoxPublishIn) =>
       request<BoxPublishResult>("/titles/import/box", { method: "POST", body: JSON.stringify(body) }),
@@ -209,3 +211,8 @@ export interface SplitStatement {
   people: { email: string; role: string; credits: number; held_credits: number; join_url: string | null }[];
   recent: { sale_ref: string; email: string; role: string; credits: number; held: boolean; at: string | null }[];
 }
+
+export interface LiveShow { id: string; slug: string; title: string; performer_name: string | null; venue: string | null;
+  poster_url: string | null; starts_at: string | null; is_free: boolean; live_state: "on_air" | "scheduled" | "ended"; url: string;
+  /** public silent preview while on air */
+  preview_hls_url?: string | null; }

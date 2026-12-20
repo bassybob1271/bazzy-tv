@@ -128,7 +128,7 @@ export function PreviewSlider({ slides }: { slides: Slide[] }) {
   return (
     <section
       // -mt-16 pulls it under the fixed, transparent navbar so the poster fills the screen
-      className="group relative -mt-16 h-[100svh] min-h-[560px] overflow-hidden bg-[#07070A] select-none"
+      className="group relative -mt-16 h-[58svh] min-h-[440px] overflow-hidden bg-[#07070A] select-none"
       aria-roledescription="carousel"
       aria-label="Featured films"
     >
