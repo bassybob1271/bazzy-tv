@@ -201,7 +201,7 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
           through the whole show and over the bars */}
       {(
         <img src="/brand/greenhouse-white.png" alt="" aria-hidden="true" draggable={false}
-          className="absolute left-2 bottom-14 sm:left-3 sm:bottom-[75px] md:left-5 md:bottom-[94px] w-[26px] sm:w-[33px] md:w-[44px] opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
+          className="absolute left-2 bottom-[54px] sm:left-3 sm:bottom-[72px] md:left-5 md:bottom-[90px] w-[30px] sm:w-[38px] md:w-[51px] opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
       )}
 
       {/* LIVE badge */}

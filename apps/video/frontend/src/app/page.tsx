@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { CategoryGrid } from "@/components/home/CategoryGrid";
+import { LiveConcertsBar } from "@/components/home/LiveConcertsBar";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, Title, HomeRails, SeriesSummary } from "@/lib/api";
 import { TitleCard } from "@/components/ui/TitleCard";
@@ -40,12 +42,12 @@ function SeriesCard({ s }: { s: SeriesSummary }) {
 
 /** A row of films: five across on a laptop, wrapping to the next line (no sideways scrolling). Two rows show
  *  at first; "Show all" opens the rest. */
-function Rail({ label, titles, shows, more, empty }: { label: string; titles: Title[]; shows: SeriesSummary[]; size?: "sm" | "md" | "lg"; more?: { href: string; label: string }; empty?: React.ReactNode }) {
+function Rail({ id, label, titles, shows, more, empty }: { id?: string; label: string; titles: Title[]; shows: SeriesSummary[]; size?: "sm" | "md" | "lg"; more?: { href: string; label: string }; empty?: React.ReactNode }) {
   const [all, setAll] = useState(false);
   if (!titles || titles.length === 0) {
     if (!empty) return null;
     return (
-      <section className="mb-12">
+      <section id={id} className="mb-12 scroll-mt-20">
         <h2 className="text-lg font-bold text-white px-6 md:px-16 mb-4">{label}</h2>
         <div className="mx-6 md:mx-16">{empty}</div>
       </section>
@@ -54,7 +56,7 @@ function Rail({ label, titles, shows, more, empty }: { label: string; titles: Ti
   const items = fold(titles, shows);
   const shown = all ? items : items.slice(0, 10);
   return (
-    <section className="mb-12">
+    <section id={id} className="mb-12 scroll-mt-20">
       <div className="flex items-baseline justify-between gap-4 px-6 md:px-16 mb-4">
         <h2 className="text-lg font-bold text-white">{label}</h2>
         {more && (
@@ -114,6 +116,7 @@ const RAILS: { key: keyof HomeRails; label: string; size?: "sm" | "md" | "lg"; m
   { key: "crime",        label: "🔍 True Crime" },
   { key: "horror",       label: "👻 Horror" },
   { key: "comedy",       label: "😂 Comedy" },
+  { key: "romance",      label: "💘 Romance" },
   { key: "classics",     label: "🎞️ Classics" },
   { key: "vintage_tv",   label: "📺 Vintage TV Series", more: { href: "/series", label: "Browse by show →" } },
 ];
@@ -147,11 +150,18 @@ export default function HomePage() {
       {/* Preview slider: 5 panes, rotates every 5 s */}
       {rails && <PreviewSlider slides={buildSlides(rails)} />}
 
+      {/* Under the midline: ten category boxes */}
+      {rails && <CategoryGrid rails={rails} />}
+
       {/* Rails */}
       {rails && (
         <div className="mt-8">
           {RAILS.map(({ key, label, size, more, empty }) => (
-            <Rail key={key} label={label} titles={rails[key] ?? []} size={size} more={more} empty={empty} shows={shows} />
+            <Fragment key={key}>
+              <Rail id={`rail-${key}`} label={label} titles={rails[key] ?? []} size={size} more={more} empty={empty} shows={shows} />
+              {/* Below the fold, after New Releases: what's on (and recently on) Bazzy Live */}
+              {key === "new_releases" && <LiveConcertsBar />}
+            </Fragment>
           ))}
         </div>
       )}

@@ -16,7 +16,7 @@ export function smpte(ms: number) {
 }
 
 /** Greenhouse logo in a home preview box: level with the Bazzy logo there (bottom right, w-9/md:w-12). */
-export const GH_BOX = "absolute left-2 bottom-3 md:left-2.5 md:bottom-4 w-7 md:w-9";
+export const GH_BOX = "absolute left-2 bottom-2.5 md:left-2.5 md:bottom-[13px] w-8 md:w-[42px]";
 
 export function BarsCard({ message, countTo, note, logo = GH_BOX }: { message: string; countTo?: string | null; note?: string;
   /** where the Greenhouse logo sits; null when the player draws its own (level with its Bazzy logo) */
