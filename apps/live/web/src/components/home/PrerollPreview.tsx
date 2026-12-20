@@ -14,13 +14,13 @@ export function PrerollPreview({ roll, onChange }: { roll: RunningRoll; onChange
   const signup = useSignupAfter(30, isAuthenticated);
   const href = signup ? `/auth/register?redirect=${encodeURIComponent(`/watch/${roll.slug}`)}` : `/watch/${roll.slug}`;
   return (
-    <div className="flex flex-col sm:flex-row sm:items-end gap-2 sm:gap-4">
-      <Link href={href} className="relative block w-56 sm:w-64 md:w-80 xl:w-96 shrink-0 aspect-video rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60 [container-type:inline-size]"
+    <div className="w-56 sm:w-64 md:w-80 xl:w-96">
+      <Link href={href} className="relative block w-full aspect-video rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60 [container-type:inline-size]"
         aria-label={`${roll.title}: starting soon`}>
         <BarsCard message={roll.message} countTo={roll.starts_at} />
         {signup && <SignupStrip />}
       </Link>
-      <p className="sm:pb-1 max-w-[14rem] text-white text-sm md:text-base font-bold leading-tight line-clamp-2 [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+      <p className="mt-2 text-white text-xs md:text-sm font-bold leading-tight truncate [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
         {roll.performer_name || roll.title} <span className="text-[#3DCC7E] font-semibold text-xs">· starting soon</span>
       </p>
     </div>
