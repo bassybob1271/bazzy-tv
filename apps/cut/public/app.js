@@ -164,7 +164,7 @@ function stats() {
 // ── Player ────────────────────────────────────────────────────────────────────────────────────────
 const seek = (t) => { v.currentTime = Math.max(0, Math.min(rec.info.duration - 0.05, t)); draw(); };
 // pressing play inside a cut plays that cut (you went there to see it); skipping resumes after it
-let watching = null;
+let watching = null, skipped = null, skippedAt = 0;
 const togglePlay = () => {
   if (v.paused) { watching = cuts.find((c) => v.currentTime >= c.start && v.currentTime < c.end) || null; v.play().catch(() => {}); }
   else v.pause();
@@ -213,7 +213,8 @@ v.ontimeupdate = () => {
   if ($('preview').checked && !v.paused) {
     const c = cuts.find((c) => c !== watching && v.currentTime >= c.start && v.currentTime < c.end - 0.05);
     if (c && c.end >= rec.info.duration - 0.2) { v.pause(); }
-    else if (c) { v.currentTime = c.end; $('cutflash').hidden = false; clearTimeout(flashT); flashT = setTimeout(() => ($('cutflash').hidden = true), 700); }
+    else if (c && c === skipped && Date.now() - skippedAt < 3000) { watching = c; }   // the browser landed a hair short: don't jump again
+    else if (c) { skipped = c; skippedAt = Date.now(); v.currentTime = c.end + 0.25; $('cutflash').hidden = false; clearTimeout(flashT); flashT = setTimeout(() => ($('cutflash').hidden = true), 700); }
   }
   // follow the playhead when it leaves the view
   if (!v.paused && (v.currentTime > view[1] || v.currentTime < view[0])) { const w = view[1] - view[0]; view = clampView(v.currentTime - w * 0.1, v.currentTime + w * 0.9); }

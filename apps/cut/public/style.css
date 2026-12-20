@@ -32,3 +32,5 @@ canvas { display: block; width: 100%; background: var(--panel); border-radius: 6
 .speeds { display: inline-flex; } .speeds button { border-radius: 0; margin-left: -1px; padding: 6px 8px; }
 .speeds button:first-child { border-radius: 6px 0 0 6px; } .speeds button:last-child { border-radius: 0 6px 6px 0; }
 .speeds button.on { background: #f5c14b; color: #000; border-color: #f5c14b; }
+#play { min-width: 44px; } .tc { display: inline-block; }
+#clk { min-width: 70px; }
