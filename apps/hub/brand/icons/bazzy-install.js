@@ -1,0 +1,69 @@
+// Bazzy "Install app" button: one script for every Bazzy app.
+// Put <span data-bazzy-install></span> where the button should sit (menu bar, next to About).
+// Without that slot it shows as a small pill at the bottom right, which can be closed.
+// - Chrome / Edge (Windows, Mac, Android, ChromeOS): opens the browser's own install prompt.
+// - iPhone / iPad Safari: shows the two steps (Share → Add to Home Screen).
+// - Mac Safari: shows File → Add to Dock.
+// - Already installed (opened from the icon): shows nothing.
+(function () {
+  if (window.__bazzyInstall) return; window.__bazzyInstall = true;
+  var installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (installed) return;
+  var ua = navigator.userAgent, deferred = null;
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var safari = /Safari/.test(ua) && !/Chrome|CriOS|FxiOS|EdgiOS|Edg\//.test(ua);
+  var macSafari = !ios && /Macintosh/.test(ua) && safari;
+  var phone = ios || /Android/.test(ua);   // phones and tablets say "Add this app to home screen"
+  var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  var theme = (document.querySelector('meta[name=theme-color]') || {}).content || '#e0216f';
+  var name = (document.querySelector('meta[name=apple-mobile-web-app-title]') || {}).content || document.title || 'Bazzy';
+
+  var css = document.createElement('style');
+  css.textContent =
+    '.bz-inst{display:inline-flex;align-items:center;gap:6px;font:500 13px/1 system-ui,sans-serif;color:#fff;background:' + theme +
+    ';border:0;border-radius:999px;padding:8px 14px;cursor:pointer;white-space:nowrap}' +
+    '.bz-inst:hover{filter:brightness(1.12)}.bz-inst svg{width:14px;height:14px}' +
+    '.bz-pill{position:fixed;right:16px;bottom:16px;z-index:9999;display:flex;align-items:center;gap:4px}' +
+    '.bz-x{background:#0009;color:#fff;border:0;border-radius:999px;width:26px;height:26px;cursor:pointer;font:14px system-ui}' +
+    '.bz-sheet{position:fixed;inset:0;z-index:10000;background:#000a;display:flex;align-items:flex-end;justify-content:center}' +
+    '.bz-card{background:#15151b;color:#eee;font:15px/1.5 system-ui,sans-serif;border-radius:18px 18px 0 0;padding:22px 22px 30px;max-width:460px;width:100%;border-top:3px solid ' + theme + '}' +
+    '.bz-card h3{margin:0 0 10px;font-size:18px;color:#fff}.bz-card ol{margin:0 0 16px;padding-left:20px}.bz-card b{color:#fff}' +
+    '.bz-card button{background:' + theme + ';color:#fff;border:0;border-radius:10px;padding:10px 16px;font:500 14px system-ui;cursor:pointer;width:100%}';
+  document.head.appendChild(css);
+
+  var icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+  function sheet(title, steps) {
+    var s = document.createElement('div'); s.className = 'bz-sheet';
+    s.innerHTML = '<div class="bz-card" role="dialog" aria-modal="true"><h3></h3><ol></ol><button type="button">Got it</button></div>';
+    s.querySelector('h3').textContent = title;
+    var ol = s.querySelector('ol');
+    steps.forEach(function (t) { var li = document.createElement('li'); li.innerHTML = t; ol.appendChild(li); });
+    s.addEventListener('click', function (e) { if (e.target === s || e.target.tagName === 'BUTTON') s.remove(); });
+    document.body.appendChild(s);
+  }
+  function click() {
+    if (deferred) { deferred.prompt(); deferred.userChoice.then(function () { deferred = null; }); return; }
+    if (ios) return sheet('Add ' + name + ' to your home screen', ['Tap the <b>Share</b> button (the square with the arrow) in Safari.', 'Scroll down and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b>. ' + name + ' opens full screen from its icon.']);
+    if (macSafari) return sheet('Install ' + name, ['In the menu bar, choose <b>File → Add to Dock</b>.', 'Click <b>Add</b>. ' + name + ' gets its own window and Dock icon.']);
+    sheet('Install ' + name, ['Open this page in <b>Chrome</b> or <b>Edge</b>.', 'Click the <b>install</b> icon at the right end of the address bar, or menu → <b>Install ' + name + '</b>.']);
+  }
+  function button() { var b = document.createElement('button'); b.type = 'button'; b.className = 'bz-inst'; b.innerHTML = icon + '<span>' + (phone ? 'Add this app to home screen' : 'Install app') + '</span>'; b.onclick = click; return b; }
+
+  function mount() {
+    var slots = document.querySelectorAll('[data-bazzy-install]'), seen = false;
+    slots.forEach(function (s) { if (!s.firstChild) s.appendChild(button()); if (s.offsetParent !== null) seen = true; });
+    if (seen) return;   // a slot shows on screen (menu bar); otherwise (phones: menu closed) add the corner pill
+    if (store.get('bz-install-closed') || document.querySelector('.bz-pill')) return;
+    var p = document.createElement('div'); p.className = 'bz-pill';
+    var x = document.createElement('button'); x.className = 'bz-x'; x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.textContent = '×';
+    x.onclick = function () { store.set('bz-install-closed', '1'); p.remove(); };
+    p.appendChild(button()); p.appendChild(x); document.body.appendChild(p);
+  }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; });
+  window.addEventListener('appinstalled', function () { document.querySelectorAll('.bz-inst,.bz-pill').forEach(function (el) { el.remove(); }); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+  // single-page apps redraw their header: put the button back in any new slot
+  new MutationObserver(function () { document.querySelectorAll('[data-bazzy-install]:empty').forEach(function (s) { s.appendChild(button()); }); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+})();

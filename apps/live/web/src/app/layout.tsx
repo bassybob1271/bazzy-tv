@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
 import { SessionHandoff } from "@/components/auth/SessionHandoff";
@@ -7,6 +8,9 @@ import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 export const viewport: Viewport = { themeColor: "#07070A" };
 
 export const metadata: Metadata = {
+  manifest: "/brand/icons/manifest.webmanifest",
+  icons: { icon: [{ url: "/brand/icons/favicon-32.png", sizes: "32x32" }, { url: "/brand/icons/favicon-16.png", sizes: "16x16" }], apple: "/brand/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Live", statusBarStyle: "black-translucent" },
   title: "Bazzy Live — Live from the Room",
   description:
     "Livestreamed concerts, album releases, listening sessions, screenings and sound baths. 200 credits a ticket. 80% goes to the performing artist.",
@@ -25,6 +29,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen bg-[#07070A] text-white antialiased">
         <Navbar />
         <SessionHandoff />
+        {/* "Install app" / "Add this app to home screen" button (menu bar, phone menu, or corner pill) */}
+        <Script src="/brand/icons/bazzy-install.js" strategy="afterInteractive" />
         <main className="pt-16">{children}</main>
         <footer className="mt-20 border-t border-white/5 px-6 pt-10 pb-16 text-center text-xs text-[#7A7F96]">
           <p className="mb-2">

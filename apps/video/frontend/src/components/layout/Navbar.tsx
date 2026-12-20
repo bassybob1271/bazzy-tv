@@ -107,6 +107,7 @@ export function Navbar() {
           >
             About
           </a>
+          <span data-bazzy-install="" className="hidden md:inline-flex ml-1" suppressHydrationWarning />
         </nav>
 
         {/* Spacer */}
@@ -128,6 +129,7 @@ export function Navbar() {
           <a href={ABOUT_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
             About
           </a>
+          <span data-bazzy-install="" className="block py-2.5 border-b border-white/5" suppressHydrationWarning />
         </nav>
 
         {/* Search */}
