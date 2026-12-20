@@ -12,15 +12,15 @@ const START_AT = 90;   // seconds into the film, past titles and logos
 type Box = { label: string; target: string; rail?: keyof HomeRails; color: string };
 const BOXES: Box[] = [
   { label: "Live Music",      target: "bazzy-live",         color: "#E33B3B" },
-  { label: "Anime",           target: "rail-anime",         rail: "anime",         color: "#FF5FA2" },
+  { label: "New Releases",    target: "rail-new_releases",  rail: "new_releases",  color: "#FF8A3D" },
   { label: "Documentary",     target: "rail-documentary",   rail: "documentary",   color: "#4FB3FF" },
-  { label: "True Crime",      target: "rail-crime",         rail: "crime",         color: "#B0B6C8" },
   { label: "Horror",          target: "rail-horror",        rail: "horror",        color: "#C0392B" },
+  { label: "True Crime",      target: "rail-crime",         rail: "crime",         color: "#B0B6C8" },
   { label: "Comedy",          target: "rail-comedy",        rail: "comedy",        color: "#F5C842" },
   { label: "Romance",         target: "rail-romance",       rail: "romance",       color: "#FF6FA8" },
+  { label: "Anime",           target: "rail-anime",         rail: "anime",         color: "#FF5FA2" },
   { label: "Cinema Classics", target: "rail-classics",      rail: "classics",      color: "#D4A373" },
-  { label: "TV Series",       target: "rail-vintage_tv",    rail: "vintage_tv",    color: "#9B72CF" },
-  { label: "New Releases",    target: "rail-new_releases",  rail: "new_releases",  color: "#FF8A3D" },
+  { label: "Vintage TV",      target: "rail-vintage_tv",    rail: "vintage_tv",    color: "#9B72CF" },
 ];
 
 type Clip = { src: string | null; still: string | null; offset: number };
