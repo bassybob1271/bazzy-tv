@@ -155,8 +155,8 @@ export function NowLivePreview({ show, roll }: { show: Title; roll?: RunningRoll
 
   return (
     // 16:9 box with only the LIVE badge on the video; the artist's name and Join sit below it
-    <div className="w-56 sm:w-64 md:w-80 xl:w-96">
-    <div className="group relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60 [container-type:inline-size]">
+    <div className="flex flex-col sm:flex-row sm:items-end gap-2 sm:gap-4">
+    <div className="group relative w-56 sm:w-64 md:w-80 xl:w-96 shrink-0 aspect-video rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60 [container-type:inline-size]">
       {/* Pre-roll running: the bars and countdown over the picture (the walk-in music still plays) */}
       {roll && <BarsCard message={roll.message} countTo={roll.starts_at} />}
       {signup && <SignupStrip />}
@@ -183,8 +183,8 @@ export function NowLivePreview({ show, roll }: { show: Title; roll?: RunningRoll
 
     </div>
       {/* Artist name + Join below the video */}
-      <div className="mt-2 [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
-        <p className="text-white text-sm md:text-base font-bold leading-tight line-clamp-1">{show.performer_name || show.title}</p>
+      <div className="sm:pb-1 max-w-[14rem] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+        <p className="text-white text-sm md:text-base font-bold leading-tight line-clamp-2">{show.performer_name || show.title}</p>
         <div className="mt-1.5 flex items-center gap-2">
           <button
             type="button"
