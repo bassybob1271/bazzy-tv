@@ -36,11 +36,23 @@
       <p id="pv" class="dim"></p>
       <div id="sugg"></div>
       <hr>
+      <label class="dim">Version</label>
+      <select id="ver"></select>
+      <details id="automovie"><summary>🎬 Make a movie from a stretch</summary>
+        <div class="row"><input id="aFrom" placeholder="from 10:20 pm"><input id="aTo" placeholder="to 11:00 pm"></div>
+        <div class="row"><input id="aLen" type="number" min="1" max="120" value="10" style="width:70px"> min
+          <select id="aStyle"><option value="energy">Energy (music, movement)</option><option value="story">Story (talk, moments)</option></select></div>
+        <button id="aGo" class="red">Make movie</button> <span id="aStat" class="dim"></span>
+        <p class="dim">A new version: the liveliest moments, in real order, cut at natural pauses. Nothing else changes.</p>
+      </details>
       <label class="dim">Version name</label>
       <input id="vname" placeholder="Full show">
       <div class="row">
         <button id="xFast" title="No re-encode: very quick, each cut lands on the nearest key frame (up to ~2 s off)">Export · fast</button>
         <button id="xExact" title="Re-encoded with the Mac's hardware encoder, cut to the frame">Export · exact</button>
+      </div>
+      <div class="row" id="flowRow" hidden>
+        <button id="xFlow" class="red" title="Dissolves between moments; singing leaves with a reverb and delay tail">Export · movie (flow)</button>
       </div>
       <div id="xStat" class="dim"></div>
       <p id="saved" class="dim"></p>

@@ -37,8 +37,8 @@ async function walk(dir, depth, out) {
   for (const e of ents) {
     if (e.name.startsWith('.') || e.name.startsWith('#')) continue;
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) { if (depth < 4 && e.name !== 'Edits') await walk(p, depth + 1, out); }
-    else if (VIDEO_EXT.test(e.name)) out.push(p);
+    if (e.isDirectory()) { if (depth < 4) await walk(p, depth + 1, out); }
+    else if (VIDEO_EXT.test(e.name) && !e.name.endsWith('.part')) out.push(p);
   }
 }
 
@@ -57,6 +57,7 @@ async function library() {
     const job = analyses.get(id);
     items.push({
       id, name: path.basename(p), folder: path.dirname(p).slice(root.length).replace(/^\//, ''),
+      isEdit: path.basename(path.dirname(p)) === 'Edits',
       size: st.size, modified: st.mtimeMs, hasEdit: fs.existsSync(p + '.bazzycut.json'),
       analyzed: fs.existsSync(path.join(cacheDir(p, st), 'marks.json')),
       analyzing: job && !job.done ? job.progress : null,
@@ -238,8 +239,23 @@ async function readClock(p) {
 }
 
 // ── Edits (the keep / cut list), next to the recording ────────────────────────────────────────────
-async function readEdit(p) {
-  try { return JSON.parse(await fsp.readFile(p + '.bazzycut.json', 'utf8')); } catch { return null; }
+// Versions: "<file>.bazzycut.json" is the main one; others are "<file>.bazzycut-<slug>.json"
+const slugOf = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+const editPath = (p, v) => (slugOf(v) ? `${p}.bazzycut-${slugOf(v)}.json` : `${p}.bazzycut.json`);
+async function readEdit(p, v) {
+  try { return JSON.parse(await fsp.readFile(editPath(p, v), 'utf8')); } catch { return null; }
+}
+async function versionsOf(p) {
+  const base = path.basename(p) + '.bazzycut';
+  let names = [];
+  try { names = (await fsp.readdir(path.dirname(p))).filter((f) => f.startsWith(base) && f.endsWith('.json')); } catch {}
+  const out = [];
+  for (const f of names) {
+    const v = f === base + '.json' ? '' : f.slice(base.length + 1, -5);
+    const e = await readEdit(p, v);
+    if (e) out.push({ v, name: e.name || (v ? v : 'Main edit'), cuts: e.cuts.length, saved: e.saved, auto: e.auto || null });
+  }
+  return out.sort((a, b) => (a.v === '' ? -1 : b.v === '' ? 1 : String(b.saved).localeCompare(String(a.saved))));
 }
 function cleanCuts(cuts, duration) {
   const c = (Array.isArray(cuts) ? cuts : [])
@@ -260,15 +276,190 @@ const keepsOf = (cuts, duration) => {
   return k.filter((x) => x.end - x.start >= 0.1);
 };
 
+// ── Auto movie: the liveliest stretches of a range, in their real order, cut at natural pauses ─────
+// Content over technical quality: a pixelated, shaky stretch with people talking and laughing beats a
+// clean empty one, so only the junk marks (black, frozen, long silence) count against a stretch.
+async function motionOf(p, st, marks) {
+  const dir = cacheDir(p, st), f = path.join(dir, 'motion.bin');
+  try { return new Uint8Array(await fsp.readFile(f)); } catch {}
+  // timeline pictures (one per THUMB_EVERY s) at 32x18 grey; motion = how much each differs from the one before
+  const raw = await new Promise((resolve, reject) => {
+    const pr = spawn(FFMPEG, ['-hide_banner', '-nostdin', '-loglevel', 'error', '-i', path.join(dir, 'thumbs', '%05d.jpg'),
+      '-vf', 'scale=32:18,format=gray', '-f', 'rawvideo', 'pipe:1']);
+    const bufs = []; pr.stdout.on('data', (d) => bufs.push(d));
+    pr.on('close', (c) => (c === 0 ? resolve(Buffer.concat(bufs)) : reject(new Error('motion scan failed'))));
+  });
+  const n = Math.floor(raw.length / 576), m = new Uint8Array(n);
+  for (let i = 1; i < n; i++) {
+    let d = 0; for (let k = 0; k < 576; k++) d += Math.abs(raw[i * 576 + k] - raw[(i - 1) * 576 + k]);
+    m[i] = Math.min(255, Math.round(d / 576 * 4));
+  }
+  await fsp.writeFile(f, Buffer.from(m));
+  return m;
+}
+
+async function autoMovie(id, from, to, target, style = 'energy') {
+  const p = await fileFor(id);
+  const st = await fsp.stat(p), dir = cacheDir(p, st);
+  let marks; try { marks = JSON.parse(await fsp.readFile(path.join(dir, 'marks.json'), 'utf8')); }
+  catch { throw Object.assign(new Error('Bazzy is still looking through this recording'), { status: 409 }); }
+  const dur = marks.info.duration;
+  from = Math.max(0, Number(from) || 0); to = Math.min(dur, Number(to) || dur); target = Math.max(30, Number(target) || 900);
+  if (to - from < 60) throw Object.assign(new Error('Pick a longer stretch'), { status: 400 });
+  const peaks = new Uint8Array(await fsp.readFile(path.join(dir, 'peaks.bin')));
+  const pps = marks.peaksPerSec, every = marks.thumbEvery;
+  const motion = await motionOf(p, st, marks);
+  const junk = marks.suggestions || [];
+  const junkIn = (a, b) => junk.reduce((s, j) => s + Math.max(0, Math.min(b, j.end) - Math.max(a, j.start)), 0);
+
+  // sound level per second, smoothed over 3 s
+  const secs = Math.ceil(to - from), lvl = new Float32Array(secs);
+  for (let i = 0; i < secs; i++) {
+    let m = 0; const i0 = Math.floor((from + i) * pps);
+    for (let k = i0; k < i0 + pps && k < peaks.length; k++) m = Math.max(m, peaks[k]);
+    lvl[i] = m;
+  }
+  const sm = lvl.map((_, i) => { let s = 0, n = 0; for (let k = i - 1; k <= i + 1; k++) if (k >= 0 && k < secs) { s += lvl[k]; n++; } return s / n; });
+
+  // stretches (energy: 8-25 s, otherwise 12-45 s), each ending at the quietest moment available (a breath, a pause)
+  const [lo, hi] = style === 'energy' ? [8, 25] : [12, 45];
+  const segs = [];
+  for (let a = 0; a < secs - 5;) {
+    let best = Math.min(secs, a + hi), bestV = Infinity;
+    for (let t = a + lo; t <= Math.min(secs, a + hi); t++) { const v = t < secs ? sm[t] : -1; if (v < bestV) { bestV = v; best = t; } }
+    segs.push({ a, b: best }); a = best;
+  }
+  segs.forEach((g, i) => (g.i = i));
+  // score: talk / laughter (how much the sound moves), energy, movement in the picture; junk excluded
+  for (const g of segs) {
+    let s = 0, s2 = 0, n = g.b - g.a;
+    for (let t = g.a; t < g.b; t++) { s += lvl[t]; s2 += lvl[t] * lvl[t]; }
+    const mean = s / n, sd = Math.sqrt(Math.max(0, s2 / n - mean * mean));
+    let mo = 0, mn = 0;
+    for (let k = Math.floor((from + g.a) / every); k <= Math.floor((from + g.b) / every) && k < motion.length; k++) { mo += motion[k]; mn++; }
+    g.sound = mean; g.lively = sd; g.move = mn ? mo / mn : 0;
+    g.junk = junkIn(from + g.a, from + g.b) / n;
+    let quiet = 0; for (let t = g.a; t < g.b; t++) if (lvl[t] < 25) quiet++;
+    g.quiet = quiet / n;
+  }
+  // what each stretch is, from its sound and picture: singing / music holds a level (few gaps), talk comes
+  // in bursts with gaps, a still shot barely moves
+  const med = (k) => { const v = segs.map((g) => g[k]).sort((x, y) => x - y); return v[Math.floor(v.length / 2)] || 0; };
+  const mSound = med('sound'), mMove = med('move');
+  for (const g of segs) {
+    g.kind = g.quiet < 0.12 && g.sound >= mSound ? 'sing' : g.quiet > 0.3 && g.sound > 20 ? 'talk' : 'other';
+    g.still = g.move < Math.max(2, mMove * 0.25);
+  }
+  const rank = (key) => { const v = segs.map((g) => g[key]).sort((x, y) => x - y); return (x) => (v.length < 2 ? 0.5 : v.findIndex((y) => y >= x) / (v.length - 1)); };
+  const rL = rank('lively'), rS = rank('sound'), rM = rank('move');
+  for (const g of segs) {
+    g.score = g.junk > 0.3 ? -1
+      : style === 'energy' ? 0.4 * rS(g.sound) + 0.35 * rM(g.move) + 0.25 * rL(g.lively) + (g.kind === 'sing' ? 0.15 : 0)
+      : 0.45 * rL(g.lively) + 0.3 * rS(g.sound) + 0.25 * rM(g.move);
+  }
+  // energy: talk kept short (8 s at most, and no more than 15% of the movie); still shots cut to a fifth
+  if (style === 'energy') {
+    for (const g of segs) {
+      if (g.kind === 'talk' && g.b - g.a > 8) g.b = g.a + 8;
+      if (g.still && g.kind !== 'sing') g.b = g.a + Math.max(3, Math.round((g.b - g.a) * 0.2));
+    }
+  }
+
+  // best first until the length is reached, then back in real order
+  const picked = []; let total = 0, talk = 0;
+  const taken = new Set();
+  for (const g of [...segs].filter((g) => g.score >= 0).sort((x, y) => y.score - x.score)) {
+    const len = g.b - g.a;
+    // energy: never two neighbouring bites, so every join is a real jump
+    if (style === 'energy' && (taken.has(g.i - 1) || taken.has(g.i + 1))) continue;
+    if (total + len > target + 5) continue;
+    if (style === 'energy' && g.kind === 'talk' && talk + len > target * 0.15) continue;
+    picked.push(g); taken.add(g.i); total += len; if (g.kind === 'talk') talk += len;
+    if (total >= target - 5) break;
+  }
+  picked.sort((x, y) => x.a - y.a);
+  const keeps = [];
+  for (const g of picked) {
+    const k = { start: from + g.a, end: from + g.b, kind: g.kind };
+    const l = keeps[keeps.length - 1];
+    if (l && k.start - l.end < 1) { l.end = k.end; l.kind = k.kind; } else keeps.push(k);
+  }
+  const cuts = []; let t = 0;
+  for (const k of keeps) { if (k.start > t) cuts.push({ start: t, end: k.start }); t = k.end; }
+  if (t < dur) cuts.push({ start: t, end: dur });
+  const kinds = {}; for (const k of keeps) kinds[k.kind] = (kinds[k.kind] || 0) + Math.round(k.end - k.start);
+  return { cuts, keeps, length: keeps.reduce((s, k) => s + k.end - k.start, 0), stretches: segs.length, picked: picked.length, kinds };
+}
+
+// ── Flow export: each part dissolves into the next; a singing part leaves with a reverb + delay tail
+// that rings over the next part's start. Re-encoded (hardware). keeps: [{start, end, kind}]
+async function flowExport(id, keeps, label) {
+  const p = await fileFor(id);
+  const outDir = path.join(path.dirname(p), 'Edits');
+  await fsp.mkdir(outDir, { recursive: true });
+  const base = path.basename(p).replace(VIDEO_EXT, '');
+  let out = path.join(outDir, `${base} - ${label}.mp4`);
+  for (let i = 2; fs.existsSync(out); i++) out = path.join(outDir, `${base} - ${label} (${i}).mp4`);
+  const args = ['-hide_banner', '-nostdin', '-y'];
+  const f = [];
+  const T = keeps.map((k, i) => (i === keeps.length - 1 ? 0 : k.kind === 'sing' ? 1.5 : 0.35));   // overlap after each part
+  keeps.forEach((k, i) => {
+    const len = k.end - k.start, tail = T[i];
+    args.push('-ss', k.start.toFixed(3), '-t', len.toFixed(3), '-i', p);
+    f.push(`[${i}:v]fps=30,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,` +
+      `tpad=stop_mode=clone:stop_duration=${tail},settb=AVTB,setpts=PTS-STARTPTS[v${i}]`);
+    const A = `aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo`;
+    if (k.kind === 'sing' && tail) {
+      // the dry sound fades just before the cut; the last second rings on through echoes and a short reverb
+      f.push(`[${i}:a]${A},asetpts=PTS-STARTPTS,asplit[d${i}][w${i}]`);
+      f.push(`[d${i}]afade=t=out:st=${Math.max(0, len - 0.4).toFixed(3)}:d=0.4,apad=pad_dur=${tail}[dd${i}]`);
+      f.push(`[w${i}]atrim=start=${Math.max(0, len - 1).toFixed(3)},asetpts=PTS-STARTPTS,apad=pad_dur=${tail},` +
+        `aecho=0.8:0.7:220|440|660:0.45|0.3|0.18,aecho=0.8:0.6:37|53|71:0.3|0.25|0.2,afade=t=out:st=0.6:d=${(tail + 0.4).toFixed(2)},` +
+        `adelay=${Math.round(Math.max(0, len - 1) * 1000)}:all=1[t${i}]`);
+      f.push(`[dd${i}][t${i}]amix=inputs=2:normalize=0:duration=first[a${i}]`);
+    } else {
+      f.push(`[${i}:a]${A},asetpts=PTS-STARTPTS,apad=pad_dur=${tail}[a${i}]`);
+    }
+  });
+  // chain: dissolve the pictures, cross the sound
+  let vPrev = 'v0', aPrev = 'a0', L = keeps[0].end - keeps[0].start + T[0];
+  for (let i = 1; i < keeps.length; i++) {
+    const d = T[i - 1], len = keeps[i].end - keeps[i].start + T[i];
+    f.push(`[${vPrev}][v${i}]xfade=transition=fade:duration=${d}:offset=${(L - d).toFixed(3)}[vx${i}]`);
+    f.push(`[${aPrev}][a${i}]acrossfade=d=${d}:c1=tri:c2=tri[ax${i}]`);
+    vPrev = `vx${i}`; aPrev = `ax${i}`; L = L + len - d;
+  }
+  // web loudness (-14 LUFS, peaks under -1.5 dB): show recordings come in quiet
+  f.push(`[${aPrev}]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]`);
+  args.push('-filter_complex', f.join(';'), '-map', `[${vPrev}]`, '-map', '[aout]',
+    '-c:v', 'h264_videotoolbox', '-b:v', '10M', '-profile:v', 'high', '-c:a', 'aac', '-b:a', '256k',
+    '-movflags', '+faststart', '-progress', 'pipe:2', '-stats_period', '1', '-f', 'mp4', out + '.part');
+  const job = { progress: 0, done: false, error: null, file: path.basename(out), mode: 'flow' };
+  exports_.set(id, job);
+  log(`flow export ${path.basename(out)}: ${keeps.length} parts, ${Math.round(L)} s`);
+  const pr = spawn(FFMPEG, args);
+  let tail = '';
+  pr.stderr.on('data', (d) => {
+    tail = (tail + d).slice(-3000);
+    const m = String(d).match(/out_time_us=(\d+)/g);
+    if (m) job.progress = Math.min(0.99, Number(m[m.length - 1].split('=')[1]) / 1e6 / L);
+  });
+  pr.on('close', async (code) => {
+    if (code === 0) { await fsp.rename(out + '.part', out); job.progress = 1; job.done = true; log(`exported ${out}`); }
+    else { job.error = tail.split('\n').filter((l) => l && !l.includes('=')).slice(-2).join(' ') || `ffmpeg ${code}`; job.done = true; log(`flow export failed: ${job.error}`); fsp.rm(out + '.part', { force: true }).catch(() => {}); }
+  });
+  return job;
+}
+
 // ── Export: a new file in "Edits" beside the original ────────────────────────────────────────────
 const exports_ = new Map();   // id → { progress, done, error, file }
 
-async function exportEdit(id, version, mode) {
+async function exportEdit(id, version, mode, v) {
   const cur = exports_.get(id);
   if (cur && !cur.done) throw Object.assign(new Error('An export of this recording is already running'), { status: 409 });
   const p = await fileFor(id);
   const info = await probe(p);
-  const edit = await readEdit(p);
+  const edit = await readEdit(p, v);
   if (!edit) throw Object.assign(new Error('Save an edit first'), { status: 400 });
   const keeps = keepsOf(cleanCuts(edit.cuts, info.duration), info.duration);
   if (!keeps.length) throw Object.assign(new Error('Nothing left to export'), { status: 400 });
@@ -392,7 +583,8 @@ const server = http.createServer(async (req, res) => {
       const info = marks?.info || await probe(p);
       const job = analyses.get(id);
       return send(res, 200, {
-        id, name: path.basename(p), info, marks, edit: await readEdit(p), clock: await readClock(p),
+        id, name: path.basename(p), info, marks, edit: await readEdit(p, u.searchParams.get('v')), clock: await readClock(p),
+        versions: await versionsOf(p),
         analyzing: job && !job.done ? job.progress : null, analyzeError: job?.error || null, export: exports_.get(id) || null,
         preview: fs.existsSync(previewOf(p)) ? 'ready' : proxies.get(id) ? proxies.get(id) : null,
       });
@@ -407,14 +599,31 @@ const server = http.createServer(async (req, res) => {
     if (what === 'edit' && req.method === 'PUT') {
       const b = await body(req);
       const info = await probe(p);
+      const v = u.searchParams.get('v') || '';
       const edit = { app: 'Bazzy Cut', version: 1, source: path.basename(p), duration: info.duration,
-        cuts: cleanCuts(b.cuts, info.duration), name: String(b.name || '').slice(0, 60), saved: new Date().toISOString() };
-      const tmp = p + '.bazzycut.json.tmp';
+        cuts: cleanCuts(b.cuts, info.duration), name: String(b.name || '').slice(0, 60), saved: new Date().toISOString(),
+        ...(b.auto ? { auto: b.auto } : {}) };
+      const target = editPath(p, v), tmp = target + '.tmp';
       await fsp.writeFile(tmp, JSON.stringify(edit, null, 2));
-      await fsp.rename(tmp, p + '.bazzycut.json');
+      await fsp.rename(tmp, target);
       return send(res, 200, { ok: true, edit, keeps: keepsOf(edit.cuts, info.duration) });
     }
-    if (what === 'export' && req.method === 'POST') { const b = await body(req); return send(res, 200, await exportEdit(id, b.name, b.mode === 'exact' ? 'exact' : 'fast')); }
+    if (what === 'export' && req.method === 'POST') { const b = await body(req); return send(res, 200, await exportEdit(id, b.name, b.mode === 'exact' ? 'exact' : 'fast', b.v)); }
+    if (what === 'auto' && req.method === 'POST') { const b = await body(req); return send(res, 200, await autoMovie(id, b.from, b.to, b.length, b.style)); }
+    if (what === 'flow' && req.method === 'POST') {
+      const b = await body(req), e = await readEdit(p, b.v);
+      if (!e?.auto?.keeps?.length) throw Object.assign(new Error('Flow export needs an auto movie version'), { status: 400 });
+      const cur = exports_.get(id); if (cur && !cur.done) throw Object.assign(new Error('An export is already running'), { status: 409 });
+      // the version's current cuts (you may have changed it since Bazzy made it); each part keeps the
+      // kind (singing, talk…) of the auto movie's moment it overlaps most
+      const info = await probe(p);
+      const keeps = keepsOf(cleanCuts(e.cuts, info.duration), info.duration).map((k) => {
+        let best = null, ov = 0;
+        for (const a of e.auto.keeps) { const o = Math.min(k.end, a.end) - Math.max(k.start, a.start); if (o > ov) { ov = o; best = a; } }
+        return { ...k, kind: best?.kind || 'other' };
+      });
+      return send(res, 200, await flowExport(id, keeps, String(b.name || e.name || 'Movie').replace(/[\/\\:*?"<>|]/g, '').slice(0, 60)));
+    }
     return send(res, 404, { error: 'Not found' });
   } catch (e) {
     if (e.code === 'ENOENT') return send(res, 404, { error: 'Not ready' });

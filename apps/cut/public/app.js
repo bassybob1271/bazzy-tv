@@ -26,7 +26,7 @@ async function showLibrary() {
     d.className = 'it';
     d.innerHTML = `<div class="grow"><b></b><span class="dim"></span></div>
       ${it.analyzing != null ? `<span class="tag">analyzing ${Math.round(it.analyzing * 100)}%</span>` : it.analyzed ? '<span class="tag ok">marked</span>' : ''}
-      ${it.hasEdit ? '<span class="tag ed">edit saved</span>' : ''}<span class="tag">${GB(it.size)}</span>`;
+      ${it.isEdit ? '<span class="tag ed">🎬 finished movie</span>' : ''}${it.hasEdit ? '<span class="tag ed">edit saved</span>' : ''}<span class="tag">${GB(it.size)}</span>`;
     d.querySelector('b').textContent = it.name;
     d.querySelector('.dim').textContent = it.folder;
     d.onclick = () => open(it.id);
@@ -48,9 +48,12 @@ let peaks = null, peaksPerSec = 2;
 const thumbs = new Map();  // index → Image
 let dirty = false, saveTimer = null;
 
-async function open(id) {
-  rec = await api(`/api/rec/${id}/info`);
-  history.replaceState(null, '', `?r=${id}`);
+let ver = '';   // the version being edited ('' = main edit)
+async function open(id, v = '') {
+  ver = v;
+  rec = await api(`/api/rec/${id}/info${v ? `?v=${encodeURIComponent(v)}` : ''}`);
+  history.replaceState(null, '', `?r=${id}${v ? `&v=${encodeURIComponent(v)}` : ''}`);
+  fillVersions();
   $('lib').hidden = true; $('ed').hidden = false; $('back').hidden = false;
   $('title').textContent = rec.name;
   cuts = (rec.edit?.cuts || []).map((c) => ({ start: c.start, end: c.end }));
@@ -95,7 +98,7 @@ async function loadMarks() {
   peaksPerSec = rec.marks.peaksPerSec;
   try { peaks = new Uint8Array(await (await fetch(`/api/rec/${rec.id}/peaks`)).arrayBuffer()); } catch {}
   $('anal').innerHTML = '';
-  if (!rec.edit && !cuts.length && !rec.autoDone) {
+  if (!ver && !rec.edit && !cuts.length && !rec.autoDone) {
     rec.autoDone = true;
     const black = (rec.marks.suggestions || []).filter((x) => x.reasons.includes('black'));
     if (black.length) {
@@ -174,7 +177,8 @@ async function save() {
   if (!rec || !dirty) return;
   dirty = false;
   try {
-    await api(`/api/rec/${rec.id}/edit`, { method: 'PUT', body: JSON.stringify({ cuts, name: $('vname').value }) });
+    await api(`/api/rec/${rec.id}/edit${ver ? `?v=${encodeURIComponent(ver)}` : ''}`, { method: 'PUT',
+      body: JSON.stringify({ cuts, name: $('vname').value, ...(rec.edit?.auto ? { auto: rec.edit.auto } : {}) }) });
     $('saved').textContent = 'Saved ' + new Date().toLocaleTimeString();
   } catch (e) { dirty = true; $('saved').textContent = 'Not saved: ' + e.message; }
 }
@@ -455,17 +459,54 @@ tl.onmousemove = (e) => {
   tl.style.cursor = near ? 'ew-resize' : 'crosshair';
 };
 
+// ── Versions and auto movies ──────────────────────────────────────────────────────────────────────
+function fillVersions() {
+  const s = $('ver');
+  s.innerHTML = '';
+  const list = rec.versions?.length ? rec.versions : [{ v: '', name: 'Main edit' }];
+  if (!list.some((x) => x.v === '')) list.unshift({ v: '', name: 'Main edit' });
+  for (const x of list) { const o = document.createElement('option'); o.value = x.v; o.textContent = (x.auto ? '🎬 ' : '') + (x.name || 'Main edit'); s.appendChild(o); }
+  s.value = ver;
+}
+$('ver').onchange = async () => { await save(); open(rec.id, $('ver').value); };
+// "10:20 pm" (needs clock times) or "7:59:44" in the file
+function parseWhen(q) {
+  q = String(q || '').trim().toLowerCase();
+  let m;
+  if ((m = q.match(/^(\d{1,2})(?::(\d\d))?\s*(am|pm)$/))) return offsetAt(Number(m[1]) % 12 + (m[3] === 'pm' ? 12 : 0), Number(m[2] || 0));
+  if ((m = q.match(/^(?:(\d+):)?(\d{1,2}):(\d\d)$/))) return Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+  return null;
+}
+$('aGo').onclick = async () => {
+  const from = parseWhen($('aFrom').value), to = parseWhen($('aTo').value), len = Number($('aLen').value) || 10;
+  if (from == null || to == null || to <= from) { $('aStat').textContent = 'Type times like 10:20 pm and 11:00 pm'; return; }
+  $('aStat').textContent = 'Picking moments…';
+  try {
+    await save();
+    const r = await api(`/api/rec/${rec.id}/auto`, { method: 'POST', body: JSON.stringify({ from, to, length: len * 60, style: $('aStyle').value }) });
+    const name = `${$('aStyle').value === 'energy' ? 'Supercut' : 'Movie'} ${$('aFrom').value}-${$('aTo').value}`.replace(/\s+/g, ' ').slice(0, 60);
+    const v = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '-' + Date.now().toString(36).slice(-4);
+    await api(`/api/rec/${rec.id}/edit?v=${encodeURIComponent(v)}`, { method: 'PUT',
+      body: JSON.stringify({ name, cuts: r.cuts, auto: { keeps: r.keeps, from, to, style: $('aStyle').value, length: len * 60 } }) });
+    $('aStat').textContent = `${r.keeps.length} moments, ${fmt(r.length)}`;
+    await open(rec.id, v);
+    focusRange(from, to);
+  } catch (e) { $('aStat').textContent = e.message; }
+};
+
 // ── Export ────────────────────────────────────────────────────────────────────────────────────────
 async function doExport(mode) {
   await save();
   if (!cuts.length && !confirm('There are no cuts: export a full copy anyway?')) return;
-  try { showExport(await api(`/api/rec/${rec.id}/export`, { method: 'POST', body: JSON.stringify({ name: $('vname').value || 'Edit', mode }) })); pollExport(); }
+  const url = mode === 'flow' ? 'flow' : 'export';
+  try { showExport(await api(`/api/rec/${rec.id}/${url}`, { method: 'POST', body: JSON.stringify({ name: $('vname').value || 'Edit', mode, v: ver }) })); pollExport(); }
   catch (e) { $('xStat').textContent = e.message; }
 }
-$('xFast').onclick = () => doExport('fast'); $('xExact').onclick = () => doExport('exact');
+$('xFast').onclick = () => doExport('fast'); $('xExact').onclick = () => doExport('exact'); $('xFlow').onclick = () => doExport('flow');
 function showExport(x) {
   const busy = x && !x.done;
-  $('xFast').disabled = $('xExact').disabled = !!busy;
+  $('xFast').disabled = $('xExact').disabled = $('xFlow').disabled = !!busy;
+  $('flowRow').hidden = !rec?.edit?.auto;
   if (!x) { $('xStat').textContent = ''; return; }
   $('xStat').innerHTML = x.error ? `Export failed: ${x.error}`
     : x.done ? `✓ Exported to <b>Edits / ${x.file}</b>` : `Exporting ${x.file}… <progress max="1" value="${x.progress}"></progress>`;
@@ -479,5 +520,5 @@ function pollExport() {
 }
 
 // ── Start ─────────────────────────────────────────────────────────────────────────────────────────
-const r = new URLSearchParams(location.search).get('r');
-r ? open(r).catch(() => showLibrary()) : showLibrary();
+const qs = new URLSearchParams(location.search), r = qs.get('r');
+r ? open(r, qs.get('v') || '').catch(() => showLibrary()) : showLibrary();
