@@ -1,4 +1,4 @@
-"""Bazzy Black Switcher: a venue bridge dials in, an operator switches from a phone, strangers can't."""
+"""Bazzy Switch: a venue bridge dials in, an operator switches from a phone, strangers can't."""
 import json
 import os
 import tempfile

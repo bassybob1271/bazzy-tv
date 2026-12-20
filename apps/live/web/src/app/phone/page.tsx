@@ -1,6 +1,6 @@
 "use client";
 /**
- * What a band phone opens when it scans its code in Bazzy Black · 📱 Phones.
+ * What a band phone opens when it scans its code in Bazzy Switch · 📱 Phones.
  * Everything is in the address's #fragment (u = stream address, n = phone name, s = show), which browsers
  * never send to a server. Best: stream straight from this page (BrowserCam, no app). Or copy the address into
  * Larix, or try Larix's own import links.
@@ -39,7 +39,7 @@ export default function PhoneCamera() {
       style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif',
         padding: "max(16px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom))" }}>
       <div className="max-w-[460px] mx-auto flex flex-col gap-4">
-        <div className="text-[12px] font-black tracking-[.3em] text-[#5a5f6b]">BAZZY BLACK</div>
+        <div className="text-[12px] font-black tracking-[.3em] text-[#5a5f6b]">BAZZY SWITCH</div>
         <div>
           <h1 className="text-3xl font-black">📱 You&apos;re {n}</h1>
           {s && <p className="text-[#8b929c] mt-1">{s}</p>}

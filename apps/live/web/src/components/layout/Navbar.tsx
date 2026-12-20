@@ -240,7 +240,7 @@ export function Navbar() {
               {role === "admin" && (
                 <>
                   <Link href="/switcher" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-bold tracking-[.12em] text-white border-b border-white/5">
-                    ◼ BAZZY BLACK <span className="font-normal tracking-normal text-[#B9BDD0]">· Switcher</span>
+                    ◼ BAZZY SWITCH
                   </Link>
                   <Link href="/admin" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm text-white border-b border-white/5">
                     Admin

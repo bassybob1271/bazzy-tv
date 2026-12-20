@@ -5,7 +5,7 @@ Today the **old mini** (Green's Mac mini, M4 16 GB, upstairs by the ATEM) runs e
 | Old mini (streaming) — Tailscale 100.64.112.6 | AI mini (server) — Tailscale 100.83.192.125 |
 |---|---|
 | MediaMTX ingest (RTMP 1935, HLS 8888) | Postgres, Redis, API, workers |
-| Bazzy Black switcher bridge + phones | Bazzy TV, Music, Live, Chat sites, bazzy.tv home |
+| Bazzy Switch bridge + phones | Bazzy TV, Music, Live, Chat sites, bazzy.tv home |
 | Reel, ingest tunnel (ingest.bazzy.tv, switcher.bazzy.tv) | The bazzy-tv tunnel (all web addresses) |
 | BazzyBox (8787) | |
 | LiveKit (meet.bazzy.tv) — stays for now | |

@@ -10,7 +10,7 @@ import { usePathname } from "next/navigation";
 import { useStore } from "@/store/useStore";
 import { BAZZY_TV_URL } from "@/lib/api";
 
-// switcher.bazzy.tv is this same site under the Bazzy Black Switcher's own address
+// switcher.bazzy.tv is this same site under the Bazzy Switch's own address
 const self = () => (window.location.hostname.startsWith("switcher.") ? "switcher" : "live");
 const TRIED = "bz_sso_tried";
 

@@ -80,7 +80,7 @@ class Settings(BaseSettings):
     MUSIC_PREVIEW_SEC: int = 30            # free preview for anyone, before paying
     MUSIC_LOCAL_DIR: str = "/tmp/bazzy_uploads/music"   # where songs and artwork go when B2 isn't configured
     MAZZY_HOSTS: str = "box.bazzy.tv,box.bazzy.io"      # BazzyBox hosts whose Mazzy links can be imported
-    # Bazzy Black Switcher's own address (the Bazzy Live site under another name); empty = LIVE_SITE_URL.
+    # Bazzy Switch's own address (the Bazzy Live site under another name); empty = LIVE_SITE_URL.
     SWITCHER_SITE_URL: str = "https://switcher.bazzy.tv"
 
     # Bazzy Chat meetings run on LiveKit (WebRTC SFU). LIVEKIT_URL is what browsers connect to
@@ -108,7 +108,7 @@ class Settings(BaseSettings):
     # A public address phones can reach from anywhere (cellular or any Wi-Fi), e.g. rtmp://stream.bazzy.tv/live:
     # a DNS-only record to the router, with port 1935 forwarded to the Mac mini. Empty = phones on the studio Wi-Fi only.
     INGEST_RTMP_PUBLIC_URL: str = ""
-    # Where band phones send their cameras for Bazzy Black · Phones (Larix), e.g. rtmp://192.168.1.7/live on
+    # Where band phones send their cameras for Bazzy Switch · Phones (Larix), e.g. rtmp://192.168.1.7/live on
     # the home/studio Wi-Fi. Empty = INGEST_RTMP_PUBLIC_URL, then the first INGEST_RTMP_ALT_URLS, then INGEST_RTMP_URL.
     PHONE_RTMP_URL: str = ""
     LIVE_HLS_BASE: str = "/hls"           # browser path to MediaMTX's HLS server
@@ -130,7 +130,7 @@ class Settings(BaseSettings):
     CREDITS_TICKET_DEFAULT: int = 200     # a show ticket (includes 30 days of replay)
     CREDITS_JOIN_LIVE: int = 100          # join a show already on air (includes replay)
 
-    # Bazzy Black Switcher: the ATEM bridge at a venue (apps/live/switcher) dials in with this key, and
+    # Bazzy Switch: the ATEM bridge at a venue (apps/live/switcher) dials in with this key, and
     # operators switch from live.bazzy.tv/switcher on an iPad or iPhone. Empty = the switcher relay is off.
     SWITCHER_STATION_KEY: str = ""
     # Who may switch besides admins: comma-separated Bazzy account emails (e.g. the venue's director).

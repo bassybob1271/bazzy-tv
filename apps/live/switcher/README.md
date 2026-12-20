@@ -1,4 +1,4 @@
-# Bazzy Black Switcher
+# Bazzy Switch
 
 Switch a Bazzy Live show's ATEM from an iPad or iPhone, from anywhere: **switcher.bazzy.tv** (also live.bazzy.tv/switcher).
 
@@ -30,7 +30,7 @@ when this folder changes on main.
 npm install && npm start      # practice mode: a pretend ATEM, page on http://localhost:8080
 ```
 
-## Bazzy Black · Phones (no ATEM)
+## Bazzy Switch · Phones (no ATEM)
 
 For bands without a $20k Blackmagic setup: 2–8 phones and someone cutting the show from an iPhone.
 
@@ -43,7 +43,7 @@ band phones (Larix) ─▶ MediaMTX live/<show>_cam1…8 ─▶ phones/mixer.py 
 bash ~/"Bazzy TV/bazzy-tv/apps/live/deploy/switcher-bridge.sh" phones     # once: brew installs GStreamer + ffmpeg
 ```
 
-On switcher.bazzy.tv pick **Phones · Bazzy Black**, pick the show, then **📱 Phones** shows a code per
+On switcher.bazzy.tv pick **Phones · Bazzy Switch**, pick the show, then **📱 Phones** shows a code per
 phone: scan it with the phone's Camera, Larix opens set up, press its red button. **GO LIVE** sends the
 mix to the show. The 🔊 SOUND row picks which phone carries the sound (plug one into the board or put it
 by the PA); "Follows picture" switches the sound with the cut. If a phone drops, the show holds its last
