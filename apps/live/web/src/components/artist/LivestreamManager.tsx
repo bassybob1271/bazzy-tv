@@ -326,18 +326,38 @@ export function LivestreamManager() {
       .catch(() => {});
   };
   useEffect(() => { load(); }, []);
+  // Keep the list fresh so the top button turns into Stop show as soon as the stream goes live
+  useEffect(() => { const t = setInterval(() => api.live.mine().then(setShows).catch(() => {}), 10_000); return () => clearInterval(t); }, []);
+  const onAir = shows.find((s) => s.live_state === "on_air");
+  async function stopShow() {
+    if (!onAir) return;
+    if (!confirm(`Stop "${onAir.title}"? Viewers see the end card, and the replay is built from the recording. Stop the stream on the ATEM too.`)) return;
+    try { await api.live.end(onAir.id); load(); } catch (e: any) { alert(e.message ?? "Couldn't stop the show"); }
+  }
 
   return (
     <section>
       <div className="flex items-center justify-between mb-5">
         <h2 className="text-xl font-bold">Your Livestreams</h2>
         <div className="flex flex-wrap gap-2 justify-end">
+        {/* A show on air: the Instant show button becomes Stop show for it */}
+        {onAir ? (
+          <button
+            onClick={stopShow}
+            title={`Ends "${onAir.title}"`}
+            className="text-sm px-4 py-2 rounded-full font-bold text-white hover:brightness-110 transition flex items-center gap-1.5"
+            style={{ background: LIVE_RED }}
+          >
+            <span className="w-2 h-2 rounded-full bg-white animate-pulse" /> ■ Stop show
+          </button>
+        ) : (
         <button
           onClick={() => { setGoingLive(!goingLive); setScheduling(false); }}
           className="text-sm px-4 py-2 rounded-full border border-[#E33B3B]/40 text-[#E33B3B] hover:bg-[#E33B3B]/10 transition-colors"
         >
           {goingLive ? "Cancel" : "+ Instant show"}
         </button>
+        )}
         <button
           onClick={() => { setScheduling(!scheduling); setGoingLive(false); }}
           className="text-sm px-4 py-2 rounded-full border border-[#E33B3B]/40 text-[#E33B3B] hover:bg-[#E33B3B]/10 transition-colors"
