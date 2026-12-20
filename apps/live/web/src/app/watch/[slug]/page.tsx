@@ -226,7 +226,7 @@ export default function WatchPage() {
         const r = rolls.find((x) => x.id === title.id)!;
         return (
           <div className="bg-black">
-            <div className="relative aspect-video w-full max-h-[75vh] mx-auto [container-type:inline-size]">
+            <div className="relative aspect-video mx-auto w-full max-w-[calc((100svh-5rem)*16/9)] [container-type:inline-size]">
               <BarsCard message={r.message} countTo={r.starts_at} />
             </div>
           </div>
@@ -264,16 +264,17 @@ export default function WatchPage() {
       {/* Live player (ATEM feed) */}
       {showPlayer && onAir && (
         <div className="bg-black">
-          <Preroll><LivePlayer title={title} onEnded={() => setShowPlayer(false)} /></Preroll>
+          {/* the whole picture fits in the window, logos and controls included */}
+          <div className="mx-auto w-full max-w-[calc((100svh-5rem)*16/9)]"><Preroll><LivePlayer title={title} onEnded={() => setShowPlayer(false)} /></Preroll></div>
         </div>
       )}
 
       {/* Replay player */}
       {showPlayer && !onAir && title.hls_master_url && (
         <div className="bg-black">
-          <Preroll>
+          <div className="mx-auto w-full max-w-[calc((100svh-5rem)*16/9)]"><Preroll>
             <ReplayPlayer title={title} onComplete={() => setShowPlayer(false)} />
-          </Preroll>
+          </Preroll></div>
         </div>
       )}
 
