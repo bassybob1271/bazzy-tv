@@ -65,7 +65,7 @@ export function Navbar() {
         scrolled ? "bg-[#07070A]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
       }`}
     >
-      <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-2 md:gap-4">
+      <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-1.5 sm:gap-2 md:gap-4">
         {/* Bazzy logo: back to the bazzy.tv home page, on every page of every app */}
         <a
           href={HOME_URL}
@@ -143,7 +143,7 @@ export function Navbar() {
 
         {/* Auth / credits */}
         {isAuthenticated ? (
-          <div className="flex flex-shrink-0 items-center gap-2 md:gap-3">
+          <div className="flex flex-shrink-0 items-center gap-1.5 sm:gap-2 md:gap-3">
             {/* Credit balance: every screen size, right before + Credits */}
             <Link href="/wallet" title="Your credit balance"
                   className={`flex items-center gap-1 md:gap-1.5 text-xs md:text-sm font-mono whitespace-nowrap ${creditColor}`}>
@@ -163,7 +163,7 @@ export function Navbar() {
             <Link
               href="/wallet"
               aria-label="Add credits"
-              className="text-xs px-3 py-1.5 rounded-full bg-[#3DCC7E] text-[#07070A] font-semibold hover:bg-[#5FD995] transition-colors whitespace-nowrap"
+              className="max-sm:hidden text-xs px-3 py-1.5 rounded-full bg-[#3DCC7E] text-[#07070A] font-semibold hover:bg-[#5FD995] transition-colors whitespace-nowrap"
             >
               +<span className="max-sm:hidden"> Credits</span>
             </Link>
