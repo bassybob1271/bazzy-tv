@@ -60,7 +60,7 @@ VIDEO_EXT = (".mp4", ".m4v", ".mkv", ".mov", ".avi", ".mpeg", ".mpg", ".ogv", ".
 BAD_WORDS = ("trailer", "colorized", "colourized", "clip", "excerpt", "scene from", "preview", "remix",
              "mst3k", "rifftrax", "commentary", "reaction")
 
-C, D, H = "classics", "documentary", "horror"
+C, D, H, R = "classics", "documentary", "horror", "romance"
 # (title, year, minutes, category, director, confidence, synopsis)
 FILMS = [
     # ── Famous directors ────────────────────────────────────────────────────
@@ -116,7 +116,7 @@ FILMS = [
      "A Confederate engineer chases his stolen locomotive across enemy lines. Keaton's greatest stunt film."),
     ("All Quiet on the Western Front", 1930, 152, C, "Lewis Milestone", "high",
      "German schoolboys march off to World War I. Best Picture winner."),
-    ("Morocco", 1930, 92, C, "Josef von Sternberg", "high",
+    ("Morocco", 1930, 92, R, "Josef von Sternberg", "high",
      "A cabaret singer and a Foreign Legionnaire in North Africa. Marlene Dietrich and Gary Cooper."),
     ("City Lights", 1931, 87, C, "Charlie Chaplin", "high",
      "The Tramp falls for a blind flower girl. Public domain from Jan 1, 2027."),
@@ -218,6 +218,29 @@ FILMS = [
      "Gangsters smuggling Cuban gold blame their murders on a sea monster, until the monster turns out to be real."),
     ("Night Tide", 1961, 84, H, "Curtis Harrington", "medium",
      "A young sailor (Dennis Hopper) falls for a carnival 'mermaid' who may be the real thing."),
+
+    # ── Romance ─────────────────────────────────────────────────────────────
+    ("Sunrise: A Song of Two Humans", 1927, 94, R, "F. W. Murnau", "high",
+     "A farmer, tempted by a woman from the city, falls back in love with his wife over one day in the city. "
+     "Murnau's silent masterpiece won the first Oscar for Unique and Artistic Production."),
+    ("7th Heaven", 1927, 110, R, "Frank Borzage", "high",
+     "A Paris sewer worker takes in a mistreated girl, and love blooms in his seventh-floor garret until the war comes. "
+     "Janet Gaynor won the first Best Actress Oscar."),
+    ("Lonesome", 1928, 69, R, "Paul Fejos", "high",
+     "Two lonely New York workers meet at Coney Island on the Fourth of July, then lose each other in the crowd."),
+    ("Jane Eyre", 1934, 70, R, "Christy Cabanne", "medium",
+     "Virginia Bruce as the governess and Colin Clive as Rochester in Charlotte Brontë's gothic romance."),
+    ("My Man Godfrey", 1936, 94, R, "Gregory La Cava", "high",
+     "A scatterbrained heiress (Carole Lombard) hires a 'forgotten man' (William Powell) as the family butler. "
+     "Six Oscar nominations."),
+    ("Nothing Sacred", 1937, 77, R, "William A. Wellman", "high",
+     "A newspaper turns a small-town woman (Carole Lombard) dying of radium poisoning into a national sensation, "
+     "except she isn't dying. Fredric March co-stars, in Technicolor."),
+    ("Love Affair", 1939, 88, R, "Leo McCarey", "high",
+     "Two strangers fall in love on an ocean liner and agree to meet atop the Empire State Building in six months. "
+     "Irene Dunne and Charles Boyer in the original of An Affair to Remember."),
+    ("Made for Each Other", 1939, 92, R, "John Cromwell", "high",
+     "A young lawyer (James Stewart) and his bride (Carole Lombard) face money troubles, a meddling mother and a desperate night flight."),
 ]
 
 
@@ -807,7 +830,7 @@ def main():
     ap.add_argument("--rent", type=int, default=0, help="rent price in credits (0 = free)")
     ap.add_argument("--pick", action="append", help='use a specific archive.org item: "Title=identifier"')
     ap.add_argument("--only", action="append", help="just this title (repeatable)")
-    ap.add_argument("--category", choices=[C, D, H], help="just one kind: classics, documentary or horror")
+    ap.add_argument("--category", choices=[C, D, H, R], help="just one kind: classics, documentary, horror or romance")
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--publish", action="store_true")
     ap.add_argument("--remove", action="append", help="take an imported film out (repeatable)")
