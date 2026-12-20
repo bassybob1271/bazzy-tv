@@ -163,8 +163,18 @@ function stats() {
 
 // ── Player ────────────────────────────────────────────────────────────────────────────────────────
 const seek = (t) => { v.currentTime = Math.max(0, Math.min(rec.info.duration - 0.05, t)); draw(); };
-$('play').onclick = () => (v.paused ? v.play() : v.pause());
-v.onplay = () => ($('play').textContent = '❚❚'); v.onpause = () => ($('play').textContent = '▶︎');
+// pressing play inside a cut plays that cut (you went there to see it); skipping resumes after it
+let watching = null;
+const togglePlay = () => {
+  if (v.paused) { watching = cuts.find((c) => v.currentTime >= c.start && v.currentTime < c.end) || null; v.play().catch(() => {}); }
+  else v.pause();
+};
+$('play').onclick = togglePlay;
+// buttons never keep the keyboard focus: otherwise Space both presses the focused button and
+// toggles play, and the two cancel out (play "sticks")
+document.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+const playLabel = () => ($('play').textContent = v.paused ? '▶︎' : v.readyState < 3 ? '…' : '❚❚');
+v.onplay = playLabel; v.onpause = playLabel; v.onplaying = playLabel; v.onwaiting = playLabel; v.oncanplay = playLabel;
 let flashT;
 // file position ↔ wall clock (when the recording has clock times)
 const clockAt = (t) => {
@@ -201,8 +211,9 @@ v.ontimeupdate = () => {
   $('tc').textContent = fmt(v.currentTime, true);
   $('clk').textContent = clockText(v.currentTime);
   if ($('preview').checked && !v.paused) {
-    const c = cuts.find((c) => v.currentTime >= c.start && v.currentTime < c.end - 0.05);
-    if (c) { v.currentTime = c.end; $('cutflash').hidden = false; clearTimeout(flashT); flashT = setTimeout(() => ($('cutflash').hidden = true), 700); }
+    const c = cuts.find((c) => c !== watching && v.currentTime >= c.start && v.currentTime < c.end - 0.05);
+    if (c && c.end >= rec.info.duration - 0.2) { v.pause(); }
+    else if (c) { v.currentTime = c.end; $('cutflash').hidden = false; clearTimeout(flashT); flashT = setTimeout(() => ($('cutflash').hidden = true), 700); }
   }
   // follow the playhead when it leaves the view
   if (!v.paused && (v.currentTime > view[1] || v.currentTime < view[0])) { const w = view[1] - view[0]; view = clampView(v.currentTime - w * 0.1, v.currentTime + w * 0.9); }
@@ -216,8 +227,8 @@ function setRate(r) {
   v.playbackRate = r; v.muted = r > 2;
   for (const b of $('speeds').children) b.classList.toggle('on', Number(b.dataset.r) === r);
 }
-for (const b of $('speeds').children) b.onclick = () => { setRate(Number(b.dataset.r)); if (v.paused) v.play(); };
-const faster = () => { setRate(RATES[Math.min(RATES.length - 1, RATES.indexOf(v.playbackRate) + 1)] || 1); if (v.paused) v.play(); };
+for (const b of $('speeds').children) b.onclick = () => { setRate(Number(b.dataset.r)); if (v.paused) togglePlay(); };
+const faster = () => { setRate(RATES[Math.min(RATES.length - 1, RATES.indexOf(v.playbackRate) + 1)] || 1); if (v.paused) togglePlay(); };
 const slower = () => setRate(RATES[Math.max(0, RATES.indexOf(v.playbackRate) - 1)] || 1);
 
 $('mIn').onclick = () => { markIn = v.currentTime; sel = null; draw(); };
@@ -229,12 +240,12 @@ $('undo').onclick = undo;
 document.addEventListener('keydown', (e) => {
   if ($('ed').hidden || e.target.tagName === 'INPUT') return;
   const k = e.key;
-  if (k === ' ') { e.preventDefault(); v.paused ? v.play() : v.pause(); }
+  if (k === ' ') { e.preventDefault(); if (!e.repeat) togglePlay(); }
   else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); seek(v.currentTime + (k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 60 : 5)); }
   else if (k === 'l' || k === 'L') faster();
   else if (k === 'j' || k === 'J') slower();
   else if (k === 'k' || k === 'K') v.pause();
-  else if (k >= '1' && k <= '5') { setRate(RATES[Number(k) - 1]); if (v.paused) v.play(); }
+  else if (k >= '1' && k <= '5') { setRate(RATES[Number(k) - 1]); if (v.paused) togglePlay(); }
   else if (k === 'i' || k === 'I') $('mIn').onclick();
   else if (k === 'o' || k === 'O') $('mOut').onclick();
   else if (k === 'x' || k === 'X') $('doCut').onclick();
