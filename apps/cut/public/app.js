@@ -60,8 +60,34 @@ async function open(id) {
   v.src = `/api/rec/${id}/media`;
   setTimeout(() => setRate(1));
   if (rec.marks) await loadMarks(); else startAnalysis();
+  watchPreview(id);
   showExport(rec.export);
   stats(); draw();
+}
+
+// the editor plays a small preview copy once it's made (exports still use the original)
+async function watchPreview(id) {
+  let i = await api(`/api/rec/${id}/info`);
+  if (!i.preview && i.marks) { try { await api(`/api/rec/${id}/preview`, { method: 'POST' }); } catch {} i = await api(`/api/rec/${id}/info`); }
+  const tick = async () => {
+    if (!rec || rec.id !== id) return;
+    const x = await api(`/api/rec/${id}/info`);
+    if (x.preview === 'ready') {
+      $('pv').textContent = '';
+      if (!rec.previewOn) {   // switch the player over, keeping the place
+        rec.previewOn = true;
+        const t = v.currentTime, playing = !v.paused, r = v.playbackRate;
+        v.src = `/api/rec/${id}/media?p=1`;
+        v.addEventListener('loadedmetadata', () => { v.currentTime = t; v.playbackRate = r; if (playing) v.play().catch(() => {}); }, { once: true });
+      }
+      return;
+    }
+    if (x.preview && x.preview.error) { $('pv').textContent = 'Preview copy failed: ' + x.preview.error; return; }
+    $('pv').innerHTML = x.preview ? `Making a smooth preview copy… ${Math.round((x.preview.progress || 0) * 100)}%` : '';
+    setTimeout(tick, 5000);
+  };
+  rec.previewOn = i.preview === 'ready';
+  tick();
 }
 
 async function loadMarks() {

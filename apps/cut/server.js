@@ -169,10 +169,45 @@ async function analyze(id) {
         peaksPerSec: PEAKS_PER_SEC, suggestions: suggest(marks, info.duration), raw: marks }));
       job.progress = 1; job.done = true;
       log(`analyzed ${path.basename(p)}: ${marks.length} marks`);
+      makeProxy(id).catch(() => {});
     } catch (e) {
       job.error = e.message; job.done = true;
       log(`analyze failed ${path.basename(p)}: ${e.message}`);
     }
+  });
+  return job;
+}
+
+// ── Preview copy: small and uniform (540p, a key frame every second) so every browser plays it and
+// jumping around at 16x is quick. Only the editor plays it; exports always come from the original.
+const proxies = new Map();   // id → { progress, done, error }
+// kept beside the recording (on the NAS, where there's room), in a hidden .bazzycut folder
+const previewOf = (p) => path.join(path.dirname(p), '.bazzycut', path.basename(p) + '.preview.mp4');
+async function makeProxy(id) {
+  const cur = proxies.get(id);
+  if (cur) return cur;
+  const p = await fileFor(id);
+  const st = await fsp.stat(p);
+  const out = previewOf(p);
+  if (fs.existsSync(out)) return { progress: 1, done: true };
+  await fsp.mkdir(path.dirname(out), { recursive: true });
+  const info = await probe(p);
+  const job = { progress: 0, done: false, error: null };
+  proxies.set(id, job);
+  log(`preview copy of ${path.basename(p)}`);
+  const pr = spawn(FFMPEG, ['-hide_banner', '-nostdin', '-y', '-hwaccel', 'videotoolbox', '-reinit_filter', '0', '-i', p,
+    '-map', '0:v:0', '-map', '0:a:0?', '-vf', 'scale=-2:540,fps=30', '-c:v', 'h264_videotoolbox', '-b:v', '1500k', '-profile:v', 'main',
+    '-g', '30', '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '48000', '-movflags', '+faststart', '-f', 'mp4',
+    '-progress', 'pipe:2', '-stats_period', '2', out + '.part']);
+  let tail = '';
+  pr.stderr.on('data', (d) => {
+    tail = (tail + d).slice(-2000);
+    const m = String(d).match(/out_time_us=(\d+)/g);
+    if (m && info.duration) job.progress = Math.min(0.99, Number(m[m.length - 1].split('=')[1]) / 1e6 / info.duration);
+  });
+  pr.on('close', async (code) => {
+    if (code === 0) { await fsp.rename(out + '.part', out); job.progress = 1; job.done = true; log(`preview copy ready: ${path.basename(p)}`); }
+    else { job.error = tail.split('\n').filter((l) => l && !l.includes('=')).slice(-2).join(' ') || `ffmpeg ${code}`; job.done = true; log(`preview copy failed: ${job.error}`); }
   });
   return job;
 }
@@ -345,7 +380,11 @@ const server = http.createServer(async (req, res) => {
     if (parts[1] !== 'rec' || !/^[a-f0-9]{16}$/.test(parts[2] || '')) return send(res, 404, { error: 'Not found' });
     const id = parts[2], what = parts[3];
     const p = await fileFor(id);
-    if (what === 'media') return stream(req, res, p);
+    if (what === 'media') {
+      const prev = previewOf(p);
+      return stream(req, res, u.searchParams.get('original') !== '1' && fs.existsSync(prev) ? prev : p);
+    }
+    if (what === 'preview' && req.method === 'POST') return send(res, 200, await makeProxy(id));
     if (what === 'info') {
       const st = await fsp.stat(p);
       const dir = cacheDir(p, st);
@@ -355,6 +394,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, {
         id, name: path.basename(p), info, marks, edit: await readEdit(p), clock: await readClock(p),
         analyzing: job && !job.done ? job.progress : null, analyzeError: job?.error || null, export: exports_.get(id) || null,
+        preview: fs.existsSync(previewOf(p)) ? 'ready' : proxies.get(id) ? proxies.get(id) : null,
       });
     }
     if (what === 'peaks') { const st = await fsp.stat(p); return send(res, 200, await fsp.readFile(path.join(cacheDir(p, st), 'peaks.bin')), 'application/octet-stream'); }
