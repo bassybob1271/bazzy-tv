@@ -129,8 +129,12 @@ export function NowLivePreview({ show, roll }: { show: Title; roll?: RunningRoll
   const [joining, setJoining] = useState(false);
   const [muted, setMuted] = useState(true);
   const price = show.join_credits ?? 100;
+  // Not signed in: after 30 s of the box, the box becomes the free sign-up link (back to this show after)
+  const signup = useSignupAfter(30, isAuthenticated);
+  const signupHref = `/auth/register?redirect=${encodeURIComponent(`/watch/${show.slug}?play=1`)}`;
 
   async function join() {
+    if (signup) { router.push(signupHref); return; }
     // Not signed in: straight to the show for the free taster (the player asks for an account after it)
     if (!isAuthenticated) { router.push(`/watch/${show.slug}?play=1`); return; }
     setJoining(true);
@@ -155,6 +159,7 @@ export function NowLivePreview({ show, roll }: { show: Title; roll?: RunningRoll
     <div className="group relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-black/60 [container-type:inline-size]">
       {/* Pre-roll running: the bars and countdown over the picture (the walk-in music still plays) */}
       {roll && <BarsCard message={roll.message} countTo={roll.starts_at} />}
+      {signup && <SignupStrip />}
       <button
         type="button"
         onClick={join}
@@ -194,5 +199,26 @@ export function NowLivePreview({ show, roll }: { show: Title; roll?: RunningRoll
         </div>
       </div>
     </div>
+  );
+}
+
+
+/** True once a visitor who isn't signed in has had the box on screen for `secs` seconds. */
+export function useSignupAfter(secs: number, signedIn: boolean) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (signedIn) { setOn(false); return; }
+    const t = setTimeout(() => setOn(true), secs * 1000);
+    return () => clearTimeout(t);
+  }, [secs, signedIn]);
+  return on && !signedIn;
+}
+
+/** Across the bottom of a home preview box: the whole box is now the free sign-up link. */
+export function SignupStrip() {
+  return (
+    <span className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-[#3DCC7E] text-black text-center font-bold leading-tight px-2 py-1.5 text-[11px] md:text-sm">
+      Click here to create your Bazzy account, free
+    </span>
   );
 }
