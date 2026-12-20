@@ -168,6 +168,18 @@ class Camera:
             self.stop()
             self.schedule_retry()
 
+    def check(self):
+        """Every few seconds: a phone's reader that died without telling us (ffmpeg gone, no retry queued)
+        is restarted, so a phone that reconnects always comes back into the mix."""
+        if not self.url:
+            return
+        dead = self.proc is None or self.proc.poll() is not None
+        if dead and self.retry_id is None:
+            if self.proc is not None or self.pipe is not None:
+                log(f"cam{self.n}: reader stopped; reconnecting")
+            self.stop()
+            self.start()
+
     def schedule_retry(self):
         if self.url and self.retry_id is None:
             self.retry_id = GLib.timeout_add(RETRY_MS, self.start)
@@ -191,6 +203,7 @@ class Camera:
 class Mixer:
     def __init__(self):
         self.cams = [Camera(self, n) for n in range(1, MAX_CAMS + 1)]
+        GLib.timeout_add_seconds(5, self.check_cams)
         self.program = 1
         self.audio_pin = 0          # 0 = sound follows the picture
         self.ftb = False
@@ -233,6 +246,14 @@ class Mixer:
         self.pipe.set_state(Gst.State.PLAYING)
         self.show_only(self.program)
         self.apply_audio()
+
+    def check_cams(self):
+        for c in self.cams:
+            try:
+                c.check()
+            except Exception as e:   # a watchdog must never stop the mixer
+                log(f"cam{c.n}: check failed ({e})")
+        return True
 
     # ── picture ──────────────────────────────────────────────────────────────────────────────────
     def layer_alpha(self, n, a):
