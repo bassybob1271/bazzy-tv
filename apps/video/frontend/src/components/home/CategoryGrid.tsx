@@ -12,7 +12,7 @@ const START_AT = 90;   // seconds into the film, past titles and logos
 type Box = { label: string; target: string; rail?: keyof HomeRails; color: string };
 const BOXES: Box[] = [
   { label: "Live Music",      target: "bazzy-live",         color: "#E33B3B" },
-  { label: "Concerts",        target: "rail-live_concerts", rail: "live_concerts", color: "#3DCC7E" },
+  { label: "Anime",           target: "rail-anime",         rail: "anime",         color: "#FF5FA2" },
   { label: "Documentary",     target: "rail-documentary",   rail: "documentary",   color: "#4FB3FF" },
   { label: "True Crime",      target: "rail-crime",         rail: "crime",         color: "#B0B6C8" },
   { label: "Horror",          target: "rail-horror",        rail: "horror",        color: "#C0392B" },

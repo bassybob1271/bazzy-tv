@@ -10,7 +10,7 @@ import { useStore } from "@/store/useStore";
 type Dest = "live_concerts" | "films";
 const FILM_CATEGORIES: [string, string][] = [
   ["new_releases", "New Releases"], ["documentary", "Documentary"], ["crime", "True Crime"], ["horror", "Horror"],
-  ["comedy", "Comedy"], ["romance", "Romance"], ["classics", "Classics"],
+  ["comedy", "Comedy"], ["romance", "Romance"], ["classics", "Classics"], ["anime", "Anime"],
 ];
 const BOX_URL = process.env.NEXT_PUBLIC_BOX_URL || "https://box.bazzy.tv";
 

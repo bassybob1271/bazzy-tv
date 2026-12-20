@@ -32,6 +32,7 @@ class ContentCategory(str, enum.Enum):
     COMEDY       = "comedy"
     VINTAGE_TV   = "vintage_tv"
     CLASSICS     = "classics"     # public-domain features by famous directors
+    ANIME        = "anime"
     # Bazzy Live shows
     CONCERTS       = "concerts"
     ALBUM_RELEASES = "album_releases"
