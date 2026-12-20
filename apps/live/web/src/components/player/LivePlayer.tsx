@@ -9,7 +9,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
-import { api, Title } from "@/lib/api";
+import { api, Title, Roll } from "@/lib/api";
+import { BarsCard } from "./BarsCard";
 import { LIVE_RED } from "@/lib/live";
 
 const RETRY_MS = 5000;
@@ -22,6 +23,16 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
   const [message, setMessage] = useState("");
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(true);
+  // Pre-roll / post-roll from the show (the engineer runs the pre-roll from the switcher)
+  const [roll, setRoll] = useState<Partial<Roll>>({});
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 500);
+    const poll = setInterval(() => { api.live.playback(title.id).then((pb) => setRoll({ preroll: pb.preroll, postroll: pb.postroll })).catch(() => {}); }, 8000);
+    return () => { clearInterval(t); clearInterval(poll); };
+  }, [title.id]);
+  const pre = roll.preroll;
+  const prerollUp = !!pre?.on && (!pre.starts_at || new Date(pre.starts_at).getTime() > now);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -58,6 +69,7 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
         return;
       }
       if (cancelled) return;
+      setRoll({ preroll: pb.preroll, postroll: pb.postroll });
       if (pb.live_state === "ended") { setStatus("ended"); onEnded?.(); return; }
       if (pb.live_state !== "on_air" || !pb.hls_url) { scheduleRetry(); return; }
 
@@ -127,7 +139,7 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
   };
 
   return (
-    <div className="relative bg-black aspect-video w-full rounded-lg overflow-hidden group">
+    <div className="relative bg-black aspect-video w-full rounded-lg overflow-hidden group [container-type:inline-size]">
       <video
         ref={videoRef}
         className="w-full h-full object-contain"
@@ -150,12 +162,19 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
         <span className="text-white text-sm font-semibold drop-shadow">{title.title}</span>
       </div>
 
-      {status !== "playing" && (
+      {/* Pre-roll: bars + message + countdown over the picture; the stream's sound (walk-in music) plays on */}
+      {prerollUp && status !== "ended" && (
+        <BarsCard message={pre!.message} countTo={pre!.starts_at} />
+      )}
+      {/* Post-roll: the show has ended */}
+      {status === "ended" && (
+        <BarsCard message={roll.postroll?.message || "THANKS FOR WATCHING"} note="The replay will appear on this page." />
+      )}
+
+      {status !== "playing" && status !== "ended" && !prerollUp && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 text-center p-6">
           {status === "error" ? (
             <p className="text-sm text-white">{message}</p>
-          ) : status === "ended" ? (
-            <p className="text-sm text-white">This livestream has ended. The replay will appear on this page.</p>
           ) : (
             <>
               <div className="w-10 h-10 rounded-full border-2 border-white/20 border-t-white animate-spin" />
@@ -168,7 +187,7 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
       )}
 
       {status === "playing" && (
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4 flex items-center gap-4 text-white text-sm
+        <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 to-transparent p-4 flex items-center gap-4 text-white text-sm
                         opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
           <button onClick={togglePlay} className="text-lg px-1" aria-label={paused ? "Play" : "Pause"}>{paused ? "▶" : "⏸"}</button>
           <button onClick={goLive} className="text-xs font-bold px-2 py-1 rounded border border-white/30 hover:bg-white/10">Jump to live</button>

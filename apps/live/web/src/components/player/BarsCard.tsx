@@ -1,0 +1,45 @@
+"use client";
+/**
+ * Pre-roll / post-roll card on the Live player: the colour bars looping, a black band across the middle with
+ * the message and (before the show) a countdown to the start time in SMPTE style, hours:minutes:seconds:frames.
+ * It only covers the picture: whatever sound the stream carries (the walk-in music from the desk) plays on.
+ */
+import { useEffect, useState } from "react";
+
+const FPS = 30;
+const two = (n: number) => String(n).padStart(2, "0");
+
+export function smpte(ms: number) {
+  ms = Math.max(0, ms);
+  const s = Math.floor(ms / 1000), f = Math.floor((ms % 1000) / (1000 / FPS));
+  return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}:${two(f)}`;
+}
+
+export function BarsCard({ message, countTo, note }: { message: string; countTo?: string | null; note?: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!countTo) return;
+    let id = 0;
+    const tick = () => { setNow(Date.now()); id = requestAnimationFrame(tick); };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [countTo]);
+  const target = countTo ? new Date(countTo).getTime() : NaN;
+
+  return (
+    <div className="absolute inset-0 z-10 bg-black overflow-hidden pointer-events-none select-none">
+      <video src="/brand/bars-loop.mp4" autoPlay muted loop playsInline className="absolute inset-0 w-full h-full object-cover" />
+      <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[26%] bg-black flex flex-col items-center justify-center gap-[3%] text-center px-4">
+        <div className="text-white font-extrabold tracking-wide leading-none text-[clamp(14px,4.2cqw,56px)]">
+          {message}
+        </div>
+        {!isNaN(target) && (
+          <div className="font-mono font-bold leading-none tabular-nums text-[#F5C842] text-[clamp(26px,8.5cqw,120px)]">
+            {smpte(target - now)}
+          </div>
+        )}
+        {note && <div className="text-white/70 text-[clamp(11px,1.8cqw,22px)]">{note}</div>}
+      </div>
+    </div>
+  );
+}

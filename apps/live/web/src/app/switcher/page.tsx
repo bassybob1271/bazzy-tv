@@ -12,6 +12,7 @@ import Link from "next/link";
 import Hls from "hls.js";
 import qrcode from "qrcode-generator";
 import { ShowMode } from "@/components/switcher/ShowMode";
+import { PrerollPanel, usePreroll } from "@/components/switcher/Preroll";
 import { useStore } from "@/store/useStore";
 
 type Source = { input: number; label: string; type: "camera" | "iphone" | "ptz" | "other"; previewUrl: string; phone?: number; sub?: string };
@@ -199,6 +200,7 @@ export default function SwitcherPage() {
   const [feeds, setFeeds] = useState<Feed[]>([]);
   const [shows, setShows] = useState<Show[]>([]);
   const [addingPhones, setAddingPhones] = useState(false);
+  const [prerollOpen, setPrerollOpen] = useState(false);
   const [bigQr, setBigQr] = useState<number | null>(null);
   // a live phone tapped: its picture pops up big for a few seconds
   const [peek, setPeek] = useState<Source | null>(null);
@@ -353,6 +355,14 @@ export default function SwitcherPage() {
   const camOn = (input: number, phone?: number) =>
     phone ? !!hy?.cams?.[String(phone)] : !phones || !!state.cams?.[String(input)];
   const curShow = shows.find((s) => s.id === (state.show?.id ?? state.hybrid?.showId));
+  // Pre-roll (bars + countdown on viewers' players): any cut to a camera takes it off
+  const preroll = usePreroll();
+  const lastProgram = useRef<number | null | undefined>(undefined);
+  useEffect(() => {
+    const p = state.program ?? null;
+    if (lastProgram.current !== undefined && p !== lastProgram.current && preroll.running.length) preroll.stopAll();
+    lastProgram.current = p;
+  }, [state.program]); // eslint-disable-line react-hooks/exhaustive-deps
   // Names the night in show mode: the phones' own show, or the one show on air (with several, leave it blank)
   const onAir = shows.filter((s) => s.live_state === "on_air");
   const onAirTitle = (phones ? curShow?.title : onAir.length === 1 ? onAir[0]!.title : "") ?? "";
@@ -458,6 +468,8 @@ export default function SwitcherPage() {
             {recording ? "● REC" : "REC"}
           </Pill>
         )}
+        {token && <Pill on={preroll.running.length > 0} onClick={() => { preroll.load(); setPrerollOpen(true); }}>
+          🎞 <span className="max-sm:hidden">{preroll.running.length ? "PRE-ROLL ON" : "Pre-roll"}</span></Pill>}
         {token && <ShowMode token={token} rolling={streaming} title={onAirTitle} onError={flash} />}
         <Pill on={streaming} busy={streamBusy} onClick={() => { if (streaming && !confirm("Stop the live stream?")) return; send({ type: "stream", on: !streaming }); }}>
           {streaming ? "● ON AIR" : streamBusy ? (phones ? "GOING LIVE…" : "STREAM…") : phones ? "GO LIVE" : "STREAM"}
@@ -616,6 +628,8 @@ export default function SwitcherPage() {
           onSave={(next) => { send({ type: "sources", data: { sources: next } }); setEditing(false); }}
         />
       )}
+
+      {prerollOpen && <PrerollPanel shows={preroll.shows} load={preroll.load} onClose={() => setPrerollOpen(false)} onError={flash} />}
 
       {toast && (
         <div className="fixed left-1/2 -translate-x-1/2 bottom-[max(24px,env(safe-area-inset-bottom))] z-[120] px-4 py-2.5 rounded-xl text-sm font-semibold text-white shadow-2xl" style={{ background: C.pgm }}>

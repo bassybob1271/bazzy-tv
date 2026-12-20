@@ -236,6 +236,7 @@ async def my_livestreams(
             "synopsis": t.synopsis, "category": t.category, "poster_url": t.poster_url, "is_free": t.is_free,
             "rent_credits": t.rent_credits, "view_count": t.view_count,
             "on_slider": bool(t.on_slider),
+            "preroll_on": bool(t.preroll_on), "preroll_message": t.preroll_message, "postroll_message": t.postroll_message,
             "ingest": ingest_info(t) if t.playback_id else None,
         }
         for t in rows
@@ -503,6 +504,43 @@ async def set_on_slider(
     return {"on_slider": t.on_slider}
 
 
+class PrerollReq(BaseModel):
+    on: bool
+    message: Optional[str] = Field(None, max_length=120)
+    starts_at: Optional[datetime] = None          # the countdown counts to this (moves the show's start time)
+    postroll_message: Optional[str] = Field(None, max_length=120)
+
+
+@router.post("/{title_id}/preroll")
+async def set_preroll(
+    title_id: str,
+    req: PrerollReq,
+    current_user: User = Depends(get_creator_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Run (or stop) the pre-roll on Bazzy Live's player: the colour bars, the message and a countdown to
+    the show time. Viewers see it instead of the stage feed until the countdown reaches zero (then the
+    show plays by itself if it's on air) or the engineer stops it."""
+    t = _owned_show((await db.execute(select(Title).where(Title.id == title_id))).scalar_one_or_none(), current_user)
+    if not t.live_state:
+        raise HTTPException(404, "Livestream not found")
+    if req.message is not None:
+        t.preroll_message = req.message.strip() or None
+    if req.postroll_message is not None:
+        t.postroll_message = req.postroll_message.strip() or None
+    if req.starts_at is not None and t.live_state != LiveState.ENDED:
+        t.starts_at = req.starts_at
+    t.preroll_on = req.on and t.live_state != LiveState.ENDED
+    await db.commit()
+    return _roll(t)
+
+
+def _roll(t: Title) -> dict:
+    return {"preroll": {"on": bool(t.preroll_on), "message": t.preroll_message or "GET READY FOR BAZZY",
+                        "starts_at": t.starts_at},
+            "postroll": {"message": t.postroll_message or "THANKS FOR WATCHING"}}
+
+
 @router.post("/{title_id}/restore")
 async def restore_livestream(
     title_id: str,
@@ -594,13 +632,13 @@ async def playback(
 
     if t.live_state == LiveState.ENDED:
         return {"live_state": "ended", "hls_url": _replay_url(t, current_user), "token": None,
-                "replay_state": t.replay_state}
+                "replay_state": t.replay_state, **_roll(t)}
     if t.live_state == LiveState.SCHEDULED:
-        return {"live_state": "scheduled", "starts_at": t.starts_at, "hls_url": None, "token": None}
+        return {"live_state": "scheduled", "starts_at": t.starts_at, "hls_url": None, "token": None, **_roll(t)}
 
     if live_cdn.enabled():
         # Through Bunny: the signed address is the pass (checked at Bunny's edge), so no extra token.
-        return {"live_state": "on_air", "hls_url": live_cdn.show_url(t.playback_id), "token": None}
+        return {"live_state": "on_air", "hls_url": live_cdn.show_url(t.playback_id), "token": None, **_roll(t)}
 
     token = jwt.encode(
         {
@@ -614,6 +652,7 @@ async def playback(
         "live_state": "on_air",
         "hls_url": f"{settings.LIVE_HLS_BASE}/live/{t.playback_id}/index.m3u8",
         "token": token,
+        **_roll(t),
     }
 
 
