@@ -43,6 +43,8 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
   const [track, setTrack] = useState("");
   const [center, setCenter] = useState<{ lat: number; lng: number; label: string } | null>(null);
   const [miles, setMiles] = useState<number>(100);
+  // Picking a city from either box's list: same as tapping it on the map
+  const pickCity = (c: FanCity) => { setCenter({ lat: c.lat, lng: c.lng, label: c.city }); map.current?.flyTo([c.lat, c.lng], 6); };
   const [err, setErr] = useState("");
   const [sentKey, setSentKey] = useState(0);
   const [mapReady, setMapReady] = useState(false);
@@ -220,10 +222,9 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
       )}
 
       {!demoLogin && <div className="grid lg:grid-cols-2 gap-6">
-        <MessageFans center={center} miles={miles} areaName={areaName} track={track} tracks={tracks} onSent={() => { load(); setSentKey((k) => k + 1); }} />
-        <PresaleForm center={center} miles={miles} areaName={areaName} onMade={load} cities={data?.cities ?? []}
-          onCity={(c) => { setCenter({ lat: c.lat, lng: c.lng, label: c.city }); map.current?.flyTo([c.lat, c.lng], 6); }}
-          onMiles={setMiles} />
+        <MessageFans center={center} miles={miles} areaName={areaName} track={track} tracks={tracks} onSent={() => { load(); setSentKey((k) => k + 1); }}
+          cities={data?.cities ?? []} onCity={pickCity} onMiles={setMiles} onClear={() => setCenter(null)} />
+        <PresaleForm center={center} miles={miles} areaName={areaName} onMade={load} cities={data?.cities ?? []} onCity={pickCity} onMiles={setMiles} />
       </div>}
 
       {!demoLogin && <SentMessages key={sentKey} />}
@@ -317,8 +318,9 @@ function LiveBar({ live, totals, scoped }: { live: LiveCounter | null; totals?: 
   );
 }
 
-function MessageFans({ center, miles, areaName, track, tracks, onSent }: {
-  center: { lat: number; lng: number } | null; miles: number; areaName: string; track: string; tracks: { id: string; title: string }[]; onSent: () => void;
+function MessageFans({ center, miles, areaName, track, tracks, onSent, cities, onCity, onMiles, onClear }: {
+  center: Area; miles: number; areaName: string; track: string; tracks: { id: string; title: string }[]; onSent: () => void;
+  cities: FanCity[]; onCity: (c: FanCity) => void; onMiles: (m: number) => void; onClear: () => void;
 }) {
   const [text, setText] = useState("");
   const [askTour, setAskTour] = useState(true);
@@ -347,6 +349,8 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent }: {
 
   return (
     <Card title="Message your listeners" sub={`To their Bazzy inbox, ${where}${song ? `, who played “${song}”` : ""}. Fans can turn these off.`}>
+      <WhereControls cities={cities} center={center} miles={miles} onCity={onCity} onMiles={onMiles} onClear={onClear}
+                     cityLabel="Send to" emptyLabel="Everywhere (all listeners)" />
       <textarea rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className={`${inputCls} resize-none`}
                 placeholder="Say hello, thank them for listening, tell them what's next…" />
       <label className="mt-3 flex items-start gap-2 text-sm text-[#D6D8E2]">
@@ -369,30 +373,58 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent }: {
   );
 }
 
-/** Unlocked cities (gold at 10,000 listeners, platinum at 100,000) first, then every other city with listeners. */
-function TourCityPicker({ cities, value, onPick }: { cities: FanCity[]; value: string; onPick: (c: FanCity) => void }) {
-  const key = (c: FanCity) => `${c.city}|${c.region ?? ""}|${c.country ?? ""}`;
+/** Where a message or a tour reaches, without touching the map: a city list (unlocked cities first, gold at
+ *  10,000 listeners and platinum at 100,000, then every other city with listeners) and the reach in miles.
+ *  Both boxes share one area with the map, so picking in either (or tapping the map, or ◯ Circle) moves them all. */
+type Area = { lat: number; lng: number; label: string } | null;
+const cityKey = (c: FanCity) => `${c.city}|${c.region ?? ""}|${c.country ?? ""}`;
+
+function WhereControls({ cities, center, miles, onCity, onMiles, onClear, cityLabel, emptyLabel }: {
+  cities: FanCity[]; center: Area; miles: number; onCity: (c: FanCity) => void; onMiles: (m: number) => void;
+  onClear?: () => void; cityLabel: string; emptyLabel: string;
+}) {
   const sorted = [...cities].sort((a, b) => b.listeners - a.listeners);
   const unlocked = sorted.filter((c) => c.listeners >= 10_000);
   const others = sorted.filter((c) => c.listeners < 10_000).slice(0, 200);
   const label = (c: FanCity) => `${c.listeners >= 100_000 ? "💿 " : c.listeners >= 10_000 ? "🏆 " : ""}${c.city}${c.region ? `, ${c.region}` : ""} · ${c.listeners.toLocaleString()}`;
+  // The list shows whatever area is set: a listed city, or "area on the map" for a tap or a drawn circle
+  const match = center ? cities.find((c) => Math.abs(c.lat - center.lat) < 0.01 && Math.abs(c.lng - center.lng) < 0.01) : undefined;
+  const value = !center ? "" : match ? cityKey(match) : "map";
   return (
-    <select className={inputCls} value={value}
-            onChange={(e) => { const c = cities.find((x) => key(x) === e.target.value); if (c) onPick(c); }}>
-      <option value="">Pick a city…</option>
-      {unlocked.length > 0 && <optgroup label="Unlocked cities">{unlocked.map((c) => <option key={key(c)} value={key(c)}>{label(c)}</option>)}</optgroup>}
-      {others.length > 0 && <optgroup label={unlocked.length ? "Other cities with listeners" : "Cities with listeners"}>{others.map((c) => <option key={key(c)} value={key(c)}>{label(c)}</option>)}</optgroup>}
-    </select>
+    <div className="grid sm:grid-cols-[1fr_190px] gap-3 mb-3">
+      <Field label={cityLabel} hint={cities.length ? "Unlocked cities first" : undefined}>
+        {cities.length ? (
+          <select className={inputCls} value={value}
+                  onChange={(e) => {
+                    if (e.target.value === "") { onClear?.(); return; }
+                    const c = cities.find((x) => cityKey(x) === e.target.value); if (c) onCity(c);
+                  }}>
+            <option value="">{emptyLabel}</option>
+            {value === "map" && <option value="map">Area picked on the map{center?.label ? ` · ${center.label}` : ""}</option>}
+            {unlocked.length > 0 && <optgroup label="Unlocked cities">{unlocked.map((c) => <option key={cityKey(c)} value={cityKey(c)}>{label(c)}</option>)}</optgroup>}
+            {others.length > 0 && <optgroup label={unlocked.length ? "Other cities with listeners" : "Cities with listeners"}>{others.map((c) => <option key={cityKey(c)} value={cityKey(c)}>{label(c)}</option>)}</optgroup>}
+          </select>
+        ) : <p className="text-sm text-[#7A7F96] py-2">No listener cities yet.</p>}
+      </Field>
+      <Field label="Reach (miles)" hint="100 mi minimum">
+        <div className="flex gap-2">
+          <select className={`${inputCls} font-mono`} value={RADII.includes(miles) ? String(miles) : "custom"} disabled={!center}
+                  onChange={(e) => { if (e.target.value !== "custom") onMiles(Number(e.target.value)); }}>
+            {RADII.map((r) => <option key={r} value={r}>{r.toLocaleString()} mi</option>)}
+            <option value="custom">Custom</option>
+          </select>
+          <input type="number" min={100} max={12500} step={25} className={`${inputCls} font-mono w-24`} value={miles} disabled={!center}
+                 onChange={(e) => { const v = Number(e.target.value); if (v) onMiles(Math.min(12500, Math.max(100, v))); }} aria-label="Reach in miles" />
+        </div>
+      </Field>
+    </div>
   );
 }
 
 function PresaleForm({ center, miles, areaName, onMade, cities, onCity, onMiles }: {
-  center: { lat: number; lng: number } | null; miles: number; areaName: string; onMade: () => void;
+  center: Area; miles: number; areaName: string; onMade: () => void;
   cities: FanCity[]; onCity: (c: FanCity) => void; onMiles: (m: number) => void;
 }) {
-  const [picked, setPicked] = useState("");
-  // Picking on the map (tap a city or drag a circle) clears the list choice unless it's the same city
-  useEffect(() => { if (!center) setPicked(""); }, [center]);
   const [f, setF] = useState({ city: "", venue: "", show_date: "", price: 2500, goal: 100, capacity: "" as number | "", days: 30, note: "" });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -412,24 +444,7 @@ function PresaleForm({ center, miles, areaName, onMade, cities, onCity, onMiles 
 
   return (
     <Card title="Tour presale" sub="Sell the show before you book it. Fans' credits are held; hit the goal and it's on and you're paid. Miss it and everyone's refunded automatically.">
-      {/* Where: pick a city from the list (no map needed) and set the reach; tapping the map or ◯ Circle also works */}
-      <div className="grid sm:grid-cols-[1fr_190px] gap-3 mb-3">
-        <Field label="Tour city" hint={cities.length ? "Unlocked cities first" : undefined}>
-          {cities.length ? <TourCityPicker cities={cities} value={picked} onPick={(c) => { setPicked(`${c.city}|${c.region ?? ""}|${c.country ?? ""}`); onCity(c); }} />
-            : <p className="text-sm text-[#7A7F96] py-2">No listener cities yet.</p>}
-        </Field>
-        <Field label="Reach (miles)" hint="100 mi minimum">
-          <div className="flex gap-2">
-            <select className={`${inputCls} font-mono`} value={RADII.includes(miles) ? String(miles) : "custom"}
-                    onChange={(e) => { if (e.target.value !== "custom") onMiles(Number(e.target.value)); }}>
-              {RADII.map((r) => <option key={r} value={r}>{r.toLocaleString()} mi</option>)}
-              <option value="custom">Custom</option>
-            </select>
-            <input type="number" min={100} max={12500} step={25} className={`${inputCls} font-mono w-24`} value={miles}
-                   onChange={(e) => { const v = Number(e.target.value); if (v) onMiles(Math.min(12500, Math.max(100, v))); }} aria-label="Reach in miles" />
-          </div>
-        </Field>
-      </div>
+      <WhereControls cities={cities} center={center} miles={miles} onCity={onCity} onMiles={onMiles} cityLabel="Tour city" emptyLabel="Pick a city…" />
       {!center ? <p className="text-sm text-[#B9BDD0]">Pick a tour city above, tap one on the map, or press ◯ Circle and drag out an area.</p> : (
         <div className="space-y-3">
           <div className="grid sm:grid-cols-2 gap-3">
