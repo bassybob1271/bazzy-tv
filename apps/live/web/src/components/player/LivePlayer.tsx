@@ -154,6 +154,12 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
         className="absolute right-2 bottom-12 sm:right-3 sm:bottom-16 md:right-5 md:bottom-20 w-[42px] sm:w-[54px] md:w-[72px] opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
 
 
+      {/* Greenhouse logo (white), bottom left, through the whole show; the bars card carries its own */}
+      {!(prerollUp && status !== "ended") && status !== "ended" && (
+        <img src="/brand/greenhouse-white.png" alt="" aria-hidden="true" draggable={false}
+          className="absolute left-2 bottom-12 sm:left-3 sm:bottom-16 md:left-5 md:bottom-20 w-[42px] sm:w-[54px] md:w-[72px] opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
+      )}
+
       {/* LIVE badge */}
       <div className="absolute top-4 left-4 flex items-center gap-2">
         <span className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-black text-white" style={{ background: LIVE_RED }}>

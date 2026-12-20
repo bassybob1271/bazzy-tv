@@ -29,6 +29,9 @@ export function BarsCard({ message, countTo, note }: { message: string; countTo?
   return (
     <div className="absolute inset-0 z-10 bg-black overflow-hidden pointer-events-none select-none">
       <video src="/brand/bars-loop.mp4" autoPlay muted loop playsInline className="absolute inset-0 w-full h-full object-cover" />
+      {/* Greenhouse logo (white), lower left over the red bar */}
+      <img src="/brand/greenhouse-white.png" alt="" draggable={false}
+        className="absolute left-[2.1%] bottom-[4.6%] w-[12.5%] drop-shadow-[0_0_6px_rgba(0,0,0,0.35)]" />
       <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[26%] bg-black flex flex-col items-center justify-center gap-[3%] text-center px-4">
         <div className="text-white font-extrabold tracking-wide leading-none text-[clamp(14px,4.2cqw,56px)]">
           {message}
