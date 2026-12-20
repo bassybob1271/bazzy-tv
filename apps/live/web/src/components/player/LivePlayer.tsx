@@ -200,7 +200,7 @@ export function LivePlayer({ title, onEnded }: { title: Title; onEnded?: () => v
       {/* Greenhouse logo (white), bottom left, through the whole show; the bars card carries its own */}
       {!(prerollUp && status !== "ended") && status !== "ended" && (
         <img src="/brand/greenhouse-white.png" alt="" aria-hidden="true" draggable={false}
-          className="absolute left-2 bottom-12 sm:left-3 sm:bottom-16 md:left-5 md:bottom-20 w-[42px] sm:w-[54px] md:w-[72px] opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
+          className="absolute left-2 bottom-12 sm:left-3 sm:bottom-16 md:left-5 md:bottom-20 w-[34px] sm:w-[44px] md:w-[58px] opacity-80 pointer-events-none select-none z-20 drop-shadow-[0_0_6px_rgba(0,0,0,0.6)]" />
       )}
 
       {/* LIVE badge */}
