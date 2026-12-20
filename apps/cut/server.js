@@ -10,6 +10,7 @@ const http = require('http');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
+const os = require('os');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 
@@ -452,6 +453,7 @@ async function flowExport(id, keeps, label) {
 }
 
 // ── Export: a new file in "Edits" beside the original ────────────────────────────────────────────
+const PREROLL_DIR = process.env.PREROLL_DIR || path.join(os.homedir(), 'Bazzy TV', 'pre-roll');
 const exports_ = new Map();   // id → { progress, done, error, file }
 // still-shot finder and the energy supercut (smart.js)
 const S = require('./smart')({ FFMPEG, CACHE, VIDEO_EXT, fileFor: (id) => fileFor(id), probe, cacheDir, log });
@@ -563,6 +565,9 @@ const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://x');
     const parts = u.pathname.split('/').filter(Boolean);   // api / rec / :id / what
+    // pre-roll: the bars loop for the countdown page (countdown.html), from PREROLL_DIR
+    if (u.pathname === '/preroll/bars.mp4') return stream(req, res, path.join(PREROLL_DIR, 'bars-10s.mp4'));
+    if (u.pathname === '/countdown') { res.writeHead(302, { Location: '/countdown.html' + u.search }); return res.end(); }
     if (parts[0] !== 'api') {
       const f = path.join(__dirname, 'public', u.pathname === '/' ? 'index.html' : path.normalize(u.pathname).replace(/^(\.\.[\/\\])+/, ''));
       if (!f.startsWith(path.join(__dirname, 'public'))) return send(res, 404, 'Not found', 'text/plain');
