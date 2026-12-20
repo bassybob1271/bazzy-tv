@@ -34,3 +34,6 @@ canvas { display: block; width: 100%; background: var(--panel); border-radius: 6
 .speeds button.on { background: #f5c14b; color: #000; border-color: #f5c14b; }
 #play { min-width: 44px; } .tc { display: inline-block; }
 #clk { min-width: 70px; }
+.player:fullscreen { max-height: none; border-radius: 0; aspect-ratio: auto; }
+.player:fullscreen video { object-fit: contain; }
+.player video { cursor: zoom-in; } .player:fullscreen video { cursor: zoom-out; }

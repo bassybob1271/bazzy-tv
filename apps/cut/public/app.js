@@ -196,6 +196,12 @@ const togglePlay = () => {
   else v.pause();
 };
 $('play').onclick = togglePlay;
+// double-click the picture: full screen (the keys keep working); Esc comes back to the editor
+const playerBox = document.querySelector('.player');
+v.ondblclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else (playerBox.requestFullscreen || playerBox.webkitRequestFullscreen).call(playerBox);
+};
 // buttons never keep the keyboard focus: otherwise Space both presses the focused button and
 // toggles play, and the two cancel out (play "sticks")
 document.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
