@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bazzy Black · Phones — the mixer.
+"""Bazzy Switch · Phones — the mixer.
 
 Phones stream to Bazzy Live with Larix (live/<show>_cam1 … _cam8 on this Mac's MediaMTX). This mixes
 them into the show's program (live/<show>?key=…), so a band needs no ATEM: just phones, and someone

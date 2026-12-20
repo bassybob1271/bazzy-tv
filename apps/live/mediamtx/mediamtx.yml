@@ -50,7 +50,7 @@ paths:
     runOnReady: ""
     runOnReadyRestart: no
     runOnNotReady: ""
-  # Bazzy Black · Phones: band phones (Larix) feeding the mixer on this Mac. The show itself is the mix,
+  # Bazzy Switch · Phones: band phones (Larix) feeding the mixer on this Mac. The show itself is the mix,
   # so the cameras aren't recorded and don't take the show on air.
   "~^live/[a-f0-9]+_cam[1-8]$":
     record: no

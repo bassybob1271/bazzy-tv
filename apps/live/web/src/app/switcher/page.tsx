@@ -1,6 +1,6 @@
 "use client";
 /**
- * Bazzy Black Switcher — run the venue ATEM from an iPad or iPhone.
+ * Bazzy Switch — run the venue ATEM from an iPad or iPhone.
  *
  * The page talks to the Bazzy API (/api/v1/switcher/control); the ATEM bridge on the Mac mini
  * (apps/live/switcher) dials the same API, so this works from anywhere, cellular included.
@@ -22,7 +22,7 @@ type SwState = {
   program?: number | null; preview?: number | null; inTransition?: boolean; transitionStyle?: number;
   ftb?: boolean; ftbInTransition?: boolean; streaming?: number | null; recording?: number | null;
   inputs?: Record<string, { longName?: string; shortName?: string }>;
-  // Bazzy Black · Phones
+  // Bazzy Switch · Phones
   cams?: Record<string, boolean>; audio?: number; output?: string; show?: { id: string; title: string; pid: string } | null;
   // 📷 camera control values the ATEM reports, per input: { "2": { "0.3": [0.6] } }
   ccu?: Record<string, Record<string, (number | boolean)[]>>;
@@ -386,7 +386,7 @@ export default function SwitcherPage() {
       <Shell>
         <Gate title={denied === "signin" ? "Your sign-in has expired" : "This account can't switch"}>
           <p className="text-sm text-[#8b929c] mt-2 max-w-sm">
-            {denied === "signin" ? "Sign in again to keep switching." : "Bazzy Black is for Bazzy admins and the show's operators. Ask an admin to add your email."}
+            {denied === "signin" ? "Sign in again to keep switching." : "Bazzy Switch is for Bazzy admins and the show's operators. Ask an admin to add your email."}
           </p>
           <Link href="/auth/login?redirect=%2Fswitcher" className="inline-block mt-4 px-5 py-2.5 rounded-full bg-white text-black font-bold">Sign in</Link>
           <a href="https://bazzy.tv/about/black/" className="block mt-4 text-sm text-[#8b929c] hover:text-white">About</a>
@@ -658,7 +658,7 @@ function Gate({ title, children }: { title: string; children?: React.ReactNode }
   return (
     <div className="flex-1 grid place-items-center text-center">
       <div>
-        <div className="text-[13px] font-black tracking-[.3em] text-[#5a5f6b] mb-3">BAZZY BLACK</div>
+        <div className="text-[13px] font-black tracking-[.3em] text-[#5a5f6b] mb-3">BAZZY SWITCH</div>
         <h2 className="text-2xl font-bold">{title}</h2>
         {children}
       </div>
@@ -982,7 +982,7 @@ function BigQR({ show, n, name, onClose }: { show: Show; n: number; name?: strin
     <div className="fixed inset-0 z-[130] bg-black grid place-items-center p-4" onClick={onClose}>
       <div className="flex flex-col items-center gap-4 w-full max-w-[640px]" onClick={(e) => e.stopPropagation()}>
         <div className="text-center">
-          <div className="text-[13px] font-black tracking-[.3em] text-[#5a5f6b]">BAZZY BLACK</div>
+          <div className="text-[13px] font-black tracking-[.3em] text-[#5a5f6b]">BAZZY SWITCH</div>
           <div className="text-3xl sm:text-4xl font-black mt-1">📱 {(name || `Phone ${n}`).toUpperCase()}</div>
           <div className="text-sm text-[#8b929c] mt-1">{show.title}: scan with the phone&apos;s Camera app and follow the steps on the phone</div>
         </div>

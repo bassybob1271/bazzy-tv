@@ -1,11 +1,11 @@
 #!/bin/bash
-# On the Mac mini: run the Bazzy Black Switcher bridge, so the ATEM cabled to this Mac can be switched
+# On the Mac mini: run the Bazzy Switch bridge, so the ATEM cabled to this Mac can be switched
 # from live.bazzy.tv/switcher on an iPad or iPhone, from anywhere.
 #
 #   bash ~/"Bazzy TV/bazzy-tv/apps/live/deploy/switcher-bridge.sh"              set up and start (and at every login)
 #   ATEM_IP=192.168.1.240 bash …/switcher-bridge.sh                             same, with the ATEM's address
 #   bash …/switcher-bridge.sh status | logs | stop
-#   bash …/switcher-bridge.sh phones [status|logs|stop]  Bazzy Black · Phones: band phones (Larix) mixed on
+#   bash …/switcher-bridge.sh phones [status|logs|stop]  Bazzy Switch · Phones: band phones (Larix) mixed on
 #                                                         this Mac, no ATEM (installs GStreamer + ffmpeg with brew)
 #   PHONES_BUS_INPUT=5 bash …/switcher-bridge.sh          Hybrid: the phones become buttons on the ATEM switcher,
 #                                                         through this Mac's second screen cabled into ATEM input 5
@@ -40,7 +40,7 @@ case "${1:-}" in
   status) curl -s -m 3 "http://127.0.0.1:${PORT:-8080}/health" && echo || echo "✗ bridge not running"; tail -n 5 "$LOG" 2>/dev/null; exit 0 ;;
 esac
 
-echo "▸ Bazzy Black ${PHONES:+· Phones }bridge on $(scutil --get ComputerName 2>/dev/null || hostname)"
+echo "▸ Bazzy Switch ${PHONES:+· Phones }bridge on $(scutil --get ComputerName 2>/dev/null || hostname)"
 mkdir -p "$DATA" "$(dirname "$PLIST")" "$(dirname "$LOG")"
 
 # 1. Node.js
@@ -95,7 +95,7 @@ KEY="$(awk -F= '$1=="SWITCHER_STATION_KEY"{print substr($0, index($0,"=")+1)}' "
 if [ -z "$KEY" ]; then
   KEY="$(openssl rand -hex 24)"
   grep -q '^SWITCHER_STATION_KEY=' "$ENVF" && sed -i '' "s/^SWITCHER_STATION_KEY=.*/SWITCHER_STATION_KEY=$KEY/" "$ENVF" || printf 'SWITCHER_STATION_KEY=%s\n' "$KEY" >> "$ENVF"
-  grep -q '^SWITCHER_OPERATORS=' "$ENVF" || printf '# Bazzy Black Switcher: who may switch besides admins (comma-separated emails)\nSWITCHER_OPERATORS=\n' >> "$ENVF"
+  grep -q '^SWITCHER_OPERATORS=' "$ENVF" || printf '# Bazzy Switch: who may switch besides admins (comma-separated emails)\nSWITCHER_OPERATORS=\n' >> "$ENVF"
   chmod 600 "$ENVF"
   echo "  Restarting the API with the new switcher key…"
   (cd "$ROOT/apps/video" && docker compose -p bazzy-video up -d --force-recreate api >/dev/null 2>&1) && ok "API restarted" || warn "Restart the API yourself: cd apps/video && docker compose -p bazzy-video up -d --force-recreate api"
@@ -168,7 +168,7 @@ cat > "$PLIST" <<PL
     <key>BAZZY_SWITCHER_URL</key><string>$(xml "$SWITCHER_WS")</string>
     <key>SWITCHER_STATION_KEY</key><string>$KEY</string>
     <key>STATION_NAME</key><string>${STATION_NAME:-$([ -n "$PHONES" ] && echo phones || echo mac-mini)}</string>
-    <key>STATION_LABEL</key><string>$(xml "${STATION_LABEL:-$([ -n "$PHONES" ] && echo "Phones · Bazzy Black" || echo "Mac mini · ATEM")}")</string>
+    <key>STATION_LABEL</key><string>$(xml "${STATION_LABEL:-$([ -n "$PHONES" ] && echo "Phones · Bazzy Switch" || echo "Mac mini · ATEM")}")</string>
     <key>SOURCES_FILE</key><string>$(xml "$DATA/$([ -n "$PHONES" ] && echo phones-sources.json || echo sources.json)")</string>
     <key>MODE</key><string>$([ -n "$PHONES" ] && echo phones || echo atem)</string>
     <key>PHONES_BUS_INPUT</key><string>${HYB:-0}</string>
@@ -203,7 +203,7 @@ fi
 cat <<EOF
 
 Switch from an iPad or iPhone: https://switcher.bazzy.tv  (or live.bazzy.tv/switcher), signed in as an admin${PHONES:+
-  Phones: pick "Phones · Bazzy Black" at the top, pick the show, then 📱 Phones shows a code for each band phone.}
+  Phones: pick "Phones · Bazzy Switch" at the top, pick the show, then 📱 Phones shows a code for each band phone.}
   iPad/iPhone Safari → Share → Add to Home Screen: it opens full screen like an app.
   More operators: add their Bazzy emails to SWITCHER_OPERATORS in apps/video/.env, then restart the API.
 On this Mac's network without internet: http://$(ipconfig getifaddr en0 2>/dev/null || echo "<this Mac>"):${PORT:-8080}

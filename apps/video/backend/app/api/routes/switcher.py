@@ -1,4 +1,4 @@
-"""Bazzy Black Switcher — run a venue's ATEM from live.bazzy.tv/switcher on an iPad or iPhone.
+"""Bazzy Switch — run a venue's ATEM from live.bazzy.tv/switcher on an iPad or iPhone.
 
     iPad / iPhone ──wss──▶ /switcher/control ─┐                  ┌─▶ /switcher/station ◀──wss── bridge ──UDP 9910──▶ ATEM
     (signed-in operator)                      └── Redis pub/sub ─┘   (dials out from the venue Mac,
@@ -559,7 +559,7 @@ def phone_rtmp_url() -> str:
 
 @router.get("/shows")
 async def shows(current_user: User = Depends(get_current_user)):
-    """Bazzy Black · Phones: open shows to mix, each with a watch pass (for the phone tiles) and the
+    """Bazzy Switch · Phones: open shows to mix, each with a watch pass (for the phone tiles) and the
     Larix links that make a phone camera 1, 2, 3… of that show."""
     role = getattr(current_user.role, "value", current_user.role)
     if role != "admin" and (current_user.email or "").lower() not in _operator_emails():

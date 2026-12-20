@@ -6,7 +6,7 @@
 # What uses the secret, and gets the new one here:
 #   apps/video/.env (MEDIAMTX_HOOK_SECRET) → the API, restarted
 #   MediaMTX on this Mac (its config and hooks are rewritten from .env), restarted
-#   the Bazzy Black phones bridge, if it's set up, restarted
+#   the Bazzy Switch phones bridge, if it's set up, restarted
 #   the preview reel reads .env each time, so it needs nothing
 # Cameras, the ATEM and stream keys don't use this secret: nothing to change on them.
 export PATH="/opt/homebrew/bin:/usr/local/bin:/Applications/Docker.app/Contents/Resources/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -46,7 +46,7 @@ else
   echo "  (no streaming server running on this Mac: it reads the new secret when it starts)"
 fi
 
-# 5. Bazzy Black phones bridge, if it's set up, carries the secret in its launch settings
+# 5. Bazzy Switch phones bridge, if it's set up, carries the secret in its launch settings
 if [ -f "$HOME/Library/LaunchAgents/tv.bazzy.switcher.phones.plist" ]; then
   bash "$REPO/apps/live/deploy/switcher-bridge.sh" phones >/dev/null 2>&1 && ok "Phones bridge restarted" || bad "Phones bridge didn't restart: bash apps/live/deploy/switcher-bridge.sh phones"
 fi

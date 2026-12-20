@@ -1,4 +1,4 @@
-// Bazzy Black Switcher — the ATEM bridge.
+// Bazzy Switch — the ATEM bridge.
 //
 // Runs on the Mac that's cabled to the ATEM (the Mac mini). It talks to the switcher over the LAN
 // (UDP 9910, atem-connection) and dials OUT to the Bazzy API, so operators can switch from
@@ -20,7 +20,7 @@
 //   STATION_NAME          short id, e.g. mac-mini;  STATION_LABEL  shown to operators, e.g. "Mac mini · ATEM"
 //   SOURCES_FILE          where the input labels are saved (default ./sources.json)
 //   PORT (8080), LOCAL_UI (on|off)
-//   MODE                  atem (default) or phones: Bazzy Black · Phones mixes band phones (Larix) on this Mac
+//   MODE                  atem (default) or phones: Bazzy Switch · Phones mixes band phones (Larix) on this Mac
 //                         instead of driving an ATEM (needs GStreamer + ffmpeg, see phones/mixer.py)
 //   MULTIVIEW             ATEM mode: auto (default) | off | a camera device name or number. The ATEM's USB webcam
 //                         output (set to Multiview) shown live on the iPad/iPhone switcher, ~5 frames a second
@@ -71,7 +71,7 @@ function saveSources(data) {
 }
 
 // ---------- camera control (CCU) ----------
-// Bazzy Black's 📷 Camera panel sends the same camera commands as ATEM Software Control: the ATEM passes
+// Bazzy Switch's 📷 Camera panel sends the same camera commands as ATEM Software Control: the ATEM passes
 // them to the camera on that input over its cable (Blackmagic camera control protocol). Values the ATEM
 // reports back are kept per input, so the panel shows where each camera is.
 //   {type:"camera", input:2, cat:0, param:3, kind:"float", values:[0.6]}   iris (normalised) on camera 2
@@ -193,7 +193,7 @@ function mockSwitcher(onChange) {
   };
 }
 
-// Bazzy Black · Phones: no ATEM. Band phones stream to Bazzy Live with Larix (live/<show>_cam1…8) and
+// Bazzy Switch · Phones: no ATEM. Band phones stream to Bazzy Live with Larix (live/<show>_cam1…8) and
 // phones/mixer.py mixes them into the show on this Mac. Same commands as the ATEM, plus "show" (which show
 // to mix, sent by the API with its stream key) and "audio" (which phone carries the sound; 0 = follows the picture).
 function phonesSwitcher(onChange) {
@@ -299,7 +299,7 @@ function phonesSwitcher(onChange) {
     const FFPLAY = process.env.FFPLAY || (fs.existsSync('/opt/homebrew/bin/ffplay') ? '/opt/homebrew/bin/ffplay' : 'ffplay');
     player = spawn(FFPLAY, ['-hide_banner', '-loglevel', 'error', '-fflags', 'nobuffer', '-flags', 'low_delay', '-framedrop', '-an',
       '-noborder', '-alwaysontop', '-left', String(scr.left), '-top', String(scr.top), '-x', String(Math.round(scr.w)), '-y', String(Math.round(scr.h)),
-      '-window_title', 'Bazzy Black Phones', `${BUS_URL}?fifo_size=1000000&overrun_nonfatal=1`], { stdio: ['ignore', 'ignore', 'inherit'] });
+      '-window_title', 'Bazzy Switch Phones', `${BUS_URL}?fifo_size=1000000&overrun_nonfatal=1`], { stdio: ['ignore', 'ignore', 'inherit'] });
     st.display = `on ${scr.name}`;
     console.log(`[phones] display: full screen on "${scr.name}"`);
     onChange();
@@ -700,7 +700,7 @@ function connectUplink() {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Bazzy Black bridge "${STATION_NAME}" (${MODE === 'phones' ? 'PHONES mixer' : ATEM_IP ? 'ATEM ' + ATEM_IP : 'MOCK mode'})`);
+  console.log(`Bazzy Switch bridge "${STATION_NAME}" (${MODE === 'phones' ? 'PHONES mixer' : ATEM_IP ? 'ATEM ' + ATEM_IP : 'MOCK mode'})`);
   if (LOCAL_UI) console.log(`  LAN page: http://0.0.0.0:${PORT}`);
   console.log(`  Bazzy: ${UPLINK || 'off (set BAZZY_SWITCHER_URL)'}`);
   connectUplink();

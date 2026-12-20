@@ -9,7 +9,7 @@ One account, one wallet and one storage layer, shared by all five.
 | **Bazzy Video** | Co-op streaming site — rent, buy, filmmakers keep 80% | [`apps/video`](apps/video) | `bazzyvideo` | Working: FastAPI + Next.js + Docker, B2 upload → HLS → playback |
 | **Bazzy Live** | Live events and streams | [`apps/live`](apps/live) | `bazzylive` | Running from the `Stowage` repo (`Stowage/apps/live`) — to be imported here |
 | **BazzyBox** | No-lock-in file storage for filmmakers and musicians | [`apps/box`](apps/box) | `bazzybox` | Running from the `Stowage` repo (its root) — to be imported here |
-| **Bazzy Black** | Switcher: run the ATEM from an iPad or iPhone at switcher.bazzy.tv | [`apps/live/switcher`](apps/live/switcher) | — | Built: bridge on the Mac mini + page on Bazzy Live |
+| **Bazzy Switch** | Switcher: run the ATEM from an iPad or iPhone at switcher.bazzy.tv | [`apps/live/switcher`](apps/live/switcher) | — | Built: bridge on the Mac mini + page on Bazzy Live |
 | **Bazzy Chat** | Zoom/Meet-style video meetings, on Bazzy Live's engine + LiveKit | [`apps/chat`](apps/chat) | — | Built: Next.js site + meetings API; needs LiveKit keys to switch on |
 | **Bazzy Music** | Releases with full credits, publishing and splits; fans pay per listen and everyone on the record is paid at once | [`apps/music`](apps/music) | `bazzyvideo` (`music/`) | Built: Next.js site + music API; needs the tunnel entry to switch on |
 

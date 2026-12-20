@@ -761,7 +761,7 @@ CAM_RE = re.compile(r"^([a-f0-9]+)_cam([1-8])$")
 
 
 def _parse_cam(path: str) -> tuple[Optional[str], Optional[int]]:
-    """live/<playback_id>_cam3 → (id, 3): a band phone feeding Bazzy Black · Phones (not the show itself)."""
+    """live/<playback_id>_cam3 → (id, 3): a band phone feeding Bazzy Switch · Phones (not the show itself)."""
     parts = (path or "").strip("/").split("/")
     m = CAM_RE.match(parts[1]) if len(parts) == 2 and parts[0] == "live" else None
     return (m.group(1), int(m.group(2))) if m else (None, None)
@@ -789,7 +789,7 @@ async def mediamtx_auth(request: Request, db: AsyncSession = Depends(get_db)):
         raise HTTPException(401, "Not allowed")
     cam_pid, cam_n = _parse_cam(body.get("path", ""))
     if cam_pid:
-        # A phone camera for Bazzy Black · Phones: it publishes with the show's own key; the mixer on
+        # A phone camera for Bazzy Switch · Phones: it publishes with the show's own key; the mixer on
         # this Mac and the switcher's operators (with a watch pass for the show) may read it.
         t = (await db.execute(select(Title).where(Title.playback_id == cam_pid))).scalar_one_or_none()
         if not t or t.status != ContentStatus.LIVE or t.live_state == LiveState.ENDED:

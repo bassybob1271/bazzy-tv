@@ -2,7 +2,7 @@
   "name": "bazzy-black-switcher",
   "version": "1.1.0",
   "private": true,
-  "description": "Bazzy Black Switcher: ATEM bridge for live.bazzy.tv/switcher",
+  "description": "Bazzy Switch: ATEM bridge for live.bazzy.tv/switcher",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
