@@ -38,10 +38,10 @@ export function ReelPreview({ onChange }: { onChange?: (up: boolean) => void }) 
         <PreviewVideo src={SRC} muted={muted} />
         <img src="/brand/bazzy-bug.png" alt="" className="pointer-events-none absolute right-2 bottom-2 md:right-2.5 md:bottom-2.5 w-9 md:w-12 opacity-80 z-10" />
       </div>
-      <p className="mt-2 flex items-center gap-2 text-[11px] md:text-xs text-white/80 [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
-        <span className="px-1.5 py-0.5 rounded font-black text-white bg-white/20 backdrop-blur">⏪ REPLAY</span>
-        Past concerts · off air right now
-        <span className="ml-auto [text-shadow:none]"><SoundBubble muted={muted} onToggle={() => setMuted((m) => !m)} /></span>
+      <p className="mt-2 flex items-center gap-2 text-[11px] md:text-xs text-white/80 whitespace-nowrap [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+        <span className="shrink-0 px-1.5 py-0.5 rounded font-black text-white bg-white/20 backdrop-blur">⏪ REPLAY</span>
+        <span className="min-w-0 truncate">Past concerts<span className="hidden md:inline"> · off air right now</span></span>
+        <span className="ml-auto shrink-0 [text-shadow:none]"><SoundBubble muted={muted} onToggle={() => setMuted((m) => !m)} /></span>
       </p>
     </div>
   );
