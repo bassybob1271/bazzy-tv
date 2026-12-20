@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import func, select
 from pydantic import BaseModel, EmailStr
 from app.db.database import get_db
 from app.models.models import User, UserRole, FilmmakerProfile
@@ -53,9 +53,10 @@ class TokenResponse(BaseModel):
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
 async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
-    existing = await db.execute(select(User).where(User.email == req.email))
+    req.email = req.email.strip().lower()
+    existing = await db.execute(select(User).where(func.lower(User.email) == req.email))
     if existing.scalar_one_or_none():
-        raise HTTPException(400, "Email already registered")
+        raise HTTPException(400, "That email already has a Bazzy account. Sign in, or use Forgot password? to get back in.")
 
     user = User(
         id=str(uuid.uuid4()),
@@ -111,10 +112,12 @@ async def resend_verification(user: User = Depends(get_current_user)):
 
 @router.post("/token", response_model=TokenResponse)
 async def login(form: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(User).where(User.email == form.username, User.is_active == True))
+    # Capitals and stray spaces don't matter (phones capitalise the first letter)
+    email = form.username.strip().lower()
+    result = await db.execute(select(User).where(func.lower(User.email) == email, User.is_active == True))
     user = result.scalar_one_or_none()
     if not user or not verify_password(form.password, user.hashed_password):
-        raise HTTPException(status_code=401, detail="Incorrect email or password")
+        raise HTTPException(status_code=401, detail="That email and password don't match. Check for typos, or tap Forgot password? and we'll email you a link to get in.")
 
     token = create_access_token({"sub": user.id, "role": user.role})
     return TokenResponse(access_token=token, user_id=user.id, role=user.role)

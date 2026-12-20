@@ -44,7 +44,7 @@ function Forgot() {
               )}
               <form onSubmit={submit} className="space-y-4">
                 <input
-                  type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email"
+                  type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email"
                   className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FF8A3D] transition-colors"
                 />
                 <button disabled={state === "sending"} className="w-full py-3 rounded-xl bg-[#FF8A3D] text-[#07070A] font-semibold disabled:opacity-60">
