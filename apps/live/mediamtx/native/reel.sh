@@ -64,6 +64,12 @@ mkdir -p "$READY" "$PL_DIR"
 
 FF=""
 for f in /opt/homebrew/bin/ffmpeg /usr/local/bin/ffmpeg "$(command -v ffmpeg 2>/dev/null)"; do [ -n "$f" ] && [ -x "$f" ] && FF=$f && break; done
+# Labels need an ffmpeg with drawtext (Homebrew's lacks it); use one that has it when there is one.
+if ! "$FF" -hide_banner -filters 2>/dev/null | grep -q ' drawtext '; then
+  for f in "$HOME/bin/ffmpeg" /opt/homebrew/opt/ffmpeg-full/bin/ffmpeg; do
+    [ -x "$f" ] && "$f" -hide_banner -filters 2>/dev/null | grep -q ' drawtext ' && { FF=$f; break; }
+  done
+fi
 log() { echo "$(date '+%Y/%m/%d %H:%M:%S') $*" >> "$LOG"; }
 
 case "$MODE" in
@@ -129,7 +135,12 @@ else
 fi
 VF="scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=24,format=yuv420p"
 SHAPE=169hq # in the clip file names, so older clips (4:3, or silent) are re-made once
-FP="${FF%ffmpeg}ffprobe"; [ -x "$FP" ] || FP=""
+# The sound check needs ffprobe. The ffmpeg that draws labels may have none beside it, so any ffprobe will do
+# (it only reads the video's streams); without one, has_audio asks ffmpeg instead.
+FP=""
+for f in "${FF%ffmpeg}ffprobe" /opt/homebrew/bin/ffprobe /usr/local/bin/ffprobe "$(command -v ffprobe 2>/dev/null)"; do
+  [ -n "$f" ] && [ -x "$f" ] && { FP=$f; break; }
+done
 # Clips keep their sound (AAC stereo); a video with no sound gets a silent track so every clip matches.
 AUD=(-c:a aac -b:a 192k -ar 48000 -ac 2)   # music matters: full-quality stereo
 safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-80; }
@@ -139,13 +150,37 @@ safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-80; }
 FONT=""
 for f in "/System/Library/Fonts/Supplemental/Arial Bold.ttf" "/Library/Fonts/Arial Bold.ttf" "/System/Library/Fonts/Helvetica.ttc"; do [ -f "$f" ] && { FONT=$f; break; }; done
 LBL=""
-if [ "${REEL_LABELS:-1}" = 1 ] && [ -n "$FONT" ] && "$FF" -hide_banner -filters 2>/dev/null | grep -q ' drawtext '; then LBL="-lb"; fi
-LABEL_TXT="${TMPDIR:-/tmp}/bazzy-reel-label.txt"
-clip_label() { local n="${1%.*}"; n=$(printf '%s' "$n" | sed -E 's/^[0-9]+[[:space:]]*[-._)]*[[:space:]]*//; s/_/ /g'); printf '%s' "${n:-$1}" | cut -c1-40; }
+if [ "${REEL_LABELS:-1}" = 1 ] && [ -n "$FONT" ] && "$FF" -hide_banner -filters 2>/dev/null | grep -q ' drawtext '; then LBL="-lb2"; fi
+# MTV-style label, lower left, for the first ~9 s of each clip, from the file name "Artist_Song.mp4":
+# the artist in bold, the song in italics underneath (only the first underscore splits, so "Jay-Z_Song Name"
+# works), then the venue line. A leading track number ("03 - ") is dropped. No underscore: just the artist.
+VENUE="${REEL_VENUE-LIVE AT THE GREENHOUSE · BROOKLYN}"
+FONT_B="$FONT"; FONT_I="$FONT"; FONT_R="$FONT"
+for f in "/System/Library/Fonts/Supplemental/Arial Italic.ttf" "/Library/Fonts/Arial Italic.ttf"; do [ -f "$f" ] && { FONT_I=$f; break; }; done
+for f in "/System/Library/Fonts/Supplemental/Arial.ttf" "/Library/Fonts/Arial.ttf"; do [ -f "$f" ] && { FONT_R=$f; break; }; done
+LABEL_A="${TMPDIR:-/tmp}/bazzy-reel-artist.txt"; LABEL_S="${TMPDIR:-/tmp}/bazzy-reel-song.txt"; LABEL_V="${TMPDIR:-/tmp}/bazzy-reel-venue.txt"
+clip_stem() { local n="${1%.*}"; n=$(printf '%s' "$n" | sed -E 's/^[0-9]+[[:space:]]*[-.)]*[[:space:]]+//'); printf '%s' "${n:-$1}"; }
+# Fade in at 0.6 s, out by 9.6 s
+FADE="alpha='if(lt(t,0.6),0,if(lt(t,1.2),(t-0.6)/0.6,if(lt(t,9),1,if(lt(t,9.6),(9.6-t)/0.6,0))))'"
 clip_vf() {
   [ -n "$LBL" ] || { printf '%s' "$VF"; return; }
-  clip_label "$1" > "$LABEL_TXT"
-  printf "%s,drawtext=fontfile='%s':textfile='%s':fontsize=22:fontcolor=white:shadowcolor=black@0.8:shadowx=1:shadowy=1:x=14:y=h-th-14" "$VF" "$FONT" "$LABEL_TXT"
+  local n artist song
+  n=$(clip_stem "$1")
+  artist="${n%%_*}"
+  song=""; [ "$artist" != "$n" ] && song=$(printf '%s' "${n#*_}" | tr '_' ' ')
+  printf '%s' "$artist" | cut -c1-40 > "$LABEL_A"
+  printf '%s' "$song" | cut -c1-48 > "$LABEL_S"
+  printf '%s' "$VENUE" > "$LABEL_V"
+  local sh="shadowcolor=black@0.85:shadowx=1:shadowy=1"
+  local out="$VF"
+  if [ -n "$song" ]; then
+    out="$out,drawtext=fontfile='$FONT_B':textfile='$LABEL_A':fontsize=24:fontcolor=white:$sh:x=18:y=h-86:$FADE"
+    out="$out,drawtext=fontfile='$FONT_I':textfile='$LABEL_S':fontsize=18:fontcolor=white:$sh:x=18:y=h-57:$FADE"
+  else
+    out="$out,drawtext=fontfile='$FONT_B':textfile='$LABEL_A':fontsize=24:fontcolor=white:$sh:x=18:y=h-62:$FADE"
+  fi
+  [ -n "$VENUE" ] && out="$out,drawtext=fontfile='$FONT_R':textfile='$LABEL_V':fontsize=11:fontcolor=white@0.85:$sh:x=18:y=h-32:$FADE"
+  printf '%s' "$out"
 }
 
 # Everything the reel should play, in order: "source<TAB>ready copy<TAB>label".
