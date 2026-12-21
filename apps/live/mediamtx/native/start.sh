@@ -83,7 +83,7 @@ cd "$BIN"
 # The quality ladder's file server (abr-serve.py, port 8899): always running beside MediaMTX, idle until a
 # ladder is on air. The Live site proxies /hls/abr/ to it; every request is checked by the API like a ticket.
 pkill -f "abr-serve.py" 2>/dev/null || true
-nohup /usr/bin/python3 "$HERE/abr-serve.py" "$ROOT/abr" "$API" "$SECRET" 8899 >> "$LOG" 2>&1 &
+BAZZY_HOOK_SECRET="$SECRET" nohup /usr/bin/python3 "$HERE/abr-serve.py" "$ROOT/abr" "$API" 8899 >> "$LOG" 2>&1 &
 
 # launchd runs this in the foreground; it restarts MediaMTX if it ever exits.
 if [ "$MODE" = run ]; then
