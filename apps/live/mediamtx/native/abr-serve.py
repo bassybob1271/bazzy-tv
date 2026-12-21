@@ -3,10 +3,13 @@
 MediaMTX's own HLS. Every request is checked by the Bazzy API exactly like a MediaMTX read (a viewer's ticket
 pass as ?jwt=, or Bunny's origin key as Authorization: Bearer), and the answer is remembered for 20 seconds.
 
-    python3 abr-serve.py <root>/abr <api url> <hook secret> [port 8899]
+    BAZZY_HOOK_SECRET=… python3 abr-serve.py <root>/abr <api url> [port 8899]
+
+The hook secret comes in the environment, never on the command line, so it doesn't show in the process list.
 
 The Live site proxies /hls/abr/ here (ABR_INTERNAL_URL), Bunny pulls the same address. Standard library only.
 """
+import hmac
 import json
 import os
 import re
@@ -16,8 +19,11 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-ROOT, API, SECRET = sys.argv[1], sys.argv[2].rstrip("/"), sys.argv[3]
-PORT = int(sys.argv[4]) if len(sys.argv) > 4 else 8899
+ROOT, API = sys.argv[1], sys.argv[2].rstrip("/")
+PORT = int(sys.argv[3]) if len(sys.argv) > 3 else 8899
+SECRET = os.environ.pop("BAZZY_HOOK_SECRET", "")
+if not SECRET:
+    sys.exit("abr-serve: BAZZY_HOOK_SECRET is not set")
 PATH_RE = re.compile(r"^/live/([a-f0-9]{6,64})/((?:v[0-2]/)?[A-Za-z0-9_.-]+\.(?:m3u8|ts))$")
 TYPES = {".m3u8": "application/vnd.apple.mpegurl", ".ts": "video/mp2t"}
 _cache: dict[tuple[str, str, str], tuple[float, bool]] = {}
@@ -60,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
         auth = self.headers.get("Authorization", "")
         bearer = auth[7:] if auth.lower().startswith("bearer ") else ""
         # The Bazzy API itself asks "is there a ladder?" with the hook secret
-        internal = self.headers.get("X-Bazzy-Internal", "") == SECRET
+        internal = hmac.compare_digest(self.headers.get("X-Bazzy-Internal", ""), SECRET)
         if not internal and not allowed(pid, u.query, bearer, self.client_address[0]):
             return self.send_error(401)
         f = os.path.join(ROOT, "live", pid, rel)
