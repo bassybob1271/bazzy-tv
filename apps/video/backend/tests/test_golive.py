@@ -192,3 +192,21 @@ async def test_a_started_show_keeps_its_time_but_can_be_renamed():
         assert (await c.post(f"/api/v1/live/ingest/hook?secret=hook-secret&event=ready&path=live/{path}")).status_code == 200
         assert (await c.patch(f"/api/v1/live/{tid}", json={"starts_at": "2027-02-01T01:00:00Z"})).status_code == 409
         assert (await c.patch(f"/api/v1/live/{tid}", json={"title": "Tonight, live"})).status_code == 200
+
+
+async def test_srt_publishes_with_the_same_key(monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "INGEST_SRT_URL", "srt://srt.bazzy.tv:8890")
+    async with client(ADMIN) as c:
+        r = await c.post("/api/v1/live/now", json={"title": "SRT set"})
+        assert r.status_code == 201, r.text
+        srt = r.json()["ingest"]["srt"]
+        assert srt["host"] == "srt.bazzy.tv" and srt["port"] == 8890 and srt["latency_ms"] == 2000
+        _, path, user, key = srt["streamid"].split(":", 3)
+        assert srt["url"].startswith("srt://srt.bazzy.tv:8890?streamid=publish:live/")
+        ok = await c.post("/api/v1/live/ingest/auth?secret=hook-secret",
+                          json={"action": "publish", "path": path, "user": user, "password": key, "ip": "203.0.113.9", "protocol": "srt"})
+        assert ok.status_code == 200
+        bad = await c.post("/api/v1/live/ingest/auth?secret=hook-secret",
+                           json={"action": "publish", "path": path, "user": user, "password": "nope", "ip": "203.0.113.9", "protocol": "srt"})
+        assert bad.status_code == 401

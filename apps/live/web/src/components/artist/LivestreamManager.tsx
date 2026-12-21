@@ -9,7 +9,7 @@
  * Then press ON AIR on the ATEM: the show goes live on Bazzy Live.
  */
 import { useEffect, useRef, useState } from "react";
-import { api, MyLivestream, listSplits, type SplitSummary, type IngestInfo } from "@/lib/api";
+import { api, MyLivestream, listSplits, type SplitSummary, type IngestInfo, type SrtInfo } from "@/lib/api";
 import { CATEGORIES, LIVE_RED, showTime } from "@/lib/live";
 import { ShareButton } from "@/components/ui/ShareButton";
 
@@ -99,6 +99,7 @@ function AtemSetup({ show, onChange }: { show: MyLivestream; onChange: () => voi
         <li>Output: about 5,000 kbps video, <b className="text-white">keyframe interval 2 s</b>, <b className="text-white">AAC 320 kbps, 48 kHz audio</b> (music is the show).</li>
         <li>Press <b className="text-white">Start Streaming</b>. The show goes LIVE NOW here within a few seconds.</li>
       </ol>
+      {show.ingest.srt && <SrtSetup srt={show.ingest.srt} />}
       <PhoneSetup ingest={show.ingest} />
       <p className="text-xs font-semibold text-white">ATEM switcher</p>
       <ol className="text-xs text-[#B9BDD0] space-y-1 list-decimal list-inside">
@@ -116,6 +117,25 @@ function AtemSetup({ show, onChange }: { show: MyLivestream; onChange: () => voi
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** SRT: for a YoloBox or OBS on shaky venue internet. Same show and key; lost packets are resent instead of stalling. */
+function SrtSetup({ srt }: { srt: SrtInfo }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-white">YoloBox or OBS on shaky internet (SRT)</p>
+      <CopyField label="SRT host" value={srt.host} />
+      <CopyField label="Port" value={String(srt.port)} />
+      <CopyField label="Stream ID" value={srt.streamid} secret />
+      <CopyField label="Latency (ms)" value={String(srt.latency_ms)} />
+      <CopyField label="Full SRT address (OBS, ffmpeg)" value={srt.url} secret />
+      <ol className="text-xs text-[#B9BDD0] space-y-1 list-decimal list-inside">
+        <li>YoloBox: <b className="text-white">Live → Add destination → SRT</b>, mode <b className="text-white">Caller</b>; fill in the host, port, Stream ID and latency. No passphrase.</li>
+        <li>Stream <b className="text-white">1080p</b> (about 6,000 kbps, H.265 if offered) and record 4K on the box: the 4K goes up after the show for the replay.</li>
+        <li>Turn on <b className="text-white">network bonding</b> if you have it (venue Ethernet + cellular). Raise latency to 3000–4000 ms on a rough connection.</li>
+      </ol>
     </div>
   );
 }

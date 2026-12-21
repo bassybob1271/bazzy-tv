@@ -233,7 +233,9 @@ export interface Playback extends Partial<Roll> { live_state: "scheduled" | "on_
   preview_seconds?: number;
   /** Ticketed show: the taster ends the picture. Free show: it only brings up an invite the viewer can close. */
   preview_hard?: boolean; }
-export interface IngestInfo { server_url: string; other_servers?: string[]; public_server?: string | null; stream_key: string; playback_id: string; }
+export interface SrtInfo { host: string; port: number; streamid: string; latency_ms: number; url: string; }
+export interface IngestInfo { server_url: string; other_servers?: string[]; public_server?: string | null; stream_key: string; playback_id: string;
+  srt?: SrtInfo | null; }
 export interface MyLivestream { id: string; slug: string; title: string; status: string;
   live_state: "scheduled" | "on_air" | "ended"; starts_at: string | null;
   performer_name: string | null; venue: string | null; rent_credits: number; view_count: number;
