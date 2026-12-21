@@ -210,3 +210,21 @@ async def test_srt_publishes_with_the_same_key(monkeypatch):
         bad = await c.post("/api/v1/live/ingest/auth?secret=hook-secret",
                            json={"action": "publish", "path": path, "user": user, "password": "nope", "ip": "203.0.113.9", "protocol": "srt"})
         assert bad.status_code == 401
+
+
+async def test_viewers_get_the_quality_ladder_only_while_it_runs(monkeypatch):
+    import app.api.routes.live as live
+    async with client(ADMIN) as c:
+        r = await c.post("/api/v1/live/now", json={"title": "Ladder set", "is_free": True})
+        tid = r.json()["title_id"]
+        pid = r.json()["ingest"]["playback_id"]
+        auth = await c.post("/api/v1/live/ingest/hook?event=ready&path=live/" + pid + "&secret=hook-secret")
+        assert auth.status_code in (200, 204), auth.text
+        plain = (await c.get(f"/api/v1/live/{tid}/playback")).json()
+        assert plain["hls_url"].endswith(f"/live/{pid}/index.m3u8")   # no ladder set up: the single stream
+
+        async def running(_pid):
+            return True
+        monkeypatch.setattr(live, "_abr_ready", running)
+        abr = (await c.get(f"/api/v1/live/{tid}/playback")).json()
+        assert abr["hls_url"].endswith(f"/abr/live/{pid}/master.m3u8") and abr["token"]

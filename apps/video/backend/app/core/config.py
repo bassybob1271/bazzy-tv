@@ -116,6 +116,9 @@ class Settings(BaseSettings):
     INGEST_SRT_URL: str = ""
     INGEST_SRT_LATENCY_MS: int = 2000     # how much packet loss SRT can hide; viewers see this much more delay
     LIVE_HLS_BASE: str = "/hls"           # browser path to MediaMTX's HLS server
+    # The quality ladder's file server (abr-serve.py beside MediaMTX), e.g. http://100.x.x.x:8899. Set = while a
+    # show's 1080/720/480 ladder is running, viewers get it (at LIVE_HLS_BASE/abr/…); otherwise the single stream.
+    LIVE_ABR_INTERNAL_URL: str = ""
     # Bunny CDN in front of the live HLS (app/services/live_cdn.py). All three set = viewers watch through
     # Bunny; any empty = straight from the studio (the old way).
     LIVE_CDN_URL: str = ""                # the pull zone's address, e.g. https://cdn-live.bazzy.tv

@@ -49,11 +49,13 @@ def sign_dir(base: str, key: str, folder: str, file: str, expires: int) -> str:
     return f"{base.rstrip('/')}/bcdn_token={tok}&token_path={quote(folder, safe='')}&expires={expires}{folder}{file}"
 
 
-def show_url(playback_id: str, hours: Optional[int] = None) -> str:
+def show_url(playback_id: str, hours: Optional[int] = None, abr: bool = False) -> str:
     """Signed playlist URL for one show, good for the pass length (rounded up to the hour so the
-    same viewer keeps one URL and Bunny's cache key stays stable)."""
+    same viewer keeps one URL and Bunny's cache key stays stable). abr: the 1080/720/480 ladder."""
     hrs = hours or settings.PLAYBACK_TOKEN_HOURS
     expires = (int(time.time()) // 3600 + 1 + hrs) * 3600
+    if abr:
+        return sign_dir(settings.LIVE_CDN_URL, settings.LIVE_CDN_TOKEN_KEY, f"/abr/live/{playback_id}/", "master.m3u8", expires)
     return sign_dir(settings.LIVE_CDN_URL, settings.LIVE_CDN_TOKEN_KEY, f"/live/{playback_id}/", "index.m3u8", expires)
 
 
