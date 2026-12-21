@@ -3,6 +3,8 @@
 #   ATEM ──RTMP :1935──▶ live/<playback_id>           full show, ticket holders only
 #                     └▶ live/<playback_id>_preview   16:9 low-res copy with sound, public
 #                                                     (home page "now live" preview)
+#   YoloBox / OBS / any encoder ──SRT :8890 (UDP)──▶ live/<playback_id>    same show, sturdier on shaky
+#                     internet: lost packets are resent inside a latency buffer (2 s suggested) instead of stalling
 #   phones ──Larix RTMP, or the browser (WebRTC :8889 + UDP :8189)──▶ live/<playback_id>_cam1…8
 #
 # Every publish/read is checked by the API: authHTTPAddress is set from the
@@ -10,7 +12,11 @@
 # the shared secret. Unset keys use MediaMTX defaults.
 
 rtsp: no
-srt: no
+# SRT in: streamid "publish:live/<playback_id>:bazzy:<stream key>" (the key is checked like RTMP's).
+# From outside the studio it needs UDP 8890 forwarded to this Mac and a DNS-only name (srt.bazzy.tv):
+# Cloudflare's tunnel carries TCP only.
+srt: yes
+srtAddress: :8890
 
 # Phone cameras straight from the browser (live.bazzy.tv/phone → /whip/ → here). The offer/answer goes
 # through the site; the video itself comes over the venue Wi-Fi to this computer's UDP 8189.

@@ -111,6 +111,10 @@ class Settings(BaseSettings):
     # Where band phones send their cameras for Bazzy Switch · Phones (Larix), e.g. rtmp://192.168.1.7/live on
     # the home/studio Wi-Fi. Empty = INGEST_RTMP_PUBLIC_URL, then the first INGEST_RTMP_ALT_URLS, then INGEST_RTMP_URL.
     PHONE_RTMP_URL: str = ""
+    # SRT in (MediaMTX :8890/udp), for encoders on shaky internet like a YoloBox: e.g. srt://srt.bazzy.tv:8890,
+    # a DNS-only name to the studio router with UDP 8890 forwarded to the Mac running MediaMTX. Empty = not offered.
+    INGEST_SRT_URL: str = ""
+    INGEST_SRT_LATENCY_MS: int = 2000     # how much packet loss SRT can hide; viewers see this much more delay
     LIVE_HLS_BASE: str = "/hls"           # browser path to MediaMTX's HLS server
     # Bunny CDN in front of the live HLS (app/services/live_cdn.py). All three set = viewers watch through
     # Bunny; any empty = straight from the studio (the old way).

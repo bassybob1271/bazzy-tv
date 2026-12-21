@@ -72,7 +72,22 @@ def ingest_info(t: Title) -> dict:
         # MediaMTX reads "<path>?key=<secret>": the path is public, the key isn't
         "stream_key": f"{t.playback_id}?key={t.stream_key}",
         "playback_id": t.playback_id,
+        "srt": _srt_info(t),
     }
+
+
+def _srt_info(t: Title) -> Optional[dict]:
+    """SRT for encoders on shaky internet (YoloBox, OBS): the same show, the same key, sturdier delivery."""
+    base = (settings.INGEST_SRT_URL or "").strip().rstrip("/")
+    if not base or not t.stream_key:
+        return None
+    from urllib.parse import urlparse as _up
+    u = _up(base)
+    streamid = f"publish:live/{t.playback_id}:bazzy:{t.stream_key}"
+    lat = max(120, int(settings.INGEST_SRT_LATENCY_MS))
+    return {"host": u.hostname, "port": u.port or 8890, "streamid": streamid, "latency_ms": lat,
+            # For apps that take one address (OBS, ffmpeg); latency there is in microseconds
+            "url": f"srt://{u.hostname}:{u.port or 8890}?streamid={streamid}&latency={lat * 1000}&pkt_size=1316"}
 
 
 def _owned_show(t: Optional[Title], user: User) -> Title:

@@ -186,6 +186,7 @@ services:
       MEDIAMTX_HOOK_SECRET: ${MEDIAMTX_HOOK_SECRET}   # read by the hook scripts
     ports:
       - "1935:1935"   # RTMP: the ATEM streams here
+      - "8890:8890/udp"   # SRT: YoloBox / OBS on shaky internet
       - "8888:8888"   # HLS (the Live site proxies /hls here; open for testing)
     volumes:
       - ../live/mediamtx/mediamtx.yml:/mediamtx.yml:ro
