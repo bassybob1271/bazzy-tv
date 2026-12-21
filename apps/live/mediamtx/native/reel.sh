@@ -135,7 +135,12 @@ else
 fi
 VF="scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=24,format=yuv420p"
 SHAPE=169hq # in the clip file names, so older clips (4:3, or silent) are re-made once
-FP="${FF%ffmpeg}ffprobe"; [ -x "$FP" ] || FP=""
+# The sound check needs ffprobe. The ffmpeg that draws labels may have none beside it, so any ffprobe will do
+# (it only reads the video's streams); without one, has_audio asks ffmpeg instead.
+FP=""
+for f in "${FF%ffmpeg}ffprobe" /opt/homebrew/bin/ffprobe /usr/local/bin/ffprobe "$(command -v ffprobe 2>/dev/null)"; do
+  [ -n "$f" ] && [ -x "$f" ] && { FP=$f; break; }
+done
 # Clips keep their sound (AAC stereo); a video with no sound gets a silent track so every clip matches.
 AUD=(-c:a aac -b:a 192k -ar 48000 -ac 2)   # music matters: full-quality stereo
 safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-80; }
