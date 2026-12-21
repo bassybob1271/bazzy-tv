@@ -671,7 +671,7 @@ def anon_preview_on() -> bool:
         return False
 
 
-def _anon_playback(t: Title) -> dict:
+async def _anon_playback(t: Title) -> dict:
     """Not signed in. Free shows: the whole show, no sign-in (after ANON_PREVIEW_SECONDS the player shows a
     small free-account invite the viewer can close). Ticketed shows: the pre-roll, then ANON_PREVIEW_SECONDS of
     the show on a pass that runs out soon after (Bunny / MediaMTX stop serving it), then the account card."""
@@ -684,15 +684,16 @@ def _anon_playback(t: Title) -> dict:
         return {"live_state": "scheduled", "starts_at": t.starts_at, "hls_url": None, "token": None, **base}
     # Ticketed: room for the player's buffer, then the address stops working. Free: a normal pass.
     grace = secs + 45 if hard else settings.PLAYBACK_TOKEN_HOURS * 3600
+    abr = await _abr_ready(t.playback_id)
     if live_cdn.enabled():
         url = live_cdn.sign_dir(settings.LIVE_CDN_URL, settings.LIVE_CDN_TOKEN_KEY,
-                                f"/live/{t.playback_id}/", "index.m3u8", int(time.time()) + grace)
+                                f"/abr/live/{t.playback_id}/" if abr else f"/live/{t.playback_id}/",
+                                "master.m3u8" if abr else "index.m3u8", int(time.time()) + grace)
         return {"live_state": "on_air", "hls_url": url, "token": None, **base}
     token = jwt.encode({"typ": PASS_TYPE, "uid": None, "pid": t.playback_id,
                         "exp": datetime.utcnow() + timedelta(seconds=grace)},
                        settings.SECRET_KEY, algorithm=settings.ALGORITHM)
-    return {"live_state": "on_air", "hls_url": f"{settings.LIVE_HLS_BASE}/live/{t.playback_id}/index.m3u8",
-            "token": token, **base}
+    return {"live_state": "on_air", "hls_url": _hls_path(t.playback_id, abr), "token": token, **base}
 
 
 @router.get("/{title_id}/playback")
@@ -710,7 +711,7 @@ async def playback(
     if not t:
         raise HTTPException(404, "Livestream not found")
     if current_user is None:
-        return _anon_playback(t)
+        return await _anon_playback(t)
     if not t.is_free and not await credits_svc.active_access(db, current_user.id, title_id):
         raise HTTPException(402, f"Ticket required ({t.rent_credits} credits)")
 
@@ -720,9 +721,10 @@ async def playback(
     if t.live_state == LiveState.SCHEDULED:
         return {"live_state": "scheduled", "starts_at": t.starts_at, "hls_url": None, "token": None, **_roll(t)}
 
+    abr = await _abr_ready(t.playback_id)
     if live_cdn.enabled():
         # Through Bunny: the signed address is the pass (checked at Bunny's edge), so no extra token.
-        return {"live_state": "on_air", "hls_url": live_cdn.show_url(t.playback_id), "token": None, **_roll(t)}
+        return {"live_state": "on_air", "hls_url": live_cdn.show_url(t.playback_id, abr=abr), "token": None, **_roll(t)}
 
     token = jwt.encode(
         {
@@ -734,13 +736,44 @@ async def playback(
     )
     return {
         "live_state": "on_air",
-        "hls_url": f"{settings.LIVE_HLS_BASE}/live/{t.playback_id}/index.m3u8",
+        "hls_url": _hls_path(t.playback_id, abr),
         "token": token,
         **_roll(t),
     }
 
 
 # ── MediaMTX callbacks ────────────────────────────────────────────────────────
+
+# ── The quality ladder (ladder.sh / abr-serve.py beside MediaMTX) ─────────────────────────────────────
+
+_abr_seen: dict[str, tuple[float, bool]] = {}
+
+
+async def _abr_ready(pid: str) -> bool:
+    """Is this show's 1080/720/480 ladder running? Asked of abr-serve.py, remembered for 15 s. Anything wrong
+    (not set up, not running, slow) means no: viewers get the single stream, as before."""
+    base = (settings.LIVE_ABR_INTERNAL_URL or "").strip().rstrip("/")
+    if not base or not settings.MEDIAMTX_HOOK_SECRET:
+        return False
+    hit = _abr_seen.get(pid)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    try:
+        import httpx
+        async with httpx.AsyncClient(timeout=1.5) as c:
+            r = await c.head(f"{base}/live/{pid}/master.m3u8", headers={"X-Bazzy-Internal": settings.MEDIAMTX_HOOK_SECRET})
+        ok = r.status_code == 200
+    except Exception:
+        ok = False
+    if len(_abr_seen) > 2000:
+        _abr_seen.clear()
+    _abr_seen[pid] = (time.time() + 15, ok)
+    return ok
+
+
+def _hls_path(pid: str, abr: bool) -> str:
+    return f"{settings.LIVE_HLS_BASE}/abr/live/{pid}/master.m3u8" if abr else f"{settings.LIVE_HLS_BASE}/live/{pid}/index.m3u8"
+
 
 def _check_hook_secret(request: Request) -> None:
     if not settings.MEDIAMTX_HOOK_SECRET:

@@ -34,7 +34,7 @@ stop() {
 }
 MODE="${1:-start}"
 case "$MODE" in
-  stop) stop; echo "✓ Ingest stopped"; exit 0 ;;
+  stop) stop; pkill -f "abr-serve.py" 2>/dev/null; echo "✓ Ingest stopped"; exit 0 ;;
   uninstall) stop; rm -f "$PLIST"; echo "✓ Ingest no longer starts at login"; exit 0 ;;
 esac
 
@@ -57,8 +57,8 @@ API=$( (grep -E '^BAZZY_API_URL=' "$ENVF" || true) | tail -1 | cut -d= -f2- | tr
 API="${API:-http://127.0.0.1:8000}"; API="${API%/}"
 
 # Hooks with the API address, secret and log path written in (MediaMTX doesn't pass our env to hooks).
-for h in on_ready on_notready; do
-  sed -e "s#@API@#$API#" -e "s#@SECRET@#$SECRET#" -e "s#@LOG@#$LOG#" "$HERE/$h.sh" > "$BIN/$h.sh"
+for h in on_ready on_notready ladder; do
+  sed -e "s#@API@#$API#" -e "s#@SECRET@#$SECRET#" -e "s#@LOG@#$LOG#" -e "s#@ROOT@#$ROOT#" -e "s#@BIN@#$BIN#" "$HERE/$h.sh" > "$BIN/$h.sh"
   chmod 700 "$BIN/$h.sh"
 done
 
@@ -79,6 +79,11 @@ TS=$(/Applications/Tailscale.app/Contents/MacOS/Tailscale ip -4 2>/dev/null | he
 [ -n "$TS" ] && printf 'webrtcAdditionalHosts: [%s]\n' "$TS" >> "$BIN/mediamtx.yml"
 
 cd "$BIN"
+
+# The quality ladder's file server (abr-serve.py, port 8899): always running beside MediaMTX, idle until a
+# ladder is on air. The Live site proxies /hls/abr/ to it; every request is checked by the API like a ticket.
+pkill -f "abr-serve.py" 2>/dev/null || true
+nohup /usr/bin/python3 "$HERE/abr-serve.py" "$ROOT/abr" "$API" "$SECRET" 8899 >> "$LOG" 2>&1 &
 
 # launchd runs this in the foreground; it restarts MediaMTX if it ever exits.
 if [ "$MODE" = run ]; then
@@ -116,6 +121,8 @@ if pgrep -f "$BIN/mediamtx " >/dev/null && lsof -nP -iTCP:1935 -sTCP:LISTEN >/de
   IP=$(ipconfig getifaddr en0 2>/dev/null || true)
   echo "✓ Live ingest running on this Mac (RTMP :1935, HLS :8888). Log: Bazzy TV/ingest.log"
   echo "✓ Reports to the Bazzy API at $API"
+  if [ -f "$ROOT/abr.on" ]; then echo "✓ Quality ladder ON: each show also goes out as 1080/720/480 (delete Bazzy TV/abr.on to turn it off)"
+  else echo "  Quality ladder off (touch ~/\"Bazzy TV/abr.on\" and run this again to turn it on)"; fi
   command -v ffmpeg >/dev/null || echo "  (no ffmpeg here: shows stream fine; the silent on-air preview needs 'brew install ffmpeg')"
 else
   echo "✗ MediaMTX didn't start:"; tail -20 "$LOG"; exit 1

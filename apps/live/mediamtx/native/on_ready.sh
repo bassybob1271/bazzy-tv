@@ -10,6 +10,8 @@ until curl -fsS -o /dev/null -X POST "$API/api/v1/live/ingest/hook?event=ready&p
   sleep 2
 done
 [ $i -lt 5 ] && echo "$(date '+%Y/%m/%d %H:%M:%S') INF hook: ${MTX_PATH} is ON AIR in Bazzy" >> "$LOG"
+# 3. The quality ladder (1080/720/480 for fans on any connection), when it's turned on: touch "Bazzy TV/abr.on"
+[ -f "@ROOT@/abr.on" ] && nohup sh "@BIN@/ladder.sh" "$MTX_PATH" >/dev/null 2>&1 &
 for f in /opt/homebrew/bin/ffmpeg /usr/local/bin/ffmpeg; do [ -x "$f" ] && FF=$f && break; done
 if [ -n "${FF:-}" ]; then
   exec "$FF" -nostdin -loglevel error -i "rtmp://127.0.0.1:1935/${MTX_PATH}?internal=$SECRET" -map 0:v:0 -map "0:a:0?" -c:a aac -b:a 192k -ar 48000 -ac 2 \
