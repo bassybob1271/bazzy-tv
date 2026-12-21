@@ -1177,7 +1177,7 @@ def mazzy_base(url: str) -> tuple[str, str]:
     return f"https://{p.hostname}", m.group(1)
 
 
-async def _fetch_tsv(base: str, token: str) -> list[tuple[int, str, str]]:
+async def _fetch_tsv(base: str, token: str, kind: str = "audio") -> list[tuple[int, str, str]]:
     import httpx
     async with httpx.AsyncClient(timeout=30, follow_redirects=False) as c:
         r = await c.get(f"{base}/p/{token}/tracks.tsv")
@@ -1186,15 +1186,17 @@ async def _fetch_tsv(base: str, token: str) -> list[tuple[int, str, str]]:
     rows = []
     for line in r.text.splitlines():
         parts = line.split("\t")
-        if len(parts) >= 4 and parts[1] == "audio" and parts[0].isdigit():
+        if len(parts) >= 4 and parts[1] == kind and parts[0].isdigit():
             rows.append((int(parts[0]), parts[3], parts[2]))
     return rows
 
 
 @router.post("/import/mazzy", status_code=202)
 async def import_mazzy(req: MazzyIn, bg: BackgroundTasks, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    """Make a draft release from a Mazzy playlist: its songs, in order, and its cover as the artwork.
-    Videos in the playlist are skipped. Files copy in the background; the release says "importing" until done."""
+    """Make a draft release from a Mazzy playlist (or a BazzyBox folder published as one): its songs, in order,
+    and its cover as the artwork. Its videos go on the artist page (music videos, or concerts when the name
+    says live/concert), playing straight from BazzyBox at full quality. Songs copy in the background; the
+    release says "importing" until done."""
     a = await my_artist(db, me)
     base, token = mazzy_base(req.url)
     rows = await _fetch_tsv(base, token)
@@ -1206,8 +1208,20 @@ async def import_mazzy(req: MazzyIn, bg: BackgroundTasks, me: User = Depends(get
                      status="importing", source=f"{base}/p/{token}")
     db.add(r)
     await db.commit()
+    videos = await _fetch_tsv(base, token, "video")
+    if videos:
+        top = (await db.execute(select(func.coalesce(func.max(MusicVideo.position), -1)).where(MusicVideo.artist_id == a.id))).scalar_one()
+        have = set((await db.execute(select(MusicVideo.url).where(MusicVideo.artist_id == a.id))).scalars())
+        for i, (index, name, _size) in enumerate(videos[:20]):
+            url = f"{base}/p/{token}/t/{index}/{quote(name)}"
+            if url in have:
+                continue
+            title = _title_from(name)[:300]
+            db.add(MusicVideo(artist_id=a.id, title=title, url=url, position=top + 1 + i,
+                              kind="concert" if re.search(r"\b(live|concert|show|session)\b", title, re.I) else "music_video"))
+        await db.commit()
     bg.add_task(_copy_mazzy, r.id, a.id, base, token, rows)
-    return {"release_id": r.id, "status": "importing", "songs": len(rows)}
+    return {"release_id": r.id, "status": "importing", "songs": len(rows), "videos": min(len(videos), 20)}
 
 
 async def _copy_mazzy(release_id: str, artist_id: str, base: str, token: str, rows: list[tuple[int, str, str]]):
