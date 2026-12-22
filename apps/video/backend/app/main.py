@@ -82,6 +82,9 @@ async def lifespan(app: FastAPI):
                   END IF;
                   IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'music_tracks') THEN
                     ALTER TABLE music_tracks ADD COLUMN IF NOT EXISTS master JSON;
+                    ALTER TABLE music_tracks ADD COLUMN IF NOT EXISTS listen_key VARCHAR(500);
+                    ALTER TABLE music_tracks ADD COLUMN IF NOT EXISTS preview_key VARCHAR(500);
+                    ALTER TABLE music_access ADD COLUMN IF NOT EXISTS terms_version VARCHAR(20);
                     ALTER TABLE music_tracks ADD COLUMN IF NOT EXISTS pub_share_bp INTEGER NOT NULL DEFAULT 1500;
                     ALTER TABLE music_tracks ADD COLUMN IF NOT EXISTS instant JSON;
                     ALTER TABLE music_artists ADD COLUMN IF NOT EXISTS pick JSON;

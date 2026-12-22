@@ -81,7 +81,7 @@ export default function Library() {
   return (
     <div>
       <PageHero photo={4} eyebrow="Your library" title="My music"
-        lede={<>Your playlists, songs you own, and songs you&apos;ve played in the last 24 hours (replays are free).</>} />
+        lede={<>Your playlists, songs you&apos;ve bought, and songs you&apos;ve played in the last 24 hours (replays are free).</>} />
       <div className="max-w-6xl mx-auto px-4 md:px-8">
       {hydrated && isAuthenticated && <Playlists />}
 
@@ -99,7 +99,7 @@ export default function Library() {
             </div>
             <AddToPlaylist trackId={i.track.id} trackTitle={i.track.title} />
             <span className={`text-[10px] uppercase tracking-wider ${i.track.access.kind === "buy" ? "text-[#3DCC7E]" : "text-[#B9BDD0]"}`}>
-              {i.track.access.kind === "buy" ? "owned" : "24-hour replay"}
+              {i.track.access.kind === "buy" ? "in your library" : "24-hour replay"}
             </span>
             <span className="w-11 text-right text-xs font-mono text-[#7A7F96]">{fmtTime(i.track.duration_sec)}</span>
           </li>

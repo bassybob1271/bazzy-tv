@@ -19,6 +19,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <a href={LIVE} className="hover:text-[#E8629A] transition-colors">BazzyLive</a>
           <a href={BOX} className="hover:text-[#E8629A] transition-colors">BazzyBox</a>
           <a href={CHAT} className="hover:text-[#E8629A] transition-colors">Chat</a>
+          <a href="/terms" className="hover:text-[#E8629A] transition-colors">Listening terms</a>
         </div>
       </footer>
     </>

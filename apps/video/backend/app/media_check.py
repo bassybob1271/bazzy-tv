@@ -45,6 +45,8 @@ async def _files() -> list[tuple[str, str]]:
             out += [(f"photo: {name}", photo), (f"banner: {name}", banner)]
         out += [(f"cover: {t}", k) for t, k in (await db.execute(select(MusicRelease.title, MusicRelease.artwork_key))).all()]
         out += [(f"song: {t}", k) for t, k in (await db.execute(select(MusicTrack.title, MusicTrack.audio_key))).all()]
+        for t, listen, prev in (await db.execute(select(MusicTrack.title, MusicTrack.listen_key, MusicTrack.preview_key))).all():
+            out += [(f"listening copy: {t}", listen), (f"preview: {t}", prev)]
         out += [(f"sponsor logo: {n}", k) for n, k in (await db.execute(select(Sponsor.name, Sponsor.logo_key))).all()]
     return [(what, key) for what, key in out if key]
 
