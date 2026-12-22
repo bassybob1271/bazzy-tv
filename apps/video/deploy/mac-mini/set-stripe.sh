@@ -21,7 +21,8 @@ read -r -s -p "Secret key — copy sk_… in Stripe, then press Enter: " SK; ech
 echo
 echo "Stripe Dashboard → Developers → Webhooks → Add endpoint:"
 echo "  URL:    https://video.bazzy.tv/api/v1/wallet/stripe-webhook"
-echo "  Events: checkout.session.completed, checkout.session.async_payment_succeeded"
+echo "  Events: checkout.session.completed, checkout.session.async_payment_succeeded, charge.refunded,"
+echo "          charge.dispute.created, charge.dispute.updated, charge.dispute.closed"
 read -r -s -p "Signing secret — copy whsec_… in Stripe, then press Enter: " WH; echo; WH=$(clean "$(fromclip "$WH")"); drain
 echo
 echo "For paying creators (no key needed here): Stripe Dashboard → Connect → get started as a marketplace,"

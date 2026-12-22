@@ -211,7 +211,7 @@ class CreditService:
         credits_cost = cost if cost is not None else (
             title.rent_credits if access_type == AccessType.RENT else title.buy_credits
         )
-        if user.credit_balance < credits_cost:
+        if credits_cost > 0 and user.credit_balance < credits_cost:
             raise HTTPException(402, f"Need {credits_cost} credits, have {num(user.credit_balance)}")
 
         user.credit_balance -= credits_cost
@@ -296,6 +296,54 @@ class CreditService:
                              .where(FilmmakerEarning.filmmaker_id == filmmaker_id, FilmmakerEarning.settled == False))  # noqa: E712
         return mc(r.scalar() or 0)
 
+    @staticmethod
+    def _hold_cutoff() -> datetime:
+        return datetime.now(timezone.utc) - timedelta(days=settings.EARNINGS_HOLD_DAYS)
+
+    async def payable_earnings(self, db: AsyncSession, filmmaker_id: str) -> Decimal:
+        """Unsettled earnings old enough to go to a bank."""
+        from sqlalchemy import func as sqlfunc
+        r = await db.execute(select(sqlfunc.coalesce(sqlfunc.sum(FilmmakerEarning.credits_earned), 0))
+                             .where(FilmmakerEarning.filmmaker_id == filmmaker_id, FilmmakerEarning.settled == False,  # noqa: E712
+                                    FilmmakerEarning.created_at <= self._hold_cutoff()))
+        return mc(r.scalar() or 0)
+
+    # ── Refunds and chargebacks ────────────────────────────────────────────────
+
+    async def reverse_purchase(self, db: AsyncSession, payment_id: str, lost_cents: int, paid_cents: int) -> Decimal:
+        """Make the wallet match what Stripe says is gone from a payment: refunded, or taken by a chargeback.
+
+        `lost_cents` is the running total, not one event's amount, so repeated or out-of-order webhooks end in
+        the same place, and a chargeback Bazzy wins gives the credits back. The balance may go below zero when
+        the credits were already spent; nothing can be bought until it's topped up. Creators keep what they
+        earned. Returns the change made (negative = credits taken)."""
+        from sqlalchemy import func as sqlfunc
+        bought = (await db.execute(select(CreditTransaction).where(
+            CreditTransaction.stripe_payment_id == payment_id,
+            CreditTransaction.transaction_type == TransactionType.CREDIT_PURCHASE))).scalars().first()
+        if not bought:
+            raise LookupError(payment_id)
+        user_id, credits = bought.user_id, mc(bought.credits_delta)
+        # The wallet row is the lock: two webhooks about one payment take turns.
+        await db.execute(select(User.id).where(User.id == user_id).with_for_update())
+        done = mc((await db.execute(select(sqlfunc.coalesce(sqlfunc.sum(CreditTransaction.credits_delta), 0)).where(
+            CreditTransaction.stripe_payment_id == payment_id,
+            CreditTransaction.transaction_type == TransactionType.REFUND))).scalar() or 0)
+        lost = min(max(lost_cents, 0), paid_cents)
+        target = -credits if lost == paid_cents else -mc(credits * lost / paid_cents)
+        change = target - done
+        if change == 0:
+            await db.commit()
+            return change
+        await db.execute(update(User).where(User.id == user_id).values(credit_balance=User.credit_balance + change))
+        db.add(CreditTransaction(
+            id=str(uuid.uuid4()), user_id=user_id, transaction_type=TransactionType.REFUND, credits_delta=change,
+            usd_equivalent=usd(change), stripe_payment_id=payment_id,
+            description="Card payment refunded or disputed: credits removed" if change < 0 else "Card dispute resolved: credits returned",
+        ))
+        await db.commit()
+        return change
+
     async def earnings_to_wallet(self, db: AsyncSession, user: User, filmmaker_id: str, credits=None) -> dict:
         rows = (await db.execute(
             select(FilmmakerEarning)
@@ -318,6 +366,7 @@ class CreditService:
                     id=str(uuid.uuid4()), filmmaker_id=r.filmmaker_id, title_id=r.title_id,
                     source_txn_id=r.source_txn_id, credits_earned=r.credits_earned - take,
                     usd_equivalent=usd(r.credits_earned - take), settled=False,
+                    created_at=r.created_at,   # its hold doesn't start over
                 ))
             # Settle only if nobody else (a payout, another move) got there first.
             res = await db.execute(
@@ -384,13 +433,21 @@ class CreditService:
             await db.commit()
             return await self._send_payout(db, filmmaker_id, account, pid, cents, resumed=True)
 
-        earned = await self.unsettled_earnings(db, filmmaker_id)
+        # A creator whose own card payment was refunded or charged back settles that first.
+        owed = (await db.execute(select(User.credit_balance).where(User.id == fm.user_id))).scalar_one()
+        if owed < 0:
+            raise HTTPException(400, f"Your wallet is {num(-owed):,} credits below zero after a refund or card dispute. "
+                                     "Move earnings into your wallet or add credits to clear it, then withdraw.")
+
+        cutoff = self._hold_cutoff()
+        earned = await self.payable_earnings(db, filmmaker_id)
         # Banks move whole cents: pay the whole credits (1 credit = 1¢), keep the fraction for next time.
         cents = whole(earned) * 100 // settings.CREDITS_PER_DOLLAR
         paid_credits = mc(Decimal(cents) * settings.CREDITS_PER_DOLLAR / 100)
         total_usd = cents / 100
         if total_usd < settings.MIN_PAYOUT_USD:
-            raise HTTPException(400, f"Minimum payout is ${settings.MIN_PAYOUT_USD}. Balance: ${total_usd:.2f}")
+            raise HTTPException(400, f"Minimum payout is ${settings.MIN_PAYOUT_USD:.2f}. Ready to withdraw: ${total_usd:.2f}. "
+                                     f"New earnings can be withdrawn after {settings.EARNINGS_HOLD_DAYS} days.")
 
         # The account must be able to receive transfers (Stripe's capability check comes first).
         from app.services import stripe_connect as sc
@@ -409,7 +466,8 @@ class CreditService:
         # leftover fraction of a cent stays payable as its own row.
         rows = (await db.execute(
             select(FilmmakerEarning)
-            .where(FilmmakerEarning.filmmaker_id == filmmaker_id, FilmmakerEarning.settled == False)  # noqa: E712
+            .where(FilmmakerEarning.filmmaker_id == filmmaker_id, FilmmakerEarning.settled == False,  # noqa: E712
+                   FilmmakerEarning.created_at <= cutoff)
             .order_by(FilmmakerEarning.created_at, FilmmakerEarning.id)
         )).scalars().all()
         left = paid_credits
@@ -421,7 +479,7 @@ class CreditService:
             if take < have:
                 db.add(FilmmakerEarning(id=str(uuid.uuid4()), filmmaker_id=r.filmmaker_id, title_id=r.title_id,
                                         source_txn_id=r.source_txn_id, credits_earned=have - take,
-                                        usd_equivalent=usd(have - take), settled=False))
+                                        usd_equivalent=usd(have - take), settled=False, created_at=r.created_at))
             # Settle only if nobody else (a move to the wallet) got there first.
             res = await db.execute(
                 update(FilmmakerEarning)

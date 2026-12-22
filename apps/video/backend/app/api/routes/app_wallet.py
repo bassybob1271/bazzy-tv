@@ -86,10 +86,12 @@ async def entry(sub: str, e: Entry, c: dict = Depends(wallet_client), db: AsyncS
             raise HTTPException(409, "this ref was already used for a different entry")
         return {"applied": False, "accepted": prior.applied, "credits": num(bal)}
 
-    # Charge only if the balance covers it, in the same statement that checks it.
+    # Charge only if the balance covers it, in the same statement that checks it. Credits going in always land,
+    # even when a card refund has left the wallet below zero.
+    enough = [User.credit_balance + e.credits >= 0] if e.credits < 0 else []
     res = await db.execute(
         update(User)
-        .where(User.id == sub, User.credit_balance + e.credits >= 0)
+        .where(User.id == sub, *enough)
         .values(credit_balance=User.credit_balance + e.credits)
         .returning(User.credit_balance)
     )

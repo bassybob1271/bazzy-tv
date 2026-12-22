@@ -10,6 +10,7 @@ from app.models.models import (
 )
 from app.core.security import get_creator_user, get_filmmaker_user
 from app.services.credit_service import CreditService
+from app.services.money import whole
 import stripe
 from app.core.config import settings
 
@@ -42,6 +43,7 @@ async def dashboard(
                FilmmakerEarning.settled == False)
     )
     unsettled_credits, unsettled_usd = earn_result.one()
+    payable = await credits_svc.payable_earnings(db, fm.id)
 
     return {
         "filmmaker_id": fm.id,
@@ -52,7 +54,9 @@ async def dashboard(
         "total_paid_out_usd": fm.total_paid_out_usd,
         "unsettled_credits": unsettled_credits or 0,
         "unsettled_usd": round(unsettled_usd or 0, 2),
-        "payout_ready": (unsettled_usd or 0) >= settings.MIN_PAYOUT_USD,
+        "payable_usd": whole(payable) / settings.CREDITS_PER_DOLLAR,   # past the hold: can go to the bank now
+        "hold_days": settings.EARNINGS_HOLD_DAYS,
+        "payout_ready": whole(payable) / settings.CREDITS_PER_DOLLAR >= settings.MIN_PAYOUT_USD and current_user.credit_balance >= 0,
         "wallet_credits": current_user.credit_balance,
         "titles": [
             {
