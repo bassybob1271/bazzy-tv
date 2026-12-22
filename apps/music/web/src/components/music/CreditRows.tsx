@@ -84,7 +84,7 @@ export function OnBazzyNote({ tracks }: { tracks: Track[] }) {
   if (!tracks.some((t) => t.credits.some((c) => c.member_id))) return null;
   return (
     <p className="text-xs text-[#8A8FA6]">
-      <span className="text-white underline decoration-[#5B9BFF]/70 decoration-1 underline-offset-[5px]">Underlined</span> names are on Bazzy. Tap one to message or hire them.
+      Names in <span className="text-[#5B9BFF] underline decoration-[#5B9BFF]/40 decoration-1 underline-offset-[5px]">blue</span> are on Bazzy. Tap one to message or hire them.
     </p>
   );
 }
