@@ -46,12 +46,16 @@ from app.models.models import (ContentStatus, CreditTransaction, FilmmakerProfil
                                SplitShare, SplitSheet, Title, TransactionType, User)
 from app.services import storage
 from app.services.credit_service import CreditService, creator_share
+from app.services.listening_copies import COPY_TYPE, ensure_copies, make_copies
 from app.services.splits import pay_sale, sheet_for
 from app.services.money import from_milli, num, to_milli
 
 router = APIRouter(prefix="/music", tags=["music"])
 
 PLAY_HOURS = 24
+# The listening terms a fan accepts when they buy a song (music.bazzy.tv/terms). Change this whenever the wording
+# changes, here and in apps/music/web/src/lib/terms.ts: each purchase keeps the version it was made under.
+LISTENING_TERMS = "2026-12-22"
 AUDIO_EXT = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".aif", ".aiff", ".ogg", ".opus"}
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 LOOP_EXT = {".mp4", ".webm"}  # a short muted loop can stand in for the banner photo
@@ -546,9 +550,10 @@ async def _listenable(db: AsyncSession, track_id: str, user: Optional[User]) -> 
 
 @router.get("/tracks/{track_id}/preview")
 async def preview(track_id: str, user: Optional[User] = Depends(optional_user), db: AsyncSession = Depends(get_db)):
-    """A free preview for anyone: the player stops after MUSIC_PREVIEW_SEC seconds."""
+    """A free preview for anyone: a file that holds only the first MUSIC_PREVIEW_SEC seconds."""
     t, _, _ = await _listenable(db, track_id, user)
-    return {"url": file_url(t.audio_key, 900), "preview_seconds": settings.MUSIC_PREVIEW_SEC, "type": t.audio_type}
+    await ensure_copies(db, t)
+    return {"url": file_url(t.preview_key, 900), "preview_seconds": settings.MUSIC_PREVIEW_SEC, "type": COPY_TYPE}
 
 
 # ── Selling: listens and purchases ────────────────────────────────────────────────────────────────────
@@ -664,6 +669,8 @@ async def play(track_id: str, request: Request = None, me: User = Depends(get_cu
     """Listen to the whole song. Charges the song's price unless the fan already has it (bought, or
     listened in the last 24 hours); the artist's share is paid in the same transaction."""
     t, a, owner = await _listenable(db, track_id, me)
+    if not owner:
+        await ensure_copies(db, t)   # before charging: a song that can't play costs nothing
     has = (await _access(db, me, [t.id])).get(t.id)
     charged, balance, until = 0, me.credit_balance, None
     if not owner and not has:
@@ -684,21 +691,28 @@ async def play(track_id: str, request: Request = None, me: User = Depends(get_cu
     await db.commit()
     if has and has.get("kind") == "play":
         until = has["expires_at"]
-    return {"url": file_url(t.audio_key, 6 * 3600), "type": t.audio_type, "charged": charged, "credits": balance,
+    return {"url": file_url(t.audio_key if owner else t.listen_key, 6 * 3600), "type": t.audio_type if owner else COPY_TYPE,
+            "charged": charged, "credits": balance,
             "access": "owner" if owner else (has or {}).get("kind", "play"),
             "expires_at": until.isoformat() if isinstance(until, datetime) else until}
 
 
+class BuyIn(BaseModel):
+    terms: str = Field("", max_length=20)   # the listening terms version the fan was shown and accepted
+
+
 @router.post("/tracks/{track_id}/buy")
-async def buy(track_id: str, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def buy(track_id: str, req: Optional[BuyIn] = None, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     t, a, owner = await _listenable(db, track_id, me)
     if owner:
         return {"status": "owner", "charged": 0, "credits": me.credit_balance}
     if (await _access(db, me, [t.id])).get(t.id, {}).get("kind") == "buy":
         return {"status": "already_owned", "charged": 0, "credits": me.credit_balance}
+    if not req or req.terms != LISTENING_TERMS:
+        raise HTTPException(409, "Our listening terms have been updated. Refresh the page and try again.")
     ref = f"music:buy:{uuid.uuid4().hex}"
     bal = await _charge(db, me, t.buy_credits, f"Bought {t.title} — {a.name}", ref)
-    db.add(MusicAccess(user_id=me.id, track_id=t.id, kind="buy", credits=t.buy_credits))
+    db.add(MusicAccess(user_id=me.id, track_id=t.id, kind="buy", credits=t.buy_credits, terms_version=LISTENING_TERMS))
     await _pay_artist(db, t, a, t.buy_credits, ref)
     await db.commit()
     return {"status": "bought", "charged": t.buy_credits, "credits": bal}
@@ -944,6 +958,7 @@ async def add_track(release_id: str, file: UploadFile = File(...), title: str = 
                    credits=[{"name": a.name, "role": "Primary artist"}])
     try:
         t.audio_key = _store(tmp, f"music/{a.id}/{r.id}/{uuid.uuid4().hex[:12]}{ext}")
+        await make_copies(t, tmp)   # if it fails, the first play tries again
     finally:
         tmp.unlink(missing_ok=True)
     db.add(t)
@@ -1259,11 +1274,13 @@ async def _copy_mazzy(release_id: str, artist_id: str, base: str, token: str, ro
                                     if size > MAX_AUDIO_BYTES:
                                         raise ValueError(f"{name} is over {MAX_AUDIO_BYTES // (1024 * 1024)} MB")
                                     out.write(chunk)
-                        db.add(MusicTrack(release_id=r.id, artist_id=a.id, position=pos, title=_title_from(name)[:300],
+                        t = MusicTrack(release_id=r.id, artist_id=a.id, position=pos, title=_title_from(name)[:300],
                                           audio_key=_store(tmp, f"music/{a.id}/{r.id}/{uuid.uuid4().hex[:12]}{ext}"),
                                           audio_type=_audio_type(ext), duration_sec=_duration(tmp),
                                           play_credits=settings.MUSIC_PLAY_CREDITS, buy_credits=settings.MUSIC_BUY_CREDITS,
-                                          credits=[{"name": a.name, "role": "Primary artist"}]))
+                                          credits=[{"name": a.name, "role": "Primary artist"}])
+                        await make_copies(t, tmp)
+                        db.add(t)
                         await db.commit()
                     finally:
                         tmp.unlink(missing_ok=True)

@@ -94,7 +94,7 @@ export const api = {
     release: (id: string) => request<Release>(`/music/releases/${encodeURIComponent(id)}`),
     preview: (trackId: string) => request<{ url: string; preview_seconds: number; type?: string }>(`/music/tracks/${trackId}/preview`),
     play: (trackId: string) => request<PlayResult>(`/music/tracks/${trackId}/play`, { method: "POST" }),
-    buy: (trackId: string) => request<{ status: string; charged: number; credits: number }>(`/music/tracks/${trackId}/buy`, { method: "POST" }),
+    buy: (trackId: string, terms: string) => request<{ status: string; charged: number; credits: number }>(`/music/tracks/${trackId}/buy`, { method: "POST", body: JSON.stringify({ terms }) }),
     library: () => request<LibraryItem[]>("/music/library"),
 
     // Artist studio

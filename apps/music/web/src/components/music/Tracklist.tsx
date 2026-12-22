@@ -1,10 +1,11 @@
 "use client";
 import { useState } from "react";
-import { api, ArtistCard, Release, Track } from "@/lib/api";
+import { ArtistCard, Release, Track } from "@/lib/api";
 import { usePlayer, fmtTime, QueueItem } from "@/store/usePlayer";
 import { useStore } from "@/store/useStore";
 import { SongCredits } from "./SongCredits";
 import { AddToPlaylist } from "./AddToPlaylist";
+import { BuyDialog } from "./BuyDialog";
 import { LicenseNowButton, SyncButton } from "./SyncRequest";
 
 const PINK = "#E8629A";
@@ -19,7 +20,7 @@ export function queueFor(release: Release, artist: ArtistCard, art?: TrackArt): 
 function AccessTag({ t }: { t: Track }) {
   const k = t.access?.kind;
   if (k === "owner") return <span className="text-[10px] uppercase tracking-wider text-[#7A7F96]">yours</span>;
-  if (k === "buy") return <span className="text-[10px] uppercase tracking-wider text-[#3DCC7E]">owned</span>;
+  if (k === "buy") return <span className="text-[10px] uppercase tracking-wider text-[#3DCC7E]">in your library</span>;
   if (k === "play") return <span className="text-[10px] uppercase tracking-wider text-[#3DCC7E]">free replays</span>;
   return <span className="text-xs font-mono text-[#F5C842]" title="Credits per listen">◈ {t.play_credits}</span>;
 }
@@ -29,28 +30,19 @@ export function Tracklist({ release, artist, onChange, art, plays = false, flat 
   release: Release; artist: ArtistCard; onChange?: () => void; art?: TrackArt; plays?: boolean; flat?: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [buying, setBuying] = useState<Track | null>(null);
   const { queue, index, playing, playOrToggle } = usePlayer();
   const { isAuthenticated, fetchWallet } = useStore();
   const current = queue[index]?.track.id;
   const items = queueFor(release, artist, art);
 
-  async function buy(t: Track) {
+  function buy(t: Track) {
     if (!isAuthenticated) { window.location.href = `/auth/login?redirect=${encodeURIComponent(location.pathname)}`; return; }
-    if (!confirm(`Keep "${t.title}" forever for ◈ ${t.buy_credits} credits ($${t.buy_credits % 1 ? +(t.buy_credits / 100).toFixed(5) : (t.buy_credits / 100).toFixed(2)})?`)) return;
-    setBusy(t.id);
-    try {
-      await api.music.buy(t.id);
-      fetchWallet();
-      onChange?.();
-    } catch (e: any) {
-      alert(e.message);
-    } finally {
-      setBusy(null);
-    }
+    setBuying(t);
   }
 
   return (
+    <>
     <ol className={flat ? "" : "divide-y divide-white/5 rounded-xl border border-white/8 bg-[#111118]/60"}>
       {release.tracks.map((t0, i) => {
         // A song played just now is unlocked for replays: take its access from the player
@@ -97,11 +89,11 @@ export function Tracklist({ release, artist, onChange, art, plays = false, flat 
               {!t.access?.kind || t.access.kind === "play" ? (
                 <button
                   onClick={() => buy(t)}
-                  disabled={busy === t.id || !t.has_audio}
-                  title={`Keep it: ◈ ${t.buy_credits}`}
+                  disabled={!t.has_audio}
+                  title="Keep it in your library: personal listening"
                   className="hidden md:inline-flex text-[11px] px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-40"
                 >
-                  {busy === t.id ? "…" : `Buy ◈ ${t.buy_credits}`}
+                  Buy ◈ {t.buy_credits}
                 </button>
               ) : <span className="hidden md:block w-[74px]" />}
               <button onClick={() => setOpen(open === t.id ? null : t.id)} className="sm:hidden text-[#B9BDD0] px-1" aria-label="Credits">
@@ -116,11 +108,11 @@ export function Tracklist({ release, artist, onChange, art, plays = false, flat 
                   {t.access?.kind === "owner" ? (
                     <button disabled title="Fans see this on your song" className="inline-flex items-center text-sm font-bold px-4 py-2 rounded-full bg-[#E8629A] text-black opacity-60 cursor-default whitespace-nowrap">Buy · ◈ {t.buy_credits}</button>
                   ) : (!t.access?.kind || t.access.kind === "play") ? (
-                    <button onClick={() => buy(t)} disabled={busy === t.id}
+                    <button onClick={() => buy(t)}
                             className="inline-flex items-center text-sm font-bold px-4 py-2 rounded-full bg-[#E8629A] text-black hover:brightness-110 disabled:opacity-40 whitespace-nowrap">
-                      {busy === t.id ? "…" : `Buy · ◈ ${t.buy_credits}`}
+                      Buy · ◈ {t.buy_credits}
                     </button>
-                  ) : <span className="text-sm font-semibold text-[#3DCC7E]">✓ Owned</span>}
+                  ) : <span className="text-sm font-semibold text-[#3DCC7E]">✓ In your library</span>}
                   <LicenseNowButton track={t} big />
                   {t.sync_ready ? <SyncButton track={t} artistName={artist.name} big />
                     : <span className="text-[11px] text-[#7A7F96]">Not open for sync yet</span>}
@@ -131,5 +123,11 @@ export function Tracklist({ release, artist, onChange, art, plays = false, flat 
         );
       })}
     </ol>
+    {buying && (
+      <BuyDialog track={buying} onClose={() => setBuying(null)}
+                 onBought={() => { setBuying(null); fetchWallet(); onChange?.(); }}
+                 onLicense={buying.sync_ready || buying.instant?.length ? () => { setOpen(buying.id); setBuying(null); } : undefined} />
+    )}
+    </>
   );
 }

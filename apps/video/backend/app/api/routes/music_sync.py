@@ -500,7 +500,8 @@ def _license(d: MusicSyncDeal, t: MusicTrack, a: MusicArtist, r: Optional[MusicR
         "fee_credits": num(d.fee_credits), "fee_usd": round(num(d.fee_credits) / 100, 2),
         "rights": "Synchronization of the musical work and use of the master recording, both sides cleared and approved "
                   "by every rights holder listed, for the project, media, territory and term above. Performance royalties "
-                  "stay with the writers and publishers through their PROs; report the use on your cue sheet.",
+                  "stay with the writers and publishers through their PROs; report the use on your cue sheet. This license "
+                  "covers only the project, media, territory and term stated; all other uses require a separate license.",
         "approved_by": [{"side": h["side"], "name": h["name"], "at": h.get("at")} for h in d.approvals or []],
         "paid_to": len(paid),
     }
@@ -612,7 +613,8 @@ async def buy_instant(track_id: str, req: InstantIn, me: User = Depends(get_curr
         "synchronization of the musical work and use of the master recording for the project, media, territory and "
         f"term above. Not covered: {tier['not_covered']}. If a platform claims the music (YouTube Content ID, "
         f"Instagram, TikTok), dispute it with clearance code {code}; anyone can check it at "
-        f"{d.license['clearance']['verify_url']}.")
+        f"{d.license['clearance']['verify_url']}. This license covers only the project, media, territory and term stated; "
+        "all other uses require a separate license.")
     flag_modified(d, "license")
     await db.commit()
     return await _full(db, d, t, a, "client")

@@ -23,7 +23,7 @@ import pytest_asyncio  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
-from app.api.routes.music import mazzy_base, _title_from  # noqa: E402
+from app.api.routes.music import LISTENING_TERMS, mazzy_base, _title_from  # noqa: E402
 from app.core.security import create_access_token  # noqa: E402
 from app.db.database import AsyncSessionLocal, Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
@@ -147,7 +147,7 @@ async def test_public_page_and_preview():
         p = (await c.get(f"/api/v1/music/tracks/{state['track']}/preview")).json()
         assert p["preview_seconds"] == 30
         f = await c.get(p["url"])
-        assert f.status_code == 200 and f.content[:4] == b"RIFF"
+        assert f.status_code == 200 and f.content[4:8] == b"ftyp"   # the cut copy, not the WAV master
         assert (await c.get(p["url"].replace("sig=", "sig=0"))).status_code == 404
         # Playing the whole song needs an account
         assert (await c.post(f"/api/v1/music/tracks/{state['track']}/play")).status_code == 401
@@ -188,7 +188,8 @@ async def test_split_sheet_divides_a_purchase():
         assert r.status_code == 201, r.text
     before_band = await earnings(ARTIST)
     async with client(FAN) as c:
-        r = await c.post(f"/api/v1/music/tracks/{state['track']}/buy")
+        assert (await c.post(f"/api/v1/music/tracks/{state['track']}/buy")).status_code == 409   # terms not accepted
+        r = await c.post(f"/api/v1/music/tracks/{state['track']}/buy", json={"terms": LISTENING_TERMS})
         assert r.json()["status"] == "bought" and r.json()["charged"] == 99
         assert (await c.post(f"/api/v1/music/tracks/{state['track']}/buy")).json()["status"] == "already_owned"
         lib = (await c.get("/api/v1/music/library")).json()
@@ -507,3 +508,47 @@ async def test_artist_pick():
         assert (await c.put("/api/v1/music/me/pick", json={})).json()["pick"] is None
     async with client(FAN) as c:
         assert (await c.put("/api/v1/music/me/pick", json={"kind": "release", "id": state["release"]})).status_code in (403, 404)
+
+
+async def test_fans_never_get_the_master(tmp_path):
+    """The preview file really is 30 seconds, a listen streams the copy, and a song from before copies existed
+    gets them on first play. If they can't be made, nothing plays and nothing is charged."""
+    import subprocess
+    from app.api.routes.music import _local_root
+    from app.models.models import MusicAccess
+
+    def seconds(content):
+        f = tmp_path / "x.m4a"
+        f.write_bytes(content)
+        return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)],
+                                    capture_output=True, text=True, check=True).stdout)
+
+    async with client(ARTIST) as c:
+        t = (await c.post(f"/api/v1/music/releases/{state['release']}/tracks", files={"file": ("Long One.wav", wav(45), "audio/wav")})).json()
+        assert "listen_key" not in t and "preview_key" not in t
+        mine = (await c.post(f"/api/v1/music/tracks/{t['id']}/play")).json()
+        assert (await c.get(mine["url"])).content[:4] == b"RIFF"      # the artist hears their own master
+    async with AsyncSessionLocal() as db:                               # as if uploaded before copies existed
+        row = await db.get(MusicTrack, t["id"])
+        master, row.listen_key, row.preview_key = row.audio_key, None, None
+        await db.commit()
+    async with client() as c:
+        p = (await c.get(f"/api/v1/music/tracks/{t['id']}/preview")).json()
+        assert master not in p["url"] and abs(seconds((await c.get(p["url"])).content) - 30) < 0.2
+    async with client(FAN) as c:
+        r = (await c.post(f"/api/v1/music/tracks/{t['id']}/play")).json()
+        assert r["charged"] and master not in r["url"] and r["type"] == "audio/mp4"
+        assert abs(seconds((await c.get(r["url"])).content) - 45) < 0.2
+    async with AsyncSessionLocal() as db:
+        got = (await db.execute(select(MusicAccess).where(MusicAccess.user_id == FAN, MusicAccess.kind == "buy"))).scalars().all()
+        assert got and all(g.terms_version == LISTENING_TERMS and g.created_at for g in got)
+        row = await db.get(MusicTrack, t["id"])
+        row.listen_key = row.preview_key = None
+        await db.execute(MusicAccess.__table__.delete().where(MusicAccess.track_id == t["id"]))
+        await db.commit()
+    (_local_root() / master).write_bytes(b"not audio")
+    async with client(FAN) as c:
+        before = (await c.get("/api/v1/wallet/")).json()["credit_balance"]
+        assert (await c.post(f"/api/v1/music/tracks/{t['id']}/play")).status_code == 503
+        assert (await c.get("/api/v1/wallet/")).json()["credit_balance"] == before
+    assert (await client().get(f"/api/v1/music/tracks/{t['id']}/preview")).status_code == 503

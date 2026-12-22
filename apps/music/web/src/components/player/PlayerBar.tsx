@@ -76,6 +76,7 @@ export function PlayerBar() {
               <span className="text-white font-semibold">{pendingCharge.item.track.title}</span> costs{" "}
               <span className="font-mono text-[#F5C842]">◈ {pendingCharge.item.track.play_credits}</span> ({+pendingCharge.item.track.play_credits.toFixed(3)}¢).
               Each song charges once; replays are free for 24 hours. The artist&apos;s share is paid the moment you press play.
+              Personal listening only (<a href="/terms" target="_blank" rel="noreferrer" className="underline">terms</a>).
             </p>
             <label className="flex items-center gap-2 text-sm text-[#B9BDD0] mb-5">
               <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />

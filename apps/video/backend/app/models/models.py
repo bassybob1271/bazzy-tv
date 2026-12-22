@@ -548,6 +548,8 @@ class MusicTrack(Base):
     duration_sec  = Column(Integer)
     audio_key     = Column(String(500))                   # storage key of the master
     audio_type    = Column(String(60))
+    listen_key    = Column(String(500))                   # what fans stream (services/listening_copies.py)
+    preview_key   = Column(String(500))                   # the first seconds only, for anyone
     isrc          = Column(String(15))
     iswc          = Column(String(20))                    # the composition's code, e.g. T-123.456.789-0
     p_line        = Column(String(300))                   # ℗ sound recording: "2026 Tuba Skinny"
@@ -664,6 +666,7 @@ class MusicAccess(Base):
     user_id    = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
     track_id   = Column(String(36), ForeignKey("music_tracks.id", ondelete="CASCADE"), nullable=False)
     kind       = Column(String(8), nullable=False)               # play | buy
+    terms_version = Column(String(20))                           # listening terms accepted with a purchase
     credits    = Column(Credits, nullable=False)
     expires_at = Column(DateTime(timezone=True))                 # empty = forever
     created_at = Column(DateTime(timezone=True), server_default=func.now())

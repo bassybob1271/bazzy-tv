@@ -153,7 +153,7 @@ export default function PlaylistPage() {
                     <Link href={`/r/${i.release.id}`} className={`block text-sm truncate hover:underline ${isCur ? "text-[#E8629A] font-semibold" : "font-medium"}`}>{i.track.title}</Link>
                     <Link href={`/a/${i.artist.slug}`} className="text-xs text-[#B9BDD0] hover:text-white">{i.artist.name}</Link>
                   </div>
-                  {k === "buy" ? <span className="text-[10px] uppercase tracking-wider text-[#3DCC7E]">owned</span>
+                  {k === "buy" ? <span className="text-[10px] uppercase tracking-wider text-[#3DCC7E]">in your library</span>
                     : k === "play" ? <span className="text-[10px] uppercase tracking-wider text-[#3DCC7E]">free replays</span>
                     : k === "owner" ? <span className="text-[10px] uppercase tracking-wider text-[#7A7F96]">yours</span>
                     : <span className="text-xs font-mono text-[#F5C842]" title="Credits per listen">◈ {i.track.play_credits}</span>}
