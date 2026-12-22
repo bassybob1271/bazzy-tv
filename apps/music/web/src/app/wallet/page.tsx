@@ -78,7 +78,9 @@ export default function WalletPage() {
             <span className="text-[#7A7F96]">credits</span>
           </div>
           <p className="text-sm text-[#7A7F96] mt-2">
-            ≈ ${(wallet.credit_balance / 100).toFixed(2)} value · {wallet.credit_balance} minutes of streaming
+            {wallet.credit_balance < 0
+              ? "A card payment was refunded or disputed after its credits were spent. Add credits to bring your wallet above zero and keep using it."
+              : <>≈ ${(wallet.credit_balance / 100).toFixed(2)} value · {wallet.credit_balance} minutes of streaming</>}
           </p>
         </div>
       )}

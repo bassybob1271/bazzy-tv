@@ -1,4 +1,6 @@
 """Bazzy Video — Wallet & Credit routes"""
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -64,9 +66,23 @@ async def transaction_history(
     return result.scalars().all()
 
 
+def _payment_state(payment_id: str) -> tuple[int, int, bool]:
+    """(cents paid, cents refunded or taken by a chargeback, is this a credit purchase) for one payment, now."""
+    pi = stripe.PaymentIntent.retrieve(payment_id).to_dict()
+    meta = pi.get("metadata") or {}
+    if not (meta.get("user_id") and meta.get("credits")):
+        return 0, 0, False
+    charges = [c.to_dict() for c in stripe.Charge.list(payment_intent=payment_id, limit=100).data]
+    disputes = [d.to_dict() for d in stripe.Dispute.list(payment_intent=payment_id, limit=100).data]
+    refunded = sum(c.get("amount_refunded") or 0 for c in charges)
+    # "warning_*" is a bank's question, not a chargeback: no money has moved. "won" and "prevented" cost nothing.
+    disputed = sum(d["amount"] for d in disputes if d["status"] in ("needs_response", "under_review", "lost"))
+    return pi["amount_received"], refunded + disputed, True
+
+
 @router.post("/stripe-webhook")
 async def stripe_webhook(request: Request, db: AsyncSession = Depends(get_db)):
-    """Stripe webhook endpoint — fulfills credit purchases."""
+    """Stripe webhook endpoint: credit purchases, and refunds and chargebacks of them."""
     payload = await request.body()
     sig = request.headers.get("stripe-signature", "")
 
@@ -94,5 +110,17 @@ async def stripe_webhook(request: Request, db: AsyncSession = Depends(get_db)):
             stripe_payment_id=session["payment_intent"],
             usd_amount=session["amount_total"] / 100,
         )
+
+    elif event["type"] == "charge.refunded" or event["type"].startswith("charge.dispute."):
+        payment_id = event["data"]["object"].get("payment_intent")
+        if not payment_id:
+            return {"received": True}
+        # Ask Stripe where the payment stands now instead of trusting one event: they can arrive in any order.
+        paid, lost, ours = await asyncio.to_thread(_payment_state, payment_id)
+        if ours:
+            try:
+                await credits_svc.reverse_purchase(db, payment_id, lost, paid)
+            except LookupError:
+                raise HTTPException(503, "purchase not recorded yet")   # Stripe sends the event again later
 
     return {"received": True}

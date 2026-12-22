@@ -5,6 +5,7 @@ import os
 import struct
 import tempfile
 import uuid
+from datetime import datetime, timedelta, timezone
 
 _tmp = tempfile.mkdtemp()
 os.environ.update({
@@ -286,7 +287,8 @@ async def test_fractional_price_and_payout_keeps_the_fraction(monkeypatch):
         fm = (await db.execute(select(FilmmakerProfile).where(FilmmakerProfile.user_id == PRODUCER))).scalar_one()
         for e in (await db.execute(select(FilmmakerEarning).where(FilmmakerEarning.filmmaker_id == fm.id))).scalars():
             e.settled = True
-        db.add(FilmmakerEarning(filmmaker_id=fm.id, credits_earned=Decimal("12.345"), usd_equivalent=0.12345, settled=False))
+        db.add(FilmmakerEarning(filmmaker_id=fm.id, credits_earned=Decimal("12.345"), usd_equivalent=0.12345, settled=False,
+                                created_at=datetime.now(timezone.utc) - timedelta(days=8)))
         fm.stripe_connect_id = "acct_test"
         await db.commit()
         fid = fm.id

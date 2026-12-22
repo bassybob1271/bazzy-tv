@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     PLATFORM_OPS_PCT: float = 0.10              # 10% platform ops
     RESERVE_POOL_PCT: float = 0.10              # 10% reserve
     MIN_PAYOUT_USD: float = 25.00
+    # New earnings wait this long before they can go to a bank, so a stolen card or a quick refund shows up
+    # first. They can be spent inside Bazzy straight away.
+    EARNINGS_HOLD_DAYS: int = 7
 
     # Public address of the website (the Next.js app, which proxies /api). Used to build
     # OAuth redirect URIs and the post-login redirect, e.g. https://video.bazzy.tv

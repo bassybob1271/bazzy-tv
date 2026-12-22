@@ -119,7 +119,7 @@ export default function FilmmakerPage() {
       {/* Stats row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
         <StatCard label="Total Earned" value={`◈ ${dash.total_earned_credits.toLocaleString()}`} sub={`$${dash.total_paid_out_usd.toFixed(2)} paid out`} color="#3DCC7E" />
-        <StatCard label="Pending Payout" value={`$${dash.unsettled_usd.toFixed(2)}`} sub="Min $25 to withdraw" color={payoutReady ? "#F5C842" : "#7A7F96"} />
+        <StatCard label="Pending Payout" value={`$${dash.unsettled_usd.toFixed(2)}`} sub={`$${dash.payable_usd.toFixed(2)} ready to withdraw`} color={payoutReady ? "#F5C842" : "#7A7F96"} />
         <StatCard label="Titles" value={String(dash.titles.length)} sub={`${liveCount} live`} />
         <StatCard label="Total Views" value={totalViews.toLocaleString()} sub="All time" color="#FF8A3D" />
       </div>
@@ -154,8 +154,10 @@ export default function FilmmakerPage() {
             <h2 className="font-bold mb-1">Request Payout</h2>
             <p className="text-sm text-[#B9BDD0]">
               {payoutReady
-                ? `You have $${dash.unsettled_usd.toFixed(2)} ready to withdraw.`
-                : `Earn $25 to request a payout. You have $${dash.unsettled_usd.toFixed(2)} so far.`}
+                ? `You have $${dash.payable_usd.toFixed(2)} ready to withdraw. `
+                : `You can withdraw from $25. You have $${dash.payable_usd.toFixed(2)} ready. `}
+              New earnings can be withdrawn after {dash.hold_days} days.
+              {(dash.wallet_credits ?? 0) < 0 && " Your wallet is below zero after a refund or card dispute: clear it first."}
             </p>
           </div>
           <button

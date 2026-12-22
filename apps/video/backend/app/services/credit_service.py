@@ -38,11 +38,13 @@ class CreditService:
 
     # ── Purchase credits via Stripe Checkout ──────────────────────────────────
 
+    # "credits" is what the dollars buy at 100 per $1; "bonus" is added on top. Keep the total under
+    # usd * 100 / 0.72: creators are paid 72% of every credit spent, so a bigger bonus loses money.
     CREDIT_TIERS = {
-        "starter":   {"usd": 10.00,  "credits": 1000, "bonus": 0},
-        "plus":      {"usd": 25.00,  "credits": 2750, "bonus": 250},
-        "pro":       {"usd": 50.00,  "credits": 6000, "bonus": 1000},
-        "cinephile": {"usd": 100.00, "credits": 13000, "bonus": 3000},
+        "starter":   {"usd": 10.00,  "credits": 1000,  "bonus": 0},
+        "plus":      {"usd": 25.00,  "credits": 2500,  "bonus": 250},
+        "pro":       {"usd": 50.00,  "credits": 5000,  "bonus": 1000},
+        "cinephile": {"usd": 100.00, "credits": 10000, "bonus": 3000},
     }
 
     async def create_checkout_session(self, user_id: str, tier: str, return_to: str | None = None, email: str | None = None) -> str:
@@ -91,7 +93,25 @@ class CreditService:
     async def fulfill_credit_purchase(self, db: AsyncSession, user_id: str,
                                        credits: int, stripe_payment_id: str,
                                        usd_amount: float):
-        """Called by Stripe webhook on payment_intent.succeeded"""
+        """Called by the Stripe webhook once a Checkout payment is paid. The ledger row's id is derived from
+        the payment, so two copies of the same webhook arriving together can't both add credits."""
+        txn_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"stripe:{stripe_payment_id}"))
+        db.add(CreditTransaction(
+            id=txn_id,
+            user_id=user_id,
+            transaction_type=TransactionType.CREDIT_PURCHASE,
+            credits_delta=credits,
+            usd_equivalent=usd_amount,
+            stripe_payment_id=stripe_payment_id,
+            description=f"Purchased {credits:,} credits",
+        ))
+        try:
+            await db.flush()
+        except IntegrityError:
+            await db.rollback()
+            if await db.get(CreditTransaction, txn_id):
+                return  # the other copy already credited it
+            raise
         await db.execute(
             update(User)
             .where(User.id == user_id)
@@ -100,16 +120,6 @@ class CreditService:
                 lifetime_credits=User.lifetime_credits + credits,
             )
         )
-        txn = CreditTransaction(
-            id=str(uuid.uuid4()),
-            user_id=user_id,
-            transaction_type=TransactionType.CREDIT_PURCHASE,
-            credits_delta=credits,
-            usd_equivalent=usd_amount,
-            stripe_payment_id=stripe_payment_id,
-            description=f"Purchased {credits:,} credits",
-        )
-        db.add(txn)
         await db.commit()
 
     # ── Stream debit (1 cr/min while watching) ────────────────────────────────
@@ -118,7 +128,8 @@ class CreditService:
                             minutes: int, session_id: str) -> int:
         credits_to_debit = minutes * settings.CREDITS_STREAM_PER_MIN
 
-        result = await db.execute(select(User).where(User.id == user_id))
+        # Locked, so a top-up or another purchase landing at the same moment isn't overwritten.
+        result = await db.execute(select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True))
         user = result.scalar_one_or_none()
         if not user:
             raise HTTPException(404, "User not found")
@@ -182,7 +193,8 @@ class CreditService:
         charged and the existing grant is returned. Buying a title you only rent
         is still charged: it upgrades the rental to permanent.
         """
-        result_user  = await db.execute(select(User).where(User.id == user_id))
+        # Locked, so a top-up or another purchase landing at the same moment isn't overwritten.
+        result_user  = await db.execute(select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True))
         result_title = await db.execute(select(Title).where(Title.id == title_id))
         user  = result_user.scalar_one_or_none()
         title = result_title.scalar_one_or_none()
@@ -199,7 +211,7 @@ class CreditService:
         credits_cost = cost if cost is not None else (
             title.rent_credits if access_type == AccessType.RENT else title.buy_credits
         )
-        if user.credit_balance < credits_cost:
+        if credits_cost > 0 and user.credit_balance < credits_cost:
             raise HTTPException(402, f"Need {credits_cost} credits, have {num(user.credit_balance)}")
 
         user.credit_balance -= credits_cost
@@ -284,6 +296,54 @@ class CreditService:
                              .where(FilmmakerEarning.filmmaker_id == filmmaker_id, FilmmakerEarning.settled == False))  # noqa: E712
         return mc(r.scalar() or 0)
 
+    @staticmethod
+    def _hold_cutoff() -> datetime:
+        return datetime.now(timezone.utc) - timedelta(days=settings.EARNINGS_HOLD_DAYS)
+
+    async def payable_earnings(self, db: AsyncSession, filmmaker_id: str) -> Decimal:
+        """Unsettled earnings old enough to go to a bank."""
+        from sqlalchemy import func as sqlfunc
+        r = await db.execute(select(sqlfunc.coalesce(sqlfunc.sum(FilmmakerEarning.credits_earned), 0))
+                             .where(FilmmakerEarning.filmmaker_id == filmmaker_id, FilmmakerEarning.settled == False,  # noqa: E712
+                                    FilmmakerEarning.created_at <= self._hold_cutoff()))
+        return mc(r.scalar() or 0)
+
+    # ── Refunds and chargebacks ────────────────────────────────────────────────
+
+    async def reverse_purchase(self, db: AsyncSession, payment_id: str, lost_cents: int, paid_cents: int) -> Decimal:
+        """Make the wallet match what Stripe says is gone from a payment: refunded, or taken by a chargeback.
+
+        `lost_cents` is the running total, not one event's amount, so repeated or out-of-order webhooks end in
+        the same place, and a chargeback Bazzy wins gives the credits back. The balance may go below zero when
+        the credits were already spent; nothing can be bought until it's topped up. Creators keep what they
+        earned. Returns the change made (negative = credits taken)."""
+        from sqlalchemy import func as sqlfunc
+        bought = (await db.execute(select(CreditTransaction).where(
+            CreditTransaction.stripe_payment_id == payment_id,
+            CreditTransaction.transaction_type == TransactionType.CREDIT_PURCHASE))).scalars().first()
+        if not bought:
+            raise LookupError(payment_id)
+        user_id, credits = bought.user_id, mc(bought.credits_delta)
+        # The wallet row is the lock: two webhooks about one payment take turns.
+        await db.execute(select(User.id).where(User.id == user_id).with_for_update())
+        done = mc((await db.execute(select(sqlfunc.coalesce(sqlfunc.sum(CreditTransaction.credits_delta), 0)).where(
+            CreditTransaction.stripe_payment_id == payment_id,
+            CreditTransaction.transaction_type == TransactionType.REFUND))).scalar() or 0)
+        lost = min(max(lost_cents, 0), paid_cents)
+        target = -credits if lost == paid_cents else -mc(credits * lost / paid_cents)
+        change = target - done
+        if change == 0:
+            await db.commit()
+            return change
+        await db.execute(update(User).where(User.id == user_id).values(credit_balance=User.credit_balance + change))
+        db.add(CreditTransaction(
+            id=str(uuid.uuid4()), user_id=user_id, transaction_type=TransactionType.REFUND, credits_delta=change,
+            usd_equivalent=usd(change), stripe_payment_id=payment_id,
+            description="Card payment refunded or disputed: credits removed" if change < 0 else "Card dispute resolved: credits returned",
+        ))
+        await db.commit()
+        return change
+
     async def earnings_to_wallet(self, db: AsyncSession, user: User, filmmaker_id: str, credits=None) -> dict:
         rows = (await db.execute(
             select(FilmmakerEarning)
@@ -306,6 +366,7 @@ class CreditService:
                     id=str(uuid.uuid4()), filmmaker_id=r.filmmaker_id, title_id=r.title_id,
                     source_txn_id=r.source_txn_id, credits_earned=r.credits_earned - take,
                     usd_equivalent=usd(r.credits_earned - take), settled=False,
+                    created_at=r.created_at,   # its hold doesn't start over
                 ))
             # Settle only if nobody else (a payout, another move) got there first.
             res = await db.execute(
@@ -347,82 +408,132 @@ class CreditService:
 
     # ── Payout (Stripe Connect) ────────────────────────────────────────────────
 
+    # Order matters: the earnings are marked paid and the payout saved as "pending" BEFORE Stripe is asked to
+    # move money, and the payout's id is Stripe's idempotency key. A double tap, a timeout or a crash can
+    # then never send the same earnings twice: the next request finishes the pending payout instead.
+
     async def trigger_payout(self, db: AsyncSession, filmmaker_id: str) -> dict:
-        from sqlalchemy import func as sqlfunc
-        result = await db.execute(
-            select(sqlfunc.sum(FilmmakerEarning.credits_earned))
-            .where(
-                FilmmakerEarning.filmmaker_id == filmmaker_id,
-                FilmmakerEarning.settled == False,
-            )
-        )
-        earned = mc(result.scalar() or 0)
+        # One payout request at a time per creator.
+        fm = (await db.execute(
+            select(FilmmakerProfile).where(FilmmakerProfile.id == filmmaker_id)
+            .with_for_update().execution_options(populate_existing=True)
+        )).scalar_one_or_none()
+        if not fm or not fm.stripe_connect_id:
+            raise HTTPException(400, "Stripe Connect account not set up")
+        if not stripe:
+            raise HTTPException(503, "Stripe not configured")
+        account = fm.stripe_connect_id
+
+        pending = (await db.execute(
+            select(Payout).where(Payout.filmmaker_id == filmmaker_id, Payout.status == "pending")
+            .order_by(Payout.created_at).limit(1)
+        )).scalar_one_or_none()
+        if pending:
+            pid, cents = pending.id, round(pending.amount_usd * 100)
+            await db.commit()
+            return await self._send_payout(db, filmmaker_id, account, pid, cents, resumed=True)
+
+        # A creator whose own card payment was refunded or charged back settles that first.
+        owed = (await db.execute(select(User.credit_balance).where(User.id == fm.user_id))).scalar_one()
+        if owed < 0:
+            raise HTTPException(400, f"Your wallet is {num(-owed):,} credits below zero after a refund or card dispute. "
+                                     "Move earnings into your wallet or add credits to clear it, then withdraw.")
+
+        cutoff = self._hold_cutoff()
+        earned = await self.payable_earnings(db, filmmaker_id)
         # Banks move whole cents: pay the whole credits (1 credit = 1¢), keep the fraction for next time.
         cents = whole(earned) * 100 // settings.CREDITS_PER_DOLLAR
         paid_credits = mc(Decimal(cents) * settings.CREDITS_PER_DOLLAR / 100)
         total_usd = cents / 100
-
         if total_usd < settings.MIN_PAYOUT_USD:
-            raise HTTPException(400, f"Minimum payout is ${settings.MIN_PAYOUT_USD}. Balance: ${total_usd:.2f}")
+            raise HTTPException(400, f"Minimum payout is ${settings.MIN_PAYOUT_USD:.2f}. Ready to withdraw: ${total_usd:.2f}. "
+                                     f"New earnings can be withdrawn after {settings.EARNINGS_HOLD_DAYS} days.")
 
-        result_fm = await db.execute(
-            select(FilmmakerProfile).where(FilmmakerProfile.id == filmmaker_id)
-        )
-        fm = result_fm.scalar_one_or_none()
-        if not fm or not fm.stripe_connect_id:
-            raise HTTPException(400, "Stripe Connect account not set up")
-
-        if not stripe:
-            raise HTTPException(503, "Stripe not configured")
         # The account must be able to receive transfers (Stripe's capability check comes first).
         from app.services import stripe_connect as sc
         try:
-            status = sc.transfers_status(fm.stripe_connect_id)
+            status = sc.transfers_status(account)
         except stripe.StripeError:
             status = "active"  # older OAuth-connected (v1 Standard) account: transfers work as before
         if status != "active":
             raise HTTPException(400, "Finish setting up payouts first: Stripe still needs some details from you.")
 
-        transfer = stripe.Transfer.create(
-            amount=cents,
-            currency="usd",
-            destination=fm.stripe_connect_id,
-            description=f"Bazzy payout — {filmmaker_id[:8]}",
-        )
+        pid = str(uuid.uuid4())
+        db.add(Payout(id=pid, filmmaker_id=filmmaker_id, amount_usd=total_usd, status="pending"))
+        await db.flush()
 
-        payout = Payout(
-            id=str(uuid.uuid4()),
-            filmmaker_id=filmmaker_id,
-            amount_usd=total_usd,
-            stripe_transfer_id=transfer.id,
-            status="sent",
-            paid_at=datetime.utcnow(),
-        )
-        db.add(payout)
-
-        # Settle exactly what was paid, oldest first; the row that crosses the line is split so the
+        # Settle exactly what is being paid, oldest first; the row that crosses the line is split so the
         # leftover fraction of a cent stays payable as its own row.
         rows = (await db.execute(
             select(FilmmakerEarning)
-            .where(FilmmakerEarning.filmmaker_id == filmmaker_id, FilmmakerEarning.settled == False)  # noqa: E712
+            .where(FilmmakerEarning.filmmaker_id == filmmaker_id, FilmmakerEarning.settled == False,  # noqa: E712
+                   FilmmakerEarning.created_at <= cutoff)
             .order_by(FilmmakerEarning.created_at, FilmmakerEarning.id)
         )).scalars().all()
         left = paid_credits
         for r in rows:
             if left <= 0:
                 break
-            take = min(left, mc(r.credits_earned))
-            if take < r.credits_earned:
+            have = mc(r.credits_earned)
+            take = min(left, have)
+            if take < have:
                 db.add(FilmmakerEarning(id=str(uuid.uuid4()), filmmaker_id=r.filmmaker_id, title_id=r.title_id,
-                                        source_txn_id=r.source_txn_id, credits_earned=mc(r.credits_earned) - take,
-                                        usd_equivalent=usd(mc(r.credits_earned) - take), settled=False))
-                r.credits_earned, r.usd_equivalent = take, usd(take)
-            r.settled, r.payout_id = True, payout.id
+                                        source_txn_id=r.source_txn_id, credits_earned=have - take,
+                                        usd_equivalent=usd(have - take), settled=False, created_at=r.created_at))
+            # Settle only if nobody else (a move to the wallet) got there first.
+            res = await db.execute(
+                update(FilmmakerEarning)
+                .where(FilmmakerEarning.id == r.id, FilmmakerEarning.settled == False)  # noqa: E712
+                .values(settled=True, payout_id=pid, credits_earned=take, usd_equivalent=usd(take))
+            )
+            if res.rowcount != 1:
+                await db.rollback()
+                raise HTTPException(409, "Your earnings changed while paying out. Try again.")
             left -= take
-        await db.execute(
-            update(FilmmakerProfile)
-            .where(FilmmakerProfile.id == filmmaker_id)
-            .values(total_paid_out_usd=FilmmakerProfile.total_paid_out_usd + total_usd)
-        )
+        if left > 0:
+            await db.rollback()
+            raise HTTPException(409, "Your earnings changed while paying out. Try again.")
         await db.commit()
-        return {"payout_id": payout.id, "amount_usd": total_usd, "stripe_transfer_id": transfer.id}
+        return await self._send_payout(db, filmmaker_id, account, pid, cents)
+
+    async def _send_payout(self, db: AsyncSession, filmmaker_id: str, account: str, payout_id: str,
+                           cents: int, resumed: bool = False) -> dict:
+        """Send (or finish sending) a payout already saved as pending."""
+        try:
+            transfer = None
+            if resumed:
+                # Idempotency keys expire, so look for the transfer itself before asking again.
+                found = stripe.Transfer.list(transfer_group=payout_id, limit=1).data
+                transfer = found[0] if found else None
+            if transfer is None:
+                transfer = stripe.Transfer.create(
+                    amount=cents,
+                    currency="usd",
+                    destination=account,
+                    description=f"Bazzy payout — {filmmaker_id[:8]}",
+                    transfer_group=payout_id,
+                    metadata={"payout_id": payout_id},
+                    idempotency_key=payout_id,
+                )
+        except stripe.StripeError as e:
+            code = getattr(e, "http_status", None)
+            if code is None or code >= 500 or code == 409:
+                # No clear answer: the money may have moved. Leave it pending; the next request finishes it.
+                raise HTTPException(503, "Stripe didn't confirm your payout yet. Try again in a few minutes; you won't be paid twice.")
+            # A clear no: nothing moved, so the earnings go back to being payable.
+            res = await db.execute(update(Payout).where(Payout.id == payout_id, Payout.status == "pending").values(status="failed"))
+            if res.rowcount == 1:
+                await db.execute(update(FilmmakerEarning).where(FilmmakerEarning.payout_id == payout_id)
+                                 .values(settled=False, payout_id=None))
+            await db.commit()
+            raise HTTPException(502, "Stripe couldn't send this payout. Your earnings are still here; try again later.")
+
+        res = await db.execute(
+            update(Payout).where(Payout.id == payout_id, Payout.status == "pending")
+            .values(status="sent", stripe_transfer_id=transfer.id, paid_at=datetime.utcnow())
+        )
+        if res.rowcount == 1:  # count it once, even if two requests finished the same payout
+            await db.execute(update(FilmmakerProfile).where(FilmmakerProfile.id == filmmaker_id)
+                             .values(total_paid_out_usd=FilmmakerProfile.total_paid_out_usd + cents / 100))
+        await db.commit()
+        return {"payout_id": payout_id, "amount_usd": cents / 100, "stripe_transfer_id": transfer.id}
