@@ -18,6 +18,7 @@ export function CreditContact({ credit, trackId, trackTitle }: { credit: CreditL
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const { isAuthenticated, userId } = useStore();
   const box = useRef<HTMLSpanElement>(null);
+  const [right, setRight] = useState(false); // open toward the left when the card would run off the screen
 
   useEffect(() => {
     if (!open || info || !credit.member_id) return;
@@ -54,16 +55,20 @@ export function CreditContact({ credit, trackId, trackTitle }: { credit: CreditL
   return (
     <span ref={box} className="relative inline-block">
       <button
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          const x = box.current?.getBoundingClientRect().left ?? 0;
+          setRight(x + 300 > window.innerWidth && x > 200);
+          setOpen(!open);
+        }}
         aria-expanded={open}
         title={`${credit.name} is on Bazzy. Get in touch.`}
-        className="font-medium text-[#5B9BFF] underline decoration-[#5B9BFF]/50 underline-offset-4 hover:text-[#8DB8FF] hover:decoration-[#8DB8FF]"
+        className="font-medium text-white underline decoration-[#5B9BFF]/70 decoration-1 underline-offset-[5px] hover:text-[#8DB8FF] hover:decoration-[#8DB8FF]"
       >
         {credit.name}
       </button>
       {open && (
         <span role="dialog" aria-label={`Contact ${credit.name}`}
-              className="absolute z-30 left-0 top-full mt-2 w-72 block rounded-xl border border-white/12 bg-[#0D0F18] shadow-2xl shadow-black/60 p-4 text-left">
+              className={`absolute z-30 ${right ? "right-0" : "left-0"} top-full mt-2 w-72 block rounded-xl border border-white/12 bg-[#0D0F18] shadow-2xl shadow-black/60 p-4 text-left text-sm font-normal`}>
           <span className="flex items-center justify-between mb-2">
             <span className="font-semibold">{credit.name}</span>
             <span className="text-[10px] uppercase tracking-wider text-[#5B9BFF]">On Bazzy</span>

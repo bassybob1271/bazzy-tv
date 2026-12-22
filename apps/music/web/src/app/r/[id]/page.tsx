@@ -56,6 +56,7 @@ export default function ReleasePage() {
             }} className="rounded-full bg-[#E8629A] px-8 py-3 text-sm font-bold text-black hover:bg-[#F27DB0]">
               {mine && playing ? "❚❚ Pause" : "▶ Play"}
             </button>
+            <Link href={`/r/${r.id}/credits`} className="rounded-full border border-white/20 bg-black/30 px-5 py-2.5 text-sm font-semibold hover:border-white/50">Credits</Link>
             {a && <ArtistMenus a={a} />}
             </div>
           </div>
