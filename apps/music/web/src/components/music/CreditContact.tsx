@@ -62,7 +62,7 @@ export function CreditContact({ credit, trackId, trackTitle }: { credit: CreditL
         }}
         aria-expanded={open}
         title={`${credit.name} is on Bazzy. Get in touch.`}
-        className="font-medium text-white underline decoration-[#5B9BFF]/70 decoration-1 underline-offset-[5px] hover:text-[#8DB8FF] hover:decoration-[#8DB8FF]"
+        className="font-medium text-[#5B9BFF] underline decoration-[#5B9BFF]/40 decoration-1 underline-offset-[5px] hover:text-[#8DB8FF] hover:decoration-[#8DB8FF]"
       >
         {credit.name}
       </button>
