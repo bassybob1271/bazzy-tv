@@ -25,6 +25,7 @@ export default function FilmmakerPage() {
   const [requestingPayout, setRequestingPayout] = useState(false);
   const [connectingStripe, setConnectingStripe] = useState(false);
   const [payouts, setPayouts] = useState<Payout[]>([]);
+  const [payoutMsg, setPayoutMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -52,14 +53,15 @@ export default function FilmmakerPage() {
 
   async function handlePayout() {
     setRequestingPayout(true);
+    setPayoutMsg(null);
     try {
       const r = await api.filmmaker.requestPayout();
-      alert(`Payout of $${r.amount_usd.toFixed(2)} initiated. Transfer ${r.stripe_transfer_id}`);
+      setPayoutMsg({ ok: true, text: `$${r.amount_usd.toFixed(2)} is on its way. Stripe sends it on to your bank, usually within a few business days.` });
       const [d, p] = await Promise.all([api.filmmaker.dashboard(), api.filmmaker.payoutHistory()]);
       setDash(d);
       setPayouts(p);
     } catch (e: any) {
-      alert(e.message ?? "Payout failed");
+      setPayoutMsg({ ok: false, text: e.message ?? "The payout didn't go through. Your earnings are still here." });
     } finally {
       setRequestingPayout(false);
     }
@@ -147,6 +149,11 @@ export default function FilmmakerPage() {
             {requestingPayout ? "Processing…" : "Withdraw →"}
           </button>
         </div>
+        {payoutMsg && (
+          <p role="status" className={`mt-4 rounded-lg border px-4 py-3 text-sm font-semibold ${payoutMsg.ok ? "border-[#3DCC7E]/40 bg-[#3DCC7E]/10 text-[#3DCC7E]" : "border-[#E05252]/40 bg-[#E05252]/10 text-[#FF8C8C]"}`}>
+            {payoutMsg.ok ? "✓ " : ""}{payoutMsg.text}
+          </p>
+        )}
         {!dash.stripe_connected && (
           <p className="text-xs text-[#E05252] mt-3">⚠ Set up payouts above to withdraw.</p>
         )}

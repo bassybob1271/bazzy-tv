@@ -37,6 +37,18 @@ CA=""
 MODE_P=$(printf '%s' "$PK" | cut -d_ -f2); MODE_S=$(printf '%s' "$SK" | cut -d_ -f2)
 [ "$MODE_P" = "$MODE_S" ] || { echo "✗ One key is test and the other is live. Use a matching pair."; exit 1; }
 
+# Going from test to live: fake-card credits and earnings would become spendable real money, so they go first.
+if [ "$MODE_S" = live ] && grep -qE "^STRIPE_SECRET_KEY=['\"]?(sk|rk)_test_" .env; then
+  docker compose -p bazzy-video exec -T api python -m app.golive_cleanup --check </dev/null >/dev/null 2>&1; rc=$?
+  if [ $rc -eq 3 ]; then
+    echo "✗ Test money is still in Bazzy. Clean it out first, then run this again:"
+    echo "    bash ~/\"Bazzy TV/bazzy-tv/apps/video/deploy/mac-mini/golive-cleanup.sh\""
+    exit 1
+  elif [ $rc -ne 0 ]; then
+    echo "✗ Couldn't check for leftover test money (is Bazzy running and up to date?). Live keys were not saved."; exit 1
+  fi
+fi
+
 cp .env ".env.before-stripe-$(date +%Y%m%d-%H%M%S)"
 printf '%s\n%s\n%s\n%s\n' "$PK" "$SK" "$WH" "$CA" | /usr/bin/python3 -c '
 import sys, re

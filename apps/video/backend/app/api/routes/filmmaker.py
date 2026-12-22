@@ -10,6 +10,7 @@ from app.models.models import (
 )
 from app.core.security import get_creator_user, get_filmmaker_user
 from app.services.credit_service import CreditService
+from app.services.demo_people import no_demo_money
 from app.services.money import whole
 import stripe
 from app.core.config import settings
@@ -139,6 +140,7 @@ async def payouts_session(
     fm = current_user.filmmaker_profile
     if not fm:
         raise HTTPException(404, "Filmmaker profile not found")
+    no_demo_money(current_user.email)
     if not fm.stripe_connect_id:
         fm.stripe_connect_id = sc.create_recipient_account(current_user.email, current_user.display_name)
         await db.commit()

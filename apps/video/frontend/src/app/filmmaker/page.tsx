@@ -24,6 +24,7 @@ export default function FilmmakerPage() {
   const [moving, setMoving] = useState(false);
   const [connectingStripe, setConnectingStripe] = useState(false);
   const [payouts, setPayouts] = useState<Payout[]>([]);
+  const [payoutMsg, setPayoutMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -51,7 +52,7 @@ export default function FilmmakerPage() {
 
   async function handleMoveToWallet() {
     if (!dash || dash.unsettled_credits <= 0) return;
-    if (!confirm(`Move ${dash.unsettled_credits.toLocaleString()} earned credits into your Bazzy wallet? You can spend them on films, Bazzy Live and BazzyBox. Moved credits can't be withdrawn to your bank.`)) return;
+    if (!confirm(`This can't be undone. ${dash.unsettled_credits.toLocaleString()} credits ($${dash.unsettled_usd.toFixed(2)}) will move to your Bazzy wallet to spend on Bazzy, and can NOT be withdrawn to your bank.\n\nTo get paid in cash, press Cancel and use Request Payout.`)) return;
     setMoving(true);
     try {
       await api.filmmaker.earningsToWallet();
@@ -65,14 +66,15 @@ export default function FilmmakerPage() {
 
   async function handlePayout() {
     setRequestingPayout(true);
+    setPayoutMsg(null);
     try {
       const r = await api.filmmaker.requestPayout();
-      alert(`Payout of $${r.amount_usd.toFixed(2)} initiated. Transfer ${r.stripe_transfer_id}`);
+      setPayoutMsg({ ok: true, text: `$${r.amount_usd.toFixed(2)} is on its way. Stripe sends it on to your bank, usually within a few business days.` });
       const [d, p] = await Promise.all([api.filmmaker.dashboard(), api.filmmaker.payoutHistory()]);
       setDash(d);
       setPayouts(p);
     } catch (e: any) {
-      alert(e.message ?? "Payout failed");
+      setPayoutMsg({ ok: false, text: e.message ?? "The payout didn't go through. Your earnings are still here." });
     } finally {
       setRequestingPayout(false);
     }
@@ -143,6 +145,7 @@ export default function FilmmakerPage() {
             {moving ? "Moving…" : `Move ${dash.unsettled_credits.toLocaleString()} credits →`}
           </button>
         </div>
+        <p className="mt-3 text-xs text-[#F5C842]">One way: credits you move here can&apos;t be withdrawn to your bank. To get paid in cash, use Request Payout below.</p>
       </div>
 
       <PayoutsSetup />
@@ -169,6 +172,11 @@ export default function FilmmakerPage() {
             {requestingPayout ? "Processing…" : "Withdraw →"}
           </button>
         </div>
+        {payoutMsg && (
+          <p role="status" className={`mt-4 rounded-lg border px-4 py-3 text-sm font-semibold ${payoutMsg.ok ? "border-[#3DCC7E]/40 bg-[#3DCC7E]/10 text-[#3DCC7E]" : "border-[#E05252]/40 bg-[#E05252]/10 text-[#FF8C8C]"}`}>
+            {payoutMsg.ok ? "✓ " : ""}{payoutMsg.text}
+          </p>
+        )}
         {!dash.stripe_connected && (
           <p className="text-xs text-[#E05252] mt-3">⚠ Set up payouts above to withdraw.</p>
         )}
@@ -209,7 +217,7 @@ export default function FilmmakerPage() {
                         ${t.status === "live" ? "bg-[#3DCC7E]/20 text-[#3DCC7E]"
                         : t.status === "transcoding" ? "bg-[#F5C842]/20 text-[#F5C842]"
                         : "bg-white/10 text-[#7A7F96]"}`}>
-                        {t.status}
+                        {t.status === "takedown" ? "Removed" : t.status}
                       </span>
                     </td>
                     <td className="px-5 py-4 text-right text-[#B9BDD0]">{(t.view_count ?? 0).toLocaleString()}</td>
