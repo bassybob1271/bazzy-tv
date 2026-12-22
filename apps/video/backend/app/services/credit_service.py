@@ -14,6 +14,7 @@ from app.models.models import (
 from datetime import datetime, timedelta, timezone
 import uuid
 from decimal import Decimal
+from app.services.demo_people import no_demo_money
 from app.services.money import from_milli, mc, num, to_milli, usd, whole
 
 try:
@@ -345,6 +346,7 @@ class CreditService:
         return change
 
     async def earnings_to_wallet(self, db: AsyncSession, user: User, filmmaker_id: str, credits=None) -> dict:
+        no_demo_money(user.email)
         rows = (await db.execute(
             select(FilmmakerEarning)
             .where(FilmmakerEarning.filmmaker_id == filmmaker_id, FilmmakerEarning.settled == False)  # noqa: E712
@@ -434,7 +436,8 @@ class CreditService:
             return await self._send_payout(db, filmmaker_id, account, pid, cents, resumed=True)
 
         # A creator whose own card payment was refunded or charged back settles that first.
-        owed = (await db.execute(select(User.credit_balance).where(User.id == fm.user_id))).scalar_one()
+        email, owed = (await db.execute(select(User.email, User.credit_balance).where(User.id == fm.user_id))).one()
+        no_demo_money(email)
         if owed < 0:
             raise HTTPException(400, f"Your wallet is {num(-owed):,} credits below zero after a refund or card dispute. "
                                      "Move earnings into your wallet or add credits to clear it, then withdraw.")
