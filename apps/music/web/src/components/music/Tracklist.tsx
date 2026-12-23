@@ -103,7 +103,7 @@ export function Tracklist({ release, artist, onChange, art, plays = false, flat 
             {/* Buy, License now and Sync, top right of the credits. The artist and their team see them too, as fans
                 do (greyed: you can't buy or sync your own song), so they can check how it looks. */}
             {open === t.id && (
-              <SongCredits track={t} actions={t.has_audio && release.status === "published" ? (
+              <SongCredits track={t} artist={artist} actions={t.has_audio && release.status === "published" ? (
                 <>
                   {t.access?.kind === "owner" ? (
                     <button disabled title="Fans see this on your song" className="inline-flex items-center text-sm font-bold px-4 py-2 rounded-full bg-[#E8629A] text-black opacity-60 cursor-default whitespace-nowrap">Buy · ◈ {t.buy_credits}</button>

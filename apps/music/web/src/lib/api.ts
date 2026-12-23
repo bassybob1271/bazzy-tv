@@ -132,6 +132,10 @@ export const api = {
     conversation: (memberId: string) => request<Conversation>(`/music/inbox/${encodeURIComponent(memberId)}`),
     sendInInbox: (memberId: string, data: { text: string; kind?: "message" | "hire"; subject?: string }) =>
       request<{ status: string }>(`/music/inbox/${encodeURIComponent(memberId)}`, { method: "POST", body: JSON.stringify(data) }),
+    creditInvites: () => request<CreditInvitee[]>("/music/credit-invites"),
+    inviteCredit: (name: string, email: string) =>
+      request<{ status: "sent" | "linked" }>("/music/credit-invites", { method: "POST", body: JSON.stringify({ name, email }) }),
+    stopInvites: (token: string) => request<{ stopped: boolean }>("/music/credit-invites/stop", { method: "POST", body: JSON.stringify({ token }) }),
     creditMatches: () => request<CreditMatch[]>("/music/credit-matches"),
     linkCreditMatch: (trackId: string, name: string, memberId: string) =>
       request<{ linked: number }>("/music/credit-matches", { method: "POST", body: JSON.stringify({ track_id: trackId, name, member_id: memberId }) }),
@@ -315,6 +319,7 @@ export interface InboxItem { with: InboxPerson; last: InboxMessage; unread: numb
 export interface Conversation { with: InboxPerson; messages: InboxMessage[]; can_reply: boolean; contact: MemberContact | null; vip?: boolean; }
 export interface MyContact { contact_pref: ContactPref; contact_daily_limit: number; email: string; limits: number[]; artist_messages: boolean; }
 export interface ReplyView { from_name: string; to_name: string; text: string; track_title: string | null; sent_at: string | null; }
+export interface CreditInvitee { name: string; email: string | null; songs: { track_id: string; title: string; role: string }[]; invited_at: string | null; }
 export interface CreditMatch {
   name: string; songs: { track_id: string; title: string; role: string }[];
   candidates: { member_id: string; name: string; artist_slug: string | null }[];

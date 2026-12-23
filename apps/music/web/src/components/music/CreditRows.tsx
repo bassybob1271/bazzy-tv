@@ -1,8 +1,11 @@
 "use client";
 import type { ReactNode } from "react";
-import { Track } from "@/lib/api";
+import Link from "next/link";
+import { ArtistCard, Track } from "@/lib/api";
 import { byRole } from "@/lib/credits";
 import { CreditContact } from "./CreditContact";
+
+const same = (a: string, b?: string) => !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** The small caps label every part of the credits uses. */
 export function Label({ children }: { children: ReactNode }) {
@@ -10,9 +13,11 @@ export function Label({ children }: { children: ReactNode }) {
 }
 
 /** Role above, names below, a hairline between. `columns` puts them side by side where there's room. */
-export function CreditRows({ track, columns = false, skipArtist }: { track: Track; columns?: boolean; skipArtist?: string }) {
+export function CreditRows({ track, columns = false, artist, hideArtistRole = false }: {
+  track: Track; columns?: boolean; artist?: ArtistCard; hideArtistRole?: boolean;
+}) {
   // The page already names the artist: don't say it again above their vocals.
-  const rows = byRole(track.credits).filter((r) => !(r.role === "Artist" && skipArtist && r.people.every((p) => p.name === skipArtist)));
+  const rows = byRole(track.credits).filter((r) => !(hideArtistRole && r.role === "Artist" && r.people.every((p) => same(p.name, artist?.name))));
   return (
     <dl className={columns ? "grid sm:grid-cols-2 gap-x-10" : ""}>
       {rows.map((r) => (
@@ -21,7 +26,10 @@ export function CreditRows({ track, columns = false, skipArtist }: { track: Trac
           <dd className="mt-1.5 text-[15px] leading-6 font-medium text-white">
             {r.people.map((p, i) => (
               <span key={i}>
-                {p.member_id ? <CreditContact credit={p} trackId={track.id} trackTitle={track.title} /> : p.name}
+                {/* The artist's own name goes to their page; anyone else on Bazzy opens a way to reach them. */}
+                {artist && same(p.name, artist.name) ? (
+                  <Link href={`/a/${artist.slug}`} className="text-[#5B9BFF] underline decoration-[#5B9BFF]/40 decoration-1 underline-offset-[5px] hover:text-[#8DB8FF] hover:decoration-[#8DB8FF]">{p.name}</Link>
+                ) : p.member_id ? <CreditContact credit={p} trackId={track.id} trackTitle={track.title} /> : p.name}
                 {i < r.people.length - 1 && ", "}
               </span>
             ))}
