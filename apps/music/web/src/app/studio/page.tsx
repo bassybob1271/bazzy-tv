@@ -56,6 +56,7 @@ export default function Studio() {
   const [access, setAccess] = useState<TeamAccess>("owner");
   const [teams, setTeams] = useState<TeamOf[]>([]);
   const [staff, setStaff] = useState(false);
+  const [making, setMaking] = useState(false);   // Bazzy staff setting up an artist page of their own
   const [demoLogin, setDemoLogin] = useState(false);
   const [allArtists, setAllArtists] = useState<{ slug: string; name: string }[]>([]);
   const openArtist = (slug: string) => {
@@ -147,7 +148,23 @@ export default function Studio() {
       <div className="max-w-6xl mx-auto px-4 md:px-8">
 
       {!artist && staff ? (
-        <PlatformOverview onOpen={openArtist} />
+        making ? (
+          <>
+            <button onClick={() => setMaking(false)} className="mb-4 text-sm text-[#B9BDD0] hover:text-white">← Back to the platform</button>
+            <ProfileEditor artist={null} suggested={suggested} cfg={cfg} onSaved={async () => { await load(); setTab("profile"); setMaking(false); }} />
+          </>
+        ) : (
+          <>
+            <div className="mb-6 rounded-2xl border border-white/10 bg-[#111118] p-5 flex flex-wrap items-center gap-4">
+              <div className="flex-1 min-w-[14rem]">
+                <h2 className="font-black text-lg">Release your own music</h2>
+                <p className="text-xs text-[#B9BDD0] mt-1">Add an artist page to this login. You keep all your admin access.</p>
+              </div>
+              <button onClick={() => setMaking(true)} className="rounded-full bg-[#E8629A] px-5 py-2.5 text-sm font-bold text-black hover:bg-[#F27DB0]">Create my artist page</button>
+            </div>
+            <PlatformOverview onOpen={openArtist} />
+          </>
+        )
       ) : !artist ? (
         <ProfileEditor artist={null} suggested={suggested} cfg={cfg} onSaved={load} />
       ) : (
