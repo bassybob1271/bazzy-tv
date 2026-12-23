@@ -2,7 +2,9 @@
 
 Fans are anonymous by default. A yes is for one artist and one channel, and is kept with the exact words the
 fan was shown and when (MusicFanConsent). The artist sees only fans with a live yes and can take that list with
-them as a CSV. Texts aren't sent yet: a yes to texts is saved for when they are.
+them as a CSV. Mobile numbers never leave Bazzy: carriers reject texting programs that pass numbers or text consent
+to anyone else, even with the fan's permission, so the artist sees only that a fan gets texts, and texts go through
+Bazzy. Texts aren't sent yet: a yes to texts is saved for when they are.
 """
 from __future__ import annotations
 
@@ -27,7 +29,7 @@ from app.services.contact import change_mobile, clean_mobile
 router = APIRouter(prefix="/music", tags=["music-contacts"])
 
 # Change the version whenever the words change. Old rows keep the words those fans saw.
-WORDING_VERSION = "2026-12-23"
+WORDING_VERSION = "2026-12-23b"
 CHANNELS = ("email", "text")
 
 
@@ -35,9 +37,9 @@ def wording(artist: str) -> dict[str, str]:
     return {
         "email": f"Email me news from {artist}. {artist} and their team will see my name, email, city and the songs I've bought from them. "
                  "I can stop any time.",
-        "text": f"Text me when {artist} has a new album, a new tour or a limited drop: up to 2 texts a month, which may be sent automatically. "
-                f"{artist} and their team will see my name, mobile, city and the songs I've bought from them. I don't have to agree to buy "
-                "anything. Msg & data rates may apply. Reply HELP for help, STOP to opt out.",
+        "text": f"Bazzy can text me when {artist} has a new album, a new tour or a limited drop: up to 2 texts a month, which may be sent "
+                f"automatically. {artist} and their team will see my name, city, the songs I've bought from them and that I get texts, but never my "
+                "mobile number. I don't have to agree to buy anything. Msg & data rates may apply. Reply HELP for help, STOP to opt out.",
     }
 
 
@@ -204,12 +206,12 @@ async def _fans(db: AsyncSession, a: MusicArtist) -> list[dict]:
     for c, u in (await db.execute(select(MusicFanConsent, User).join(User, User.id == MusicFanConsent.user_id).where(
             MusicFanConsent.artist_id == a.id, MusicFanConsent.opted_out_at.is_(None), User.is_active.is_(True))
             .order_by(MusicFanConsent.opted_in_at))).all():
-        f = fans.setdefault(u.id, {"id": c.id, "name": u.display_name or "A fan", "email": None, "mobile": None, "mobile_confirmed": False,
+        f = fans.setdefault(u.id, {"id": c.id, "name": u.display_name or "A fan", "email": None, "texts": False,
                                    "city": None, "bought": [], "email_since": None, "text_since": None, "since": _iso(c.opted_in_at)})
         if c.channel == "email":
             f["email"], f["email_since"] = c.contact, _iso(c.opted_in_at)
         else:
-            f["mobile"], f["text_since"], f["mobile_confirmed"] = c.contact, _iso(c.opted_in_at), bool(u.mobile_confirmed)
+            f["texts"], f["text_since"] = True, _iso(c.opted_in_at)       # never the number itself
     if fans:
         said_yes = select(MusicFanConsent.user_id).where(MusicFanConsent.artist_id == a.id, MusicFanConsent.opted_out_at.is_(None))
         for uid, city in (await db.execute(select(MusicListen.user_id, MusicListen.city).where(
@@ -229,12 +231,12 @@ async def contacts(q: str = "", channel: Literal["", "email", "text"] = "", offs
     """Fans who said yes to hearing from me, newest first."""
     a = await _list_owner(db, me)
     fans = await _fans(db, a)
-    out = {"slug": a.slug, "total": len(fans), "email": sum(1 for f in fans if f["email"]), "text": sum(1 for f in fans if f["mobile"])}
+    out = {"slug": a.slug, "total": len(fans), "email": sum(1 for f in fans if f["email"]), "text": sum(1 for f in fans if f["texts"])}
     if channel:
-        fans = [f for f in fans if f["email" if channel == "email" else "mobile"]]
+        fans = [f for f in fans if f["email" if channel == "email" else "texts"]]
     needle = q.strip().lower()
     if needle:
-        fans = [f for f in fans if needle in " ".join(filter(None, (f["name"], f["email"], f["mobile"], f["city"], *f["bought"]))).lower()]
+        fans = [f for f in fans if needle in " ".join(filter(None, (f["name"], f["email"], f["city"], *f["bought"]))).lower()]
     offset, limit = max(0, offset), max(1, min(limit, 200))
     return out | {"matching": len(fans), "fans": fans[offset:offset + limit]}
 
@@ -249,10 +251,10 @@ async def contacts_csv(me: User = Depends(get_current_user), db: AsyncSession = 
     a = await _list_owner(db, me)
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["Name", "Email", "Email opt-in (UTC)", "Mobile", "Text opt-in (UTC)", "Mobile confirmed", "City", "Bought"])
+    w.writerow(["Name", "Email", "Email opt-in (UTC)", "Texts through Bazzy", "Text opt-in (UTC)", "City", "Bought"])
     for f in await _fans(db, a):
-        w.writerow([_cell(f["name"]), _cell(f["email"] or ""), f["email_since"] or "", f["mobile"] or "", f["text_since"] or "",
-                    ("yes" if f["mobile_confirmed"] else "no") if f["mobile"] else "", _cell(f["city"] or ""), _cell("; ".join(f["bought"]))])
+        w.writerow([_cell(f["name"]), _cell(f["email"] or ""), f["email_since"] or "", "yes" if f["texts"] else "no", f["text_since"] or "",
+                    _cell(f["city"] or ""), _cell("; ".join(f["bought"]))])
     return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{a.slug}-fans-{_now():%Y-%m-%d}.csv"', "Cache-Control": "no-store"})
 

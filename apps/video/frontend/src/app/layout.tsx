@@ -34,10 +34,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <p className="mb-2">
             <span className="text-white font-semibold">BAZZY TV</span> — a co-op platform where 80% of every credit goes to the filmmaker.
           </p>
-          <p>© {new Date().getFullYear()} Bazzy Live LLC. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} BazzyTV LLC. All rights reserved.</p>
           <div className="flex items-center justify-center gap-6 mt-4">
             <a href="/terms" className="hover:text-[#B9BDD0] transition-colors">Terms</a>
-            <a href="/privacy" className="hover:text-[#B9BDD0] transition-colors">Privacy</a>
+            <a href="https://bazzy.tv/privacy/" className="hover:text-[#B9BDD0] transition-colors">Privacy</a>
             <a href="/filmmaker" className="hover:text-[#FF8A3D] transition-colors">Filmmakers</a>
             <a href="/admin" className="hover:text-[#FF8A3D] transition-colors">Admin</a>
           </div>

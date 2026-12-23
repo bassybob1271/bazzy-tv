@@ -160,14 +160,16 @@ writing back in the thread goes through the normal daily contact limits.
 ### Stay in touch and My fans
 
 Fans are anonymous until they say otherwise, artist by artist. **Stay in touch** (artist page, after buying a song, or the
-show link and QR code, `/a/<slug>?stay=show`) offers email, texts, or both; both boxes start unticked.
+show link and QR code, `/a/<slug>?stay=show`) offers email, texts (through Bazzy), or both; both boxes start unticked.
 
 - Each yes is a row in `music_fan_consents`: the exact words shown, the address or number, where, when, and when it ended.
   Changing the words means changing `WORDING_VERSION` in `music_contacts.py`.
 - **My fans** (studio) lists fans with a live yes, with a CSV export. Only the artist and their full-access team can open
   it; Bazzy staff can't. Demo artists never receive a real fan's details, because their logins are public.
 - Only confirmed emails can be shared. Changing a mobile ends its text opt-ins.
-- **Texts aren't sent yet.** The opt-in is live; mobiles stay "not confirmed" until a texted code is added.
+- **Artists never see a mobile number,** only that a fan gets texts. Carriers reject programs that pass numbers or text
+  consent to anyone else, even with permission. Don't add the number back to the list, the CSV or search.
+- **Texts aren't sent yet.** The opt-in is live. The public pages carriers check are `apps/hub/privacy` and `apps/hub/texting`.
 - Cities with fewer than `MUSIC_MAP_MIN_LISTENERS` (10) listeners never show on the heat map.
 - Fan messages may link only to Bazzy and known music, ticket and social sites (`MUSIC_LINK_HOSTS` adds more). An artist is
   paused when, in a week, 3+ fans (and 1% of those reached) report them or 10+ (and 5%) mute them; staff can lift it.

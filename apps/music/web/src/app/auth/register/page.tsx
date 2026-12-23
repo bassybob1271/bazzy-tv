@@ -103,6 +103,8 @@ function RegisterForm() {
           </form>
 
 
+          <p className="text-xs text-center text-[#9BA0B8] mt-4">How we handle your details: <a href="https://bazzy.tv/privacy/" target="_blank" rel="noopener" className="underline hover:text-white">Privacy policy</a></p>
+
           <p className="text-sm text-center text-[#7A7F96] mt-6">
             Already have an account?{" "}
             <Link href={`/auth/login?redirect=${encodeURIComponent(redirect)}`} className="text-[#E8629A] hover:underline">Sign in</Link>

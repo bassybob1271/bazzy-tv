@@ -1,5 +1,5 @@
 "use client";
-/** Stay in touch: a fan shares their email, their mobile, or neither, with this artist only. Both boxes start
+/** Stay in touch: a fan shares their email, gets texts through Bazzy, or neither, for this artist only. Both boxes start
  *  unticked, and the words shown come from the server, which keeps them with the yes. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, StayInfo, StaySource } from "@/lib/api";
@@ -79,7 +79,7 @@ export function StayDialog({ slug, source, lead, preview = false, onClose }: {
       const r = await api.stay.set(slug, { email, text, mobile: text && !s.mobile ? mobile : undefined, source, version: s.version });
       try { localStorage.setItem(`bm_stay_${slug}`, "1"); } catch {}
       setDone(r.demo ? "This is a demo artist, so nothing was saved or shared."
-        : r.email || r.text ? `Done. ${name} can reach you by ${[r.email && "email", r.text && "text"].filter(Boolean).join(" and ")}.` : `Done. ${name} can't see your email or mobile.`);
+        : r.email || r.text ? `Done. ${name} can reach you by ${[r.email && "email", r.text && "text"].filter(Boolean).join(" and ")}.` : `Done. ${name} can't see your email, and you won't get texts about them.`);
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
   function notNow() { try { if (source === "purchase") localStorage.setItem(`bm_stay_${slug}`, "1"); } catch {} onClose(); }
@@ -104,7 +104,7 @@ export function StayDialog({ slug, source, lead, preview = false, onClose }: {
           </>
         ) : !s ? <p className="mt-3 text-sm text-[#B9BDD0]">{err || "Loading…"}</p> : (
           <>
-            <p className="mt-2 text-sm text-[#D6D8E2]">Only {name} gets what you share here. Change it any time in My music.</p>
+            <p className="mt-2 text-sm text-[#D6D8E2]">This is just for {name}. Change it any time in My music.</p>
             <Choice on={email} set={setEmail} title="Email" detail={s.my_email} words={s.wording.email} />
             {email && !s.email_confirmed && <p className="mt-2 text-xs text-[#F5C842]">Confirm your email first. The link is in your inbox.</p>}
             <Choice on={text} set={setText} title="Text alerts" detail={s.mobile ?? undefined} words={s.wording.text} />
@@ -114,6 +114,7 @@ export function StayDialog({ slug, source, lead, preview = false, onClose }: {
                        className="mt-1 w-full rounded-lg bg-[#07070A] border border-white/15 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-[#E8629A]" />
               </label>
             )}
+            <p className="mt-3 text-xs text-[#B9BDD0]"><a href="https://bazzy.tv/texting/" target="_blank" rel="noopener" className="underline hover:text-white">Texting terms</a> · <a href="https://bazzy.tv/privacy/" target="_blank" rel="noopener" className="underline hover:text-white">Privacy policy</a></p>
             {err && <p role="alert" className="mt-3 text-sm text-[#FF8C8C]">{err}</p>}
             {preview && <p className="mt-3 text-xs text-[#F5C842]">This is what fans see on this page.</p>}
             <div className="mt-5 flex gap-2">

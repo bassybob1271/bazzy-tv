@@ -23,7 +23,8 @@ from app.services.contact import clean_mobile
 
 router = APIRouter(prefix="/waitlist", tags=["waitlist"])
 
-TEXT_WORDING = "Text me when the beta opens. Msg & data rates may apply. Reply HELP for help, STOP to opt out."
+TEXT_WORDING = ("Bazzy can text me a welcome, my beta invite and Bazzy news: up to 2 texts a month, which may be sent automatically. "
+                "I don't have to agree to join or buy anything. Msg & data rates may apply. Reply HELP for help, STOP to opt out.")
 JOINS_AN_HOUR = 20
 _joins: dict[str, list[float]] = {}
 
