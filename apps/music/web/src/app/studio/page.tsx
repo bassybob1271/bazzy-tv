@@ -11,6 +11,7 @@ import { TeamEditor } from "@/components/studio/TeamEditor";
 import { PlatformOverview } from "@/components/studio/PlatformOverview";
 import { StudioAccess } from "@/components/studio/access";
 import { CreditMatches } from "@/components/studio/CreditMatches";
+import { CreditInvites } from "@/components/studio/CreditInvites";
 import { Backdrop, Hero, PhotoBackdrop } from "@/components/music/Hero";
 import dynamic from "next/dynamic";
 
@@ -160,6 +161,7 @@ export default function Studio() {
             ))}
           </div>
           {tab === "releases" && <CreditMatches onLinked={load} />}
+          {tab === "releases" && <CreditInvites onLinked={load} />}
           {tab === "releases" && <ReleasesEditor key={fromMazzy?.link ?? "new"} artist={artist} sheets={sheets} onChange={load} fromMazzy={fromMazzy} onSent={sent} />}
           {tab === "fans" && <FanMap artist={artist} demoLogin={demoLogin} canToggleDemo={staff} />}
           {tab === "vip" && <VipStudio />}

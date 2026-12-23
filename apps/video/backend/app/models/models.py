@@ -708,6 +708,27 @@ class MusicSyncDeal(Base):
 
 # ── Listener heat map, fan messages and tour presales ────────────────────────────────────────────────────
 
+class MusicCreditInvite(Base):
+    """An artist's one invitation to someone in their credits who isn't on Bazzy yet."""
+    __tablename__ = "music_credit_invites"
+    __table_args__ = (UniqueConstraint("artist_id", "email", name="uq_music_credit_invite"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    artist_id  = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    email      = Column(String(255), nullable=False)
+    name       = Column(String(200), nullable=False)
+    sent_by    = Column(String(36), ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicInviteStop(Base):
+    """Addresses that asked for no more credit invitations, from anyone."""
+    __tablename__ = "music_invite_stops"
+
+    email      = Column(String(255), primary_key=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class MusicListen(Base):
     """One listen, with the city it came from (Cloudflare's visitor location, never GPS). Feeds the artist's
     heat map. Coordinates are rounded to the city, so no one's address can be worked out."""

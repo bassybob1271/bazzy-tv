@@ -3,8 +3,8 @@ import { CreditLine } from "./api";
 // The order a liner note reads: who sang and played, who wrote it, who made the record, where.
 const ORDER: RegExp[] = [
   /primary|featur|\bartist\b/,
-  /vocal|sing|\bmc\b|rap/,
-  /guitar|bass|drum|keys|keyboard|piano|synth|organ|horn|sax|trumpet|cornet|trombone|tuba|sousaphone|clarinet|flute|violin|viola|cello|fiddle|string|percussion|conga|banjo|mandolin|harmonica|washboard|instrument|programm|scratch|turntable/,
+  /vocal|\bsing|\bmc\b|\brap/,
+  /guitar|bass|drum|keys|keyboard|piano|synth|organ|horn|sax|trumpet|cornet|trombone|tuba|sousaphone|clarinet|flute|violin|viola|cello|fiddle|string|percussion|conga|banjo|mandolin|harmonica|washboard|vibraphone|vibes|marimba|instrument|programm|scratch|turntable/,
   /writ|lyric|compos|arrang/,
   /produc/,
   /engineer|\bmix|master(?!ing studio)|record(?!ing studio)/,

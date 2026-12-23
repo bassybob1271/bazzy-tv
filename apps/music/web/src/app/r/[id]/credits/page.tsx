@@ -53,7 +53,7 @@ export default function ReleaseCreditsPage() {
                   </div>
                 </div>
                 <div className="px-5 md:px-6 pt-1 pb-6">
-                  <CreditRows track={t} skipArtist={r.artist!.name} />
+                  <CreditRows track={t} artist={r.artist!} hideArtistRole />
                   {(t.publishing.length > 0 || t.splits.length > 0) && (
                     <details className="group mt-5">
                       <summary className="cursor-pointer list-none text-sm font-semibold hover:text-[#E8629A]">
