@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ArtistPage, Release, SplitSheet } from "@/lib/api";
 import { fmtTime } from "@/store/usePlayer";
 import { TrackEditor } from "./TrackEditor";
@@ -7,16 +7,51 @@ import { Btn, Card, Field, inputCls } from "./ui";
 
 const BOX = process.env.NEXT_PUBLIC_BAZZYBOX_URL ?? "https://box.bazzy.tv";
 
+const AUDIO = "audio/*,.wav,.flac,.aif,.aiff,.mp3,.m4a,.aac,.ogg,.opus";
+/** Where songs can come from. iPhones and iPads name the places people keep them. A website can't open Google Drive or
+    Voice Memos itself there, only the Files window, so those two say the step that gets a song into it. */
+type Source = "mazzy" | "drive" | "files" | "memos";
+const IOS_SOURCES: [Source, string][] = [["mazzy", "Mazzy"], ["drive", "Google Drive"], ["files", "Files"], ["memos", "Voice Memos"]];
+const SOURCES: [Source, string][] = [["mazzy", "From Mazzy"], ["files", "Upload files"]];
+const STEPS: Partial<Record<Source, string[]>> = {
+  drive: [
+    "One time only: with the Google Drive app installed and signed in, open the Files app, tap Browse, then the ••• button, then Edit, and turn on Drive.",
+    "Tap Open Files below, tap Browse, then Drive, and pick your songs.",
+  ],
+  memos: [
+    "In Voice Memos, open the recording, tap •••, then Save to Files, and save it.",
+    "Come back here, tap Open Files below and pick it.",
+  ],
+};
+const byName = (files: FileList) => Array.from(files).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+const size = (n: number) => (n < 1_048_576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${Math.round(n / 1_048_576)} MB`);
+
 /** What BazzyBox's "Send to Bazzy Music" button passes in the studio link (?mazzy=&title=&kind=). */
 export type FromMazzy = { link: string; title: string; kind: string };
 
 function NewRelease({ onDone, fromMazzy, onSent }: { onDone: () => void; fromMazzy?: FromMazzy | null; onSent?: () => void }) {
-  const [mode, setMode] = useState<"mazzy" | "upload">("mazzy");
+  const [mode, setMode] = useState<Source>("mazzy");
   const [title, setTitle] = useState(fromMazzy?.title ?? "");
   const [kind, setKind] = useState(fromMazzy?.kind ?? "album");
   const [link, setLink] = useState(fromMazzy?.link ?? "");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [ios, setIos] = useState(false);
+  useEffect(() => {
+    // iPads say they are Macs; Macs have no touch screen
+    setIos(/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+  }, []);
+  const [songs, setSongs] = useState<File[]>([]);
+  const [art, setArt] = useState<File | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+
+  function pick(files: FileList | null) {
+    if (!files?.length) return;
+    const list = byName(files);
+    setSongs((had) => [...had, ...list.filter((f) => !had.some((h) => h.name === f.name && h.size === f.size))]);
+    if (!title.trim() && list.length === 1) setTitle(list[0].name.replace(/\.[^.]+$/, ""));
+    setMsg("");
+  }
 
   async function go() {
     setBusy(true);
@@ -27,8 +62,17 @@ function NewRelease({ onDone, fromMazzy, onSent }: { onDone: () => void; fromMaz
         setMsg(`Copying ${r.songs} songs from Mazzy… they appear below as they land.`);
         onSent?.();
       } else {
-        await api.music.createRelease({ title: title.trim(), kind });
-        setMsg("");
+        const made = await api.music.createRelease({ title: title.trim(), kind });
+        const failed: string[] = [];
+        if (art) await api.music.artwork(made.id, art).catch((e) => failed.push(`Artwork: ${e.message}`));
+        for (let i = 0; i < songs.length; i++) {
+          setMsg(`Uploading song ${i + 1} of ${songs.length}… keep this page open.`);
+          await api.music.addTrack(made.id, songs[i]).catch((e) => failed.push(`${songs[i].name}: ${e.message}`));
+        }
+        setSongs([]);
+        setArt(null);
+        setMsg(failed.length ? `Release created, but some files didn't upload. Add them again below. ${failed.join(" · ")}`
+          : "Release created as a draft. Check it below, then press Release it.");
       }
       setTitle("");
       setLink("");
@@ -47,9 +91,9 @@ function NewRelease({ onDone, fromMazzy, onSent }: { onDone: () => void; fromMaz
           Sent from Mazzy. Check the title and type, then tap <b>Bring it over</b>.
         </p>
       )}
-      <div className="flex gap-2 mb-4" role="tablist">
-        {([["mazzy", "From Mazzy"], ["upload", "Upload files"]] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)}
+      <div className="flex flex-wrap gap-2 mb-4" role="tablist">
+        {(ios ? IOS_SOURCES : SOURCES).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={mode === k} disabled={busy} onClick={() => { setMode(k); if (k === "files" && !songs.length) picker.current?.click(); }}
                   className={`rounded-full px-4 py-1.5 text-sm ${mode === k ? "bg-[#E8629A] text-black font-bold" : "border border-white/15 text-[#B9BDD0]"}`}>{l}</button>
         ))}
       </div>
@@ -61,6 +105,41 @@ function NewRelease({ onDone, fromMazzy, onSent }: { onDone: () => void; fromMaz
           </select>
         </Field>
       </div>
+      <input ref={picker} type="file" multiple accept={AUDIO} className="hidden" aria-label="Choose songs"
+             onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
+      {mode !== "mazzy" && (
+        <div className="mt-4 rounded-xl border border-dashed border-white/15 p-4">
+          {STEPS[mode] && (
+            <ol className="mb-4 list-decimal pl-5 space-y-1.5 text-sm text-[#D6D8E2]">
+              {STEPS[mode]!.map((t) => <li key={t}>{t}</li>)}
+            </ol>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Btn type="button" kind="ghost" disabled={busy} onClick={() => picker.current?.click()}>{songs.length ? "+ Add more songs" : STEPS[mode] ? "Open Files" : "Choose songs"}</Btn>
+            <label className={`rounded-full px-4 py-2 text-sm border border-white/20 text-[#D6D8E2] cursor-pointer hover:border-white/40 focus-within:border-white ${busy ? "opacity-40 pointer-events-none" : ""}`}>
+              {art ? "Change artwork" : "Choose artwork"}
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy}
+                     onChange={(e) => { if (e.target.files?.[0]) setArt(e.target.files[0]); }} />
+            </label>
+            {art && <span className="text-xs text-[#B9BDD0] break-all">{art.name}</span>}
+          </div>
+          <p className="mt-2 text-[11px] text-[#7A7F96]">
+            WAV, FLAC, AIFF, MP3, M4A, AAC, OGG or Opus, up to 600 MB each. Artwork: JPG, PNG or WebP, square.
+          </p>
+          {songs.length > 0 && (
+            <ol className="mt-3 divide-y divide-white/5">
+              {songs.map((f, i) => (
+                <li key={`${f.name}-${f.size}`} className="flex items-center gap-3 py-2 text-sm">
+                  <span className="w-5 text-right text-xs text-[#7A7F96]">{i + 1}</span>
+                  <span className="flex-1 min-w-0 truncate">{f.name}</span>
+                  <span className="text-xs text-[#7A7F96]">{size(f.size)}</span>
+                  <button type="button" disabled={busy} onClick={() => setSongs(songs.filter((x) => x !== f))} aria-label={`Remove ${f.name}`} className="px-1 text-[#7A7F96] hover:text-[#FF8C8C]">✕</button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
       {mode === "mazzy" && (
         <div className="mt-3">
           <Field label="Mazzy playlist link" hint={`In BazzyBox, open the playlist in Mazzy and turn on its share link. The songs come over in order and the playlist cover becomes the artwork.`}>
@@ -68,12 +147,12 @@ function NewRelease({ onDone, fromMazzy, onSent }: { onDone: () => void; fromMaz
           </Field>
         </div>
       )}
-      <div className="mt-4 flex items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <Btn onClick={go} disabled={busy || !title.trim() || (mode === "mazzy" && !link.trim())}>
-          {busy ? "Working…" : mode === "mazzy" ? "Bring it over" : "Create release"}
+          {busy ? "Working…" : mode === "mazzy" ? "Bring it over" : songs.length ? `Create release with ${songs.length} song${songs.length > 1 ? "s" : ""}` : "Create release"}
         </Btn>
         <a href={BOX} className="text-xs text-[#B9BDD0] underline hover:text-white">Open BazzyBox</a>
-        {msg && <span className="text-sm text-[#B9BDD0]">{msg}</span>}
+        {msg && <span role="status" className="text-sm text-[#B9BDD0]">{msg}</span>}
       </div>
     </Card>
   );
@@ -92,7 +171,7 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
 
   async function addFiles(files: FileList | null) {
     if (!files?.length) return;
-    const list = Array.from(files).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const list = byName(files);
     setUploading(list.length);
     for (const f of list) {
       try { await api.music.addTrack(r.id, f); } catch (e: any) { setMsg(`${f.name}: ${e.message}`); }
@@ -198,7 +277,7 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
         <li className="px-3 py-3">
           <label className="text-sm text-[#E8629A] cursor-pointer hover:underline">
             {uploading ? `Uploading… ${uploading} left` : "+ Add songs (WAV, FLAC, AIFF, MP3, M4A)"}
-            <input type="file" multiple accept="audio/*,.wav,.flac,.aif,.aiff,.mp3,.m4a" className="hidden" disabled={!!uploading}
+            <input type="file" multiple accept={AUDIO} className="hidden" disabled={!!uploading}
                    onChange={(e) => addFiles(e.target.files)} />
           </label>
         </li>
