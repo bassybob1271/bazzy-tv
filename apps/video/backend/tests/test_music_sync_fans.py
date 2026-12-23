@@ -11,6 +11,7 @@ os.environ.update({
     "DATABASE_URL": f"sqlite+aiosqlite:///{_tmp}/musicsync.db",
     "SECRET_KEY": "test-secret-" + "s" * 40,
     "SEED_DEMO": "false",
+    "MUSIC_MAP_MIN_LISTENERS": "1",   # a handful of listeners here; the hiding is tested in test_music_contacts.py
     "UPLOAD_DIR": f"{_tmp}/uploads",
     "MUSIC_LOCAL_DIR": f"{_tmp}/music",
     "MUSIC_SITE_URL": "https://music.bazzy.tv",
@@ -288,7 +289,7 @@ async def test_listener_can_turn_off_artist_messages():
         assert (await c.put("/api/v1/music/contact/me", json={"artist_messages": False})).json()["artist_messages"] is False
     async with client(ARTIST) as c:
         a = (await c.get("/api/v1/music/fans/audience", params={"lat": 29.95, "lng": -90.07, "miles": 100})).json()
-        assert a["listeners"] == 1 and a["left_this_week"] == 2
+        assert a["listeners"] == 1 and a["left_this_week"] == 1
 
 
 async def test_fan_messages_are_one_way_and_replies_stay_out_of_the_inbox():
@@ -331,6 +332,13 @@ async def test_fan_messages_are_one_way_and_replies_stay_out_of_the_inbox():
 
 
 async def test_messages_without_replies_take_reactions_only():
+    from app.models.models import MusicFanBlast
+    async with client(ARTIST) as c:   # two a week
+        assert (await c.post("/api/v1/music/fans/message", json={"text": "a third"})).status_code == 429
+    async with AsyncSessionLocal() as db:
+        for b in (await db.execute(select(MusicFanBlast))).scalars():
+            b.created_at = datetime.now(timezone.utc) - timedelta(days=8)
+        await db.commit()
     async with client(ARTIST) as c:
         r = await c.post("/api/v1/music/fans/message", json={"text": "New single Friday"})
         assert r.status_code == 201, r.text

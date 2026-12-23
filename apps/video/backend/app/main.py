@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.db.database import engine, Base
 from app.seed import seed_demo_catalog
 from app.seed_live import seed_live_shows, hide_placeholder_replays
-from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_sync, music_fans, music_vip, music_team, music_invites, sponsors, prizes, box_publish, team
+from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_sync, music_fans, music_vip, music_team, music_invites, music_contacts, waitlist, sponsors, prizes, box_publish, team
 import structlog, os
 
 logger = structlog.get_logger()
@@ -79,6 +79,9 @@ async def lifespan(app: FastAPI):
                     ALTER TABLE users ADD COLUMN IF NOT EXISTS contact_pref VARCHAR(16) NOT NULL DEFAULT 'message';
                     ALTER TABLE users ADD COLUMN IF NOT EXISTS contact_daily_limit INTEGER NOT NULL DEFAULT 10;
                     ALTER TABLE users ADD COLUMN IF NOT EXISTS artist_messages BOOLEAN NOT NULL DEFAULT true;
+                    ALTER TABLE users ADD COLUMN IF NOT EXISTS mobile VARCHAR(20);
+                    ALTER TABLE users ADD COLUMN IF NOT EXISTS mobile_confirmed BOOLEAN NOT NULL DEFAULT false;
+                    ALTER TABLE users ADD COLUMN IF NOT EXISTS mobile_asked_at TIMESTAMPTZ;
                   END IF;
                   IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'music_tracks') THEN
                     ALTER TABLE music_tracks ADD COLUMN IF NOT EXISTS master JSON;
@@ -98,6 +101,8 @@ async def lifespan(app: FastAPI):
                   END IF;
                   IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'music_artists') THEN
                     ALTER TABLE music_artists ADD COLUMN IF NOT EXISTS vip_paused BOOLEAN NOT NULL DEFAULT false;
+                    ALTER TABLE music_artists ADD COLUMN IF NOT EXISTS messages_paused_at TIMESTAMPTZ;
+                    ALTER TABLE music_artists ADD COLUMN IF NOT EXISTS messages_cleared_at TIMESTAMPTZ;
                   END IF;
                   IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'music_fan_blasts') THEN
                     ALTER TABLE music_fan_blasts ADD COLUMN IF NOT EXISTS allow_replies BOOLEAN NOT NULL DEFAULT false;
@@ -198,6 +203,8 @@ app.include_router(music_fans.router, prefix="/api/v1")
 app.include_router(music_vip.router,  prefix="/api/v1")
 app.include_router(music_team.router, prefix="/api/v1")
 app.include_router(music_invites.router, prefix="/api/v1")
+app.include_router(music_contacts.router, prefix="/api/v1")
+app.include_router(waitlist.router,   prefix="/api/v1")
 app.include_router(sponsors.router,   prefix="/api/v1")
 app.include_router(prizes.router,     prefix="/api/v1")
 

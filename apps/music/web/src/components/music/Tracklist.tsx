@@ -6,6 +6,7 @@ import { useStore } from "@/store/useStore";
 import { SongCredits } from "./SongCredits";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { BuyDialog } from "./BuyDialog";
+import { StayDialog, stayOffered } from "./StayInTouch";
 import { LicenseNowButton, SyncButton } from "./SyncRequest";
 
 const PINK = "#E8629A";
@@ -30,6 +31,7 @@ export function Tracklist({ release, artist, onChange, art, plays = false, flat 
   release: Release; artist: ArtistCard; onChange?: () => void; art?: TrackArt; plays?: boolean; flat?: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [stay, setStay] = useState(false);   // offered once, after buying
   const [buying, setBuying] = useState<Track | null>(null);
   const { queue, index, playing, playOrToggle } = usePlayer();
   const { isAuthenticated, fetchWallet } = useStore();
@@ -125,9 +127,10 @@ export function Tracklist({ release, artist, onChange, art, plays = false, flat 
     </ol>
     {buying && (
       <BuyDialog track={buying} onClose={() => setBuying(null)}
-                 onBought={() => { setBuying(null); fetchWallet(); onChange?.(); }}
+                 onBought={() => { setBuying(null); fetchWallet(); onChange?.(); if (artist.slug) stayOffered(artist.slug).then((ok) => ok && setStay(true)); }}
                  onLicense={buying.sync_ready || buying.instant?.length ? () => { setOpen(buying.id); setBuying(null); } : undefined} />
     )}
+    {stay && <StayDialog slug={artist.slug} source="purchase" lead="It's yours. Thanks for paying the artist directly." onClose={() => setStay(false)} />}
     </>
   );
 }

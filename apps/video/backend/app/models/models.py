@@ -129,6 +129,10 @@ class User(Base):
     contact_daily_limit = Column(Integer, default=10, nullable=False, server_default="10")  # new messages a day
     # Hellos and "should I tour your city?" messages from artists they listen to, in their Bazzy inbox
     artist_messages = Column(Boolean, default=True, nullable=False, server_default="true")
+    # Optional mobile (+15551234567). Private: an artist sees it only if the member ticks texts for that artist.
+    mobile           = Column(String(20))
+    mobile_confirmed = Column(Boolean, default=False, nullable=False, server_default="false")   # by a texted code, once texts are on
+    mobile_asked_at  = Column(DateTime(timezone=True))                 # asked once after a Google/Apple sign-up, never again
 
     # Credit wallet
     credit_balance    = Column(Credits, default=0, nullable=False)   # to the millicredit (0.001)
@@ -508,6 +512,8 @@ class MusicArtist(Base):
     representation = Column(JSON, default=list)            # [{"role","name","company","email","phone","territory"}]
     is_published   = Column(Boolean, default=False, nullable=False)
     vip_paused     = Column(Boolean, default=False, nullable=False, server_default="false")   # VIP messages on hold
+    messages_paused_at  = Column(DateTime(timezone=True))  # fan messages stopped after too many mutes or reports
+    messages_cleared_at = Column(DateTime(timezone=True))  # Bazzy staff looked and let them send again; counting restarts
     pick           = Column(JSON)                          # artist pick: {"kind": "release"|"video", "id": ...}
     created_at     = Column(DateTime(timezone=True), server_default=func.now())
     updated_at     = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -765,6 +771,53 @@ class MusicFanBlast(Base):
     allow_replies = Column(Boolean, nullable=False, default=False)  # fans may send one short reply each
     recipients  = Column(Integer, nullable=False, default=0)
     created_at  = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicFanConsent(Base):
+    """A fan's yes to one artist on one channel (email or text), with the exact words they were shown. Never
+    edited or deleted: opting out stamps opted_out_at, and saying yes again adds a new row."""
+    __tablename__ = "music_fan_consents"
+    __table_args__ = (Index("ix_music_fan_consents_artist", "artist_id", "channel", "opted_out_at"),
+                      Index("ix_music_fan_consents_user", "user_id", "artist_id"))
+
+    id            = Column(String(36), primary_key=True, default=gen_uuid)
+    artist_id     = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False)
+    user_id       = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    channel       = Column(String(8), nullable=False)       # email | text
+    contact       = Column(String(255), nullable=False)     # the address or number they said yes for
+    wording       = Column(Text, nullable=False)            # exactly what they were shown
+    wording_version = Column(String(20), nullable=False)
+    source        = Column(String(20), nullable=False)      # artist_page | purchase | show
+    opted_in_at   = Column(DateTime(timezone=True), nullable=False)
+    opted_out_at  = Column(DateTime(timezone=True))
+    opt_out_source = Column(String(20))                     # settings | mobile_changed
+
+
+class MusicArtistMute(Base):
+    """A fan who doesn't want one artist's group messages, and whether they reported them."""
+    __tablename__ = "music_artist_mutes"
+    __table_args__ = (UniqueConstraint("artist_id", "user_id", name="uq_music_artist_mute"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    artist_id  = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False)
+    user_id    = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    reported   = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class WaitlistEntry(Base):
+    """Someone waiting for Bazzy to open. Not a login: the invite link turns it into one."""
+    __tablename__ = "waitlist_entries"
+
+    id           = Column(String(36), primary_key=True, default=gen_uuid)
+    email        = Column(String(255), nullable=False, unique=True)
+    mobile       = Column(String(20))
+    text_ok      = Column(Boolean, nullable=False, default=False)
+    text_wording = Column(Text)                             # what they ticked, word for word
+    token        = Column(String(64), nullable=False, unique=True)   # only ever sent to their own inbox
+    invited_at   = Column(DateTime(timezone=True))
+    user_id      = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"))
+    created_at   = Column(DateTime(timezone=True), nullable=False)
 
 
 class MusicTourVote(Base):

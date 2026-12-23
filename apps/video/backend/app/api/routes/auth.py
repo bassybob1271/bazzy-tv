@@ -9,7 +9,7 @@ from app.models.models import User, UserRole, FilmmakerProfile
 from app.core.security import hash_password, verify_password, create_access_token, get_current_user
 from app.core.config import settings
 from app.services import mailer
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from jose import JWTError, jwt
 import hashlib
 import html
@@ -42,6 +42,9 @@ class RegisterRequest(BaseModel):
     display_name: str
     is_filmmaker: bool = False
     bio: str | None = None
+    mobile: str | None = None    # optional, private. Sent (even empty) by sites that ask for it
+    site: str | None = None      # "music" when signing up on Bazzy Music
+    invite: str | None = None    # from a waitlist invite email
 
 
 class TokenResponse(BaseModel):
@@ -57,6 +60,11 @@ async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
     existing = await db.execute(select(User).where(func.lower(User.email) == req.email))
     if existing.scalar_one_or_none():
         raise HTTPException(400, "That email already has a Bazzy account. Sign in, or use Forgot password? to get back in.")
+    from app.services.contact import clean_mobile, waitlist_invite
+    mobile = clean_mobile(req.mobile)
+    entry = await waitlist_invite(db, req.invite, req.email)
+    if settings.MUSIC_WAITLIST_ONLY and req.site == "music" and not entry:
+        raise HTTPException(403, "Bazzy Music isn't open yet. Join the waitlist and we'll send you an invite.")
 
     user = User(
         id=str(uuid.uuid4()),
@@ -65,15 +73,25 @@ async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
         display_name=req.display_name,
         role=UserRole.FILMMAKER if req.is_filmmaker else UserRole.VIEWER,
         credit_balance=0,
+        mobile=mobile,
+        mobile_asked_at=datetime.now(timezone.utc) if req.mobile is not None else None,
+        is_verified=bool(entry),   # the invite link only ever went to this inbox
     )
     db.add(user)
+    if entry:
+        await db.flush()
+        entry.user_id = user.id
 
     if req.is_filmmaker:
         fm = FilmmakerProfile(id=str(uuid.uuid4()), user_id=user.id, bio=req.bio)
         db.add(fm)
 
     await db.commit()
-    await send_verification(user)
+    if entry:
+        from app.services.contact import send_welcome
+        await send_welcome(user)
+    else:
+        await send_verification(user)
     token = create_access_token({"sub": user.id, "role": user.role})
     return TokenResponse(access_token=token, user_id=user.id, role=user.role)
 
@@ -94,8 +112,12 @@ async def verify_email(req: VerifyRequest, db: AsyncSession = Depends(get_db)):
     user = await db.get(User, claims.get("sub"))
     if not user or user.email.lower() != claims.get("email"):
         raise HTTPException(400, "This link is for an email address that's no longer on the account.")
+    first = not user.is_verified
     user.is_verified = True
     await db.commit()
+    if first:
+        from app.services.contact import send_welcome
+        await send_welcome(user)
     from app.services.splits import claim_held
     from app.services.music_links import link_member_credits
     claimed = await claim_held(db, user)
@@ -108,6 +130,26 @@ async def resend_verification(user: User = Depends(get_current_user)):
     if not user.is_verified:
         await send_verification(user)
     return {"sent": not user.is_verified}
+
+
+class MobileIn(BaseModel):
+    mobile: str = ""     # empty: skip, or take the number off
+
+
+@router.get("/me/mobile")
+async def my_mobile(user: User = Depends(get_current_user)):
+    """ask: show the one-time mobile screen (only until they answer or skip it once)."""
+    return {"mobile": user.mobile, "ask": not user.mobile and user.mobile_asked_at is None,
+            "email": user.email, "email_confirmed": bool(user.is_verified)}
+
+
+@router.put("/me/mobile")
+async def set_mobile(req: MobileIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Save, change or remove my mobile. A yes to texts was for the old number, so changing it ends those."""
+    from app.services.contact import change_mobile, clean_mobile
+    ended = await change_mobile(db, user, clean_mobile(req.mobile))
+    await db.commit()
+    return await my_mobile(user) | {"texts_ended": ended}
 
 
 @router.post("/token", response_model=TokenResponse)

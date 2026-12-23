@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/store/useStore";
+import { api } from "@/lib/api";
 
 /** Google/Apple sign-in lands here with the session in the URL fragment (never sent to a server). */
 export default function AuthCallback() {
@@ -20,7 +21,10 @@ export default function AuthCallback() {
     }
     login(token, userId, role);
     const next = p.get("next") ?? "/";
-    router.replace(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+    const to = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+    // The first time only: say welcome and ask for an optional mobile, then carry on to where they were going
+    api.auth.mobile().then((m) => m.ask).catch(() => false)
+      .then((ask) => router.replace(ask ? `/welcome?next=${encodeURIComponent(to)}` : to));
   }, [login, router]);
 
   return (

@@ -188,7 +188,8 @@ def _role(u: User) -> str:
     return getattr(u.role, "value", u.role)
 
 
-async def link_or_create(db: AsyncSession, provider: str, sub: str, email: str | None, email_verified: bool, name: str | None, picture: str | None) -> User:
+async def link_or_create(db: AsyncSession, provider: str, sub: str, email: str | None, email_verified: bool, name: str | None, picture: str | None,
+                         site: str | None = None) -> User:
     found = await db.execute(select(OAuthIdentity).where(OAuthIdentity.provider == provider, OAuthIdentity.subject == sub))
     identity = found.scalar_one_or_none()
     if identity:
@@ -214,6 +215,10 @@ async def link_or_create(db: AsyncSession, provider: str, sub: str, email: str |
             user.hashed_password = hash_password(secrets.token_urlsafe(32))
             user.is_verified = True
     else:
+        if site == "music" and settings.MUSIC_WAITLIST_ONLY:
+            from app.services.contact import was_invited
+            if not await was_invited(db, email):
+                raise HTTPException(403, "Bazzy Music isn't open yet. Join the waitlist and we'll send you an invite.")
         user = User(
             email=email,
             hashed_password=hash_password(secrets.token_urlsafe(32)),  # unusable; sign in with the provider
@@ -225,6 +230,7 @@ async def link_or_create(db: AsyncSession, provider: str, sub: str, email: str |
         )
         db.add(user)
         await db.flush()
+        user.just_joined = True   # not a column: tells the callback to send the welcome email
         log.info("oauth.signup", provider=provider, user_id=user.id)
 
     db.add(OAuthIdentity(user_id=user.id, provider=provider, subject=sub, email=email))
@@ -319,8 +325,11 @@ async def callback(provider: str, request: Request, db: AsyncSession = Depends(g
             except (ValueError, AttributeError):
                 pass
         verified = claims.get("email_verified") in (True, "true")
-        user = await link_or_create(db, provider, str(claims["sub"]), claims.get("email"), verified, name, claims.get("picture"))
+        user = await link_or_create(db, provider, str(claims["sub"]), claims.get("email"), verified, name, claims.get("picture"), site)
         await db.commit()
+        if getattr(user, "just_joined", False):
+            from app.services.contact import send_welcome
+            await send_welcome(user)
         from app.services.music_links import link_member_credits
         await link_member_credits(db, user)   # credits saved with this email become links to them
     except HTTPException as e:

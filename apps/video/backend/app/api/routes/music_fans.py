@@ -4,7 +4,8 @@
     never GPS, never an address). The artist sees cities with listener counts and what they've earned there,
     plus a live counter of credits coming in.
   • Fan messages: the artist picks an area (100 miles and up, or everywhere) or one song's listeners and sends
-    a hello to their inbox. Listeners can turn these off in My music. Limited so no one gets spammed.
+    a hello to their inbox. Listeners can mute one artist or turn them all off in My music. Two a week, links only to
+    known sites, and too many mutes or reports stop an artist sending until Bazzy staff have looked.
   • "Should I tour your city?": a message can carry a one-tap "Come to my city" vote; votes show on the map.
   • Tour presales: the artist offers a show to the fans around a city. Fans commit credits (held). If enough
     commit by the deadline the show is on and the artist is paid; if not, every fan gets their credits back.
@@ -12,10 +13,12 @@
 from __future__ import annotations
 
 import math
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Optional
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -26,7 +29,7 @@ from app.api.routes.music import _charge, artist_card, listen_place, my_artist, 
 from app.core.config import settings
 from app.core.security import get_current_user
 from app.db.database import get_db
-from app.models.models import (CreditTransaction, MusicArtist, MusicFanBlast, MusicFanReaction, MusicFanReply, MusicListen, MusicMessage, MusicTourPledge,
+from app.models.models import (CreditTransaction, MusicArtist, MusicArtistMute, MusicFanBlast, MusicFanReaction, MusicFanReply, MusicListen, MusicMessage, MusicTourPledge,
                                MusicTourPresale, MusicTourVote, MusicTrack, TransactionType, User)
 from app.services.credit_service import CreditService, creator_share
 from app.services.money import num
@@ -35,7 +38,7 @@ router = APIRouter(prefix="/music", tags=["music-fans"])
 
 MIN_MILES = 100
 MAX_MILES = 12_500          # the whole planet
-BLASTS_A_WEEK = 3
+BLASTS_A_WEEK = 2
 MAX_RECIPIENTS = 20_000
 MAX_TICKETS = 8
 
@@ -63,6 +66,21 @@ def _inside(lat, lng, c_lat, c_lng, miles) -> bool:
     return miles_between(lat, lng, c_lat, c_lng) <= miles
 
 
+def few(n: int) -> bool:
+    """Too few people in a place to show a number without pointing at someone."""
+    return 0 < n < settings.MUSIC_MAP_MIN_LISTENERS
+
+
+async def _big_enough(db: AsyncSession, a: MusicArtist, days: int = 90) -> set[tuple]:
+    """Cities with enough of this artist's listeners to show."""
+    rows = (await db.execute(select(MusicListen.city, MusicListen.region, MusicListen.country)
+                             .where(MusicListen.artist_id == a.id, MusicListen.city.is_not(None),
+                                    MusicListen.created_at >= _now() - timedelta(days=days))
+                             .group_by(MusicListen.city, MusicListen.region, MusicListen.country)
+                             .having(func.count(func.distinct(MusicListen.user_id)) >= settings.MUSIC_MAP_MIN_LISTENERS))).all()
+    return {tuple(r) for r in rows}
+
+
 # ── Heat map ───────────────────────────────────────────────────────────────────────────────────────────
 
 @router.get("/fans/map")
@@ -88,16 +106,20 @@ async def heat_map(days: int = 90, track_id: Optional[str] = None, lat: Optional
                        "listeners": people, "listens": listens, "credits": num(paid), "earned": num(earned),
                        "votes": votes.get(city, 0)})
     cities.sort(key=lambda c: -c["listeners"])
+    everywhere = cities
+    cities = [c for c in everywhere if not few(c["listeners"])]
 
     def total(rows):
         return {"cities": len(rows), "listeners": sum(c["listeners"] for c in rows), "listens": sum(c["listens"] for c in rows),
                 "credits": num(sum(Decimal(str(c["credits"])) for c in rows)),
                 "earned": num(sum(Decimal(str(c["earned"])) for c in rows)), "votes": sum(c["votes"] for c in rows)}
-    out = {"artist": artist_card(a), "days": days, "cities": cities, "totals": total(cities)}
+    out = {"artist": artist_card(a), "days": days, "cities": cities, "totals": total(everywhere),
+           "hidden": {"cities": len(everywhere) - len(cities), "under": settings.MUSIC_MAP_MIN_LISTENERS}}
     if lat is not None and lng is not None and miles:
         inside = [c for c in cities if _inside(c["lat"], c["lng"], lat, lng, miles)]
+        n = await _audience(db, a, None, lat, lng, miles, count_only=True)
         out["area"] = total(inside) | {"lat": lat, "lng": lng, "miles": miles,
-                                       "reachable": await _audience(db, a, None, lat, lng, miles, count_only=True)}
+                                       "reachable": 0 if few(n) else n, "reachable_few": few(n)}
     out["presales"] = [await _presale_out(db, p, a) for p in (await db.execute(
         select(MusicTourPresale).where(MusicTourPresale.artist_id == a.id).order_by(MusicTourPresale.created_at.desc()).limit(20))).scalars()]
     return out
@@ -118,10 +140,11 @@ async def live_counter(me: User = Depends(get_current_user), db: AsyncSession = 
                                                       .where(MusicListen.artist_id == a.id, MusicListen.created_at >= day))).one()
     now_listens = (await db.execute(select(func.count()).select_from(MusicListen).where(
         MusicListen.artist_id == a.id, MusicListen.created_at >= _now() - timedelta(minutes=5)))).scalar_one()
-    last = (await db.execute(select(MusicListen.city, MusicListen.created_at).where(MusicListen.artist_id == a.id)
+    shown = await _big_enough(db, a)
+    last = (await db.execute(select(MusicListen.city, MusicListen.region, MusicListen.country, MusicListen.created_at).where(MusicListen.artist_id == a.id)
                              .order_by(MusicListen.created_at.desc()).limit(1))).first()
     # Playing now: the last 10 minutes of listens, by song and city (never who), for the pulses on the map
-    recent = (await db.execute(select(MusicListen.city, MusicListen.country, MusicListen.lat, MusicListen.lng, MusicListen.credits,
+    recent = (await db.execute(select(MusicListen.city, MusicListen.region, MusicListen.country, MusicListen.lat, MusicListen.lng, MusicListen.credits,
                                       MusicListen.created_at, MusicTrack.title)
                                .join(MusicTrack, MusicTrack.id == MusicListen.track_id)
                                .where(MusicListen.artist_id == a.id, MusicListen.created_at >= _now() - timedelta(minutes=10))
@@ -129,9 +152,9 @@ async def live_counter(me: User = Depends(get_current_user), db: AsyncSession = 
     return {"gross_credits": num(gross), "paid_credits": num(paid), "plays": int(plays),
             "today": {"credits": num(t_credits), "earned": num(t_earned), "listens": t_listens},
             "listening_now": now_listens,
-            "last": {"city": last[0], "at": _aware(last[1]).isoformat()} if last else None,
+            "last": {"city": last[0] if tuple(last[:3]) in shown else None, "at": _aware(last[3]).isoformat()} if last else None,
             "now_playing": [{"song": t, "city": c, "country": co, "lat": la, "lng": ln, "credits": num(cr), "at": _aware(at).isoformat()}
-                            for c, co, la, ln, cr, at, t in recent],
+                            for c, reg, co, la, ln, cr, at, t in recent if (c, reg, co) in shown],
             "at": _now().isoformat()}
 
 
@@ -154,7 +177,8 @@ async def _audience(db: AsyncSession, a: MusicArtist, track_id: Optional[str], l
     q = (select(MusicListen.user_id, MusicListen.lat, MusicListen.lng, MusicListen.created_at)
          .join(User, User.id == MusicListen.user_id)
          .where(MusicListen.artist_id == a.id, MusicListen.user_id.is_not(None), MusicListen.user_id != a.user_id,
-                User.is_active.is_(True), User.artist_messages.is_not(False)))
+                User.is_active.is_(True), User.artist_messages.is_not(False),
+                MusicListen.user_id.not_in(select(MusicArtistMute.user_id).where(MusicArtistMute.artist_id == a.id))))
     if track_id:
         q = q.where(MusicListen.track_id == track_id)
     latest: dict[str, tuple] = {}
@@ -170,13 +194,36 @@ async def audience(track_id: Optional[str] = None, lat: Optional[float] = None, 
                    miles: Optional[int] = None, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     a = await my_artist(db, me, "shows")
     sent = await _blasts_this_week(db, a)
-    return {"listeners": await _audience(db, a, track_id, lat, lng, miles, count_only=True),
+    n = await _audience(db, a, track_id, lat, lng, miles, count_only=True)
+    hide = miles is not None and few(n)
+    return {"listeners": 0 if hide else n, "few": hide, "paused": a.messages_paused_at is not None, "a_week": BLASTS_A_WEEK,
             "sent_this_week": sent, "left_this_week": max(0, BLASTS_A_WEEK - sent)}
 
 
 async def _blasts_this_week(db: AsyncSession, a: MusicArtist) -> int:
     return (await db.execute(select(func.count()).select_from(MusicFanBlast).where(
         MusicFanBlast.artist_id == a.id, MusicFanBlast.created_at >= _now() - timedelta(days=7)))).scalar_one()
+
+
+LINK_HOSTS = ("bazzy.tv", "bazzy.io", "spotify.com", "apple.com", "youtube.com", "youtu.be", "instagram.com", "tiktok.com",
+              "facebook.com", "threads.net", "x.com", "twitter.com", "bandcamp.com", "soundcloud.com", "tidal.com", "deezer.com",
+              "ticketmaster.com", "eventbrite.com", "dice.fm", "seetickets.us", "axs.com", "bandsintown.com", "songkick.com")
+_LINK = re.compile(r"(?:https?://|www\.)[^\s<>\"']+|(?<![\w.])(?:[a-z0-9-]+\.)+(?:com|net|org|info|biz|io|co|tv|fm|me|ly|gg|xyz|app|dev|link|site|"
+                   r"online|shop|store|live|club|top|ru|cn|uk|us|to|gl|be)(?![\w-])(?:/[^\s<>\"']*)?", re.I)
+
+
+def unknown_link(text: str) -> Optional[str]:
+    """The first site linked in a message that isn't on the list, or None."""
+    allowed = LINK_HOSTS + tuple(h.strip().lower() for h in settings.MUSIC_LINK_HOSTS.split(",") if h.strip())
+    for m in _LINK.finditer(text):
+        raw = m.group(0)
+        try:
+            host = (urlsplit(raw if "://" in raw else "https://" + raw).hostname or "").lower().rstrip(".")
+        except ValueError:
+            return raw[:60]
+        if not any(host == h or host.endswith("." + h) for h in allowed):
+            return host or raw[:60]
+    return None
 
 
 def tour_url(blast_id: str) -> str:
@@ -186,10 +233,15 @@ def tour_url(blast_id: str) -> str:
 @router.post("/fans/message", status_code=201)
 async def message_fans(req: BlastIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Say hello to my listeners in an area (or everywhere, or one song's listeners). It lands in their Bazzy
-    inbox; it isn't emailed. Three a week."""
+    inbox; it isn't emailed. Two a week."""
     a = await my_artist(db, me, "shows")
     if (req.lat is None) != (req.lng is None) or (req.miles and req.lat is None):
         raise HTTPException(400, "Pick a center on the map for the area, or send to everyone.")
+    if a.messages_paused_at:
+        raise HTTPException(403, "Messages to your listeners are paused because several fans muted or reported them. Write to Bazzy and we'll take a look.")
+    bad = unknown_link(req.text)
+    if bad:
+        raise HTTPException(400, f"Fan messages can only link to Bazzy and well-known music and social sites, and {bad} isn't one of them.")
     if await _blasts_this_week(db, a) >= BLASTS_A_WEEK:
         raise HTTPException(429, f"You can message your listeners {BLASTS_A_WEEK} times a week. Try again in a few days.")
     if req.track_id:
@@ -211,7 +263,8 @@ async def message_fans(req: BlastIn, me: User = Depends(get_current_user), db: A
         db.add(MusicMessage(id=str(uuid.uuid4()), sender_id=a.user_id, recipient_id=uid, track_id=req.track_id,
                             kind="fans", subject=subject, text=text, blast_id=b.id))
     await db.commit()
-    return {"id": b.id, "recipients": len(ids), "tour_url": tour_url(b.id) if b.ask_tour else None}
+    hide = req.miles is not None and few(len(ids))
+    return {"id": b.id, "recipients": 0 if hide else len(ids), "few": hide, "tour_url": tour_url(b.id) if b.ask_tour else None}
 
 
 @router.get("/tour/{blast_id}")
@@ -306,7 +359,10 @@ async def my_side(blast_id: str, me: User = Depends(get_current_user), db: Async
     r = (await db.execute(select(MusicFanReaction.emoji).where(MusicFanReaction.blast_id == b.id, MusicFanReaction.user_id == me.id))).scalar_one_or_none()
     rep = (await db.execute(select(MusicFanReply.text).where(MusicFanReply.blast_id == b.id, MusicFanReply.user_id == me.id))).scalar_one_or_none()
     return {"blast_id": b.id, "reactions": list(REACTIONS), "my_reaction": r, "allow_replies": b.allow_replies,
-            "my_reply": rep, "reply_max": REPLY_MAX, "ask_tour": b.ask_tour, "tour_url": tour_url(b.id) if b.ask_tour else None}
+            "my_reply": rep, "reply_max": REPLY_MAX, "ask_tour": b.ask_tour, "tour_url": tour_url(b.id) if b.ask_tour else None,
+            "artist": artist_card(await db.get(MusicArtist, b.artist_id)),
+            "muted": (await db.execute(select(MusicArtistMute.id).where(MusicArtistMute.artist_id == b.artist_id,
+                                                                       MusicArtistMute.user_id == me.id))).first() is not None}
 
 
 @router.post("/fans/blasts/{blast_id}/react")
@@ -352,7 +408,7 @@ async def my_blasts(me: User = Depends(get_current_user), db: AsyncSession = Dep
     unread = dict((await db.execute(select(MusicFanReply.blast_id, func.count()).where(
         MusicFanReply.artist_id == a.id, MusicFanReply.starred.is_(False)).group_by(MusicFanReply.blast_id))).all())
     return [{"id": b.id, "text": b.text, "area": b.area, "miles": b.miles, "ask_tour": b.ask_tour, "allow_replies": b.allow_replies,
-             "recipients": b.recipients, "at": _aware(b.created_at).isoformat() if b.created_at else None,
+             "recipients": 0 if b.miles and few(b.recipients) else b.recipients, "few": bool(b.miles and few(b.recipients)), "at": _aware(b.created_at).isoformat() if b.created_at else None,
              **counts[b.id], "unstarred_replies": unread.get(b.id, 0)} for b in rows]
 
 

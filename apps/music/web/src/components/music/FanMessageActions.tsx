@@ -22,6 +22,10 @@ export function FanMessageActions({ blastId }: { blastId: string }) {
     catch (x: any) { setErr(x.message); } finally { setBusy(false); }
   }
 
+  async function mute(on: boolean, report = false) {
+    try { const r = await api.stay.mute(m!.artist.slug, { on, report }); setM((x) => x && { ...x, muted: r.muted }); } catch (x: any) { setErr(x.message); }
+  }
+
   return (
     <div className="mt-3 pt-3 border-t border-white/10 space-y-2">
       <div className="flex items-center gap-1.5">
@@ -42,6 +46,16 @@ export function FanMessageActions({ blastId }: { blastId: string }) {
           <button onClick={reply} disabled={busy || !text.trim()} className="rounded-full px-3 py-1.5 text-xs font-bold bg-[#E8629A] text-black disabled:opacity-40">Send</button>
         </div>
       ))}
+      <div className="flex flex-wrap items-center gap-3 text-xs text-[#B9BDD0]">
+        {m.muted ? (
+          <span role="status">{m.artist.name} is muted. <button onClick={() => mute(false)} className="underline hover:text-white">Unmute</button></span>
+        ) : (
+          <>
+            <button onClick={() => mute(true)} className="underline hover:text-white">Mute {m.artist.name}</button>
+            <button onClick={() => confirm(`Report this message as spam or abuse? ${m.artist.name} will also be muted.`) && mute(true, true)} className="underline hover:text-white">Report</button>
+          </>
+        )}
+      </div>
       {err && <p className="text-xs text-[#FF8C8C]">{err}</p>}
     </div>
   );

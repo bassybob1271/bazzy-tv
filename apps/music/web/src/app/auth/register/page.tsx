@@ -1,10 +1,11 @@
 "use client";
-import { useState, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useStore } from "@/store/useStore";
 import { SocialSignIn } from "@/components/auth/SocialSignIn";
+import { MobileField } from "@/components/auth/MobileField";
 import { PhotoBackdrop } from "@/components/music/Hero";
 
 function RegisterForm() {
@@ -14,21 +15,31 @@ function RegisterForm() {
   const [email, setEmail] = useState(searchParams.get("email") ?? "");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [mobile, setMobile] = useState("");
+  const invite = searchParams.get("invite") ?? "";
   const raw = searchParams.get("redirect") ?? "/";
   const redirect = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (invite) {
+      api.waitlist.invite(invite).then((i) => { setEmail(i.email); setMobile(i.mobile ?? ""); }).catch((e) => setError(e.message));
+    } else {
+      // Before launch the waitlist stands in for sign-up
+      api.waitlist.config().then((c) => c.waitlist_only && router.replace("/waitlist")).catch(() => {});
+    }
+  }, [invite, router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
-      await api.auth.register({ email, password, display_name: displayName, });
-      // Auto-login
+      await api.auth.register({ email, password, display_name: displayName, mobile, site: "music", invite: invite || undefined });
       const res = await api.auth.login(email, password);
       login(res.access_token, res.user_id, res.role);
-      router.push(redirect);
+      router.push(`/welcome?next=${encodeURIComponent(redirect)}`);
     } catch (e: any) {
       setError(e.message ?? "Registration failed");
     } finally {
@@ -50,7 +61,7 @@ function RegisterForm() {
 
         <div className="bg-[#111118] border border-white/8 rounded-2xl p-8">
           <h1 className="text-2xl font-black mb-2">Create account</h1>
-          <p className="text-[#B9BDD0] text-sm mb-8">One Bazzy account for meetings, films, live shows and BazzyBox.</p>
+          <p className="text-[#B9BDD0] text-sm mb-8">One Bazzy account for music, films, live shows, meetings and BazzyBox.</p>
 
 
           {error && (
@@ -75,8 +86,9 @@ function RegisterForm() {
               <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Email</label>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
                 className="w-full bg-[#07070A] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#E8629A] transition-colors"
-                placeholder="you@example.com" />
+                placeholder="you@example.com" readOnly={!!invite && !!email} />
             </div>
+            <MobileField value={mobile} onChange={setMobile} />
             <div>
               <label className="block text-xs text-[#7A7F96] uppercase tracking-wider mb-1.5">Password</label>
               <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8}

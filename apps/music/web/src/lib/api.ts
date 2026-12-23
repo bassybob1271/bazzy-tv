@@ -64,7 +64,7 @@ function form(fields: Record<string, string | Blob>) {
 // ── Auth ──────────────────────────────────────────────────────────────────────
 export const api = {
   auth: {
-    register: (data: { email: string; password: string; display_name: string; is_filmmaker?: boolean; bio?: string }) =>
+    register: (data: { email: string; password: string; display_name: string; is_filmmaker?: boolean; bio?: string; mobile?: string; site?: "music"; invite?: string }) =>
       request<{ access_token: string; user_id: string; role: string }>("/auth/register", {
         method: "POST", body: JSON.stringify(data),
       }),
@@ -76,6 +76,8 @@ export const api = {
         body: form.toString(),
       });
     },
+    mobile: () => request<MyMobile>("/auth/me/mobile"),
+    setMobile: (mobile: string) => request<MyMobile & { texts_ended: number }>("/auth/me/mobile", { method: "PUT", body: JSON.stringify({ mobile }) }),
     /** Which "Continue with…" buttons to show. One Bazzy account: same sign-in as Bazzy TV. */
     providers: () => request<{ google: boolean; apple: boolean }>("/auth/providers"),
     /** Google/Apple sign-in runs on Bazzy TV (the address registered with them) and comes back here. */
@@ -185,10 +187,10 @@ export const api = {
     live: () => request<LiveCounter>("/music/fans/live"),
     audience: (p: { track_id?: string; lat?: number; lng?: number; miles?: number }) => {
       const q = new URLSearchParams(Object.entries(p).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
-      return request<{ listeners: number; sent_this_week: number; left_this_week: number }>(`/music/fans/audience?${q}`);
+      return request<Audience>(`/music/fans/audience?${q}`);
     },
     message: (data: { text: string; track_id?: string; lat?: number; lng?: number; miles?: number; area?: string; ask_tour: boolean; allow_replies?: boolean }) =>
-      request<{ id: string; recipients: number; tour_url: string | null }>("/music/fans/message", { method: "POST", body: JSON.stringify(data) }),
+      request<{ id: string; recipients: number; few: boolean; tour_url: string | null }>("/music/fans/message", { method: "POST", body: JSON.stringify(data) }),
     blasts: () => request<FanBlast[]>("/music/fans/blasts"),
     replies: (blastId: string, p: { offset?: number; starred?: boolean } = {}) =>
       request<{ total: number; offset: number; replies: FanReply[] }>(`/music/fans/blasts/${encodeURIComponent(blastId)}/replies?offset=${p.offset ?? 0}${p.starred ? "&starred=true" : ""}`),
@@ -208,6 +210,37 @@ export const api = {
     release: (id: string) => request<Presale>(`/music/presales/${encodeURIComponent(id)}/release`, { method: "POST" }),
     confirm: (id: string) => request<Presale>(`/music/fans/presales/${encodeURIComponent(id)}/confirm`, { method: "POST" }),
     cancel: (id: string) => request<Presale>(`/music/fans/presales/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+  },
+
+  // ── Stay in touch: a fan shares their email or mobile with one artist ─────
+  stay: {
+    get: (slug: string) => request<StayInfo>(`/music/stay/${encodeURIComponent(slug)}`),
+    set: (slug: string, data: { email: boolean; text: boolean; mobile?: string; source: StaySource; version: string }) =>
+      request<{ demo: boolean; email: boolean; text: boolean }>(`/music/stay/${encodeURIComponent(slug)}`, { method: "PUT", body: JSON.stringify(data) }),
+    mine: () => request<StayArtist[]>("/music/stay"),
+    mute: (slug: string, data: { on: boolean; report?: boolean }) =>
+      request<{ muted: boolean }>(`/music/stay/${encodeURIComponent(slug)}/mute`, { method: "POST", body: JSON.stringify(data) }),
+    // artist
+    contacts: (p: { q?: string; channel?: "" | "email" | "text"; offset?: number } = {}) =>
+      request<FanContacts>(`/music/fans/contacts?${new URLSearchParams({ q: p.q ?? "", channel: p.channel ?? "", offset: String(p.offset ?? 0) })}`),
+    /** The CSV needs the sign-in header, so it's fetched and then saved, not linked. */
+    csv: async () => {
+      const actingFor = localStorage.getItem("bm_artist");
+      const res = await fetch(`${BASE}/music/fans/contacts.csv`, { headers: {
+        Authorization: `Bearer ${localStorage.getItem("bm_token") ?? ""}`, ...(actingFor ? { "X-Bazzy-Artist": actingFor } : {}) } });
+      if (!res.ok) throw new ApiError("The export didn't work. Try again.", res.status, null);
+      return res.blob();
+    },
+    unpause: () => request<{ paused: boolean }>("/music/fans/unpause", { method: "POST" }),
+  },
+
+  // ── Waitlist, before Bazzy opens ──────────────────────────────────────────
+  waitlist: {
+    config: () => request<{ waitlist_only: boolean; text_wording: string }>("/waitlist/config"),
+    join: (data: { email: string; mobile: string; text_ok: boolean }) => request<{ joined: boolean }>("/waitlist", { method: "POST", body: JSON.stringify(data) }),
+    invite: (token: string) => request<{ email: string; mobile: string | null }>(`/waitlist/invite/${encodeURIComponent(token)}`),
+    stats: () => request<WaitlistStats>("/waitlist/stats"),
+    send: (count: number) => request<{ sent: number; failed: number }>("/waitlist/invite", { method: "POST", body: JSON.stringify({ count }) }),
   },
 
   // ── VIP: an artist's besties ──────────────────────────────────────────────
@@ -409,9 +442,24 @@ export interface SyncDeal {
 // ── Fans ───────────────────────────────────────────────────────────────────
 export interface FanCity { city: string; region: string | null; country: string | null; lat: number; lng: number; listeners: number; listens: number; credits: number; earned: number; votes: number; }
 export interface FanTotals { cities: number; listeners: number; listens: number; credits: number; earned: number; votes: number; }
+export interface Audience { listeners: number; few: boolean; paused: boolean; a_week: number; sent_this_week: number; left_this_week: number; }
+export interface MyMobile { mobile: string | null; ask: boolean; email: string; email_confirmed: boolean; }
+export type StaySource = "artist_page" | "purchase" | "show";
+export interface StayInfo {
+  artist: ArtistCard; wording: { email: string; text: string }; version: string; demo: boolean; email: boolean; text: boolean; muted: boolean;
+  my_email?: string; email_confirmed?: boolean; mobile?: string | null;
+}
+export interface StayArtist { artist: ArtistCard; email: boolean; text: boolean; muted: boolean; }
+export interface FanContact {
+  id: string; name: string; email: string | null; mobile: string | null; mobile_confirmed: boolean; city: string | null; bought: string[];
+  email_since: string | null; text_since: string | null; since: string;
+}
+export interface FanContacts { slug: string; total: number; email: number; text: number; matching: number; fans: FanContact[]; }
+export interface WaitlistStats { total: number; waiting: number; invited: number; joined: number; want_text: number; }
 export interface FanMap {
+  hidden?: { cities: number; under: number };
   artist: ArtistCard; days: number; cities: FanCity[]; totals: FanTotals;
-  area?: FanTotals & { lat: number; lng: number; miles: number; reachable: number };
+  area?: FanTotals & { lat: number; lng: number; miles: number; reachable: number; reachable_few?: boolean };
   presales: Presale[];
 }
 export interface LiveCounter {
@@ -427,14 +475,14 @@ export interface Presale {
 }
 export interface TourPage { artist: ArtistCard; text: string; area: string | null; voted: boolean; voted_city: string | null; votes: number; presales: Presale[]; }
 export interface FanBlast {
-  id: string; text: string; area: string | null; miles: number | null; ask_tour: boolean; allow_replies: boolean; recipients: number; at: string | null;
+  id: string; text: string; area: string | null; miles: number | null; ask_tour: boolean; allow_replies: boolean; recipients: number; few?: boolean; at: string | null;
   reactions: Record<string, number>; replies: number; votes: number; unstarred_replies: number;
 }
 export interface FanReply {
   id: string; text: string; starred: boolean; at: string | null;
   fan: { first_name: string; city: string | null; spent: number; listens: number; superfan: boolean };
 }
-export interface FanMessageMine { blast_id: string; reactions: string[]; my_reaction: string | null; allow_replies: boolean; my_reply: string | null; reply_max: number; ask_tour: boolean; tour_url: string | null; }
+export interface FanMessageMine { blast_id: string; reactions: string[]; my_reaction: string | null; allow_replies: boolean; my_reply: string | null; reply_max: number; ask_tour: boolean; tour_url: string | null; artist: ArtistCard; muted: boolean; }
 
 // ── VIP ────────────────────────────────────────────────────────────────────
 export interface VipShow { id: string; title: string | null; requests_open: boolean; meet_open: boolean; door_code: string; started_at: string | null; }

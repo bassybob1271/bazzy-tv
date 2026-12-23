@@ -9,6 +9,7 @@ import { usePlaylists } from "@/store/usePlaylists";
 import { PageHero } from "@/components/music/Hero";
 import { AddToPlaylist } from "@/components/music/AddToPlaylist";
 import { ContactPrefCard } from "@/components/music/ContactPrefCard";
+import { MyArtists } from "@/components/music/MyArtists";
 import { PlaylistCover } from "@/components/music/PlaylistCover";
 
 function Playlists() {
@@ -106,7 +107,7 @@ export default function Library() {
         ))}
       </ol>
 
-      {hydrated && isAuthenticated && <div className="mt-12"><ContactPrefCard /></div>}
+      {hydrated && isAuthenticated && <div className="mt-12 space-y-6"><MyArtists /><ContactPrefCard /></div>}
       </div>
     </div>
   );

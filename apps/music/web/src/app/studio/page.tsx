@@ -6,6 +6,7 @@ import { useStore } from "@/store/useStore";
 import { ProfileEditor } from "@/components/studio/ProfileEditor";
 import { ReleasesEditor, type FromMazzy } from "@/components/studio/ReleasesEditor";
 import { PressEditor } from "@/components/studio/PressEditor";
+import { MyFans } from "@/components/studio/MyFans";
 import { VipStudio } from "@/components/studio/VipStudio";
 import { TeamEditor } from "@/components/studio/TeamEditor";
 import { PlatformOverview } from "@/components/studio/PlatformOverview";
@@ -21,17 +22,17 @@ const FanMap = dynamic(() => import("@/components/studio/FanMap").then((m) => m.
 });
 
 const TV = (process.env.NEXT_PUBLIC_BAZZY_TV_URL || "https://video.bazzy.tv").replace(/\/$/, "");
-type Tab = "releases" | "fans" | "vip" | "profile" | "press" | "team" | "platform";
+type Tab = "releases" | "fans" | "contacts" | "vip" | "profile" | "press" | "team" | "platform";
 // Which tabs each kind of access sees. The artist (owner) sees them all, the team tab included.
-const TABS: [Tab, string][] = [["releases", "Releases"], ["fans", "Fans & tours"], ["vip", "VIP & shows"], ["profile", "Profile & links"],
+const TABS: [Tab, string][] = [["releases", "Releases"], ["fans", "Fans & tours"], ["contacts", "My fans"], ["vip", "VIP & shows"], ["profile", "Profile & links"],
   ["press", "Reviews & videos"], ["team", "Team"], ["platform", "Platform"]];
 const ALLOWED: Record<TeamAccess, Tab[]> = {
-  owner: ["releases", "fans", "vip", "profile", "press", "team"],
-  full: ["releases", "fans", "vip", "profile", "press"],
+  owner: ["releases", "fans", "contacts", "vip", "profile", "press", "team"],
+  full: ["releases", "fans", "contacts", "vip", "profile", "press"],
   shows: ["fans", "vip"],
   sync: ["fans"],
-  staff: ["fans", "vip", "releases", "profile", "press"],
-  demo: ["fans"],
+  staff: ["fans", "contacts", "vip", "releases", "profile", "press"],
+  demo: ["fans", "contacts"],
 };
 
 /** BazzyBox's "Send to Bazzy Music" opens /studio?mazzy=<share link>&title=…&kind=single|ep|album. */
@@ -181,6 +182,7 @@ export default function Studio() {
           {tab === "releases" && <CreditInvites onLinked={load} />}
           {tab === "releases" && <ReleasesEditor key={fromMazzy?.link ?? "new"} artist={artist} sheets={sheets} onChange={load} fromMazzy={fromMazzy} onSent={sent} />}
           {tab === "fans" && <FanMap artist={artist} demoLogin={demoLogin} canToggleDemo={staff} />}
+          {tab === "contacts" && <MyFans artist={artist} demoLogin={demoLogin} canToggleDemo={staff} />}
           {tab === "vip" && <VipStudio />}
           {tab === "profile" && <ProfileEditor key={artist.id} artist={artist} cfg={cfg} onSaved={load} />}
           {tab === "press" && <PressEditor artist={artist} onChange={load} />}
