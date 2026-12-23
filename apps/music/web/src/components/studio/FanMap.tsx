@@ -191,7 +191,8 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
       <RegionPicker value={region} onPick={(r) => { setRegion(r.id); flyToRegion(map.current, r); }} />
 
       <div className="rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_60px_rgba(232,98,154,.12)]">
-        <div className="relative">
+        {/* isolate: the map's buttons and notes stay inside the map, never over the site menu */}
+        <div className="relative isolate">
           <div ref={el} className="relative z-0 isolate h-[440px] md:h-[540px] w-full" />
           <FireworksNote />
           {!demoLogin && <CircleButton on={drawing} has={!!center} onClick={() => setDrawing((d) => !d)} />}

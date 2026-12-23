@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useMenuLock } from "@/lib/useMenuLock";
 import { useStore } from "@/store/useStore";
 import { api } from "@/lib/api";
 
@@ -34,6 +35,7 @@ export function Navbar() {
   const { isAuthenticated, wallet, logout, fetchWallet } = useStore();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  useMenuLock(menuOpen, () => setMenuOpen(false), pathname);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -81,7 +83,7 @@ export function Navbar() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+      className={`fixed top-0 left-0 right-0 ${menuOpen ? "z-[65]" : "z-50"} transition-all duration-300 ${
         scrolled || menuOpen ? "bg-[#07070A]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
       }`}
     >
@@ -226,7 +228,7 @@ export function Navbar() {
       </div>
 
       {menuOpen && (
-        <div className="lg:hidden bg-[#07070A]/98 border-t border-white/5 px-4 pb-4">
+        <div className="lg:hidden bg-[#07070A] border-t border-white/5 px-4 pb-28 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain">
           <a href={HOME_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
             Bazzy home
           </a>

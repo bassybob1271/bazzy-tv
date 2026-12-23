@@ -142,7 +142,8 @@ export function PlatformMap({ demoLogin = false, artistNames = [], songNames = [
       </div>
       <RegionPicker value={region} onPick={(r) => { setRegion(r.id); setCircle(null); flyToRegion(map.current, r); }} />
       <div className="rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_60px_rgba(232,98,154,.12)]">
-        <div className="relative">
+        {/* isolate: the map's buttons and notes stay inside the map, never over the site menu */}
+        <div className="relative isolate">
           <div ref={el} className="relative z-0 isolate h-[460px] md:h-[560px] w-full" />
           <CitySearch onPick={(p) => { setRegion(""); flyToPlace(map.current, p); }} />
           <FireworksNote />
