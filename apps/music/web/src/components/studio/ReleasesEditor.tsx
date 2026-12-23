@@ -101,12 +101,20 @@ function NewRelease({ releases, onDone, fromMazzy, onSent }: { releases: Release
           Sent from Mazzy. Check the title and type, then tap <b>Bring it over</b>.
         </p>
       )}
-      <div className="flex flex-wrap gap-2 mb-4" role="tablist">
+      <div className="flex flex-wrap gap-2">
+        <div className="contents" role="tablist">
         {(ios ? IOS_SOURCES : SOURCES).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={mode === k} disabled={busy} onClick={() => { setMode(k); if (k === "files" && !songs.length) picker.current?.click(); }}
                   className={`rounded-full px-4 py-1.5 text-sm ${mode === k ? "bg-[#E8629A] text-black font-bold" : "border border-white/15 text-[#B9BDD0]"}`}>{l}</button>
         ))}
+        </div>
+        {/* A new tab, so anything already filled in here stays put */}
+        <a href={`${BOX}/browse?record`} target="_blank" rel="noopener"
+           className="inline-flex items-center gap-2 rounded-full border border-[#FF3D5A] px-4 py-1.5 text-sm font-bold text-[#FF6B81] hover:bg-[#FF3D5A] hover:text-white">
+          <span className="h-2.5 w-2.5 rounded-full bg-current" aria-hidden="true" />Record a demo<span className="sr-only"> in BazzyBox (new tab)</span>
+        </a>
       </div>
+      <p className="mt-2 mb-4 text-xs text-[#7A7F96]">Record a demo opens BazzyBox and saves to a Mazzy playlist. When the playlist is ready, send it here from Mazzy.</p>
       <div className="grid md:grid-cols-[1fr_140px] gap-3">
         <Field label="Release title"><input className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
         <Field label="Type">
