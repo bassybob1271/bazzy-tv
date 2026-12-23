@@ -10,6 +10,7 @@ import { ArtistBody } from "@/components/music/ArtistBody";
 import { Backdrop, Hero } from "@/components/music/Hero";
 import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 import { PresaleCard } from "@/components/music/PresaleCard";
+import { StayInTouch } from "@/components/music/StayInTouch";
 import { VipBox } from "@/components/music/VipBox";
 import { Presale } from "@/lib/api";
 
@@ -71,6 +72,7 @@ export default function ArtistPageView() {
                   {playing && latest.tracks.some((t) => t.id === pq[pi]?.track.id) ? "❚❚ Pause" : `▶ Play ${latest.title}`}
                 </button>
               )}
+              <StayInTouch slug={a.slug} name={a.name} preview={a.owner} />
               {a.owner && <Link href="/studio" className="rounded-full border border-white/20 px-4 py-2 text-sm text-[#B9BDD0] hover:text-white">Edit in studio</Link>}
             </div>
 

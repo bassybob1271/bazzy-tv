@@ -143,7 +143,7 @@ Anyone can walk away before it's licensed; held credits go straight back. API: `
   city: turn on **Rules → Settings → Managed Transforms → "Add visitor location headers"** for bazzy.tv in Cloudflare,
   or no cities show up.
 - **Message your listeners:** pick a radius (100 miles and up) or everywhere, or one song's listeners. Goes to their
-  Bazzy inbox only (never email), three a week. Listeners can turn these off in My music.
+  Bazzy inbox only (never email), two a week. Listeners can mute one artist, report a message, or turn them all off in My music.
 - **"Should I tour your city?":** a one-tap "Come to my city" vote (`/tour/<id>`).
 - **Tour presales:** fans commit credits (held). Goal met by the deadline: the show is on and the artist is paid.
   Missed: everyone is refunded automatically (`/presale/<id>`). API: `app/api/routes/music_fans.py`.
@@ -156,6 +156,27 @@ can each fan send **one** reply of up to 300 characters. Replies go to the **Fan
 Fans & tours, never the inbox, sorted **superfans first** (by what each fan has spent on the artist's music)
 with a star to mark the ones to answer. The artist's own broadcasts don't show in their inbox, and a fan
 writing back in the thread goes through the normal daily contact limits.
+
+### Stay in touch and My fans
+
+Fans are anonymous until they say otherwise, artist by artist. **Stay in touch** (artist page, after buying a song, or the
+show link and QR code, `/a/<slug>?stay=show`) offers email, texts, or both; both boxes start unticked.
+
+- Each yes is a row in `music_fan_consents`: the exact words shown, the address or number, where, when, and when it ended.
+  Changing the words means changing `WORDING_VERSION` in `music_contacts.py`.
+- **My fans** (studio) lists fans with a live yes, with a CSV export. Only the artist and their full-access team can open
+  it; Bazzy staff can't. Demo artists never receive a real fan's details, because their logins are public.
+- Only confirmed emails can be shared. Changing a mobile ends its text opt-ins.
+- **Texts aren't sent yet.** The opt-in is live; mobiles stay "not confirmed" until a texted code is added.
+- Cities with fewer than `MUSIC_MAP_MIN_LISTENERS` (10) listeners never show on the heat map.
+- Fan messages may link only to Bazzy and known music, ticket and social sites (`MUSIC_LINK_HOSTS` adds more). An artist is
+  paused when, in a week, 3+ fans (and 1% of those reached) report them or 10+ (and 5%) mute them; staff can lift it.
+
+### Sign-up and the waitlist
+
+Google/Apple first, then email with an optional mobile. New Google/Apple members are asked for a mobile once (`/welcome`).
+The welcome email goes out when the email is confirmed. `/waitlist` collects people before launch; staff send invites from
+Admin → Platform. `MUSIC_WAITLIST_ONLY=true` in the server's `.env` puts the waitlist in place of Bazzy Music sign-up.
 
 ## VIP (an artist's besties)
 

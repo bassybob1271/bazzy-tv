@@ -78,6 +78,12 @@ class Settings(BaseSettings):
     # Bazzy staff (the upper-level team): Admin on every artist's back end plus the platform overview.
     # Accounts with the admin role count too. Comma-separated emails, set on the server, never in the repo.
     BAZZY_STAFF_EMAILS: str = ""
+    # The heat map hides any city with fewer listeners than this, so no one can be singled out.
+    MUSIC_MAP_MIN_LISTENERS: int = 10
+    # Before launch: true shows the waitlist in place of Bazzy Music sign-up (invited people still get in).
+    MUSIC_WAITLIST_ONLY: bool = False
+    # Extra sites artists may link to in fan messages, comma-separated (bazzy.tv and the big music sites always work).
+    MUSIC_LINK_HOSTS: str = ""
     MUSIC_PLAY_CREDITS: int = 3            # default price of one listen ($0.03); replays free for 24 hours
     MUSIC_BUY_CREDITS: int = 99            # default price to keep a song
     MUSIC_PREVIEW_SEC: int = 30            # free preview for anyone, before paying

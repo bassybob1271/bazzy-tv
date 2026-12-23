@@ -6,8 +6,9 @@ import { DEMO_LABEL, useDemoMode, useDemoSim } from "./demoSim";
 import { DemoFans, useDemoFans } from "./demoFans";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { api, ArtistPage, FanBlast, FanCity, FanMap as FanMapData, FanReply, LiveCounter, Presale } from "@/lib/api";
+import { api, ArtistPage, Audience, FanBlast, FanCity, FanMap as FanMapData, FanReply, LiveCounter, Presale } from "@/lib/api";
 import { Btn, Card, Field, inputCls } from "./ui";
+import { useStudioAccess } from "./access";
 
 const PINK = "#E8629A";
 const GOLD = "#F5C842";
@@ -220,7 +221,7 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
               <Stat k="Listens" v={fmt(data.area.listens)} />
               <Stat k="Earned here" v={`◈ ${fmt(data.area.earned)}`} c="#3DCC7E" />
               <Stat k="Want a show" v={fmt(data.area.votes)} c={GOLD} />
-              <Stat k="You can message" v={fmt(data.area.reachable)} c={PINK} />
+              <Stat k="You can message" v={data.area.reachable_few ? "Under 10" : fmt(data.area.reachable)} c={PINK} />
             </div>
           )}
         </Card>
@@ -252,7 +253,12 @@ export function FanMap({ artist, demoLogin = false, canToggleDemo = false }: { a
           </div>
         </Card>
       )}
-      {data && data.cities.length === 0 && (
+      {data && !!data.hidden?.cities && (
+        <p className="text-sm text-[#7A7F96]">
+          {data.hidden.cities.toLocaleString()} {data.hidden.cities === 1 ? "city has" : "cities have"} fewer than {data.hidden.under} listeners, so {data.hidden.cities === 1 ? "it isn't" : "they aren't"} shown. That keeps every fan anonymous.
+        </p>
+      )}
+      {data && data.cities.length === 0 && !data.hidden?.cities && (
         <p className="text-sm text-[#7A7F96]">No listens with a location yet. Cities show up here as fans play your songs.</p>
       )}
     </div>
@@ -330,7 +336,8 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent, cities, o
   const [text, setText] = useState("");
   const [askTour, setAskTour] = useState(true);
   const [allowReplies, setAllowReplies] = useState(false);
-  const [aud, setAud] = useState<{ listeners: number; left_this_week: number } | null>(null);
+  const [aud, setAud] = useState<Audience | null>(null);
+  const staff = useStudioAccess() === "staff";
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   useEffect(() => {
@@ -338,13 +345,14 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent, cities, o
     api.fans.audience({ track_id: track || undefined, ...(center ? { lat: center.lat, lng: center.lng, miles } : {}) }).then(setAud).catch(() => setAud(null));
   }, [center, miles, track, !!demo]); // eslint-disable-line react-hooks/exhaustive-deps
   // Demo: the simulated fans in the area (they grow with the map), and the simulated weekly allowance
-  const demoAud = demo ? { listeners: demo.audience(center, miles, !!track), left_this_week: demo.leftThisWeek } : null;
+  const demoAud = demo ? { listeners: demo.audience(center, miles, !!track), left_this_week: demo.leftThisWeek, few: false, paused: false, a_week: 2 } : null;
   const audNow = demoAud ?? aud;
   const where = center ? `within ${miles.toLocaleString()} mi of ${areaName}` : "everywhere";
   const song = tracks.find((t) => t.id === track)?.title;
+  const count = audNow?.few ? "fewer than 10" : (audNow?.listeners ?? 0).toLocaleString();
 
   async function send() {
-    if (!confirm(`${demo ? "DEMO: nothing is really sent. " : ""}Send this to ${(audNow?.listeners ?? 0).toLocaleString()} listeners ${where}${song ? ` who played “${song}”` : ""}?`)) return;
+    if (!confirm(`${demo ? "DEMO: nothing is really sent. " : ""}Send this to ${count} listeners ${where}${song ? ` who played “${song}”` : ""}?`)) return;
     setBusy(true);
     setMsg("");
     if (demo) {
@@ -356,7 +364,7 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent, cities, o
     try {
       const r = await api.fans.message({ text, ask_tour: askTour, allow_replies: allowReplies, track_id: track || undefined, area: center ? `around ${areaName}` : "",
         ...(center ? { lat: center.lat, lng: center.lng, miles } : {}) });
-      setMsg(`Sent to ${r.recipients.toLocaleString()} listeners.`);
+      setMsg(`Sent to ${r.few ? "fewer than 10" : r.recipients.toLocaleString()} listeners.`);
       setText("");
       onSent();
     } catch (e: any) { setMsg(e.message); } finally { setBusy(false); }
@@ -378,12 +386,23 @@ function MessageFans({ center, miles, areaName, track, tracks, onSent, cities, o
           Otherwise fans answer with a reaction (❤️ 🔥 🙌).</span>
       </label>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Btn onClick={send} disabled={busy || text.trim().length < 2 || !audNow?.listeners || !audNow.left_this_week}>
-          {busy ? "Sending…" : `${demo ? "Demo send" : "Send"} to ${(audNow?.listeners ?? 0).toLocaleString()}`}
+        <Btn onClick={send} disabled={busy || text.trim().length < 2 || !(audNow?.listeners || audNow?.few) || !audNow.left_this_week || audNow.paused}>
+          {busy ? "Sending…" : `${demo ? "Demo send" : "Send"} to ${count}`}
         </Btn>
-        <span className="text-[11px] text-[#7A7F96]">{audNow ? `${audNow.left_this_week} of 3 left this week${demo ? " (demo)" : ""}` : ""}</span>
+        <span className="text-[11px] text-[#7A7F96]">{audNow ? `${audNow.left_this_week} of ${audNow.a_week} left this week${demo ? " (demo)" : ""}` : ""}</span>
         {msg && <span className="text-sm text-[#B9BDD0]">{msg}</span>}
       </div>
+      {audNow?.paused && (
+        <div className="mt-4 rounded-xl border border-[#E05252]/40 bg-[#E05252]/10 p-3 text-sm text-[#FFB4B4]" role="alert">
+          Messages are paused because several fans muted or reported them. Write to Bazzy and we&apos;ll take a look.
+          {staff && (
+            <button className="block mt-2 font-semibold underline text-white" onClick={async () => {
+              try { await api.stay.unpause(); setAud((a) => a && { ...a, paused: false }); } catch (e: any) { setMsg(e.message); }
+            }}>Bazzy staff: let them send again</button>
+          )}
+        </div>
+      )}
+      <p className="mt-3 text-[11px] text-[#7A7F96]">Links work to Bazzy and well-known music, ticket and social sites only.</p>
     </Card>
   );
 }
@@ -549,7 +568,7 @@ function SentMessages({ demo }: { demo?: DemoFans }) {
           <div key={b.id} className="py-3">
             <div className="flex flex-wrap items-center gap-3">
               <p className="flex-1 min-w-[200px] text-sm truncate">{b.text}</p>
-              <span className="text-xs text-[#7A7F96]">{b.recipients.toLocaleString()} fans{b.area ? ` · ${b.area}` : ""}</span>
+              <span className="text-xs text-[#7A7F96]">{b.few ? "under 10" : b.recipients.toLocaleString()} fans{b.area ? ` · ${b.area}` : ""}</span>
               <span className="text-sm font-mono">{Object.entries(b.reactions).map(([e, n]) => `${e} ${n.toLocaleString()}`).join("  ")}</span>
               {b.ask_tour && <span className="text-xs font-mono text-[#F5C842]">★ {b.votes.toLocaleString()}</span>}
               {b.allow_replies && (

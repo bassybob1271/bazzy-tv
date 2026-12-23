@@ -9,6 +9,7 @@ os.environ.update({
     "DATABASE_URL": f"sqlite+aiosqlite:///{_tmp}/musicteam.db",
     "SECRET_KEY": "test-secret-" + "t" * 40,
     "SEED_DEMO": "false",
+    "MUSIC_MAP_MIN_LISTENERS": "1",   # a handful of listeners here; the hiding is tested in test_music_contacts.py
     "UPLOAD_DIR": f"{_tmp}/uploads",
     "MUSIC_LOCAL_DIR": f"{_tmp}/music",
     "MUSIC_SITE_URL": "https://music.bazzy.tv",

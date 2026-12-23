@@ -12,7 +12,7 @@ type Area = { lat: number; lng: number } | null;
 
 const REACHABLE = 0.62;   // share of listeners signed in, paid, and not opted out of artist messages
 const SONG_SHARE = 0.35;  // share of an area's listeners who played one chosen song
-const BLASTS_A_WEEK = 3;
+const BLASTS_A_WEEK = 2;
 
 const FIRST = ["Maya", "Jules", "Theo", "Ana", "Kenji", "Lola", "Marcus", "Priya", "Sam", "Noor", "Diego", "Ivy", "Omar", "Rae", "Felix",
   "Yuki", "Zara", "Leo", "Amara", "Nico", "Hana", "Caleb", "Sofia", "Mateo", "June", "Kofi", "Elena", "Ravi", "Tess", "Malik"];

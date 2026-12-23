@@ -45,7 +45,7 @@ export function ContactPrefCard() {
         <input type="checkbox" className="mt-1" checked={c.artist_messages !== false} onChange={(e) => save({ artist_messages: e.target.checked })} />
         <span>
           <span className="block text-sm font-semibold">Messages from artists I listen to</span>
-          <span className="block text-[11px] text-[#B9BDD0] mt-0.5">A hello, a new release, or “should I tour your city?”, in your Bazzy inbox only, never email. Artists see your city, never who you are.</span>
+          <span className="block text-[11px] text-[#B9BDD0] mt-0.5">A hello, a new release, or “should I tour your city?”, in your Bazzy inbox only, never email. Artists see your city, never who you are, unless you choose Stay in touch on their page.</span>
         </span>
       </label>
       {c.contact_pref !== "none" && (
