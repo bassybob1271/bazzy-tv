@@ -15,6 +15,7 @@ sheet, at the moment of the sale.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import html
 import hmac
@@ -950,7 +951,9 @@ async def add_track(release_id: str, file: UploadFile = File(...), title: str = 
     a, r = await _own_release(db, me, release_id)
     if len(r.tracks) >= 60:
         raise HTTPException(400, "A release can hold up to 60 songs.")
-    tmp, ext = await _save_upload(file, AUDIO_EXT, MAX_AUDIO_BYTES)
+    tmp, ext = await _save_upload(file, AUDIO_EXT | {".qta"}, MAX_AUDIO_BYTES)
+    if ext == ".qta":
+        tmp, ext = await asyncio.to_thread(_voice_memo_to_m4a, tmp), ".m4a"
     t = MusicTrack(release_id=r.id, artist_id=a.id, position=len(r.tracks),
                    title=(title.strip() or _title_from(file.filename or "Untitled"))[:300],
                    play_credits=settings.MUSIC_PLAY_CREDITS, buy_credits=settings.MUSIC_BUY_CREDITS,
@@ -964,6 +967,28 @@ async def add_track(release_id: str, file: UploadFile = File(...), title: str = 
     db.add(t)
     await db.commit()
     return track_out(t, owner=True)
+
+
+def _voice_memo_to_m4a(src: Path) -> Path:
+    """Newer iPhones save some Voice Memos as .qta (QuickTime audio), which browsers can't play. Same sound in an .m4a:
+    moved across untouched when it is AAC or Apple Lossless, otherwise saved as Apple Lossless. Removes src."""
+    import subprocess
+    fd, name = tempfile.mkstemp(suffix=".m4a", dir=_tmpdir())
+    os.close(fd)
+    out = Path(name)
+    try:
+        for codec in ("copy", "alac"):
+            try:
+                r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-map", "0:a:0", "-vn",
+                                    "-c:a", codec, "-movflags", "+faststart", "-f", "ipod", str(out)], capture_output=True, timeout=600)
+            except (OSError, subprocess.TimeoutExpired):
+                break
+            if r.returncode == 0 and _duration(out) is not None:
+                return out
+        out.unlink(missing_ok=True)
+        raise HTTPException(400, "Bazzy couldn't read that voice memo. In Voice Memos, share it as a regular audio file (.m4a) and try again.")
+    finally:
+        src.unlink(missing_ok=True)
 
 
 def _title_from(name: str) -> str:
