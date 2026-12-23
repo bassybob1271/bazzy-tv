@@ -7,7 +7,7 @@ import { Btn, Card, Field, inputCls } from "./ui";
 
 const BOX = process.env.NEXT_PUBLIC_BAZZYBOX_URL ?? "https://box.bazzy.tv";
 
-const AUDIO = "audio/*,.wav,.flac,.aif,.aiff,.mp3,.m4a,.aac,.ogg,.opus";
+const AUDIO = "audio/*,.wav,.flac,.aif,.aiff,.mp3,.m4a,.aac,.ogg,.opus,.qta";
 /** Where songs can come from. iPhones and iPads name the places people keep them. A website can't open Google Drive or
     Voice Memos itself there, only the Files window, so those two say the step that gets a song into it. */
 type Source = "mazzy" | "drive" | "files" | "memos";
@@ -21,6 +21,7 @@ const STEPS: Partial<Record<Source, string[]>> = {
   memos: [
     "In Voice Memos, open the recording, tap •••, then Save to Files, and save it.",
     "Come back here, tap Open Files below and pick it.",
+    "Tap Create release. The song isn't on Bazzy until you do.",
   ],
 };
 const byName = (files: FileList) => Array.from(files).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -29,7 +30,7 @@ const size = (n: number) => (n < 1_048_576 ? `${Math.max(1, Math.round(n / 1024)
 /** What BazzyBox's "Send to Bazzy Music" button passes in the studio link (?mazzy=&title=&kind=). */
 export type FromMazzy = { link: string; title: string; kind: string };
 
-function NewRelease({ onDone, fromMazzy, onSent }: { onDone: () => void; fromMazzy?: FromMazzy | null; onSent?: () => void }) {
+function NewRelease({ releases, onDone, fromMazzy, onSent }: { releases: Release[]; onDone: () => void; fromMazzy?: FromMazzy | null; onSent?: () => void }) {
   const [mode, setMode] = useState<Source>("mazzy");
   const [title, setTitle] = useState(fromMazzy?.title ?? "");
   const [kind, setKind] = useState(fromMazzy?.kind ?? "album");
@@ -44,6 +45,14 @@ function NewRelease({ onDone, fromMazzy, onSent }: { onDone: () => void; fromMaz
   const [songs, setSongs] = useState<File[]>([]);
   const [art, setArt] = useState<File | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const [made, setMade] = useState("");
+  // Bring the new release into view once the page has it, so it's clear where the songs went
+  useEffect(() => {
+    const card = made && document.getElementById(`release-${made}`);
+    if (!card) return;
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+    setMade("");
+  }, [made, releases]);
 
   function pick(files: FileList | null) {
     if (!files?.length) return;
@@ -69,10 +78,11 @@ function NewRelease({ onDone, fromMazzy, onSent }: { onDone: () => void; fromMaz
           setMsg(`Uploading song ${i + 1} of ${songs.length}… keep this page open.`);
           await api.music.addTrack(made.id, songs[i]).catch((e) => failed.push(`${songs[i].name}: ${e.message}`));
         }
+        setMade(made.id);
         setSongs([]);
         setArt(null);
         setMsg(failed.length ? `Release created, but some files didn't upload. Add them again below. ${failed.join(" · ")}`
-          : "Release created as a draft. Check it below, then press Release it.");
+          : "Release created as a draft, so only you can see it. Add artwork below, then press Release it to put it on your page.");
       }
       setTitle("");
       setLink("");
@@ -124,8 +134,11 @@ function NewRelease({ onDone, fromMazzy, onSent }: { onDone: () => void; fromMaz
             {art && <span className="text-xs text-[#B9BDD0] break-all">{art.name}</span>}
           </div>
           <p className="mt-2 text-[11px] text-[#7A7F96]">
-            WAV, FLAC, AIFF, MP3, M4A, AAC, OGG or Opus, up to 600 MB each. Artwork: JPG, PNG or WebP, square.
+            WAV, FLAC, AIFF, MP3, M4A, AAC, OGG, Opus or iPhone voice memos, up to 600 MB each. Artwork: JPG, PNG or WebP, square.
           </p>
+          {songs.length > 0 && !busy && (
+            <p className="mt-3 text-sm text-[#F3C2D7]">Not uploaded yet. {title.trim() ? "Tap" : "Add a release title above, then tap"} <b>Create release</b> below.</p>
+          )}
           {songs.length > 0 && (
             <ol className="mt-3 divide-y divide-white/5">
               {songs.map((f, i) => (
@@ -290,8 +303,8 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
 export function ReleasesEditor({ artist, sheets, onChange, fromMazzy, onSent }: { artist: ArtistPage; sheets: SplitSheet[]; onChange: () => void; fromMazzy?: FromMazzy | null; onSent?: () => void }) {
   return (
     <div className="space-y-6">
-      <NewRelease onDone={onChange} fromMazzy={fromMazzy} onSent={onSent} />
-      {artist.releases.map((r) => <ReleaseCard key={`${r.id}-${r.tracks.length}-${r.status}`} r={r} sheets={sheets} artistName={artist.name} onChange={onChange} picked={artist.pick?.kind === "release" && artist.pick.id === r.id} />)}
+      <NewRelease releases={artist.releases} onDone={onChange} fromMazzy={fromMazzy} onSent={onSent} />
+      {artist.releases.map((r) => <div key={r.id} id={`release-${r.id}`} className="scroll-mt-24"><ReleaseCard key={`${r.id}-${r.tracks.length}-${r.status}`} r={r} sheets={sheets} artistName={artist.name} onChange={onChange} picked={artist.pick?.kind === "release" && artist.pick.id === r.id} /></div>)}
     </div>
   );
 }

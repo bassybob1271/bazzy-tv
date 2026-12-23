@@ -2,6 +2,7 @@
 import io
 from decimal import ROUND_DOWN, Decimal
 import os
+import shutil
 import struct
 import tempfile
 import uuid
@@ -552,3 +553,26 @@ async def test_fans_never_get_the_master(tmp_path):
         assert (await c.post(f"/api/v1/music/tracks/{t['id']}/play")).status_code == 503
         assert (await c.get("/api/v1/wallet/")).json()["credit_balance"] == before
     assert (await client().get(f"/api/v1/music/tracks/{t['id']}/preview")).status_code == 503
+
+
+def _qta(codec: str) -> bytes:
+    import subprocess
+    out = f"{_tmp}/memo-{codec}.mov"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=440:d=2", "-c:a", codec, "-f", "mov", out], check=True)
+    return open(out, "rb").read()
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+async def test_iphone_voice_memos_become_m4a():
+    async with client(ARTIST) as c:
+        rid = (await c.post("/api/v1/music/releases", json={"title": "Memos", "kind": "single"})).json()["id"]
+        for codec in ("aac", "pcm_s16le"):
+            r = await c.post(f"/api/v1/music/releases/{rid}/tracks", files={"file": ("New Recording 7.qta", _qta(codec), "application/octet-stream")})
+            assert r.status_code == 201, r.text
+            assert r.json()["title"] == "New Recording 7"
+            async with AsyncSessionLocal() as db:
+                t = await db.get(MusicTrack, r.json()["id"])
+                assert t.audio_key.endswith(".m4a") and t.audio_type == "audio/mp4" and t.duration_sec == 2
+        r = await c.post(f"/api/v1/music/releases/{rid}/tracks", files={"file": ("broken.qta", b"nope", "application/octet-stream")})
+        assert r.status_code == 400 and "voice memo" in r.json()["detail"]
+        assert (await c.delete(f"/api/v1/music/releases/{rid}")).status_code in (200, 204)
