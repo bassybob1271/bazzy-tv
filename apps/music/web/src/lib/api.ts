@@ -234,6 +234,18 @@ export const api = {
     unpause: () => request<{ paused: boolean }>("/music/fans/unpause", { method: "POST" }),
   },
 
+  // ── Texts ─────────────────────────────────────────────────────────────────
+  texts: {
+    me: () => request<{ mobile: string | null; confirmed: boolean; can_confirm: boolean }>("/texts/me"),
+    code: () => request<{ sent: boolean }>("/texts/me/code", { method: "POST" }),
+    confirm: (code: string) => request<{ confirmed: boolean }>("/texts/me/confirm", { method: "POST", body: JSON.stringify({ code }) }),
+    // Bazzy staff
+    status: () => request<TextsStatus>("/texts/status"),
+    news: (text: string) => request<{ id: string; queued: number }>("/texts/news", { method: "POST", body: JSON.stringify({ text }) }),
+    test: (text: string) => request<{ queued: number }>("/texts/test", { method: "POST", body: JSON.stringify({ text }) }),
+    cancel: (id: string) => request<{ cancelled: number }>(`/texts/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+  },
+
   // ── Waitlist, before Bazzy opens ──────────────────────────────────────────
   waitlist: {
     config: () => request<{ waitlist_only: boolean; text_wording: string }>("/waitlist/config"),
@@ -455,6 +467,10 @@ export interface FanContact {
   email_since: string | null; text_since: string | null; since: string;
 }
 export interface FanContacts { slug: string; total: number; email: number; text: number; matching: number; fans: FanContact[]; }
+export interface TextsStatus {
+  on: boolean; setup: { account: boolean; service: boolean; codes: boolean }; audience: number; a_month: number; segment_usd: number; my_mobile: boolean;
+  sent: { id: string; body: string; at: string; total: number; waiting: number; sent: number; delivered: number; failed: number; skipped: number }[];
+}
 export interface WaitlistStats { total: number; waiting: number; invited: number; joined: number; want_text: number; }
 export interface FanMap {
   hidden?: { cities: number; under: number };

@@ -230,6 +230,8 @@ async def link_or_create(db: AsyncSession, provider: str, sub: str, email: str |
         )
         db.add(user)
         await db.flush()
+        from app.services.texts import link_waitlist
+        await link_waitlist(db, user)
         user.just_joined = True   # not a column: tells the callback to send the welcome email
         log.info("oauth.signup", provider=provider, user_id=user.id)
 

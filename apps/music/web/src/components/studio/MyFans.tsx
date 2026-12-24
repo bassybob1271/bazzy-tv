@@ -7,6 +7,7 @@ import { api, ArtistPage, FanContact, FanContacts } from "@/lib/api";
 import { Btn, Card, inputCls } from "./ui";
 import { DEMO_LABEL, useDemoMode } from "./demoSim";
 import { useStudioAccess } from "./access";
+import { textFit } from "@/lib/texts";
 
 const SITE = "https://music.bazzy.tv";
 const PEOPLE = ["Maya Ellis", "Jules Baptiste", "Theo Park", "Ana Duarte", "Kenji Mori", "Lola Reyes", "Marcus Hale", "Priya Nair", "Sam Whitlock", "Noor Haddad",
@@ -143,17 +144,14 @@ function ShowLink({ slug }: { slug: string }) {
 }
 
 const TYPES = ["New album", "New tour", "Limited drop"];
-// Plain characters fit 160 to a text; one emoji or curly quote drops that to 70
-const GSM = /^[\n\r !"#$%&'()*+,\-./0-9:;<=>?@A-Z_a-z£¥èéùìòÇØøÅåΔΦΓΛΩΠΨΣΘΞÆæßÉ¤¡ÄÖÑÜ§¿äöñüà^{}\\[~\]|€]*$/;
+
 
 /** Not sending yet: the opt-in is live, and artists can see how a text will read and what fits. */
 function TextAlerts({ name }: { name: string }) {
   const [kind, setKind] = useState(TYPES[0]);
   const [t, setT] = useState("");
   const full = `${name} via Bazzy: ${t.trim() || "…"} Reply STOP to opt out`;
-  const plain = GSM.test(full);
-  const len = plain ? full.length + (full.match(/[\^{}\\[~\]|€]/g)?.length ?? 0) : full.length;
-  const left = (plain ? 160 : 70) - len;
+  const { plain, left } = textFit(full);
   return (
     <Card title="Text alerts" sub="Coming soon. Fans can already say yes, so your list will be ready." right={<span className="text-xs font-bold px-2 py-1 rounded bg-[#F5C842]/15 text-[#F5C842] whitespace-nowrap">Coming soon</span>}>
       <p className="text-sm text-[#D6D8E2] mb-3">Two texts a month, for the big moments only. Try one out:</p>

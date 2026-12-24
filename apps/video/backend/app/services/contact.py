@@ -44,6 +44,8 @@ async def change_mobile(db: AsyncSession, user: User, mobile: Optional[str]) -> 
     r = await db.execute(update(MusicFanConsent).where(MusicFanConsent.user_id == user.id, MusicFanConsent.channel == "text",
                                                        MusicFanConsent.opted_out_at.is_(None))
                          .values(opted_out_at=now, opt_out_source="mobile_changed").execution_options(synchronize_session=False))
+    await db.execute(update(WaitlistEntry).where(WaitlistEntry.user_id == user.id, WaitlistEntry.mobile == had, WaitlistEntry.text_stopped_at.is_(None))
+                     .values(text_stopped_at=now, text_stop_source="mobile_changed").execution_options(synchronize_session=False))
     return r.rowcount
 
 

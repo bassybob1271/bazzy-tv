@@ -81,6 +81,8 @@ async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
     if entry:
         await db.flush()
         entry.user_id = user.id
+        from app.services.texts import queue_program
+        await queue_program(db, entry, "welcome")
 
     if req.is_filmmaker:
         fm = FilmmakerProfile(id=str(uuid.uuid4()), user_id=user.id, bio=req.bio)
