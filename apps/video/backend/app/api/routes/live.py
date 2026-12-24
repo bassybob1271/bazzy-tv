@@ -41,7 +41,7 @@ from app.core.config import settings
 from app.core.security import get_creator_user, get_current_user, get_optional_user
 from app.db.database import get_db
 from app.models.models import (
-    Title, User, ContentCategory, ContentStatus, LiveState, AccessType, FilmmakerProfile, ContentAccess,
+    LIVE_CATEGORIES, Title, User, ContentCategory, ContentStatus, LiveState, AccessType, FilmmakerProfile, ContentAccess,
 )
 from app.api.routes.titles import TitleOut
 from app.services.discovery_service import DiscoveryService
@@ -675,7 +675,7 @@ async def _anon_playback(t: Title) -> dict:
     """Not signed in. Free shows: the whole show, no sign-in (after ANON_PREVIEW_SECONDS the player shows a
     small free-account invite the viewer can close). Ticketed shows: the pre-roll, then ANON_PREVIEW_SECONDS of
     the show on a pass that runs out soon after (Bunny / MediaMTX stop serving it), then the account card."""
-    if not anon_preview_on() or t.live_state == LiveState.ENDED:
+    if not anon_preview_on() or t.live_state in (None, LiveState.ENDED):
         raise HTTPException(401, "Not authenticated")
     secs = settings.ANON_PREVIEW_SECONDS
     hard = not t.is_free
@@ -708,14 +708,14 @@ async def playback(
     t = (await db.execute(
         select(Title).where(Title.id == title_id, Title.status == ContentStatus.LIVE)
     )).scalar_one_or_none()
-    if not t:
+    if not t or (t.live_state is None and t.category.name not in LIVE_CATEGORIES):   # films play on Bazzy TV
         raise HTTPException(404, "Livestream not found")
     if current_user is None:
         return await _anon_playback(t)
     if not t.is_free and not await credits_svc.active_access(db, current_user.id, title_id):
         raise HTTPException(402, f"Ticket required ({t.rent_credits} credits)")
 
-    if t.live_state == LiveState.ENDED:
+    if t.live_state == LiveState.ENDED or t.live_state is None:   # a replay, or a past show published from BazzyBox
         return {"live_state": "ended", "hls_url": _replay_url(t, current_user), "token": None,
                 "replay_state": t.replay_state, **_roll(t)}
     if t.live_state == LiveState.SCHEDULED:

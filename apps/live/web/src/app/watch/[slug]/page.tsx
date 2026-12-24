@@ -10,7 +10,7 @@ import { ShareButton } from "@/components/ui/ShareButton";
 import { LivePlayer } from "@/components/player/LivePlayer";
 import { BarsCard } from "@/components/player/BarsCard";
 import { useRolls } from "@/components/player/useRolls";
-import { CAT_COLORS, LIVE_RED, categoryLabel, countdown, hasReplay, isNoShow, isOnAir, isReplay, isUpcoming, showTime } from "@/lib/live";
+import { CAT_COLORS, LIVE_RED, categoryLabel, countdown, hasReplay, isNoShow, isOnAir, isPublished, isReplay, isUpcoming, longDate, showTime } from "@/lib/live";
 
 function StarRating({ value, onRate }: { value: number; onRate: (v: number) => void }) {
   const [hover, setHover] = useState(0);
@@ -127,7 +127,7 @@ export default function WatchPage() {
   const liveState = title?.live_state;
   const replayPending = liveState === "ended" && !title?.hls_master_url && title?.replay_state !== "none" && title?.replay_state !== "failed";
   useEffect(() => {
-    if (!slug || (liveState === "ended" && !replayPending)) return;
+    if (!slug || !liveState || (liveState === "ended" && !replayPending)) return;
     const t = setInterval(() => {
       api.titles.detail(slug)
         .then((fresh) => setTitle((cur) => cur && { ...cur, ...fresh, hls_master_url: fresh.hls_manifest_url ?? cur.hls_master_url }))
@@ -315,7 +315,7 @@ export default function WatchPage() {
             {/* Who, when, where */}
             <div className="text-sm text-[#B9BDD0] mb-6 space-y-1">
               {title.performer_name && <p className="text-white text-lg font-semibold">{title.performer_name}</p>}
-              {title.starts_at && <p>{replay ? "Streamed " : ""}{showTime(title.starts_at)}</p>}
+              {title.starts_at && <p>{isPublished(title) ? longDate(title.starts_at) : `${replay ? "Streamed " : ""}${showTime(title.starts_at)}`}</p>}
               {title.venue && <p className="text-[#7A7F96]">{title.venue}</p>}
             </div>
 
@@ -403,7 +403,7 @@ export default function WatchPage() {
             {role === "admin" && replay && (
               <div className="flex flex-wrap items-center gap-3 mb-6 text-sm">
                 <span className="text-[#7A7F96] text-xs uppercase font-bold">Admin</span>
-                {(title.replay_state === "failed" || title.replay_state === "none" || title.hls_master_url) && (
+                {!isPublished(title) && (title.replay_state === "failed" || title.replay_state === "none" || title.hls_master_url) && (
                   <button
                     onClick={async () => {
                       if (title.hls_master_url && !window.confirm("Make this replay again from the recording?")) return;
@@ -417,12 +417,12 @@ export default function WatchPage() {
                 )}
                 <button
                   onClick={async () => {
-                    if (!window.confirm(`Remove "${title.title}" from Previous Shows? Ticket holders keep their access; you can restore it from the artist's livestreams page.`)) return;
+                    if (!window.confirm(`Remove "${title.title}" from ${isPublished(title) ? "Bazzy Live and Bazzy TV" : "Previous Shows"}? Ticket holders keep their access; you can restore it from the artist's livestreams page.`)) return;
                     try { await api.live.remove(title.id); router.push("/"); }
                     catch (e: any) { alert(e.message ?? "Couldn't remove it"); }
                   }}
                   className="px-4 py-2 rounded-full border border-[#E33B3B]/50 text-[#E33B3B] hover:bg-[#E33B3B]/10"
-                >🗑 Remove from Previous Shows</button>
+                >🗑 {isPublished(title) ? "Remove from Live and TV" : "Remove from Previous Shows"}</button>
               </div>
             )}
 

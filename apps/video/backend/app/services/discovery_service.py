@@ -8,7 +8,7 @@ Signal weights:
 """
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, and_, or_, desc, case, true
-from app.models.models import Title, ContentCategory, ContentStatus, FanVote, LiveState
+from app.models.models import Title, ContentCategory, ContentStatus, FanVote, LIVE_CATEGORIES, LiveState
 from app.core.config import settings
 from typing import Optional, List
 import re
@@ -91,10 +91,11 @@ class DiscoveryService:
 
     async def get_previous(self, db: AsyncSession, limit: int = 20,
                            category: Optional[ContentCategory] = None) -> List[Title]:
-        stmt = select(Title).where(Title.status == ContentStatus.LIVE, Title.live_state == LiveState.ENDED)
+        stmt = select(Title).where(Title.status == ContentStatus.LIVE,
+                                   or_(Title.live_state == LiveState.ENDED, self._published_show()))
         if category:
             stmt = stmt.where(Title.category == category)
-        result = await db.execute(stmt.order_by(desc(Title.starts_at)).limit(limit))
+        result = await db.execute(stmt.order_by(desc(func.coalesce(Title.starts_at, Title.published_at, Title.created_at))).limit(limit))
         return result.scalars().all()
 
     @staticmethod
@@ -103,7 +104,15 @@ class DiscoveryService:
         Scheduled shows that never went on air drop off like they do on the slider."""
         if not shows:
             return Title.live_state.is_(None)
-        return or_(Title.live_state.in_([LiveState.ON_AIR, LiveState.ENDED]), DiscoveryService._still_coming())
+        return or_(Title.live_state.in_([LiveState.ON_AIR, LiveState.ENDED]), DiscoveryService._still_coming(),
+                   DiscoveryService._published_show())
+
+    @staticmethod
+    def _published_show():
+        """A past show published from BazzyBox. It never streamed, so it has no live_state, and it's in Bazzy TV's
+        Live Concerts row. Bazzy Live lists the same title under Previous Shows: one listing, one copy on B2."""
+        return and_(Title.live_state.is_(None), Title.hls_manifest_url.is_not(None),
+                    Title.category.in_([ContentCategory[c] for c in LIVE_CATEGORIES]))
 
     @staticmethod
     def _still_coming():

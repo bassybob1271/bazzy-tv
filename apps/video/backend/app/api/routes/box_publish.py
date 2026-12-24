@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 import re
 import uuid
-from datetime import date
+from datetime import date, datetime, time, timezone
 from typing import Literal, Optional
 from urllib.parse import quote
 
@@ -101,6 +101,8 @@ async def publish_from_box(req: BoxPublishIn, bg: BackgroundTasks,
         id=str(uuid.uuid4()), filmmaker_id=fm.id, title=req.title.strip(), slug=_slug(req.title),
         synopsis=req.synopsis.strip(), category=category, tags=["from-bazzybox"],
         year=req.show_date.year if req.show_date else None,
+        # Dates and sorts the show on Bazzy Live. Noon in New York, so the day is right across the US.
+        starts_at=datetime.combine(req.show_date, time(17), timezone.utc) if concert and req.show_date else None,
         performer_name=performer or None, venue=(req.venue.strip() or None) if concert else None,
         rent_credits=req.rent_credits, buy_credits=req.buy_credits, is_free=req.is_free,
         status=ContentStatus.PENDING,
