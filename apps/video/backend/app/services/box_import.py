@@ -29,13 +29,13 @@ COPYING, CONVERTING, STOPPED = "copying", "converting", "stopped"
 CHUNK = 8 * 1024 * 1024
 TRIES, WAIT_S = 4, 45              # BazzyBox restarts itself on updates; it's back within a couple of minutes
 
-_ISO = re.compile(r"(?<![a-z])isos?(?![a-z])", re.I)
+_ISO = re.compile(r"(?<![a-z])(?:isos?(?![a-z])|cam(?:era)?[ _\-.]*\d)", re.I)   # the ATEM names them "Show CAM 2 01.mp4"
 _NUMBER = re.compile(r"^\s*(?:track\s*)?\d{1,3}\s*[-._)\s]\s*(?=\S)", re.I)
 _EDIT_WORDS = re.compile(r"[\s_\-.(\[]+(?:final|edit|edited|colou?red|graded|master|v\d+|1080p|4k)[)\]]*\s*$", re.I)
 
 
 def is_iso(name: str) -> bool:
-    """A single camera's unedited recording ("CAM 3 ISO", "show_iso2.mp4"). Those are never published."""
+    """A single camera's unedited recording ("CAM 3 ISO", "show_iso2.mp4", "9_25ShowGH CAM 2 01.mp4"). Those are never published."""
     return bool(_ISO.search(name))
 
 

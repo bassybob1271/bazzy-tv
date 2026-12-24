@@ -93,9 +93,9 @@ async def test_names():
     assert box_import.song_title("FOUND MYSELF.mp4") == "FOUND MYSELF"
     assert box_import.song_title("1999.mp4") == "1999" and box_import.song_title("7 Rings (Edit).mov") == "Rings"
     assert box_import.song_title("Final.mp4") == "Final"
-    for iso in ("CAM 3 ISO.mp4", "show_iso2.mov", "ISO-1.mp4", "Greenhouse Isos.mp4"):
+    for iso in ("CAM 3 ISO.mp4", "show_iso2.mov", "ISO-1.mp4", "Greenhouse Isos.mp4", "9_25ShowGH CAM 2 01.mp4", "Camera_5.mov"):
         assert box_import.is_iso(iso), iso
-    for fine in ("Isolation.mp4", "Paradiso.mp4", "LEW edit colored.mp4"):
+    for fine in ("Isolation.mp4", "Paradiso.mp4", "LEW edit colored.mp4", "9_25ShowGH 01.mp4", "Camp Song 2.mp4", "Camera Shy.mp4"):
         assert not box_import.is_iso(fine), fine
 
 
