@@ -4,7 +4,7 @@ import Link from "next/link";
 import { api, MyMobile, StayArtist } from "@/lib/api";
 import { StayDialog } from "./StayInTouch";
 
-/** My music → who can reach me: my mobile, and each artist I share contact details with or have muted. */
+/** My music → who can reach me: my mobile, and each artist I share my email with, get texts about, or have muted. */
 export function MyArtists() {
   const [me, setMe] = useState<MyMobile | null>(null);
   const [rows, setRows] = useState<StayArtist[]>([]);
@@ -32,7 +32,7 @@ export function MyArtists() {
   return (
     <section id="artists" className="rounded-2xl border border-white/8 bg-[#111118] p-5 md:p-6 scroll-mt-24">
       <h2 className="font-black text-lg">Artists who can reach you</h2>
-      <p className="text-xs text-[#B9BDD0] mt-1 mb-4">Artists never see your email or mobile unless you share it with them. Tap Change to pick what an artist gets.</p>
+      <p className="text-xs text-[#B9BDD0] mt-1 mb-4">Artists see your email only if you share it with them, and never your mobile. Tap Change to pick what an artist gets.</p>
       {rows.length === 0 ? <p className="text-sm text-[#B9BDD0]">No one yet. Tap Stay in touch on an artist&apos;s page to add one.</p> : (
         <ul className="divide-y divide-white/5">
           {rows.map((r) => (

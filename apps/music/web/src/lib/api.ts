@@ -212,7 +212,7 @@ export const api = {
     cancel: (id: string) => request<Presale>(`/music/fans/presales/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
   },
 
-  // ── Stay in touch: a fan shares their email or mobile with one artist ─────
+  // ── Stay in touch: a fan shares their email with one artist, or gets texts about them ─────
   stay: {
     get: (slug: string) => request<StayInfo>(`/music/stay/${encodeURIComponent(slug)}`),
     set: (slug: string, data: { email: boolean; text: boolean; mobile?: string; source: StaySource; version: string }) =>
@@ -451,7 +451,7 @@ export interface StayInfo {
 }
 export interface StayArtist { artist: ArtistCard; email: boolean; text: boolean; muted: boolean; }
 export interface FanContact {
-  id: string; name: string; email: string | null; mobile: string | null; mobile_confirmed: boolean; city: string | null; bought: string[];
+  id: string; name: string; email: string | null; texts: boolean; city: string | null; bought: string[];
   email_since: string | null; text_since: string | null; since: string;
 }
 export interface FanContacts { slug: string; total: number; email: number; text: number; matching: number; fans: FanContact[]; }

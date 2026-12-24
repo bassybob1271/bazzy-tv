@@ -101,7 +101,7 @@ async def test_nothing_is_shared_until_the_fan_says_yes():
     async with client(ARTIST) as c:
         d = (await c.get(f"{P}/fans/contacts")).json()
         f = d["fans"][0]
-        assert d["total"] == 1 and f["email"] == "fan@example.com" and f["mobile"] is None
+        assert d["total"] == 1 and f["email"] == "fan@example.com" and f["texts"] is False
         assert f["city"] == "Marfa" and f["bought"] == ["Do Whatcha Wanna"]
     async with client(OTHER) as c:      # one artist's yes isn't another's
         assert (await c.get(f"{P}/fans/contacts")).json()["total"] == 0
@@ -115,6 +115,12 @@ async def test_consent_record_keeps_words_time_and_opt_out():
         assert (await c.put(f"{P}/stay/rebirth", json={"email": True, "text": True, "version": v})).status_code == 200
     async with AsyncSessionLocal() as db:
         rows = (await db.execute(select(MusicFanConsent).where(MusicFanConsent.user_id == FAN).order_by(MusicFanConsent.opted_in_at))).scalars().all()
+    async with client(ARTIST) as c:       # the artist learns that they get texts, never the number
+        for url in ("contacts", "contacts?q=5552123", "contacts?channel=text", "contacts.csv"):
+            r = await c.get(f"{P}/fans/{url}")
+            assert r.status_code == 200 and "555212" not in r.text and "mobile" not in r.text.lower(), url
+        assert (await c.get(f"{P}/fans/contacts?channel=text")).json()["fans"][0]["texts"] is True
+        assert (await c.get(f"{P}/fans/contacts?q=5552123")).json()["matching"] == 0
     emails, texts = [r for r in rows if r.channel == "email"], [r for r in rows if r.channel == "text"]
     assert len(emails) == 2 and emails[0].opted_out_at and emails[0].opt_out_source == "settings" and not emails[1].opted_out_at
     assert len(texts) == 1 and texts[0].contact == "+15045552123" and "STOP to opt out" in texts[0].wording
