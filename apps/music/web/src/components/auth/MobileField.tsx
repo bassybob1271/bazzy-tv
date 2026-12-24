@@ -1,6 +1,6 @@
 "use client";
 
-export const PRIVATE_NOTE = "Artists never see this unless you share it.";
+export const PRIVATE_NOTE = "Artists never see your number.";
 
 /** Optional everywhere it's asked. */
 export function MobileField({ value, onChange }: { value: string; onChange: (v: string) => void }) {

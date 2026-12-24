@@ -1,6 +1,6 @@
 "use client";
 /** My fans: people who chose to hear from this artist. Real rows come only from a fan's own yes. In demo mode the
- *  list is invented (example.com emails, 555-01xx numbers) and never touches the server. */
+ *  list is invented (example.com emails) and never touches the server. */
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { api, ArtistPage, FanContact, FanContacts } from "@/lib/api";
@@ -17,12 +17,11 @@ function demoFans(songs: string[]): FanContact[] {
   return PEOPLE.map((name, i) => {
     const mail = i % 5 !== 4, text = i % 3 !== 1 || !mail, since = new Date(Date.UTC(2026, 11, 22 - i, 18)).toISOString();
     return { id: `demo-${i}`, name, email: mail ? `${name.toLowerCase().replace(/[^a-z]+/g, ".")}@example.com` : null,
-             mobile: text ? `+1212555${String(100 + i).padStart(4, "0")}` : null, mobile_confirmed: false, city: CITIES[i % CITIES.length],
+             texts: text, city: CITIES[i % CITIES.length],
              bought: songs.length ? songs.slice(i % songs.length, (i % songs.length) + (i % 3)) : [], email_since: mail ? since : null, text_since: text ? since : null, since };
   });
 }
-const pretty = (m: string) => m.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3");
-const cell = (v: string) => `"${(/^[=+\-@]/.test(v) && !/^\+\d+$/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`;
+const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`;
 
 export function MyFans({ artist, demoLogin, canToggleDemo }: { artist: ArtistPage; demoLogin: boolean; canToggleDemo: boolean }) {
   const access = useStudioAccess();
@@ -46,9 +45,9 @@ export function MyFans({ artist, demoLogin, canToggleDemo }: { artist: ArtistPag
 
   const data: FanContacts | null = useMemo(() => {
     if (!demo) return real;
-    const hit = invented.filter((f) => (!channel || (channel === "email" ? f.email : f.mobile))
-      && (!q.trim() || [f.name, f.email, f.mobile, f.city, ...f.bought].join(" ").toLowerCase().includes(q.trim().toLowerCase())));
-    return { slug: artist.slug, total: invented.length, email: invented.filter((f) => f.email).length, text: invented.filter((f) => f.mobile).length, matching: hit.length, fans: hit };
+    const hit = invented.filter((f) => (!channel || (channel === "email" ? f.email : f.texts))
+      && (!q.trim() || [f.name, f.email, f.city, ...f.bought].join(" ").toLowerCase().includes(q.trim().toLowerCase())));
+    return { slug: artist.slug, total: invented.length, email: invented.filter((f) => f.email).length, text: invented.filter((f) => f.texts).length, matching: hit.length, fans: hit };
   }, [demo, real, invented, channel, q, artist.slug]);
 
   async function more() {
@@ -59,7 +58,7 @@ export function MyFans({ artist, demoLogin, canToggleDemo }: { artist: ArtistPag
     setBusy(true); setErr("");
     try {
       const blob = demo
-        ? new Blob([[["Name", "Email", "Mobile", "City", "Bought"], ...invented.map((f) => [f.name, f.email ?? "", f.mobile ?? "", f.city ?? "", f.bought.join("; ")])]
+        ? new Blob([[["Name", "Email", "Texts through Bazzy", "City", "Bought"], ...invented.map((f) => [f.name, f.email ?? "", f.texts ? "yes" : "no", f.city ?? "", f.bought.join("; ")])]
             .map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" })
         : await api.stay.csv();
       const a = document.createElement("a");
@@ -104,14 +103,14 @@ export function MyFans({ artist, demoLogin, canToggleDemo }: { artist: ArtistPag
                 <div><div className="font-semibold break-words">{f.name}</div><div className="text-xs text-[#B9BDD0]">{f.city ?? "City unknown"}</div></div>
                 <div className="min-w-0">
                   {f.email && <a href={demo ? undefined : `mailto:${f.email}`} className="block break-all">{f.email}</a>}
-                  {f.mobile && <span className="block">{pretty(f.mobile)}{!f.mobile_confirmed && <span className="ml-2 text-xs text-[#B9BDD0]">not confirmed</span>}</span>}
+                  {f.texts && <span className="block text-xs text-[#3DCC7E] mt-0.5">Gets your texts through Bazzy</span>}
                 </div>
                 <div className="text-xs text-[#B9BDD0] md:text-right"><div>Since {new Date(f.since).toLocaleDateString()}</div>{f.bought.length > 0 && <div className="break-words">Bought {f.bought.join(", ")}</div>}</div>
               </li>
             ))}
           </ul>
           {!demo && real && real.fans.length < real.matching && <button onClick={more} className="mt-3 text-sm text-[#E8629A] hover:underline">Show more</button>}
-          {!!data?.total && <p className="mt-4 text-xs text-[#B9BDD0]">Fans can leave at any time, so export a fresh copy before each send. In emails you send yourself, include a way to unsubscribe. Don&apos;t text from this list yet: numbers aren&apos;t confirmed until Bazzy text alerts open.</p>}
+          {!!data?.total && <p className="mt-4 text-xs text-[#B9BDD0]">Fans can leave at any time, so export a fresh copy before each send. In emails you send yourself, include a way to unsubscribe. Mobile numbers stay private with Bazzy, and your texts will go out through us.</p>}
         </Card>
       )}
       <ShowLink slug={artist.slug} />
