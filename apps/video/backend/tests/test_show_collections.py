@@ -80,7 +80,7 @@ async def finish(tid):
 
 def body(indexes, **kw):
     return {"url": LINK, "title": "Chris Rob at the Greenhouse", "performer_name": "Chris Rob", "venue": "The Greenhouse",
-            "show_date": "2026-05-02", "rent_credits": 200, "buy_credits": 800, "songs": [{"index": i} for i in indexes], **kw}
+            "show_date": "2026-05-02", "rent_credits": 500, "buy_credits": 800, "songs": [{"index": i} for i in indexes], **kw}
 
 
 async def songs():
@@ -225,7 +225,7 @@ async def test_one_ticket_for_the_whole_show():
     async with AsyncSessionLocal() as db:
         txns = (await db.execute(select(CreditTransaction).where(CreditTransaction.user_id == FAN))).scalars().all()
         earned = (await db.execute(select(FilmmakerEarning))).scalars().all()
-        assert [(float(t.credits_delta), t.title_id) for t in txns] == [(-200, S["id"])]
+        assert [(float(t.credits_delta), t.title_id) for t in txns] == [(-500, S["id"])]
         assert [e.title_id for e in earned] == [S["id"]]
     async with client(OTHER) as c:
         assert (await c.get(f"/api/v1/titles/{b}/play")).status_code == 402
@@ -237,3 +237,9 @@ async def test_removing_the_show_removes_its_songs():
         assert (await c.post(f"/api/v1/live/{S['id']}/remove")).status_code == 200
         assert (await c.get(f"/api/v1/titles/{b.slug}")).status_code == 404
         assert (await c.get(f"/api/v1/live/{b.id}/playback")).status_code == 404
+
+
+async def test_a_recorded_show_has_a_minimum_price():
+    async with client(BAND) as c:
+        r = await c.post("/api/v1/titles/import/box", json=body([0], rent_credits=200))
+    assert r.status_code == 400 and "at least 500 credits ($5)" in r.text

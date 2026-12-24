@@ -109,7 +109,7 @@ export const api = {
         method: "POST", body: JSON.stringify(data),
       }),
     /** Change a show's details (only what's sent); its link and stream key stay the same */
-    edit: (id: string, data: Partial<Omit<NewLivestream, "is_free" | "poster_url">>) =>
+    edit: (id: string, data: Partial<Omit<NewLivestream, "poster_url">>) =>
       request<{ title_id: string; slug: string }>(`/live/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     /** The show's photo. Sent as a form, so the browser sets its own Content-Type. */
     uploadPoster: async (id: string, file: File) => {

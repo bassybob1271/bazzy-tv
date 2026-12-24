@@ -249,12 +249,13 @@ function ShowForm({ show, onDone }: { show?: MyLivestream; onDone: () => void })
   const soon = new Date(Date.now() + 60 * 60 * 1000);
   soon.setMinutes(0, 0, 0);
   const start = show?.starts_at ? new Date(show.starts_at) : soon;
+  const startPrice = show && !show.is_free ? show.rent_credits : TICKET_MIN;   // a free show has no price yet
   const [form, setForm] = useState({
     title: show?.title ?? "", performer_name: show?.performer_name ?? "", venue: show ? show.venue ?? "" : "Greenhouse BK",
     synopsis: show?.synopsis ?? "", category: show?.category ?? "concerts",
-    date: localDate(start), time: localTime(start), rent_credits: show?.rent_credits ?? TICKET_MIN,
+    date: localDate(start), time: localTime(start), rent_credits: startPrice,
   });
-  const [free, setFree] = useState(false);
+  const [free, setFree] = useState(!!show?.is_free);
   const [photo, setPhoto] = useState<File | null>(null);
   const started = !!show && show.live_state !== "scheduled";
   const [saving, setSaving] = useState(false);
@@ -269,7 +270,7 @@ function ShowForm({ show, onDone }: { show?: MyLivestream; onDone: () => void })
       if (isNaN(at.getTime())) throw new Error("Pick a start date and time");
       const moved = !show || date !== localDate(start) || time !== localTime(start);
       const id = show
-        ? (await api.live.edit(show.id, { ...rest, ...(moved && !started ? { starts_at: at.toISOString() } : {}) })).title_id
+        ? (await api.live.edit(show.id, { ...rest, is_free: free, ...(moved && !started ? { starts_at: at.toISOString() } : {}) })).title_id
         : (await api.live.schedule({ ...rest, is_free: free, starts_at: at.toISOString() })).title_id;
       if (photo) {
         try {
@@ -307,26 +308,24 @@ function ShowForm({ show, onDone }: { show?: MyLivestream; onDone: () => void })
       <input className={input} placeholder="Venue" value={form.venue} onChange={(e) => set("venue", e.target.value)} />
       <PosterPicker file={photo} current={show?.poster_url} onPick={setPhoto} />
       <textarea className={`${input} md:col-span-2`} rows={2} placeholder="About the show" value={form.synopsis} onChange={(e) => set("synopsis", e.target.value)} />
-      {show?.is_free ? <p className="text-sm text-[#B9BDD0]">Free show</p> : (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#B9BDD0]">
-          {!show && <label className="flex items-center gap-2"><input type="radio" name="ticket-kind" checked={free} onChange={() => setFree(true)} /> Free</label>}
-          {!show && <label className="flex items-center gap-2"><input type="radio" name="ticket-kind" checked={!free} onChange={() => setFree(false)} /> Ticket</label>}
-          {(show || !free) && (
-            <label className="flex items-center gap-2">{show && "Ticket"}
-              {/* An older show can keep its lower price; a new price starts at the minimum. */}
-              <input className={`${input} !w-24`} type="number" min={Math.min(TICKET_MIN, show?.rent_credits ?? TICKET_MIN)} value={form.rent_credits}
-                onChange={(e) => set("rent_credits", Number(e.target.value))} aria-label="Ticket price in credits" />
-              credits (${(form.rent_credits / 100).toFixed(2)})
-            </label>
-          )}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#B9BDD0]">
+        <label className="flex items-center gap-2"><input type="radio" name={`ticket-kind-${show?.id ?? "new"}`} checked={free} onChange={() => setFree(true)} /> Free</label>
+        <label className="flex items-center gap-2"><input type="radio" name={`ticket-kind-${show?.id ?? "new"}`} checked={!free} onChange={() => setFree(false)} /> Ticket</label>
+        {!free && (
+          <label className="flex items-center gap-2">
+            {/* An older show can keep its lower price; a new price starts at the minimum. */}
+            <input className={`${input} !w-24`} type="number" min={Math.min(TICKET_MIN, startPrice)} value={form.rent_credits}
+              onChange={(e) => set("rent_credits", Number(e.target.value))} aria-label="Ticket price in credits" />
+            credits (${(form.rent_credits / 100).toFixed(2)})
+          </label>
+        )}
+      </div>
       <button type="submit" disabled={saving} className="md:justify-self-end px-6 py-2.5 rounded-full font-bold text-sm text-white" style={{ background: LIVE_RED }}>
         {show ? (saving ? "Saving…" : "Save changes") : saving ? "Scheduling…" : "Schedule livestream"}
       </button>
       <p className="md:col-span-2 text-xs text-[#7A7F96]">
         {show
-          ? "The show's link and stream key stay the same. A new ticket price applies to tickets sold from now on. After the show, its replay costs $5 at most."
+          ? "The show's link and stream key stay the same. A new ticket price applies to tickets sold from now on. After the show, the replay of a paid show costs $5."
           : "New shows are listed once an admin approves them. 80% of every ticket, after fees, goes to you."}
       </p>
     </form>
@@ -455,7 +454,7 @@ export function LivestreamManager() {
                     ■ End show
                   </button>
                 )}
-                <span className="text-xs text-[#F5C842] font-mono">◈ {s.rent_credits}</span>
+                <span className="text-xs text-[#F5C842] font-mono">{s.is_free ? "Free" : <>◈ {s.rent_credits}</>}</span>
                 {(() => {
                   const sp = splits[s.id];
                   const href = sp

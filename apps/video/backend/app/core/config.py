@@ -149,7 +149,7 @@ class Settings(BaseSettings):
     # artist's share, the card fee and video delivery. Joining once it's on air costs the same as the ticket.
     CREDITS_TICKET_DEFAULT: int = 1000    # a show ticket (includes 30 days of replay)
     CREDITS_TICKET_MIN: int = 1000        # lowest price for a paid ticket ($10)
-    CREDITS_REPLAY_MAX: int = 500         # once a show has ended, 30 days of its replay cost no more than this ($5)
+    CREDITS_REPLAY: int = 500             # 30 days of a paid show's replay once it has ended ($5); also the least a recorded show can cost
 
     # Bazzy Switch: the ATEM bridge at a venue (apps/live/switcher) dials in with this key, and
     # operators switch from live.bazzy.tv/switcher on an iPad or iPhone. Empty = the switcher relay is off.

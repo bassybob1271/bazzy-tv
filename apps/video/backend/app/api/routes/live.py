@@ -42,6 +42,7 @@ from app.core.security import get_creator_user, get_current_user, get_optional_u
 from app.db.database import get_db
 from app.models.models import (
     LIVE_CATEGORIES, Title, User, ContentCategory, ContentStatus, LiveState, AccessType, FilmmakerProfile, ContentAccess,
+    CreditTransaction,
 )
 from app.api.routes.titles import TitleOut
 from app.services.discovery_service import DiscoveryService
@@ -279,6 +280,7 @@ class LivestreamEdit(BaseModel):
     venue: Optional[str] = Field(None, max_length=200)
     starts_at: Optional[datetime] = None
     rent_credits: Optional[int] = Field(None, ge=0, le=100_000)
+    is_free: Optional[bool] = None
 
 
 @router.patch("/{title_id}")
@@ -305,6 +307,14 @@ async def edit_livestream(
             raise HTTPException(409, "This show has already started, so its start time can't change")
         t.starts_at = req.starts_at
         t.year = req.starts_at.year
+    if req.is_free is True and not t.is_free:
+        if (await db.execute(select(CreditTransaction.id).where(CreditTransaction.title_id == t.id).limit(1))).scalar_one_or_none():
+            raise HTTPException(409, "Tickets have been sold for this show, so it can't become free")
+        t.is_free, t.rent_credits, t.buy_credits = True, 0, 0
+    elif req.is_free is False and t.is_free:
+        # People who already joined while it was free keep their access.
+        price = _check_ticket(req.rent_credits if req.rent_credits is not None else settings.CREDITS_TICKET_DEFAULT)
+        t.is_free, t.rent_credits, t.buy_credits = False, price, max(t.buy_credits or 0, price)
     # The form sends the price back with every edit, so an older show's lower price is left alone unless it changes.
     if req.rent_credits is not None and not t.is_free and req.rent_credits != t.rent_credits:
         t.rent_credits = _check_ticket(req.rent_credits)
