@@ -180,6 +180,17 @@ Google/Apple first, then email with an optional mobile. New Google/Apple members
 The welcome email goes out when the email is confirmed. `/waitlist` collects people before launch; staff send invites from
 Admin → Platform. `MUSIC_WAITLIST_ONLY=true` in the server's `.env` puts the waitlist in place of Bazzy Music sign-up.
 
+### Texts
+
+`app/services/texts.py` sends Bazzy's own texts through Twilio: a sign-up confirmation, the beta invite, a welcome, and news from
+Admin → Platform. It is **off until `TEXTS_ENABLED=true`**, and nothing queues while it's off. Rules: only people who ticked the
+waitlist box, US and Canada, 10am to 8pm where they are, two a month. STOP ends every text to that number.
+
+To switch on, once the carriers approve the campaign, set these in `apps/video/.env` on the server and restart the api:
+`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`, `TWILIO_VERIFY_SERVICE_SID`, `TEXTS_ENABLED=true`.
+In the Messaging Service, send incoming messages to `https://music.bazzy.tv/api/v1/texts/inbound`. Twilio itself answers STOP, START
+and HELP. Texts about artists aren't sent: they need their own registration first.
+
 ## VIP (an artist's besties)
 
 Fans are anonymous by default; the artist lets VIPs in (Studio → **VIP & shows**):

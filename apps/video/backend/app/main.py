@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.db.database import engine, Base
 from app.seed import seed_demo_catalog
 from app.seed_live import seed_live_shows, hide_placeholder_replays
-from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_sync, music_fans, music_vip, music_team, music_invites, music_contacts, waitlist, sponsors, prizes, box_publish, team
+from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_sync, music_fans, music_vip, music_team, music_invites, music_contacts, waitlist, texts, sponsors, prizes, box_publish, team
 import structlog, os
 
 logger = structlog.get_logger()
@@ -80,6 +80,8 @@ async def lifespan(app: FastAPI):
                     ALTER TABLE users ADD COLUMN IF NOT EXISTS contact_daily_limit INTEGER NOT NULL DEFAULT 10;
                     ALTER TABLE users ADD COLUMN IF NOT EXISTS artist_messages BOOLEAN NOT NULL DEFAULT true;
                     ALTER TABLE users ADD COLUMN IF NOT EXISTS mobile VARCHAR(20);
+                    ALTER TABLE IF EXISTS waitlist_entries ADD COLUMN IF NOT EXISTS text_stopped_at TIMESTAMPTZ;
+                    ALTER TABLE IF EXISTS waitlist_entries ADD COLUMN IF NOT EXISTS text_stop_source VARCHAR(20);
                     ALTER TABLE users ADD COLUMN IF NOT EXISTS mobile_confirmed BOOLEAN NOT NULL DEFAULT false;
                     ALTER TABLE users ADD COLUMN IF NOT EXISTS mobile_asked_at TIMESTAMPTZ;
                   END IF;
@@ -146,8 +148,11 @@ async def lifespan(app: FastAPI):
     import asyncio
     from app.seed_music import seed_music_demo
     _music_seed = asyncio.create_task(seed_music_demo())  # noqa: F841 (kept alive by the event loop)
+    from app.services.texts import run_queue
+    _texts = asyncio.create_task(run_queue())
     logger.info("bazzy_video.startup", version=settings.APP_VERSION)
     yield
+    _texts.cancel()
     await engine.dispose()
     logger.info("bazzy_video.shutdown")
 
@@ -205,6 +210,7 @@ app.include_router(music_team.router, prefix="/api/v1")
 app.include_router(music_invites.router, prefix="/api/v1")
 app.include_router(music_contacts.router, prefix="/api/v1")
 app.include_router(waitlist.router,   prefix="/api/v1")
+app.include_router(texts.router,      prefix="/api/v1")
 app.include_router(sponsors.router,   prefix="/api/v1")
 app.include_router(prizes.router,     prefix="/api/v1")
 

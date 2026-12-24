@@ -20,6 +20,7 @@ from app.db.database import get_db
 from app.models.models import User, WaitlistEntry
 from app.services import mailer
 from app.services.contact import clean_mobile
+from app.services.texts import queue_program
 
 router = APIRouter(prefix="/waitlist", tags=["waitlist"])
 
@@ -67,8 +68,10 @@ async def join(req: JoinIn, request: Request, db: AsyncSession = Depends(get_db)
         raise HTTPException(400, "Add your mobile number to get a text, or untick the box.")
     email = req.email.strip().lower()
     if not (await db.execute(select(WaitlistEntry.id).where(WaitlistEntry.email == email))).first():
-        db.add(WaitlistEntry(id=str(uuid.uuid4()), email=email, mobile=mobile, text_ok=req.text_ok,
-                             text_wording=TEXT_WORDING if req.text_ok else None, token=secrets.token_urlsafe(32), created_at=datetime.now(timezone.utc)))
+        w = WaitlistEntry(id=str(uuid.uuid4()), email=email, mobile=mobile, text_ok=req.text_ok,
+                             text_wording=TEXT_WORDING if req.text_ok else None, token=secrets.token_urlsafe(32), created_at=datetime.now(timezone.utc))
+        db.add(w)
+        await queue_program(db, w, "confirm")
         try:
             await db.commit()
         except IntegrityError:      # joined twice at the same moment
@@ -107,6 +110,7 @@ async def send_invites(req: InviteIn, _: User = Depends(_staff), db: AsyncSessio
                                                   "Create your account", html.escape(url)))
         if ok:
             w.invited_at = datetime.now(timezone.utc)
+            await queue_program(db, w, "invite")
             sent += 1
     await db.commit()
     return {"sent": sent, "failed": len(rows) - sent}

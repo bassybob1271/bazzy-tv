@@ -55,9 +55,46 @@ export function MyArtists() {
                  className="flex-1 min-w-0 rounded-lg bg-[#07070A] border border-white/10 px-3 py-2 text-sm focus:outline-none focus:border-[#E8629A]" />
           <button disabled={mobile.trim() === (me.mobile ?? "")} className="rounded-full px-4 text-sm font-bold bg-[#E8629A] text-black disabled:opacity-40">Save</button>
         </div>
+        {me.mobile && <ConfirmMobile key={me.mobile} />}
         {msg && <p role="status" className={`mt-2 text-xs ${bad ? "text-[#FF8C8C]" : "text-[#3DCC7E]"}`}>{msg}</p>}
       </form>
       {edit && <StayDialog slug={edit} source="artist_page" onClose={() => { setEdit(null); load(); }} />}
     </section>
+  );
+}
+
+/** A texted code proves the number is theirs. Shown only once the server can send codes. */
+function ConfirmMobile() {
+  const [s, setS] = useState<{ confirmed: boolean; can_confirm: boolean } | null>(null);
+  const [code, setCode] = useState("");
+  const [asked, setAsked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.texts.me().then(setS).catch(() => {}); }, []);
+  if (!s || (!s.confirmed && !s.can_confirm)) return null;
+  if (s.confirmed) return <p className="mt-2 text-xs text-[#3DCC7E]">✓ Number confirmed</p>;
+
+  async function run(f: () => Promise<void>) {
+    setBusy(true); setErr("");
+    try { await f(); } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  }
+  const send = () => run(async () => { await api.texts.code(); setAsked(true); });
+  const check = () => run(async () => { await api.texts.confirm(code.trim()); setS({ confirmed: true, can_confirm: false }); });
+
+  return (
+    <div className="mt-3">
+      {!asked ? (
+        <button type="button" onClick={send} disabled={busy} className="rounded-full border border-white/20 px-3 py-1.5 text-xs hover:border-white/50 disabled:opacity-40">{busy ? "Sending…" : "Text me a code to confirm it"}</button>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <input inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} aria-label="Code from the text" placeholder="Code"
+                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (code.length >= 4) check(); } }}
+                 className="w-28 rounded-lg bg-[#07070A] border border-white/10 px-3 py-2 text-sm focus:outline-none focus:border-[#E8629A]" />
+          <button type="button" onClick={check} disabled={busy || code.length < 4} className="rounded-full px-4 py-2 text-xs font-bold bg-[#E8629A] text-black disabled:opacity-40">Confirm</button>
+          <button type="button" onClick={send} disabled={busy} className="px-2 py-2 text-xs text-[#B9BDD0] underline">Send it again</button>
+        </div>
+      )}
+      {err && <p role="alert" className="mt-2 text-xs text-[#FF8C8C]">{err}</p>}
+    </div>
   );
 }

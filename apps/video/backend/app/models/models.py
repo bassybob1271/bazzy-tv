@@ -814,10 +814,39 @@ class WaitlistEntry(Base):
     mobile       = Column(String(20))
     text_ok      = Column(Boolean, nullable=False, default=False)
     text_wording = Column(Text)                             # what they ticked, word for word
+    text_stopped_at = Column(DateTime(timezone=True))       # replied STOP, or changed their number
+    text_stop_source = Column(String(20))                   # stop | mobile_changed
     token        = Column(String(64), nullable=False, unique=True)   # only ever sent to their own inbox
     invited_at   = Column(DateTime(timezone=True))
     user_id      = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"))
     created_at   = Column(DateTime(timezone=True), nullable=False)
+
+
+class TextMessage(Base):
+    """Every text Bazzy sends or decides not to. Also the queue: rows wait here for quiet hours to end."""
+    __tablename__ = "text_messages"
+    __table_args__ = (Index("ix_text_messages_queue", "status", "send_after"), Index("ix_text_messages_mobile", "mobile", "created_at"))
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    batch_id   = Column(String(36), index=True)              # one news text to many people
+    kind       = Column(String(12), nullable=False)          # confirm | invite | welcome | news | test | code (body never kept)
+    mobile     = Column(String(20), nullable=False)
+    user_id    = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"))   # who asked, for test and code
+    body       = Column(Text, nullable=False, default="")
+    status     = Column(String(12), nullable=False, default="queued")   # queued | sending | sent | delivered | failed | skipped
+    reason     = Column(String(120))                         # why it failed or was skipped
+    sid        = Column(String(40), unique=True)             # Twilio's id
+    send_after = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    sent_at    = Column(DateTime(timezone=True))
+
+
+class TextStop(Base):
+    """Numbers that replied STOP. Nothing is sent to them until they reply START."""
+    __tablename__ = "text_stops"
+
+    mobile     = Column(String(20), primary_key=True)
+    stopped_at = Column(DateTime(timezone=True), nullable=False)
 
 
 class MusicTourVote(Base):

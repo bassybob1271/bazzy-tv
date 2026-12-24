@@ -80,6 +80,13 @@ class Settings(BaseSettings):
     BAZZY_STAFF_EMAILS: str = ""
     # The heat map hides any city with fewer listeners than this, so no one can be singled out.
     MUSIC_MAP_MIN_LISTENERS: int = 10
+    # Texts, through Twilio. Nothing is sent until TEXTS_ENABLED=true: leave it false until the carriers approve the campaign.
+    # In the Messaging Service, set incoming messages to  <MUSIC_SITE_URL>/api/v1/texts/inbound
+    TEXTS_ENABLED: bool = False
+    TWILIO_ACCOUNT_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_MESSAGING_SERVICE_SID: str = ""     # MG…
+    TWILIO_VERIFY_SERVICE_SID: str = ""        # VA…  confirms members' mobiles by code; separate from TEXTS_ENABLED
     # Before launch: true shows the waitlist in place of Bazzy Music sign-up (invited people still get in).
     MUSIC_WAITLIST_ONLY: bool = False
     # Extra sites artists may link to in fan messages, comma-separated (bazzy.tv and the big music sites always work).
