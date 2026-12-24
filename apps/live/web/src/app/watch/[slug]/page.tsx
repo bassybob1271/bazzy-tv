@@ -482,6 +482,7 @@ export default function WatchPage() {
         </div>
       </div>
 
+      <TrackList tracks={tracks} current={showPlayer ? song?.id : null} accent={accent} hasAccess={hasAccess} onPlay={playSong} />
       <MoreShows heading={upNext.some(isOnAir) ? "Live and upcoming" : "Upcoming livestreams"} shows={upNext} />
       <MoreShows heading="Watch again" shows={replays}
         onRemoved={(id) => setReplays((r) => r.filter((x) => x.id !== id))} />

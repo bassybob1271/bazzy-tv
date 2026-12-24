@@ -206,6 +206,8 @@ export default function WatchPage() {
         <div className="relative h-[55vh] min-h-[400px] overflow-hidden">
           {title.backdrop_url ? (
             <img src={title.backdrop_url} alt="" className="w-full h-full object-cover" />
+          ) : tracks.length > 0 && title.poster_url ? (
+            <img src={title.poster_url} alt="" className="w-full h-full object-cover blur-xl scale-110 opacity-70" />
           ) : (
             <div className="w-full h-full" style={{ background: `linear-gradient(135deg, ${accent}22, #07070A)` }} />
           )}
