@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, desc
 from pydantic import BaseModel
 from datetime import datetime
-from typing import Optional, List
+from typing import Dict, Optional, List
 from app.db.database import get_db
 from app.models.models import (
     Title, ContentCategory, ContentStatus, User,
@@ -87,13 +87,14 @@ async def list_titles(
     return result.scalars().all()
 
 
-@router.get("/home-rails")
+# These three name their response on purpose: without it FastAPI sends every column, stream_key included.
+@router.get("/home-rails", response_model=Dict[str, List[TitleOut]])
 async def home_rails(db: AsyncSession = Depends(get_db)):
     """All home page rails in one call."""
     return await discovery.get_home_rails(db)
 
 
-@router.get("/discover")
+@router.get("/discover", response_model=List[TitleOut])
 async def discover(
     mood: Optional[str] = None,
     category: Optional[ContentCategory] = None,
@@ -239,7 +240,7 @@ async def up_next(title_id: str, db: AsyncSession = Depends(get_db)):
     return None
 
 
-@router.get("/{title_id}/because-you-watched")
+@router.get("/{title_id}/because-you-watched", response_model=List[TitleOut])
 async def because_you_watched(title_id: str, db: AsyncSession = Depends(get_db)):
     return await discovery.because_you_watched(db, title_id)
 
