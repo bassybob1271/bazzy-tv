@@ -29,6 +29,7 @@ from jose import JWTError, jwt
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.regions import NOT_OPEN, is_closed
 from app.core.config import settings
 from app.core.security import create_access_token, hash_password
 from app.db.database import get_db
@@ -189,7 +190,7 @@ def _role(u: User) -> str:
 
 
 async def link_or_create(db: AsyncSession, provider: str, sub: str, email: str | None, email_verified: bool, name: str | None, picture: str | None,
-                         site: str | None = None) -> User:
+                         site: str | None = None, can_join: bool = True) -> User:
     found = await db.execute(select(OAuthIdentity).where(OAuthIdentity.provider == provider, OAuthIdentity.subject == sub))
     identity = found.scalar_one_or_none()
     if identity:
@@ -215,6 +216,8 @@ async def link_or_create(db: AsyncSession, provider: str, sub: str, email: str |
             user.hashed_password = hash_password(secrets.token_urlsafe(32))
             user.is_verified = True
     else:
+        if not can_join:
+            raise HTTPException(451, NOT_OPEN)
         if site == "music" and settings.MUSIC_WAITLIST_ONLY:
             from app.services.contact import was_invited
             if not await was_invited(db, email):
@@ -325,7 +328,8 @@ async def callback(provider: str, request: Request, db: AsyncSession = Depends(g
             except (ValueError, AttributeError):
                 pass
         verified = claims.get("email_verified") in (True, "true")
-        user = await link_or_create(db, provider, str(claims["sub"]), claims.get("email"), verified, name, claims.get("picture"), site)
+        user = await link_or_create(db, provider, str(claims["sub"]), claims.get("email"), verified, name, claims.get("picture"), site,
+                                    can_join=not is_closed(request))
         await db.commit()
         if getattr(user, "just_joined", False):
             from app.services.contact import send_welcome
