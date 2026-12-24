@@ -26,6 +26,7 @@ logger = structlog.get_logger()
 VIDEO_EXT = {".mp4", ".m4v", ".mov", ".webm", ".ogv"}
 MAX_VIDEO_BYTES = 60 * 1024 ** 3   # 60 GB: a long concert master in ProRes still fits
 COPYING, CONVERTING, STOPPED = "copying", "converting", "stopped"
+CHUNK = 8 * 1024 * 1024
 TRIES, WAIT_S = 4, 45              # BazzyBox restarts itself on updates; it's back within a couple of minutes
 
 _ISO = re.compile(r"(?<![a-z])isos?(?![a-z])", re.I)
@@ -55,27 +56,40 @@ async def _copy(title_id: str, source: str) -> None:
     ext = os.path.splitext(source)[1].lower()
     path = os.path.join(settings.UPLOAD_DIR, f"{title_id}-box{ext if ext in VIDEO_EXT else '.mp4'}")
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-    try:
-        size = 0
-        async with httpx.AsyncClient(timeout=httpx.Timeout(60, read=600), follow_redirects=False) as c:
-            async with c.stream("GET", source) as resp:
-                if resp.status_code != 200:
-                    raise ValueError(f"BazzyBox answered {resp.status_code}")
-                with open(path, "wb") as out:
-                    async for chunk in resp.aiter_bytes(8 * 1024 * 1024):
+    # Carry on from what's already here: a long download can drop halfway, and gigabytes shouldn't start over.
+    # Written as ".part" until it's whole, so the converter never sees half a video.
+    part = path + ".part"
+    have = os.path.getsize(part) if os.path.exists(part) else 0
+    async with httpx.AsyncClient(timeout=httpx.Timeout(60, read=600), follow_redirects=False) as c:
+        async with c.stream("GET", source, headers={"Range": f"bytes={have}-"} if have else {}) as resp:
+            total = re.search(r"/(\d+)$", resp.headers.get("content-range", ""))
+            if resp.status_code == 416 and total and int(total[1]) == have:
+                pass                       # it was all here already
+            elif resp.status_code not in (200, 206):
+                if resp.status_code == 416:
+                    os.unlink(part)        # the file in BazzyBox changed: start over next time
+                raise ValueError(f"BazzyBox answered {resp.status_code}")
+            else:
+                size = have if resp.status_code == 206 else 0
+                with open(part, "ab" if size else "wb") as out:
+                    async for chunk in resp.aiter_bytes(CHUNK):
                         size += len(chunk)
                         if size > MAX_VIDEO_BYTES:
                             raise ValueError("video is too large")
                         out.write(chunk)
-    except BaseException:
-        for leftover in glob.glob(os.path.join(glob.escape(settings.UPLOAD_DIR), f"{title_id}-box*")):
-            os.unlink(leftover)
-        raise
+                if total and size != int(total[1]):
+                    raise ValueError("the copy ended early")
+    os.replace(part, path)
     async with AsyncSessionLocal() as db:
         await db.execute(update(Title).where(Title.id == title_id).values(import_state=CONVERTING))
         await db.commit()
     from app.workers.transcode_worker import transcode_title
     transcode_title.delay(title_id, path)
+
+
+def _here(title_id: str) -> int:
+    """How much of a copy has arrived."""
+    return sum(os.path.getsize(f) for f in glob.glob(os.path.join(glob.escape(settings.UPLOAD_DIR), f"{title_id}-box*.part")))
 
 
 async def _copy_all(root_id: str) -> None:
@@ -87,18 +101,24 @@ async def _copy_all(root_id: str) -> None:
                    Title.import_state == COPYING)
             .order_by(Title.track_no))).all()
     for title_id, source in rows:
-        for attempt in range(1, TRIES + 1):
+        attempt, had = 0, 0
+        while True:
+            attempt += 1
             try:
                 await _copy(title_id, source)
                 break
             except Exception as e:
                 logger.warning("box_import.failed", title_id=title_id, attempt=attempt, err=type(e).__name__)
+                have = _here(title_id)
+                if have > had:             # it got further: that doesn't count against the tries
+                    attempt, had = 1, have
                 if attempt < TRIES:
                     await asyncio.sleep(WAIT_S)
                     continue
                 async with AsyncSessionLocal() as db:
                     await db.execute(update(Title).where(Title.id == title_id).values(import_state=STOPPED))
                     await db.commit()
+                break
 
 
 async def _job(root_id: str, patience: int) -> None:
@@ -148,7 +168,8 @@ async def requeue_dropped() -> list[str]:
             Title.import_state == CONVERTING, Title.hls_manifest_url.is_(None)))).scalars().all()
     done = []
     for t in rows:
-        files = glob.glob(os.path.join(glob.escape(settings.UPLOAD_DIR), f"{t.id}-box*"))
+        files = glob.glob(os.path.join(glob.escape(settings.UPLOAD_DIR), f"{t.id}-box.*"))
+        files = [f for f in files if not f.endswith(".part")]
         if t.id not in busy and files:
             transcode_title.delay(t.id, files[0])
             done.append(t.title)

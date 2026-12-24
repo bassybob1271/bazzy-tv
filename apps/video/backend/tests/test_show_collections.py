@@ -139,6 +139,45 @@ async def test_a_restart_carries_on(box):
     assert [q[0] for q in box["queued"]] == [(await songs())[2].id]
 
 
+async def test_a_dropped_copy_carries_on_from_where_it_was(monkeypatch, tmp_path):
+    data, asked = bytes(range(256)) * 40, []
+
+    class Dropping(httpx.AsyncByteStream):
+        def __init__(self, body, drop): self.body, self.drop = body, drop
+        async def __aiter__(self):
+            yield self.body[:4000] if self.drop else self.body
+            if self.drop:
+                raise httpx.ReadError("dropped")
+
+    def handler(req):
+        rng = req.headers.get("range")
+        asked.append(rng)
+        start = int(rng[6:-1]) if rng else 0
+        h = {"content-range": f"bytes {start}-{len(data) - 1}/{len(data)}"} if rng else {}
+        return httpx.Response(206 if rng else 200, headers=h, stream=Dropping(data[start:], len(asked) < 3))
+
+    real, queued = httpx.AsyncClient, []
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler)))
+    from app.workers import transcode_worker
+    monkeypatch.setattr(transcode_worker.transcode_title, "delay", lambda tid, path: queued.append(path))
+    monkeypatch.setattr(box_import, "WAIT_S", 0)
+    monkeypatch.setattr(box_import, "TRIES", 2)
+    monkeypatch.setattr(box_import, "CHUNK", 1000)
+    monkeypatch.setattr(box_import.settings, "UPLOAD_DIR", str(tmp_path))
+    async with AsyncSessionLocal() as db:
+        db.add(Title(id="lew", title="LEW", slug="lew", category="CONCERTS", status=ContentStatus.PENDING,
+                     import_source=LINK + "/t/0/lew.mp4", import_state="copying"))
+        await db.commit()
+    await box_import._copy_all("lew")
+    assert open(queued[0], "rb").read() == data and asked == [None, "bytes=4000-", "bytes=8000-"]
+    assert len(list(tmp_path.iterdir())) == 1
+    async with AsyncSessionLocal() as db:
+        t = await db.get(Title, "lew")
+        assert t.import_state == "converting"
+        await db.delete(t)
+        await db.commit()
+
+
 async def test_reviewed_once_when_every_song_is_ready():
     ids = [s.id for s in await songs()]
     async with client(ADMIN) as c:
