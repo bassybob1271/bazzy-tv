@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.routes.music import mazzy_base
 from app.core.security import get_current_user
+from app.core.config import settings
 from app.db.database import get_db
 from app.models.models import LIVE_CATEGORIES, ContentCategory, ContentStatus, FilmmakerProfile, Title, User
 from app.services import box_import
@@ -49,7 +50,7 @@ class BoxPublishIn(BaseModel):
     performer_name: str = Field("", max_length=300)                # concerts: who's on the bill
     venue: str = Field("", max_length=300)
     show_date: Optional[date] = None
-    rent_credits: int = Field(200, ge=0, le=100_000)
+    rent_credits: Optional[int] = Field(None, ge=0, le=100_000)    # default: the replay price for a show, $2 for a film
     buy_credits: int = Field(800, ge=0, le=100_000)
     is_free: bool = False
     # A show cut up by song: these videos, in set order, under one card and one ticket. Concerts only.
@@ -125,6 +126,15 @@ async def publish_from_box(req: BoxPublishIn, me: User = Depends(get_current_use
 
     if req.songs is not None and not concert:
         raise HTTPException(400, "Only a concert can be published as a set of songs.")
+    rent = req.rent_credits
+    if rent is None:
+        rent = settings.CREDITS_REPLAY if concert else settings.CREDITS_RENT_DEFAULT
+    buy = req.buy_credits
+    if concert and not req.is_free:
+        if rent < settings.CREDITS_REPLAY:
+            raise HTTPException(400, f"A recorded show is at least {settings.CREDITS_REPLAY:,} credits "
+                                     f"(${settings.CREDITS_REPLAY / settings.CREDITS_PER_DOLLAR:.0f}), or make it free")
+        buy = max(buy, rent)      # keeping it never costs less than renting it
     base, token = mazzy_base(req.url)
     videos = await _fetch_videos(base, token)
     if req.songs is not None:
@@ -145,7 +155,7 @@ async def publish_from_box(req: BoxPublishIn, me: User = Depends(get_current_use
         # Dates and sorts the show on Bazzy Live. Noon in New York, so the day is right across the US.
         starts_at=datetime.combine(req.show_date, time(17), timezone.utc) if concert and req.show_date else None,
         performer_name=performer or None, venue=(req.venue.strip() or None) if concert else None,
-        rent_credits=req.rent_credits, buy_credits=req.buy_credits, is_free=req.is_free,
+        rent_credits=rent, buy_credits=buy, is_free=req.is_free,
         status=ContentStatus.PENDING,
     )
     db.add(t)

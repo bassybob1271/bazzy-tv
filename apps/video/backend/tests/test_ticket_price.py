@@ -118,6 +118,31 @@ async def test_the_replay_is_cheaper_once_the_show_has_ended():
         assert (await db.get(User, other)).credit_balance == 4500
     assert (await stored(tid)).rent_credits == 1500      # the artist's own ticket price isn't touched
     await change(tid, rent_credits=200)
-    assert (await stored(tid)).price_now == 200          # an older, cheaper show stays cheaper
+    assert (await stored(tid)).price_now == 500          # an older $2 show: the replay is still $5
     await change(tid, live_state=None, rent_credits=2000)
     assert (await stored(tid)).price_now == 2000         # not a streamed show: the price that was set
+
+
+async def test_a_show_can_switch_between_free_and_ticket():
+    async with client(ADMIN) as c:
+        tid = (await c.post("/api/v1/live/", json={"title": "Switch", "starts_at": WHEN, "is_free": True})).json()["title_id"]
+        url = f"/api/v1/live/{tid}"
+        assert (await c.patch(url, json={"is_free": False, "rent_credits": 200})).status_code == 400
+        assert (await stored(tid)).is_free is True
+        assert (await c.patch(url, json={"is_free": True, "rent_credits": 1000, "venue": "Greenhouse BK"})).status_code == 200
+        assert (await stored(tid)).rent_credits == 0          # still free: the unused price is ignored
+        assert (await c.patch(url, json={"is_free": False, "rent_credits": 1200})).status_code == 200
+        t = await stored(tid)
+        assert (t.is_free, t.rent_credits, t.buy_credits) == (False, 1200, 1200)
+        assert (await c.patch(url, json={"is_free": True})).status_code == 200
+        t = await stored(tid)
+        assert (t.is_free, t.rent_credits, t.buy_credits) == (True, 0, 0)
+        # Once a ticket has sold, it can't turn free under the people who paid.
+        sold = (await c.post("/api/v1/live/now", json={"title": "Sold", "is_free": False})).json()["title_id"]
+        buyer = str(uuid.uuid4())
+        async with AsyncSessionLocal() as db:
+            db.add(User(id=buyer, email="buyer@example.com", hashed_password="x", display_name="Buyer", credit_balance=2000))
+            await db.commit()
+        async with client(buyer) as b:
+            assert (await b.post(f"/api/v1/titles/{sold}/rent")).status_code == 200
+        assert (await c.patch(f"/api/v1/live/{sold}", json={"is_free": True})).status_code == 409

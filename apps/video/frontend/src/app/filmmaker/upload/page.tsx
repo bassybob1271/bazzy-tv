@@ -30,6 +30,8 @@ function fromFolderName(name: string): { artist: string; date: string } {
   return { artist, date: real ? `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}` : "" };
 }
 
+const REPLAY_MIN = 500;   // the least a paid recorded show can cost, in credits ($5)
+
 export default function PublishFromBoxPage() {
   const router = useRouter();
   const { hydrated, isAuthenticated, role } = useStore();
@@ -41,7 +43,7 @@ export default function PublishFromBoxPage() {
   const [venue, setVenue] = useState("");
   const [showDate, setShowDate] = useState("");
   const [category, setCategory] = useState("new_releases");
-  const [rent, setRent] = useState(200);
+  const [rent, setRent] = useState(REPLAY_MIN);
   const [buy, setBuy] = useState(800);
   const [isFree, setIsFree] = useState(false);
   // A show cut up by song: every video in the link, in set order
@@ -64,6 +66,12 @@ export default function PublishFromBoxPage() {
       setShowDate(f.date);
     }
   }, []);
+
+  // Recorded shows start at the replay price; films at $2
+  useEffect(() => {
+    setRent((r) => (dest === "films" ? (r === REPLAY_MIN ? 200 : r) : Math.max(r, REPLAY_MIN)));
+  }, [dest]);
+  const minPrice = dest === "live_concerts" && !isFree ? REPLAY_MIN : 0;
 
   // More than one video in the link: it's a show cut up by song
   useEffect(() => {
@@ -214,8 +222,8 @@ export default function PublishFromBoxPage() {
         )}
 
         <div className="grid grid-cols-3 gap-3 items-end">
-          <label className="block text-sm"><span className="text-[#7A8095]">Rent (credits)</span>
-            <input type="number" min={0} className={field} value={rent} disabled={isFree} onChange={(e) => setRent(+e.target.value)} />
+          <label className="block text-sm"><span className="text-[#7A8095]">Rent (credits{minPrice ? ", $5 minimum" : ""})</span>
+            <input type="number" min={minPrice} className={field} value={rent} disabled={isFree} onChange={(e) => setRent(+e.target.value)} />
           </label>
           <label className="block text-sm"><span className="text-[#7A8095]">Buy (credits)</span>
             <input type="number" min={0} className={field} value={buy} disabled={isFree} onChange={(e) => setBuy(+e.target.value)} />
