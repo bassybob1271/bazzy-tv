@@ -169,7 +169,7 @@ show link and QR code, `/a/<slug>?stay=show`) offers email, texts (through Bazzy
 - Only confirmed emails can be shared. Changing a mobile ends its text opt-ins.
 - **Artists never see a mobile number,** only that a fan gets texts. Carriers reject programs that pass numbers or text
   consent to anyone else, even with permission. Don't add the number back to the list, the CSV or search.
-- **Texts aren't sent yet.** The opt-in is live.
+- **Texts aren't sent yet.** The opt-in is live. The public pages carriers check are `apps/hub/privacy` and `apps/hub/texting`.
 - Cities with fewer than `MUSIC_MAP_MIN_LISTENERS` (10) listeners never show on the heat map.
 - Fan messages may link only to Bazzy and known music, ticket and social sites (`MUSIC_LINK_HOSTS` adds more). An artist is
   paused when, in a week, 3+ fans (and 1% of those reached) report them or 10+ (and 5%) mute them; staff can lift it.

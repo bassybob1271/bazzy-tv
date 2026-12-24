@@ -60,4 +60,4 @@ Mac mini (production): see [infra/README.md](infra/README.md).
 
 ## License
 
-Proprietary. All rights reserved. © Bazzy Live LLC.
+Proprietary. All rights reserved. © BazzyTV LLC.

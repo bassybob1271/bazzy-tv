@@ -218,4 +218,4 @@ Bazzy Video is structured as a **Delaware Benefit LLC**.
 
 ## License
 
-Proprietary. All rights reserved. © Bazzy Live LLC.
+Proprietary. All rights reserved. © BazzyTV LLC.

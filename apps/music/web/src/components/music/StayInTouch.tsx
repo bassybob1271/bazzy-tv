@@ -114,6 +114,7 @@ export function StayDialog({ slug, source, lead, preview = false, onClose }: {
                        className="mt-1 w-full rounded-lg bg-[#07070A] border border-white/15 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-[#E8629A]" />
               </label>
             )}
+            <p className="mt-3 text-xs text-[#B9BDD0]"><a href="https://bazzy.tv/texting/" target="_blank" rel="noopener" className="underline hover:text-white">Texting terms</a> · <a href="https://bazzy.tv/privacy/" target="_blank" rel="noopener" className="underline hover:text-white">Privacy policy</a></p>
             {err && <p role="alert" className="mt-3 text-sm text-[#FF8C8C]">{err}</p>}
             {preview && <p className="mt-3 text-xs text-[#F5C842]">This is what fans see on this page.</p>}
             <div className="mt-5 flex gap-2">

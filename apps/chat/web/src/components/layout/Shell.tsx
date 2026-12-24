@@ -16,7 +16,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <p className="mb-2">
           <span className="text-white font-semibold">BAZZY <span className="text-[#F5C842]">CHAT</span></span> — video meetings on the Bazzy TV platform. One account, one wallet.
         </p>
-        <p>© {new Date().getFullYear()} Bazzy Live LLC. All rights reserved.</p>
+        <p>© {new Date().getFullYear()} BazzyTV LLC. All rights reserved.</p>
         <div className="flex flex-wrap items-center justify-center gap-6 mt-4">
           <a href={TV} className="hover:text-[#F5C842] transition-colors">Bazzy TV films</a>
           <a href={LIVE} className="hover:text-[#F5C842] transition-colors">BazzyLive</a>
