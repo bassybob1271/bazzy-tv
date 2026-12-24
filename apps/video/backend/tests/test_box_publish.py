@@ -1,4 +1,5 @@
 """Publish to Bazzy TV from BazzyBox: a shared video becomes a pending title and is queued for transcoding."""
+import asyncio
 import os
 import tempfile
 import uuid
@@ -19,6 +20,7 @@ from app.core.security import create_access_token  # noqa: E402
 from app.db.database import AsyncSessionLocal, Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.models import ContentCategory, ContentStatus, Title, User  # noqa: E402
+from app.services import box_import  # noqa: E402
 from app.services.discovery_service import DiscoveryService  # noqa: E402
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -82,6 +84,7 @@ async def test_concert_goes_to_live_concerts(box):
         assert t.category == ContentCategory.CONCERTS and t.status == ContentStatus.PENDING
         assert t.live_state is None and t.performer_name == "Tuba Skinny" and t.venue == "The Greenhouse" and t.year == 2026
         assert t.filmmaker_id  # the band got a creator profile
+    await asyncio.gather(*box_import._tasks)
     (tid, path), = box["queued"]
     assert tid == body["title_id"] and open(path, "rb").read() == VIDEO
     # Once approved it shows in Bazzy TV's Live Concerts row (not on Bazzy Live)

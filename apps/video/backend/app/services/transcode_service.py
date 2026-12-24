@@ -5,6 +5,7 @@ Ladder: 4K → 1080p → 720p → 480p → 360p (rungs above the source's height
 import json
 import shutil
 import subprocess
+import uuid
 from pathlib import Path
 
 from sqlalchemy import update
@@ -67,8 +68,14 @@ class TranscodeService:
                           runtime_minutes=max(1, int(probe["duration"]) // 60))
             if not keep_live:
                 values["status"] = ContentStatus.REVIEW
+                title = await db.get(Title, title_id)
+                if title and not title.poster_url and (poster := self._frame_poster(master_path, title_id, probe["duration"])):
+                    values["poster_url"] = poster
             await db.execute(update(Title).where(Title.id == title_id).values(**values))
             await db.commit()
+            if not keep_live:
+                from app.services.box_import import converted
+                await converted(db, title_id)
             # Only now is the original safe to drop: it's archived on B2.
             Path(master_path).unlink(missing_ok=True)
             return key
@@ -115,6 +122,24 @@ class TranscodeService:
             lines.append(f"#EXT-X-STREAM-INF:BANDWIDTH={r['bw']},RESOLUTION={r['width']}x{r['height']}")
             lines.append(f"{r['name']}/index.m3u8")
         (out / "master.m3u8").write_text("\n".join(lines) + "\n")
+
+    def _frame_poster(self, src: str, title_id: str, duration_s: float) -> str | None:
+        """A picture from the video itself, for a title that came without one (a show published from BazzyBox).
+        Stored where uploaded show posters are, so the same address serves it."""
+        from app.core.config import settings
+        name = f"{uuid.uuid4().hex[:16]}.jpg"
+        path = Path(settings.UPLOAD_DIR) / "posters" / title_id / name
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["ffmpeg", "-y", "-ss", str(duration_s * 0.3), "-i", src, "-vf", "thumbnail=100,scale=-2:1080",
+                            "-frames:v", "1", "-q:v", "3", str(path)], capture_output=True, timeout=300)
+            if not path.is_file() or not path.stat().st_size:
+                return None
+            if storage.b2_configured():
+                storage.upload_file(path, f"posters/{title_id}/{name}", "public, max-age=31536000")
+            return f"/api/v1/live/posters/{title_id}/{name}"
+        except Exception:
+            return None       # the show still goes out, just without a picture
 
     def _generate_sprites(self, src: str, out_dir: Path, duration_s: float):
         out_dir.mkdir(exist_ok=True)

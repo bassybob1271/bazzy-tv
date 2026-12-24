@@ -9,6 +9,7 @@ from app.models.models import (
     User, FilmmakerProfile, Title, FilmmakerEarning, Payout, ContentStatus
 )
 from app.core.security import get_creator_user, get_filmmaker_user
+from app.services.box_import import STOPPED
 from app.services.credit_service import CreditService
 from app.services.demo_people import no_demo_money
 from app.services.money import whole
@@ -32,7 +33,7 @@ async def dashboard(
 
     # Title stats
     result = await db.execute(
-        select(Title).where(Title.filmmaker_id == fm.id)
+        select(Title).where(Title.filmmaker_id == fm.id, Title.standalone())
     )
     titles = result.scalars().all()
 
@@ -45,6 +46,14 @@ async def dashboard(
     )
     unsettled_credits, unsettled_usd = earn_result.one()
     payable = await credits_svc.payable_earnings(db, fm.id)
+
+    ready = dict((await db.execute(
+        select(Title.collection_id, func.count(Title.id))
+        .where(Title.filmmaker_id == fm.id, Title.collection_id.is_not(None), Title.hls_manifest_url.is_not(None))
+        .group_by(Title.collection_id))).all())
+    stopped = set((await db.execute(
+        select(func.coalesce(Title.collection_id, Title.id))
+        .where(Title.filmmaker_id == fm.id, Title.import_state == STOPPED))).scalars())
 
     return {
         "filmmaker_id": fm.id,
@@ -65,6 +74,8 @@ async def dashboard(
                 "view_count": t.view_count, "completion_rate": round(t.completion_rate, 3),
                 "fan_vote_score": round(t.fan_vote_score, 3),
                 "revenue_velocity": t.revenue_velocity,
+                "track_count": t.track_count, "tracks_ready": ready.get(t.id, 0) if t.track_count else None,
+                "import_stopped": t.id in stopped,
             }
             for t in titles
         ],

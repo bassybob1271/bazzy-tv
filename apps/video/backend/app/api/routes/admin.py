@@ -10,6 +10,7 @@ from app.models.models import (
     CreditTransaction, FilmmakerEarning, ViewingHistory
 )
 from app.core.security import get_admin_user
+from app.services.box_import import with_songs
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -24,7 +25,7 @@ async def content_queue(
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Title).where(Title.status == status)
+        select(Title).where(Title.status == status, Title.standalone())   # songs are approved with their show
         .order_by(Title.created_at)
         .limit(limit)
     )
@@ -46,6 +47,7 @@ async def approve_title(
             published_at=datetime.utcnow(),
         )
     )
+    await with_songs(db, title_id, ContentStatus.LIVE)
     await db.commit()
     return {"approved": title_id}
 
@@ -61,6 +63,7 @@ async def reject_title(
         update(Title).where(Title.id == title_id)
         .values(status=ContentStatus.REJECTED)
     )
+    await with_songs(db, title_id, ContentStatus.REJECTED)
     await db.commit()
     return {"rejected": title_id, "reason": reason}
 
@@ -140,7 +143,7 @@ async def platform_metrics(
     db: AsyncSession = Depends(get_db),
 ):
     total_users  = await db.execute(select(func.count(User.id)))
-    total_titles = await db.execute(select(func.count(Title.id)).where(Title.status == ContentStatus.LIVE))
+    total_titles = await db.execute(select(func.count(Title.id)).where(Title.status == ContentStatus.LIVE, Title.standalone()))
     total_txns   = await db.execute(select(func.count(CreditTransaction.id)))
     total_credits_sold = await db.execute(
         select(func.sum(CreditTransaction.credits_delta))

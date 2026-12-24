@@ -7,6 +7,7 @@ Signal weights:
   10% social referral conversion
 """
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 from sqlalchemy import select, func, and_, or_, desc, case, true
 from app.models.models import Title, ContentCategory, ContentStatus, FanVote, LIVE_CATEGORIES, LiveState
 from app.core.config import settings
@@ -91,7 +92,7 @@ class DiscoveryService:
 
     async def get_previous(self, db: AsyncSession, limit: int = 20,
                            category: Optional[ContentCategory] = None) -> List[Title]:
-        stmt = select(Title).where(Title.status == ContentStatus.LIVE,
+        stmt = select(Title).where(Title.status == ContentStatus.LIVE, Title.standalone(),
                                    or_(Title.live_state == LiveState.ENDED, self._published_show()))
         if category:
             stmt = stmt.where(Title.category == category)
@@ -111,7 +112,7 @@ class DiscoveryService:
     def _published_show():
         """A past show published from BazzyBox. It never streamed, so it has no live_state, and it's in Bazzy TV's
         Live Concerts row. Bazzy Live lists the same title under Previous Shows: one listing, one copy on B2."""
-        return and_(Title.live_state.is_(None), Title.hls_manifest_url.is_not(None),
+        return and_(Title.live_state.is_(None), or_(Title.hls_manifest_url.is_not(None), Title.track_count > 0),
                     Title.category.in_([ContentCategory[c] for c in LIVE_CATEGORIES]))
 
     @staticmethod
@@ -124,7 +125,7 @@ class DiscoveryService:
     async def get_trending(self, db: AsyncSession, limit: int = 20, shows: bool = False) -> List[Title]:
         result = await db.execute(
             select(Title)
-            .where(Title.status == ContentStatus.LIVE, self._kind(shows))
+            .where(Title.status == ContentStatus.LIVE, Title.standalone(), self._kind(shows))
             .order_by(desc(Title.revenue_velocity), desc(Title.view_count))
             .limit(limit)
         )
@@ -133,7 +134,7 @@ class DiscoveryService:
     async def get_editorial_picks(self, db: AsyncSession, limit: int = 10) -> List[Title]:
         result = await db.execute(
             select(Title)
-            .where(Title.status == ContentStatus.LIVE, Title.live_state.is_(None), Title.editorial_score > 0.5)
+            .where(Title.status == ContentStatus.LIVE, Title.standalone(), Title.live_state.is_(None), Title.editorial_score > 0.5)
             .order_by(desc(Title.editorial_score))
             .limit(limit)
         )
@@ -142,7 +143,7 @@ class DiscoveryService:
     async def get_fan_picks(self, db: AsyncSession, limit: int = 20) -> List[Title]:
         result = await db.execute(
             select(Title)
-            .where(Title.status == ContentStatus.LIVE, Title.live_state.is_(None))
+            .where(Title.status == ContentStatus.LIVE, Title.standalone(), Title.live_state.is_(None))
             .order_by(desc(Title.fan_vote_score))
             .limit(limit)
         )
@@ -153,7 +154,7 @@ class DiscoveryService:
         cutoff = datetime.utcnow() - timedelta(days=90)
         result = await db.execute(
             select(Title)
-            .where(Title.status == ContentStatus.LIVE, Title.live_state.is_(None), Title.published_at >= cutoff)
+            .where(Title.status == ContentStatus.LIVE, Title.standalone(), Title.live_state.is_(None), Title.published_at >= cutoff)
             .order_by(desc(Title.published_at))
             .limit(limit)
         )
@@ -163,7 +164,7 @@ class DiscoveryService:
                                category: ContentCategory, limit: int = 20, shows: bool = False) -> List[Title]:
         result = await db.execute(
             select(Title)
-            .where(Title.status == ContentStatus.LIVE, self._kind(shows), Title.category == category)
+            .where(Title.status == ContentStatus.LIVE, Title.standalone(), self._kind(shows), Title.category == category)
             .order_by(desc(Title.completion_rate), desc(Title.fan_vote_score))
             .limit(limit)
         )
@@ -197,7 +198,7 @@ class DiscoveryService:
                 matched_mood = params
                 break
 
-        stmt = select(Title).where(Title.status == ContentStatus.LIVE, self._kind(shows))
+        stmt = select(Title).where(Title.status == ContentStatus.LIVE, Title.standalone(), self._kind(shows))
 
         if matched_mood:
             categories, min_rt, max_rt, editorial = matched_mood
@@ -212,12 +213,14 @@ class DiscoveryService:
             else:
                 stmt = stmt.order_by(desc(Title.completion_rate), desc(Title.revenue_velocity))
         else:
-            # Fallback: full-text match on title/synopsis + algo score
+            # Fallback: full-text match on title/synopsis + algo score. A song's name finds the show it's in.
+            song = aliased(Title)
             stmt = stmt.where(
                 or_(
                     Title.title.ilike(f"%{query}%"),
                     Title.synopsis.ilike(f"%{query}%"),
                     Title.performer_name.ilike(f"%{query}%"),
+                    Title.id.in_(select(song.collection_id).where(song.title.ilike(f"%{query}%"), song.collection_id.is_not(None))),
                 )
             ).order_by(desc(Title.completion_rate))
 
@@ -237,7 +240,7 @@ class DiscoveryService:
         result2 = await db.execute(
             select(Title)
             .where(
-                Title.status == ContentStatus.LIVE, Title.live_state.is_(None),
+                Title.status == ContentStatus.LIVE, Title.standalone(), Title.live_state.is_(None),
                 Title.category == source.category,
                 Title.id != title_id,
                 Title.completion_rate >= max(0, source.completion_rate - 0.2),
