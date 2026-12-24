@@ -71,6 +71,8 @@ export const api = {
       request<Title[]>(`/titles/discover?${new URLSearchParams({ ...(params as any), shows: "true" })}`),
     get: (slug: string) => request<Title>(`/titles/${slug}`),
     /** Alias so watch/[slug]/page.tsx can call api.titles.detail(slug) */
+    /** A show cut up by song: the show and its songs in set order */
+    collection: (showId: string) => request<ShowCollection>(`/titles/collections/${showId}`),
     detail: (slug: string) => request<Title>(`/titles/${slug}`),
     /** Signed-in viewer's access to a title (free / rented / bought) */
     access: (id: string) =>
@@ -221,7 +223,12 @@ export interface Title {
   join_credits?: number;
   /** After the show: its replay being made from the recording */
   replay_state?: "waiting" | "building" | "ready" | "failed" | "none" | null;
+  /** A show cut up by song: how many songs */
+  track_count?: number | null;
+  /** A song: the show it's in, and its place in the set */
+  collection_id?: string | null; track_no?: number | null;
 }
+export interface ShowCollection { show: Title; tracks: Title[]; }
 export interface HomeRails { upcoming: Title[]; previous: Title[];
   concerts: Title[]; album_releases: Title[]; listening: Title[];
   screenings: Title[]; sound_baths: Title[]; }

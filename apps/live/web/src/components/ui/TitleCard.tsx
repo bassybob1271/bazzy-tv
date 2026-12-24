@@ -79,6 +79,9 @@ export function TitleCard({ title, size = "md", onRemoved }: TitleCardProps) {
               FREE
             </span>
           )}
+          {!!title.track_count && (
+            <span className="absolute bottom-2 left-2 text-[10px] font-bold bg-black/75 text-white px-2 py-0.5 rounded-full">{title.track_count} songs</span>
+          )}
           {/* Admin: take a finished show off the site */}
           {canRemove && (
             <button onClick={remove} disabled={removing} aria-label="Remove from Previous Shows" title="Remove from Previous Shows"

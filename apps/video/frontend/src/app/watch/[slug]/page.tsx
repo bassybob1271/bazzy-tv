@@ -6,6 +6,7 @@ import { useStore } from "@/store/useStore";
 import { VideoPlayer } from "@/components/player/VideoPlayer";
 import { Preroll } from "@/components/player/Preroll";
 import { TitleCard } from "@/components/ui/TitleCard";
+import { TrackList } from "@/components/ui/TrackList";
 
 const CAT_COLORS: Record<string, string> = {
   documentary: "#FF8A3D",
@@ -47,6 +48,9 @@ export default function WatchPage() {
   const creditBalance = (wallet as any)?.credit_balance ?? (wallet as any)?.balance ?? 0;
 
   const [title, setTitle] = useState<Title | null>(null);
+  // A show cut up by song: `title` is the show (its price and ticket); `song` is what plays.
+  const [tracks, setTracks] = useState<Title[]>([]);
+  const [song, setSong] = useState<Title | null>(null);
   const [related, setRelated] = useState<Title[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -88,7 +92,14 @@ export default function WatchPage() {
   useEffect(() => {
     async function load() {
       try {
-        const raw = await api.titles.detail(slug);
+        let raw = await api.titles.detail(slug);
+        const showId = raw.collection_id ?? (raw.track_count ? raw.id : null);
+        if (showId) {
+          const c = await api.titles.collection(showId);
+          setTracks(c.tracks);
+          setSong(c.tracks.find((x) => x.id === raw.id) ?? c.tracks[0] ?? null);
+          raw = c.show;
+        }
         // Normalize hls_manifest_url → hls_master_url so VideoPlayer finds it
         const t = { ...raw, hls_master_url: raw.hls_master_url ?? raw.hls_manifest_url };
         setTitle(t);
@@ -104,6 +115,21 @@ export default function WatchPage() {
     }
     load();
   }, [slug]);
+
+  function playSong(s: Title) {
+    setSong(s);
+    window.history.replaceState(null, "", `/watch/${s.slug}`);
+    if (hasAccess || s.is_free) {
+      if (!isAuthenticated) { router.push("/auth/login"); return; }
+      setShowPlayer(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      setShowPlayer(false);
+      document.getElementById("rent")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightRent(true);
+      setTimeout(() => setHighlightRent(false), 2500);
+    }
+  }
 
   async function handleRent() {
     if (!isAuthenticated) { router.push("/auth/login"); return; }
@@ -166,6 +192,10 @@ export default function WatchPage() {
   }
 
   const accent = CAT_COLORS[title.category] ?? "#FF8A3D";
+  const playing = song ?? title;
+  const playUrl = song ? song.hls_manifest_url : title.hls_master_url;
+  const songOpen = hasAccess || !!song?.is_free;   // a paid show's first song can be free
+  const start = () => (song ? playSong(songOpen ? song : tracks[0]) : setShowPlayer(true));
   const canAffordRent = creditBalance >= title.rent_credits;
   const canAffordBuy = creditBalance >= title.buy_credits;
 
@@ -183,10 +213,10 @@ export default function WatchPage() {
           <div className="absolute inset-0 bg-gradient-to-r from-black/60 to-transparent" />
 
           {/* Play button overlay */}
-          {hasAccess && (
+          {songOpen && (
             <div className="absolute inset-0 flex items-center justify-center">
               <button
-                onClick={() => setShowPlayer(true)}
+                onClick={start}
                 className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-md hover:bg-white/30 transition-all
                            flex items-center justify-center text-4xl border-2 border-white/40 hover:scale-110"
               >
@@ -198,16 +228,23 @@ export default function WatchPage() {
       )}
 
       {/* Player */}
-      {showPlayer && title.hls_master_url && (
+      {showPlayer && playUrl && (
         <div className="bg-black">
           <Preroll>
           <VideoPlayer
             // VideoPlayer reads hls_manifest_url; pass the normalized URL through it
-            title={{ ...title, hls_manifest_url: title.hls_master_url }}
+            title={{ ...playing, hls_manifest_url: playUrl }}
             onComplete={() => setShowPlayer(false)}
             // Autoplay: swap in the next title without leaving the page, so full screen and
             // the player stay put; the address bar follows along for sharing and refresh.
             onAdvance={(next) => {
+              if (next.collection_id && next.collection_id === title.id) {
+                setSong(next);
+                window.history.replaceState(null, "", `/watch/${next.slug}`);
+                return;
+              }
+              setTracks([]);
+              setSong(null);
               setTitle({ ...next, hls_master_url: (next as any).hls_master_url ?? next.hls_manifest_url });
               setHasAccess(true);
               window.history.replaceState(null, "", `/watch/${next.slug}`);
@@ -236,10 +273,17 @@ export default function WatchPage() {
               </span>
               {title.year && <span className="text-[#7A7F96] text-sm">{title.year}</span>}
               {title.runtime_minutes && <span className="text-[#7A7F96] text-sm">{title.runtime_minutes} min</span>}
+              {tracks.length > 0 && <span className="text-[#7A7F96] text-sm">{tracks.length} songs</span>}
               {title.is_free && <span className="text-xs font-bold bg-[#3DCC7E] text-black px-2 py-0.5 rounded">FREE</span>}
             </div>
 
             <h1 title={title.title} className={`font-black mb-4 leading-tight whitespace-nowrap overflow-hidden text-ellipsis ${title.title.length > 26 ? "text-2xl md:text-4xl" : "text-3xl md:text-5xl"}`}>{title.title}</h1>
+
+            {tracks.length > 0 && (title.performer_name || title.venue || title.starts_at) && (
+              <p className="text-sm text-[#B9BDD0] mb-4">
+                {[title.performer_name, title.venue, title.starts_at && new Date(title.starts_at).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })].filter(Boolean).join(" · ")}
+              </p>
+            )}
 
             {title.synopsis && (
               <p className="text-[#B9BDD0] leading-relaxed mb-6 max-w-2xl">{title.synopsis}</p>
@@ -260,7 +304,7 @@ export default function WatchPage() {
             >
               {hasAccess ? (
                 <button
-                  onClick={() => setShowPlayer(true)}
+                  onClick={start}
                   className="px-8 py-3 bg-white text-black font-bold rounded-full hover:bg-[#E0E0E0] transition-colors"
                 >
                   ▶ Play
@@ -282,7 +326,7 @@ export default function WatchPage() {
                         className={`flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm transition-all
                           ${canAffordRent ? "bg-[#FF8A3D] text-[#07070A] hover:bg-[#FFA463]" : "bg-white/10 text-[#7A7F96] cursor-not-allowed"}`}
                       >
-                        <span>Rent</span>
+                        <span>{tracks.length > 0 ? "Rent the show" : "Rent"}</span>
                         <span className="font-mono">◈ {title.rent_credits}</span>
                       </button>
                       <button
@@ -291,7 +335,7 @@ export default function WatchPage() {
                         className={`flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm border transition-all
                           ${canAffordBuy ? "border-[#F5C842]/50 text-[#F5C842] hover:bg-[#F5C842]/10" : "border-white/10 text-[#7A7F96] cursor-not-allowed"}`}
                       >
-                        <span>Buy</span>
+                        <span>{tracks.length > 0 ? "Buy the show" : "Buy"}</span>
                         <span className="font-mono">◈ {title.buy_credits}</span>
                       </button>
                       {!canAffordRent && (
@@ -333,6 +377,8 @@ export default function WatchPage() {
           </div>
         </div>
       </div>
+
+      <TrackList tracks={tracks} current={showPlayer ? song?.id : null} accent={accent} hasAccess={hasAccess} onPlay={playSong} />
 
       {/* Related */}
       {related.length > 0 && (

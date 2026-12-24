@@ -101,6 +101,7 @@ export default function AdminPage() {
                       <p className="text-sm text-[#B9BDD0] mb-1">{item.synopsis}</p>
                       <div className="flex gap-3 text-xs text-[#7A7F96]">
                         <span>{item.category}</span>
+                        {!!item.track_count && <span>{item.track_count} songs</span>}
                         {item.runtime_minutes && <span>{item.runtime_minutes} min</span>}
                         <span>By: {item.filmmaker_name ?? "Unknown"}</span>
                       </div>
