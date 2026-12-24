@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Bazzy TV", statusBarStyle: "black-translucent" },
   title: "Bazzy TV — Cinema for the Community",
   description:
-    "Stream documentaries, romance, crime, horror, and new releases. $10 = 1,000 credits. 80% goes to filmmakers.",
+    "Stream documentaries, romance, crime, horror, and new releases. $10 = 1,000 credits. 80% after fees goes to filmmakers.",
   openGraph: {
     title: "Bazzy TV",
     description: "Cinema for the Community. Powered by co-op credits.",
@@ -32,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="pt-16">{children}</main>
         <footer className="mt-20 border-t border-white/5 px-6 pt-10 pb-16 text-center text-xs text-[#7A7F96]">
           <p className="mb-2">
-            <span className="text-white font-semibold">BAZZY TV</span> — a co-op platform where 80% of every credit goes to the filmmaker.
+            <span className="text-white font-semibold">BAZZY TV</span> — a co-op platform where 80% of every credit, after fees, goes to the filmmaker.
           </p>
           <p>© {new Date().getFullYear()} Bazzy Live LLC. All rights reserved.</p>
           <div className="flex items-center justify-center gap-6 mt-4">

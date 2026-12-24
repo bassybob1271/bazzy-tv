@@ -103,7 +103,7 @@ export default function HomePage() {
       {/* Co-op pitch banner */}
       <section className="mx-6 md:mx-16 mb-16 mt-6 rounded-2xl overflow-hidden bg-gradient-to-r from-[#E33B3B]/15 via-[#16161F] to-[#9B72CF]/15 border border-white/8 p-10">
         <div className="max-w-2xl">
-          <h2 className="text-2xl font-black mb-3">80% goes to the performing artist. Always.</h2>
+          <h2 className="text-2xl font-black mb-3">80% after fees goes to the performing artist. Always.</h2>
           <p className="text-[#B9BDD0] mb-6">
             Bazzy Live is a cooperative platform. Every ticket you buy flows directly to the artists on stage.
             No ads. No algorithms built to addict. Just the show, live from the room.

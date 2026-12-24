@@ -103,7 +103,7 @@ function LoginForm() {
         </div>
 
         <p className="text-center text-xs text-[#24242F] mt-6">
-          80% of every credit goes to filmmakers.
+          80% of every credit, after fees, goes to filmmakers.
         </p>
       </div>
     </div>

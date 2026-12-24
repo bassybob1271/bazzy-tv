@@ -96,7 +96,7 @@ export const api = {
     /** Where to watch (ticket holders): live HLS + pass, or the replay */
     playback: (id: string) => request<Playback>(`/live/${id}/playback`),
     mine: () => request<MyLivestream[]>("/live/mine"),
-    /** Join a show that's on air (100 credits; no charge if you already have a ticket) */
+    /** Join a show that's on air (ticket price; no charge if you already have a ticket) */
     join: (id: string) =>
       request<{ status: string; charged: boolean; credits: number }>(`/live/${id}/join`, { method: "POST" }),
     schedule: (data: NewLivestream) =>

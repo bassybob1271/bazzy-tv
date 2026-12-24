@@ -126,6 +126,14 @@ def _check_show_type(category: ContentCategory) -> None:
         raise HTTPException(400, "Pick a show type: concert, album release, listening, screening or sound bath")
 
 
+def _check_ticket(credits: int) -> int:
+    """A paid show's ticket has a floor; a show can always be free instead."""
+    if credits < settings.CREDITS_TICKET_MIN:
+        raise HTTPException(400, f"A ticket is at least {settings.CREDITS_TICKET_MIN:,} credits "
+                                 f"(${settings.CREDITS_TICKET_MIN / settings.CREDITS_PER_DOLLAR:.0f}), or make the show free")
+    return credits
+
+
 class LivestreamCreate(BaseModel):
     title: str
     synopsis: str = ""
@@ -146,6 +154,7 @@ async def schedule_livestream(
     db: AsyncSession = Depends(get_db),
 ):
     _check_show_type(req.category)
+    ticket = 0 if req.is_free else _check_ticket(req.rent_credits)
     fm = await _artist_profile(db, current_user)
     base = "".join(c if c.isalnum() else "-" for c in req.title.lower()).strip("-")[:90]
     t = Title(
@@ -159,8 +168,8 @@ async def schedule_livestream(
         venue=req.venue,
         starts_at=req.starts_at,
         year=req.starts_at.year,
-        rent_credits=0 if req.is_free else req.rent_credits,
-        buy_credits=0 if req.is_free else req.buy_credits,
+        rent_credits=ticket,
+        buy_credits=0 if req.is_free else max(req.buy_credits, ticket),   # keeping it never costs less than a ticket
         is_free=req.is_free,
         poster_url=req.poster_url,
         drm_enabled=False,
@@ -202,6 +211,7 @@ async def go_live_now(
     """Instant stream: a show that starts now, with its server and key ready for OBS or the ATEM.
     Trusted creators are listed straight away (it shows as LIVE NOW the moment the feed arrives);
     anyone else's goes to review like a scheduled show."""
+    ticket = 0 if req.is_free else _check_ticket(req.rent_credits)
     fm = await _artist_profile(db, current_user)
     name = current_user.display_name or "Bazzy Live"
     title = (req.title or "").strip() or f"{name} — live now"
@@ -218,8 +228,8 @@ async def go_live_now(
         performer_name=name,
         starts_at=now,
         year=now.year,
-        rent_credits=0 if req.is_free else max(0, req.rent_credits),
-        buy_credits=0 if req.is_free else 800,
+        rent_credits=ticket,
+        buy_credits=0 if req.is_free else max(800, ticket),
         is_free=req.is_free,
         drm_enabled=False,
         live_state=LiveState.SCHEDULED,
@@ -295,8 +305,10 @@ async def edit_livestream(
             raise HTTPException(409, "This show has already started, so its start time can't change")
         t.starts_at = req.starts_at
         t.year = req.starts_at.year
-    if req.rent_credits is not None and not t.is_free:
-        t.rent_credits = req.rent_credits
+    # The form sends the price back with every edit, so an older show's lower price is left alone unless it changes.
+    if req.rent_credits is not None and not t.is_free and req.rent_credits != t.rent_credits:
+        t.rent_credits = _check_ticket(req.rent_credits)
+        t.buy_credits = max(t.buy_credits or 0, t.rent_credits)
     for f in ("synopsis", "performer_name", "venue"):
         v = getattr(req, f)
         if v is not None:
@@ -390,8 +402,7 @@ async def join_live(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Join a show that's already on air, for CREDITS_JOIN_LIVE (100) instead of
-    the full ticket. Same access as a ticket, including the replay."""
+    """Join a show that's already on air, for the price of its ticket. Same access, including the replay."""
     t = (await db.execute(
         select(Title).where(Title.id == title_id, Title.status == ContentStatus.LIVE)
     )).scalar_one_or_none()

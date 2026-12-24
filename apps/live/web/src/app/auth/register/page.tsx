@@ -115,7 +115,7 @@ function RegisterForm() {
 
           {asFilmmaker && (
             <div className="mt-5 p-4 rounded-xl bg-[#9B72CF]/10 border border-[#9B72CF]/20 text-sm text-[#B9BDD0]">
-              🎤 As a performing artist, <strong className="text-white">80%</strong> of every ticket for your livestreams goes directly to you.
+              🎤 As a performing artist, <strong className="text-white">80%</strong> of every ticket for your livestreams, after fees, goes directly to you.
             </div>
           )}
 

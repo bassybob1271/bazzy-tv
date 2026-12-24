@@ -1,7 +1,7 @@
 "use client";
 /**
  * "Now live" box for the home slider: a 16:9 preview of the show that's on air
- * right now, plus a button to join it for 100 credits.
+ * right now, plus a button to join it for the ticket price.
  *
  * The preview is MediaMTX's low-res copy of the stage feed (live/<id>_preview), with
  * sound, which anyone may watch. It starts muted (browsers block auto-playing sound);
@@ -128,7 +128,7 @@ export function NowLivePreview({ show, roll }: { show: Title; roll?: RunningRoll
   const { isAuthenticated, fetchWallet } = useStore();
   const [joining, setJoining] = useState(false);
   const [muted, setMuted] = useState(true);
-  const price = show.join_credits ?? 100;
+  const price = show.join_credits ?? show.rent_credits;
   // Not signed in: after 30 s of the box, the box becomes the free sign-up link (back to this show after)
   const signup = useSignupAfter(30, isAuthenticated);
   const signupHref = `/auth/register?redirect=${encodeURIComponent(`/watch/${show.slug}?play=1`)}`;

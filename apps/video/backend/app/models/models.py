@@ -275,9 +275,8 @@ class Title(Base):
 
     @property
     def join_credits(self) -> int:
-        """Price to join a show while it's on air."""
-        from app.core.config import settings
-        return 0 if self.is_free or not self.is_show else settings.CREDITS_JOIN_LIVE
+        """Price to join a show while it's on air: the same as its ticket."""
+        return 0 if self.is_free or not self.is_show else (self.rent_credits or 0)
 
     filmmaker       = relationship("FilmmakerProfile", back_populates="titles")
     viewing_history = relationship("ViewingHistory", back_populates="title")

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Live", statusBarStyle: "black-translucent" },
   title: "Bazzy Live — Live from the Room",
   description:
-    "Livestreamed concerts, album releases, listening sessions, screenings and sound baths. 200 credits a ticket. 80% goes to the performing artist.",
+    "Livestreamed concerts, album releases, listening sessions, screenings and sound baths. Tickets from $10. 80% after fees goes to the performing artist.",
   metadataBase: new URL("https://live.bazzy.tv"),
   openGraph: {
     title: "Bazzy Live",
@@ -34,7 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="pt-16">{children}</main>
         <footer className="mt-20 border-t border-white/5 px-6 pt-10 pb-16 text-center text-xs text-[#7A7F96]">
           <p className="mb-2">
-            <span className="text-white font-semibold">BAZZY LIVE</span> — a co-op livestreaming platform where 80% of every ticket goes to the performing artist.
+            <span className="text-white font-semibold">BAZZY LIVE</span> — a co-op livestreaming platform where 80% of every ticket, after fees, goes to the performing artist.
           </p>
           <p>© {new Date().getFullYear()} Bazzy Live LLC. All rights reserved.</p>
           <div className="flex items-center justify-center gap-6 mt-4">

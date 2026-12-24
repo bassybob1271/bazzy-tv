@@ -145,8 +145,10 @@ class Settings(BaseSettings):
     # make a free account. On until the date below (6 months from Dec 20 2026); empty turns it off.
     ANON_PREVIEW_SECONDS: int = 30
     ANON_PREVIEW_UNTIL: str = "2027-06-20"
-    CREDITS_TICKET_DEFAULT: int = 200     # a show ticket (includes 30 days of replay)
-    CREDITS_JOIN_LIVE: int = 100          # join a show already on air (includes replay)
+    # A live show is free, or its ticket is at least the minimum. At $10 the platform keeps about 20% after the
+    # artist's share, the card fee and video delivery. Joining once it's on air costs the same as the ticket.
+    CREDITS_TICKET_DEFAULT: int = 1000    # a show ticket (includes 30 days of replay)
+    CREDITS_TICKET_MIN: int = 1000        # lowest price for a paid ticket ($10)
 
     # Bazzy Switch: the ATEM bridge at a venue (apps/live/switcher) dials in with this key, and
     # operators switch from live.bazzy.tv/switcher on an iPad or iPhone. Empty = the switcher relay is off.
