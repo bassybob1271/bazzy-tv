@@ -248,7 +248,7 @@ export default function WatchPage() {
   const songOpen = !!song && (hasAccess || song.is_free);   // a paid show's first song can be free
   const start = () => (song ? playSong(songOpen ? song : tracks[0]) : setShowPlayer(true));
   const canPlay = songOpen || (hasAccess && (onAir || (replay && !!title.hls_master_url))) || (!isAuthenticated && onAir);
-  // While on air, joining costs join_credits (100) instead of the full ticket
+  // Joining while on air costs the same as the ticket
   const ticketPrice = title.live_state === "on_air" ? (title.join_credits ?? title.rent_credits) : title.rent_credits;
   const canAffordRent = creditBalance >= ticketPrice;
   const canAffordBuy = creditBalance >= title.buy_credits;
@@ -470,7 +470,7 @@ export default function WatchPage() {
             )}
 
             {!hasAccess && !replay && !title.is_free && (
-              <p className="text-xs text-[#7A7F96] -mt-4 mb-6">{onAir ? "Joining" : "Ticket"} includes 30 days of replay · 80% goes to the performing artist</p>
+              <p className="text-xs text-[#7A7F96] -mt-4 mb-6">{onAir ? "Joining" : "Ticket"} includes 30 days of replay · 80% after fees goes to the performing artist</p>
             )}
 
             {/* Algo stats */}

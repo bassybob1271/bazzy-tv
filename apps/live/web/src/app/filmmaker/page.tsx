@@ -113,7 +113,7 @@ export default function FilmmakerPage() {
       <div className="flex items-start justify-between mb-10">
         <div>
           <h1 className="text-3xl font-black mb-1">Artist Dashboard</h1>
-          <p className="text-[#B9BDD0]">Your livestreams, ATEM setup, earnings and payouts. 80% of every ticket is yours.</p>
+          <p className="text-[#B9BDD0]">Your livestreams, ATEM setup, earnings and payouts. 80% of every ticket, after fees, is yours.</p>
         </div>
       </div>
 

@@ -550,8 +550,8 @@ async def test_a_concert_from_scheduling_to_split_payouts():
     _settings.MEDIAMTX_HOOK_SECRET = "hook-secret"
     band = await member(0, "the-band@example.com")
     await member(0, "greenhouse@example.com")
-    fan = await member(500, "fan@example.com")
-    late = await member(150, "late@example.com")
+    fan = await member(1300, "fan@example.com")
+    late = await member(1050, "late@example.com")
     starts = datetime.now(timezone.utc) + timedelta(days=10)
     async with client() as c:
         # A member with no creator profile schedules a show at Greenhouse BK.
@@ -587,9 +587,9 @@ async def test_a_concert_from_scheduling_to_split_payouts():
             assert grant.expires_at.replace(tzinfo=timezone.utc) >= starts + timedelta(days=29, hours=23)
             txn = (await db.execute(select(CreditTransaction).where(CreditTransaction.user_id == fan))).scalars().all()
             assert [t.description for t in txn] == ["Ticket: Four Voices"]
-        # 200 → 144 creator share → 100.8 band (70%) / 43.2 venue (30%), to the millicredit.
+        # 1000 → 720 creator share → 504 band (70%) / 216 venue (30%), to the millicredit.
         st = (await c.get(f"/api/v1/splits/{(await c.get('/api/v1/splits', headers=bearer(band))).json()[0]['id']}/statement", headers=bearer(band))).json()
-        assert {p["role"]: p["credits"] for p in st["people"]} == {"band": 100.8, "venue": 43.2}
+        assert {p["role"]: p["credits"] for p in st["people"]} == {"band": 504, "venue": 216}
 
         # Not on air yet: the playback endpoint says so.
         assert (await c.get(f"/api/v1/live/{show}/playback", headers=bearer(fan))).json()["live_state"] == "scheduled"
@@ -615,9 +615,9 @@ async def test_a_concert_from_scheduling_to_split_payouts():
         # The pass can't be used to sign in.
         assert (await c.get("/api/v1/wallet/", headers={"authorization": f"Bearer {pb['token']}"})).status_code == 401
 
-        # Someone joining mid-show pays 100, from the same wallet.
+        # Someone joining mid-show pays the ticket price, from the same wallet.
         r = await c.post(f"/api/v1/live/{show}/join", headers=bearer(late))
-        assert r.json()["credits"] == 100
+        assert r.json()["credits"] == 1000
         async with AsyncSessionLocal() as db:
             assert (await db.get(User, late)).credit_balance == 50
 

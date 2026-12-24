@@ -72,7 +72,7 @@ export function LandingHero() {
           </div>
 
           <p className="mt-8 text-sm text-[#B9BDD0] bz-fade-in" style={{ animationDelay: "0.5s" }}>
-            $10 = 1,000 credits • 80% goes to filmmakers
+            $10 = 1,000 credits • 80% after fees goes to artists
           </p>
         </div>
 

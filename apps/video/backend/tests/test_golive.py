@@ -68,7 +68,7 @@ async def test_admin_goes_live_at_once_and_the_key_publishes():
 
 async def test_a_new_creator_waits_for_review():
     async with client(NEWBIE) as c:
-        r = await c.post("/api/v1/live/now", json={"title": "Garage set", "is_free": False, "rent_credits": 150})
+        r = await c.post("/api/v1/live/now", json={"title": "Garage set", "is_free": False, "rent_credits": 1500})
         assert r.status_code == 201, r.text
         assert r.json()["status"] == "review"
         path, key = r.json()["ingest"]["stream_key"].split("?key=")
@@ -151,16 +151,16 @@ JPEG = b"\xff\xd8\xff\xe0" + b"0" * 200
 
 async def test_edit_a_scheduled_show_and_add_its_photo():
     async with client(ADMIN) as c:
-        r = await c.post("/api/v1/live/", json={"title": "Winter night", "starts_at": "2027-01-10T01:00:00Z", "rent_credits": 200})
+        r = await c.post("/api/v1/live/", json={"title": "Winter night", "starts_at": "2027-01-10T01:00:00Z", "rent_credits": 1000})
         assert r.status_code == 201, r.text
         tid, slug = r.json()["title_id"], r.json()["slug"]
         key = r.json()["ingest"]["stream_key"]
         e = await c.patch(f"/api/v1/live/{tid}", json={"title": " Winter night II ", "venue": "Greenhouse BK",
-                                                      "starts_at": "2027-01-11T01:00:00Z", "rent_credits": 150})
+                                                      "starts_at": "2027-01-11T01:00:00Z", "rent_credits": 1500})
         assert e.status_code == 200, e.text
         assert e.json()["slug"] == slug  # links already shared keep working
         s = {x["id"]: x for x in (await c.get("/api/v1/live/mine")).json()}[tid]
-        assert (s["title"], s["venue"], s["rent_credits"]) == ("Winter night II", "Greenhouse BK", 150)
+        assert (s["title"], s["venue"], s["rent_credits"]) == ("Winter night II", "Greenhouse BK", 1500)
         assert s["starts_at"].startswith("2027-01-11T01:00") and s["ingest"]["stream_key"] == key
         assert (await c.patch(f"/api/v1/live/{tid}", json={"title": "   "})).status_code == 400
         assert (await c.patch(f"/api/v1/live/{tid}", json={"rent_credits": -5})).status_code == 422
