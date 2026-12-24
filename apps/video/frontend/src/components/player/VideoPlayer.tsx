@@ -38,6 +38,7 @@ function writeResume(id: string, t: number, d: number) {
 
 /** "Season 2 · Episode 14" from a Vintage TV episode's tags, else "" */
 function episodeLabel(t: Title): string {
+  if (t.collection_id) return `Song ${t.track_no}`;
   const tags = t.tags ?? [];
   const s = tags.find((x) => x.startsWith("season-"));
   const e = tags.find((x) => x.startsWith("ep-"));
@@ -437,7 +438,11 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
     if (menu === "more") { setMenu(null); return; }
     setMenu("more");
     if (moreList) return;
-    if (showTag) {
+    if (title.collection_id) {
+      api.titles.collection(title.collection_id)
+        .then((c) => { setMoreList([{ label: "Songs", items: c.tracks }]); setMoreTab(0); })
+        .catch(() => setMoreList([]));
+    } else if (showTag) {
       api.series.get(showTag).then((d) => {
         setMoreList(d.seasons.map((s) => ({ label: s.label, items: s.episodes })));
         const here = d.seasons.findIndex((s) => s.episodes.some((e) => e.id === title.id));
@@ -464,7 +469,7 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
           const sn = s ? parseInt(s.slice(7), 10) : 0;
           return `Next episode ${sn ? `S${sn} ` : ""}E${parseInt(e.slice(3), 10)}`;
         }
-        return "Next up";
+        return upNext.collection_id ? "Next song" : "Next up";
       })()
     : "";
 
@@ -707,7 +712,7 @@ export function VideoPlayer({ title, onComplete, onAdvance }: VideoPlayerProps) 
           )}
           <MenuPill label="Subtitles & Audio" active={menu === "subs"} icon={<IconSubs />}
                     onClick={() => { if (menu === "subs") setMenu(null); else { readTracks(); setMenu("subs"); } }} />
-          <MenuPill label={showTag ? "More episodes" : "More like this"} active={menu === "more"}
+          <MenuPill label={title.collection_id ? "Songs" : showTag ? "More episodes" : "More like this"} active={menu === "more"}
                     onClick={openMore} icon={<IconList />} />
 
           {menu === "subs" && (

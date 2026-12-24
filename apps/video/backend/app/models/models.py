@@ -244,6 +244,20 @@ class Title(Base):
     preroll_message  = Column(String(120))
     postroll_message = Column(String(120))
 
+    # A show cut up by song. The show is one title (its card, price and ticket; no video of its own) and each
+    # song is a title inside it. Songs never appear in listings by themselves: always filter with standalone().
+    track_count   = Column(Integer)                      # on the show: how many songs it holds
+    collection_id = Column(String(36), index=True)       # on a song: the show it belongs to
+    track_no      = Column(Integer)                      # on a song: its place in the set, from 1
+    # Where BazzyBox's copy comes from, until it's here. Lets a copy cut off by a restart carry on. Never sent out.
+    import_source = Column(String(1000))
+    import_state  = Column(String(16))                   # copying | converting | stopped (services/box_import.py)
+
+    @classmethod
+    def standalone(cls):
+        """Everything with a card of its own: films, episodes, shows. Not the songs inside a show."""
+        return cls.collection_id.is_(None)
+
     @property
     def is_show(self) -> bool:
         return self.live_state is not None

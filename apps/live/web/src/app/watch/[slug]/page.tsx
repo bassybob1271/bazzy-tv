@@ -6,11 +6,12 @@ import { useStore } from "@/store/useStore";
 import { ReplayPlayer } from "@/components/player/ReplayPlayer";
 import { Preroll } from "@/components/player/Preroll";
 import { TitleCard } from "@/components/ui/TitleCard";
+import { TrackList } from "@/components/ui/TrackList";
 import { ShareButton } from "@/components/ui/ShareButton";
 import { LivePlayer } from "@/components/player/LivePlayer";
 import { BarsCard } from "@/components/player/BarsCard";
 import { useRolls } from "@/components/player/useRolls";
-import { CAT_COLORS, LIVE_RED, categoryLabel, countdown, hasReplay, isNoShow, isOnAir, isReplay, isUpcoming, showTime } from "@/lib/live";
+import { CAT_COLORS, LIVE_RED, categoryLabel, countdown, hasReplay, isNoShow, isOnAir, isPublished, isReplay, isUpcoming, longDate, showTime } from "@/lib/live";
 
 function StarRating({ value, onRate }: { value: number; onRate: (v: number) => void }) {
   const [hover, setHover] = useState(0);
@@ -54,6 +55,9 @@ export default function WatchPage() {
   const creditBalance = (wallet as any)?.credit_balance ?? (wallet as any)?.balance ?? 0;
 
   const [title, setTitle] = useState<Title | null>(null);
+  // A show cut up by song: `title` is the show (its price and ticket); `song` is what plays.
+  const [tracks, setTracks] = useState<Title[]>([]);
+  const [song, setSong] = useState<Title | null>(null);
   const [upNext, setUpNext] = useState<Title[]>([]);
   const [replays, setReplays] = useState<Title[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,7 +101,14 @@ export default function WatchPage() {
   useEffect(() => {
     async function load() {
       try {
-        const raw = await api.titles.detail(slug);
+        let raw = await api.titles.detail(slug);
+        const showId = raw.collection_id ?? (raw.track_count ? raw.id : null);
+        if (showId) {
+          const c = await api.titles.collection(showId);
+          setTracks(c.tracks);
+          setSong(c.tracks.find((x) => x.id === raw.id) ?? c.tracks[0] ?? null);
+          raw = c.show;
+        }
         // Normalize hls_manifest_url → hls_master_url so VideoPlayer finds it
         const t = { ...raw, hls_master_url: raw.hls_master_url ?? raw.hls_manifest_url };
         setTitle(t);
@@ -127,7 +138,7 @@ export default function WatchPage() {
   const liveState = title?.live_state;
   const replayPending = liveState === "ended" && !title?.hls_master_url && title?.replay_state !== "none" && title?.replay_state !== "failed";
   useEffect(() => {
-    if (!slug || (liveState === "ended" && !replayPending)) return;
+    if (!slug || !liveState || (liveState === "ended" && !replayPending)) return;
     const t = setInterval(() => {
       api.titles.detail(slug)
         .then((fresh) => setTitle((cur) => cur && { ...cur, ...fresh, hls_master_url: fresh.hls_manifest_url ?? cur.hls_master_url }))
@@ -144,6 +155,27 @@ export default function WatchPage() {
     setShowPlayer(true);
     window.history.replaceState(null, "", window.location.pathname);
   }, [autoPlay]);
+
+  function playSong(s: Title) {
+    setSong(s);
+    window.history.replaceState(null, "", `/watch/${s.slug}`);
+    if (hasAccess || s.is_free) {
+      if (!isAuthenticated) { router.push("/auth/login"); return; }
+      setShowPlayer(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      setShowPlayer(false);
+      document.getElementById("rent")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightRent(true);
+      setTimeout(() => setHighlightRent(false), 2500);
+    }
+  }
+  /** After a song: the next one, if this viewer can play it. */
+  function songOver() {
+    const next = song && tracks[tracks.findIndex((x) => x.id === song.id) + 1];
+    if (next && (hasAccess || next.is_free)) playSong(next);
+    else setShowPlayer(false);
+  }
 
   async function handleRent() {
     if (!isAuthenticated) { router.push("/auth/login"); return; }
@@ -213,7 +245,9 @@ export default function WatchPage() {
   const replay = isReplay(title);
   // Upcoming: a ticket is confirmed but there's nothing to play yet
   // Visitors who aren't signed in can open a show that's on air: the player gives them the free taster
-  const canPlay = (hasAccess && (onAir || (replay && !!title.hls_master_url))) || (!isAuthenticated && onAir);
+  const songOpen = !!song && (hasAccess || song.is_free);   // a paid show's first song can be free
+  const start = () => (song ? playSong(songOpen ? song : tracks[0]) : setShowPlayer(true));
+  const canPlay = songOpen || (hasAccess && (onAir || (replay && !!title.hls_master_url))) || (!isAuthenticated && onAir);
   // While on air, joining costs join_credits (100) instead of the full ticket
   const ticketPrice = title.live_state === "on_air" ? (title.join_credits ?? title.rent_credits) : title.rent_credits;
   const canAffordRent = creditBalance >= ticketPrice;
@@ -250,7 +284,7 @@ export default function WatchPage() {
           {canPlay && (
             <div className="absolute inset-0 flex items-center justify-center">
               <button
-                onClick={() => setShowPlayer(true)}
+                onClick={start}
                 className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-md hover:bg-white/30 transition-all
                            flex items-center justify-center text-4xl border-2 border-white/40 hover:scale-110"
               >
@@ -270,10 +304,10 @@ export default function WatchPage() {
       )}
 
       {/* Replay player */}
-      {showPlayer && !onAir && title.hls_master_url && (
+      {showPlayer && !onAir && (song || title.hls_master_url) && (
         <div className="bg-black">
           <div className="mx-auto w-full max-w-[calc((100svh-5rem)*16/9)]"><Preroll>
-            <ReplayPlayer title={title} onComplete={() => setShowPlayer(false)} />
+            <ReplayPlayer title={song ?? title} onComplete={song ? songOver : () => setShowPlayer(false)} />
           </Preroll></div>
         </div>
       )}
@@ -303,6 +337,7 @@ export default function WatchPage() {
               {upcoming && <span className="text-xs font-bold uppercase text-[#E33B3B]">Upcoming · {countdown(title.starts_at)}</span>}
               {replay && <span className="text-xs font-bold uppercase text-[#7A7F96]">Replay</span>}
               {title.runtime_minutes && <span className="text-[#7A7F96] text-sm">{title.runtime_minutes} min</span>}
+              {tracks.length > 0 && <span className="text-[#7A7F96] text-sm">{tracks.length} songs</span>}
               {title.is_free && <span className="text-xs font-bold bg-[#3DCC7E] text-black px-2 py-0.5 rounded">FREE</span>}
             </div>
 
@@ -315,7 +350,7 @@ export default function WatchPage() {
             {/* Who, when, where */}
             <div className="text-sm text-[#B9BDD0] mb-6 space-y-1">
               {title.performer_name && <p className="text-white text-lg font-semibold">{title.performer_name}</p>}
-              {title.starts_at && <p>{replay ? "Streamed " : ""}{showTime(title.starts_at)}</p>}
+              {title.starts_at && <p>{isPublished(title) ? longDate(title.starts_at) : `${replay ? "Streamed " : ""}${showTime(title.starts_at)}`}</p>}
               {title.venue && <p className="text-[#7A7F96]">{title.venue}</p>}
             </div>
 
@@ -328,10 +363,10 @@ export default function WatchPage() {
               {hasAccess ? (
                 canPlay ? (
                   <button
-                    onClick={() => setShowPlayer(true)}
+                    onClick={start}
                     className="px-8 py-3 bg-white text-black font-bold rounded-full hover:bg-[#E0E0E0] transition-colors"
                   >
-                    {onAir ? "● Watch live" : "▶ Play replay"}
+                    {onAir ? "● Watch live" : song ? "▶ Play the show" : "▶ Play replay"}
                   </button>
                 ) : replay ? (
                   <div className="px-6 py-3 rounded-full bg-white/5 border border-white/15 text-[#B9BDD0] font-semibold text-sm">
@@ -360,7 +395,7 @@ export default function WatchPage() {
                         className={`flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm transition-all
                           ${canAffordRent ? "bg-[#E33B3B] text-white hover:bg-[#F25555]" : "bg-white/10 text-[#7A7F96] cursor-not-allowed"}`}
                       >
-                        <span>{replay ? "Rent replay" : onAir ? "Join now" : "Get ticket"}</span>
+                        <span>{tracks.length > 0 ? "Rent the show" : replay ? "Rent replay" : onAir ? "Join now" : "Get ticket"}</span>
                         <span className="font-mono">◈ {ticketPrice}</span>
                       </button>
                       {replay && (
@@ -370,7 +405,7 @@ export default function WatchPage() {
                           className={`flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm border transition-all
                             ${canAffordBuy ? "border-[#F5C842]/50 text-[#F5C842] hover:bg-[#F5C842]/10" : "border-white/10 text-[#7A7F96] cursor-not-allowed"}`}
                         >
-                          <span>Buy replay</span>
+                          <span>{tracks.length > 0 ? "Buy the show" : "Buy replay"}</span>
                           <span className="font-mono">◈ {title.buy_credits}</span>
                         </button>
                       )}
@@ -403,7 +438,7 @@ export default function WatchPage() {
             {role === "admin" && replay && (
               <div className="flex flex-wrap items-center gap-3 mb-6 text-sm">
                 <span className="text-[#7A7F96] text-xs uppercase font-bold">Admin</span>
-                {(title.replay_state === "failed" || title.replay_state === "none" || title.hls_master_url) && (
+                {!isPublished(title) && (title.replay_state === "failed" || title.replay_state === "none" || title.hls_master_url) && (
                   <button
                     onClick={async () => {
                       if (title.hls_master_url && !window.confirm("Make this replay again from the recording?")) return;
@@ -417,12 +452,12 @@ export default function WatchPage() {
                 )}
                 <button
                   onClick={async () => {
-                    if (!window.confirm(`Remove "${title.title}" from Previous Shows? Ticket holders keep their access; you can restore it from the artist's livestreams page.`)) return;
+                    if (!window.confirm(`Remove "${title.title}" from ${isPublished(title) ? "Bazzy Live and Bazzy TV" : "Previous Shows"}? Ticket holders keep their access; you can restore it from the artist's livestreams page.`)) return;
                     try { await api.live.remove(title.id); router.push("/"); }
                     catch (e: any) { alert(e.message ?? "Couldn't remove it"); }
                   }}
                   className="px-4 py-2 rounded-full border border-[#E33B3B]/50 text-[#E33B3B] hover:bg-[#E33B3B]/10"
-                >🗑 Remove from Previous Shows</button>
+                >🗑 {isPublished(title) ? "Remove from Live and TV" : "Remove from Previous Shows"}</button>
               </div>
             )}
 
@@ -447,6 +482,7 @@ export default function WatchPage() {
         </div>
       </div>
 
+      <TrackList tracks={tracks} current={showPlayer ? song?.id : null} accent={accent} hasAccess={hasAccess} onPlay={playSong} />
       <MoreShows heading={upNext.some(isOnAir) ? "Live and upcoming" : "Upcoming livestreams"} shows={upNext} />
       <MoreShows heading="Watch again" shows={replays}
         onRemoved={(id) => setReplays((r) => r.filter((x) => x.id !== id))} />

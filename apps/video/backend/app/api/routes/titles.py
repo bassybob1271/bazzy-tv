@@ -4,13 +4,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, desc
 from pydantic import BaseModel
 from datetime import datetime
-from typing import Optional, List
+from typing import Dict, Optional, List
 from app.db.database import get_db
 from app.models.models import (
     Title, ContentCategory, ContentStatus, User,
     ViewingHistory, Watchlist, ContentAccess, AccessType, UserRole
 )
-from app.core.security import get_current_user, get_filmmaker_user
+from app.core.security import get_current_user, get_filmmaker_user, get_optional_user
 from app.services.discovery_service import DiscoveryService
 from app.services.credit_service import CreditService
 import uuid
@@ -64,6 +64,9 @@ class TitleOut(BaseModel):
     preview_hls_url: Optional[str] = None   # only while on air
     join_credits: int = 0                    # price to join while on air
     replay_state: Optional[str] = None       # after the show: waiting|building|ready|failed|none
+    track_count: Optional[int] = None        # a show cut up by song: how many songs
+    collection_id: Optional[str] = None      # a song: the show it's in
+    track_no: Optional[int] = None
     tags: Optional[List[str]] = None         # Vintage TV episodes carry show / season-N / ep-NNN
 
     class Config:
@@ -79,7 +82,7 @@ async def list_titles(
     offset: int = 0,
     db: AsyncSession = Depends(get_db),
 ):
-    stmt = select(Title).where(Title.status == ContentStatus.LIVE, Title.live_state.is_(None))  # films only
+    stmt = select(Title).where(Title.status == ContentStatus.LIVE, Title.standalone(), Title.live_state.is_(None))  # films only
     if category:
         stmt = stmt.where(Title.category == category)
     stmt = stmt.order_by(desc(Title.completion_rate)).offset(offset).limit(limit)
@@ -87,13 +90,14 @@ async def list_titles(
     return result.scalars().all()
 
 
-@router.get("/home-rails")
+# These three name their response on purpose: without it FastAPI sends every column, stream_key included.
+@router.get("/home-rails", response_model=Dict[str, List[TitleOut]])
 async def home_rails(db: AsyncSession = Depends(get_db)):
     """All home page rails in one call."""
     return await discovery.get_home_rails(db)
 
 
-@router.get("/discover")
+@router.get("/discover", response_model=List[TitleOut])
 async def discover(
     mood: Optional[str] = None,
     category: Optional[ContentCategory] = None,
@@ -185,6 +189,28 @@ async def get_series(show: str, db: AsyncSession = Depends(get_db)):
     }
 
 
+# ── Shows cut up by song ──────────────────────────────────────────────────────
+
+class CollectionOut(BaseModel):
+    show: TitleOut
+    tracks: List[TitleOut]
+
+
+async def _tracks(db: AsyncSession, show_id: str) -> list[Title]:
+    return list((await db.execute(
+        select(Title).where(Title.collection_id == show_id, Title.status == ContentStatus.LIVE).order_by(Title.track_no)
+    )).scalars().all())
+
+
+@router.get("/collections/{show_id}", response_model=CollectionOut)
+async def get_collection(show_id: str, db: AsyncSession = Depends(get_db)):
+    """A show and its songs in set order."""
+    show = await db.get(Title, show_id)
+    if not show or not show.track_count or show.status != ContentStatus.LIVE:
+        raise HTTPException(404, "Show not found")
+    return {"show": show, "tracks": await _tracks(db, show.id)}
+
+
 @router.get("/{slug}", response_model=TitleOut)
 async def get_title(slug: str, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
@@ -197,13 +223,22 @@ async def get_title(slug: str, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/{title_id}/up-next", response_model=Optional[TitleOut])
-async def up_next(title_id: str, db: AsyncSession = Depends(get_db)):
+async def up_next(title_id: str, me: Optional[User] = Depends(get_optional_user), db: AsyncSession = Depends(get_db)):
     """What autoplay plays after this title: the next episode of a Vintage TV show in airing
     order, otherwise the next film in the same category (wrapping round, so play never runs
-    out). Only free titles, so autoplay never stops at a rental screen. None if there is none."""
+    out). Only free titles, so autoplay never stops at a rental screen. None if there is none.
+    Inside a show it's the next song this viewer can watch, and the show ends after the last one."""
     current = (await db.execute(select(Title).where(Title.id == title_id))).scalar_one_or_none()
     if not current:
         raise HTTPException(404, "Title not found")
+
+    if current.collection_id:
+        nxt = next((t for t in await _tracks(db, current.collection_id) if t.track_no > current.track_no), None)
+        if nxt and not nxt.is_free:
+            from app.api.routes.stream import _has_access
+            if me is None or not await _has_access(db, me, nxt):
+                return None
+        return nxt
 
     info = _episode_info(current.tags)
     if info:
@@ -218,7 +253,7 @@ async def up_next(title_id: str, db: AsyncSession = Depends(get_db)):
     rows = (await db.execute(
         select(Title)
         .where(Title.status == ContentStatus.LIVE, Title.category == current.category,
-               Title.live_state.is_(None))
+               Title.standalone(), Title.track_count.is_(None), Title.live_state.is_(None))
         .order_by(desc(Title.completion_rate), desc(Title.fan_vote_score), Title.id)
     )).scalars().all()
     if info:
@@ -239,7 +274,7 @@ async def up_next(title_id: str, db: AsyncSession = Depends(get_db)):
     return None
 
 
-@router.get("/{title_id}/because-you-watched")
+@router.get("/{title_id}/because-you-watched", response_model=List[TitleOut])
 async def because_you_watched(title_id: str, db: AsyncSession = Depends(get_db)):
     return await discovery.because_you_watched(db, title_id)
 

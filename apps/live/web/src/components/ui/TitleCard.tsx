@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { api, Title } from "@/lib/api";
 import { useStore } from "@/store/useStore";
-import { CAT_COLORS, LIVE_RED, categoryLabel, hasReplay, isOnAir, isReplay, isUpcoming, shortDate } from "@/lib/live";
+import { CAT_COLORS, LIVE_RED, categoryLabel, hasReplay, isOnAir, isPublished, isReplay, isUpcoming, shortDate } from "@/lib/live";
 
 interface TitleCardProps {
   title: Title;
@@ -21,7 +21,7 @@ export function TitleCard({ title, size = "md", onRemoved }: TitleCardProps) {
   async function remove(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    if (!window.confirm(`Remove "${title.title}" from Previous Shows? Ticket holders keep their access; you can restore it from the artist's livestreams page.`)) return;
+    if (!window.confirm(`Remove "${title.title}" from ${isPublished(title) ? "Bazzy Live and Bazzy TV" : "Previous Shows"}? Ticket holders keep their access; you can restore it from the artist's livestreams page.`)) return;
     setRemoving(true);
     try {
       await api.live.remove(title.id);
@@ -78,6 +78,9 @@ export function TitleCard({ title, size = "md", onRemoved }: TitleCardProps) {
             <span className="absolute top-2 right-2 text-[9px] font-bold bg-[#3DCC7E] text-black px-1.5 py-0.5 rounded">
               FREE
             </span>
+          )}
+          {!!title.track_count && (
+            <span className="absolute bottom-2 left-2 text-[10px] font-bold bg-black/75 text-white px-2 py-0.5 rounded-full">{title.track_count} songs</span>
           )}
           {/* Admin: take a finished show off the site */}
           {canRemove && (

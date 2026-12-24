@@ -211,7 +211,20 @@ export default function FilmmakerPage() {
               <tbody>
                 {dash.titles.map((t: any, i: number) => (
                   <tr key={t.id} className={`border-b border-white/5 hover:bg-white/2 ${i === dash.titles.length - 1 ? "border-b-0" : ""}`}>
-                    <td className="px-5 py-4 font-medium text-white">{t.title}</td>
+                    <td className="px-5 py-4 font-medium text-white">
+                      {t.title}
+                      {t.track_count ? (
+                        <span className="block text-xs font-normal text-[#7A7F96]">
+                          {t.tracks_ready < t.track_count ? `${t.tracks_ready} of ${t.track_count} songs ready` : `${t.track_count} songs`}
+                        </span>
+                      ) : null}
+                      {t.import_stopped && (
+                        <button className="block text-xs font-semibold text-[#F5C842] hover:underline"
+                          onClick={() => api.titles.retryImport(t.id).then(() => api.filmmaker.dashboard()).then(setDash).catch((e) => alert(e.message))}>
+                          Copy from BazzyBox stopped. Try again
+                        </button>
+                      )}
+                    </td>
                     <td className="px-5 py-4">
                       <span className={`text-xs px-2 py-0.5 rounded font-bold uppercase
                         ${t.status === "live" ? "bg-[#3DCC7E]/20 text-[#3DCC7E]"

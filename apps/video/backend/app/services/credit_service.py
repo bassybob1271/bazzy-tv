@@ -166,10 +166,11 @@ class CreditService:
                             title_id: str) -> "ContentAccess | None":
         """Best current grant for this user+title: a purchase beats a rental,
         a later-expiring rental beats an earlier one. Expired rentals don't count."""
+        show_id = (await db.execute(select(Title.collection_id).where(Title.id == title_id))).scalar_one_or_none()
         result = await db.execute(
             select(ContentAccess).where(
                 ContentAccess.user_id == user_id,
-                ContentAccess.title_id == title_id,
+                ContentAccess.title_id.in_([title_id, show_id] if show_id else [title_id]),   # a show's ticket covers its songs
             )
         )
         now = datetime.utcnow()
@@ -196,6 +197,11 @@ class CreditService:
         """
         # Locked, so a top-up or another purchase landing at the same moment isn't overwritten.
         result_user  = await db.execute(select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True))
+        result_title = await db.execute(select(Title).where(Title.id == title_id))
+        # Songs aren't sold one by one: renting or buying from a song's page gets the whole show.
+        song = result_title.scalar_one_or_none()
+        if song and song.collection_id:
+            title_id = song.collection_id
         result_title = await db.execute(select(Title).where(Title.id == title_id))
         user  = result_user.scalar_one_or_none()
         title = result_title.scalar_one_or_none()

@@ -71,6 +71,12 @@ async def lifespan(app: FastAPI):
                     ALTER TABLE titles ADD COLUMN IF NOT EXISTS preroll_message VARCHAR(120);
                     ALTER TABLE titles ADD COLUMN IF NOT EXISTS postroll_message VARCHAR(120);
                     ALTER TABLE titles ADD COLUMN IF NOT EXISTS replay_state VARCHAR(16);
+                    ALTER TABLE titles ADD COLUMN IF NOT EXISTS track_count INTEGER;
+                    ALTER TABLE titles ADD COLUMN IF NOT EXISTS collection_id VARCHAR(36);
+                    ALTER TABLE titles ADD COLUMN IF NOT EXISTS track_no INTEGER;
+                    ALTER TABLE titles ADD COLUMN IF NOT EXISTS import_source VARCHAR(1000);
+                    ALTER TABLE titles ADD COLUMN IF NOT EXISTS import_state VARCHAR(16);
+                    CREATE INDEX IF NOT EXISTS ix_titles_collection_id ON titles (collection_id);
                     CREATE UNIQUE INDEX IF NOT EXISTS ix_titles_playback_id ON titles (playback_id);
                     CREATE INDEX IF NOT EXISTS ix_titles_starts_at ON titles (starts_at);
                     CREATE INDEX IF NOT EXISTS ix_titles_live_state ON titles (live_state);
@@ -142,6 +148,8 @@ async def lifespan(app: FastAPI):
     await hide_placeholder_replays()
     from app.services.replay_service import resume_replays
     await resume_replays()
+    from app.services.box_import import resume_imports
+    await resume_imports()
     # Bazzy Music demo artists: generated audio and artwork upload in the background, so startup doesn't wait.
     import asyncio
     from app.seed_music import seed_music_demo

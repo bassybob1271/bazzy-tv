@@ -34,6 +34,7 @@ Live Concerts is a top-level category on Bazzy TV, with its own row on the bazzy
 - Filters: artist, venue (The Greenhouse first), date, genre.
 - Each listing shows the venue and date, and links to the artist's Bazzy Music page.
 - Priced in fractional credits, like films; payouts follow the show's collaborator splits.
+- **One listing for both sites.** A show published to Live Concerts also appears on Bazzy Live under Previous Livestreams. Both play the same files on B2 (`titles/<id>/`); nothing is uploaded or stored twice, and removing it takes it off both.
 - Built so venue channels (white-label pages per venue brand) can be added on top later.
 
 ## Bazzy Live shows save automatically (`apps/live`)

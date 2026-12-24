@@ -55,6 +55,9 @@ export function TitleCard({ title, size = "md" }: TitleCardProps) {
               FREE
             </span>
           )}
+          {!!title.track_count && (
+            <span className="absolute bottom-2 right-2 text-[10px] font-bold bg-black/75 text-white px-2 py-0.5 rounded-full">{title.track_count} songs</span>
+          )}
           {/* Hover overlay */}
           <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity
                           flex items-center justify-center">

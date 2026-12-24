@@ -55,7 +55,20 @@ def transcode_title(self, title_id: str, master_path: str, keep_live: bool = Fal
         hls_url = loop.run_until_complete(_run())
         return {"title_id": title_id, "hls_url": hls_url, "status": "complete"}
     except Exception as exc:
+        if self.request.retries >= self.max_retries:
+            loop.run_until_complete(_mark_stopped(title_id))
         raise self.retry(exc=exc, countdown=60)
+
+
+async def _mark_stopped(title_id: str):
+    """Out of tries on a video from BazzyBox: the dashboard then offers "Try again"."""
+    from sqlalchemy import update
+    from app.db.database import AsyncSessionLocal
+    from app.models.models import Title
+    from app.services.box_import import STOPPED
+    async with AsyncSessionLocal() as db:
+        await db.execute(update(Title).where(Title.id == title_id, Title.import_source.is_not(None)).values(import_state=STOPPED))
+        await db.commit()
 
 
 @celery_app.task(name="compute_algo_scores")
@@ -115,7 +128,8 @@ def requeue_stuck_classics():
     except RuntimeError:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-    titles = loop.run_until_complete(requeue_stuck())
+    from app.services.box_import import requeue_dropped
+    titles = loop.run_until_complete(requeue_stuck()) + loop.run_until_complete(requeue_dropped())
     if titles:
         print(f"requeued stuck classics: {', '.join(titles)}")
     return titles

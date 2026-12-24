@@ -84,6 +84,11 @@ export const api = {
     discover: (params: DiscoverParams) =>
       request<Title[]>(`/titles/discover?${new URLSearchParams(params as any)}`),
     get: (slug: string) => request<Title>(`/titles/${slug}`),
+    /** A show cut up by song: the show and its songs in set order */
+    collection: (showId: string) => request<ShowCollection>(`/titles/collections/${showId}`),
+    /** The videos in a BazzyBox link, for the publish form */
+    boxVideos: (url: string) => request<BoxVideo[]>("/titles/import/box/videos", { method: "POST", body: JSON.stringify({ url }) }),
+    retryImport: (id: string) => request<{ restarted: number }>(`/titles/${id}/import/retry`, { method: "POST" }),
     /** Alias so watch/[slug]/page.tsx can call api.titles.detail(slug) */
     detail: (slug: string) => request<Title>(`/titles/${slug}`),
     /** Signed playback link for a title stored in B2 (checks access) */
@@ -179,14 +184,23 @@ export interface Title {
   rent_credits: number; buy_credits: number; is_free: boolean;
   view_count: number; completion_rate: number; fan_vote_score: number; status: string;
   has_access?: boolean;
+  performer_name?: string | null; venue?: string | null; starts_at?: string | null;
+  /** A show cut up by song: how many songs */
+  track_count?: number | null;
+  /** A song: the show it's in, and its place in the set */
+  collection_id?: string | null; track_no?: number | null;
 }
+export interface ShowCollection { show: Title; tracks: Title[]; }
+export interface BoxVideo { index: number; name: string; size: number; title: string; iso: boolean; }
 export interface HomeRails { hero: Title[]; trending: Title[]; new_arrivals: Title[];
   documentary: Title[]; romance: Title[]; crime: Title[]; horror: Title[];
   new_releases: Title[]; fan_picks: Title[]; comedy: Title[]; vintage_tv: Title[]; classics: Title[];
   live_concerts?: Title[]; anime?: Title[]; }
 export interface BoxPublishIn { url: string; title: string; synopsis?: string; destination: "live_concerts" | "films";
   category?: string; performer_name?: string; venue?: string; show_date?: string;
-  rent_credits?: number; buy_credits?: number; is_free?: boolean; }
+  rent_credits?: number; buy_credits?: number; is_free?: boolean;
+  /** A show cut up by song, in set order */
+  songs?: { index: number; title: string }[]; first_song_free?: boolean; }
 export interface BoxPublishResult { title_id: string; slug: string; status: string; destination: "live_concerts" | "films"; category: string; }
 export interface SeriesSummary { show: string; name: string; years: string; blurb: string;
   episodes: number; seasons: number; poster_url: string | null; }
