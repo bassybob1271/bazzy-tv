@@ -80,6 +80,8 @@ class Settings(BaseSettings):
     BAZZY_STAFF_EMAILS: str = ""
     # The heat map hides any city with fewer listeners than this, so no one can be singled out.
     MUSIC_MAP_MIN_LISTENERS: int = 10
+    # Where new accounts and buying credits are off (app/core/regions.py). "EU" covers all its countries. Empty: open everywhere.
+    CLOSED_COUNTRIES: str = "EU,UK"
     # Before launch: true shows the waitlist in place of Bazzy Music sign-up (invited people still get in).
     MUSIC_WAITLIST_ONLY: bool = False
     # Extra sites artists may link to in fan messages, comma-separated (bazzy.tv and the big music sites always work).

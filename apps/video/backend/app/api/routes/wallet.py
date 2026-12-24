@@ -7,6 +7,7 @@ from sqlalchemy import select
 from pydantic import BaseModel
 from app.db.database import get_db
 from app.models.models import User, CreditTransaction
+from app.core.regions import open_here
 from app.core.security import get_current_user
 from app.services.credit_service import CreditService
 from app.services.money import num, usd
@@ -36,7 +37,7 @@ async def get_wallet(current_user: User = Depends(get_current_user)):
     }
 
 
-@router.post("/checkout")
+@router.post("/checkout", dependencies=[Depends(open_here)])
 async def create_checkout(
     req: CheckoutRequest,
     current_user: User = Depends(get_current_user),

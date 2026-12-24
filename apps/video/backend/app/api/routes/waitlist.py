@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.routes.music import is_staff
+from app.core.regions import open_here
 from app.core.config import settings
 from app.core.security import get_current_user
 from app.db.database import get_db
@@ -49,7 +50,7 @@ async def config():
     return {"waitlist_only": settings.MUSIC_WAITLIST_ONLY, "text_wording": TEXT_WORDING}
 
 
-@router.post("", status_code=202)
+@router.post("", status_code=202, dependencies=[Depends(open_here)])
 async def join(req: JoinIn, request: Request, db: AsyncSession = Depends(get_db)):
     """Always answers the same way, so it can't be used to find out who's on the list. Someone already on it
     stays as they were: a stranger can't change their number or tick texts for them."""
