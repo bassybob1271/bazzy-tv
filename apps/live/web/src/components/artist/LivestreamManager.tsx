@@ -326,7 +326,7 @@ function ShowForm({ show, onDone }: { show?: MyLivestream; onDone: () => void })
       </button>
       <p className="md:col-span-2 text-xs text-[#7A7F96]">
         {show
-          ? "The show's link and stream key stay the same. A new ticket price applies to tickets sold from now on."
+          ? "The show's link and stream key stay the same. A new ticket price applies to tickets sold from now on. After the show, its replay costs $5 at most."
           : "New shows are listed once an admin approves them. 80% of every ticket, after fees, goes to you."}
       </p>
     </form>

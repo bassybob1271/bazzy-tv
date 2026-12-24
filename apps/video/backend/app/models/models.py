@@ -274,6 +274,14 @@ class Title(Base):
         return None
 
     @property
+    def price_now(self) -> int:
+        """What 30 days of watching costs today. A streamed show drops to the replay price once it has ended
+        (its own lower price stays). Films, and shows published from BazzyBox, always cost what was set."""
+        from app.core.config import settings
+        price = self.rent_credits or 0
+        return min(price, settings.CREDITS_REPLAY_MAX) if self.live_state == LiveState.ENDED else price
+
+    @property
     def join_credits(self) -> int:
         """Price to join a show while it's on air: the same as its ticket."""
         return 0 if self.is_free or not self.is_show else (self.rent_credits or 0)

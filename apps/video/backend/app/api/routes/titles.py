@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, desc
-from pydantic import BaseModel
+from pydantic import AliasChoices, BaseModel, Field
 from datetime import datetime
 from typing import Dict, Optional, List
 from app.db.database import get_db
@@ -48,7 +48,8 @@ class TitleOut(BaseModel):
     poster_url: Optional[str]
     trailer_url: Optional[str]
     hls_manifest_url: Optional[str]
-    rent_credits: int
+    # What it costs today: an ended show's replay is cheaper than its ticket was (Title.price_now)
+    rent_credits: int = Field(validation_alias=AliasChoices("price_now", "rent_credits"))
     buy_credits: int
     is_free: bool
     view_count: int

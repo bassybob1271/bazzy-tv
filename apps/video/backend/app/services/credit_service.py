@@ -216,7 +216,7 @@ class CreditService:
             return False, existing
 
         credits_cost = cost if cost is not None else (
-            title.rent_credits if access_type == AccessType.RENT else title.buy_credits
+            title.price_now if access_type == AccessType.RENT else title.buy_credits
         )
         if credits_cost > 0 and user.credit_balance < credits_cost:
             raise HTTPException(402, f"Need {credits_cost} credits, have {num(user.credit_balance)}")

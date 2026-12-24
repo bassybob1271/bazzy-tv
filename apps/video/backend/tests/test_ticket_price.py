@@ -97,3 +97,27 @@ async def test_joining_late_costs_the_ticket_and_pays_the_artist():
     async with AsyncSessionLocal() as db:
         assert (await db.get(User, FAN)).credit_balance == 4000
     assert creator_share(1000) == 720
+
+
+async def test_the_replay_is_cheaper_once_the_show_has_ended():
+    other = str(uuid.uuid4())
+    async with AsyncSessionLocal() as db:
+        db.add(User(id=other, email="late@example.com", hashed_password="x", display_name="Late", credit_balance=5000))
+        await db.commit()
+    async with client(ADMIN) as c:
+        made = (await c.post("/api/v1/live/now", json={"title": "Encore", "is_free": False, "rent_credits": 1500})).json()
+    tid, slug = made["title_id"], made["slug"]
+    async with client(other) as c:
+        for state, price in ((LiveState.SCHEDULED, 1500), (LiveState.ON_AIR, 1500), (LiveState.ENDED, 500)):
+            await change(tid, live_state=state)
+            shown = await c.get(f"/api/v1/titles/{slug}")
+            assert shown.status_code == 200 and shown.json()["rent_credits"] == price, shown.text
+        r = await c.post(f"/api/v1/titles/{tid}/rent")
+        assert r.status_code == 200 and r.json()["charged"], r.text
+    async with AsyncSessionLocal() as db:
+        assert (await db.get(User, other)).credit_balance == 4500
+    assert (await stored(tid)).rent_credits == 1500      # the artist's own ticket price isn't touched
+    await change(tid, rent_credits=200)
+    assert (await stored(tid)).price_now == 200          # an older, cheaper show stays cheaper
+    await change(tid, live_state=None, rent_credits=2000)
+    assert (await stored(tid)).price_now == 2000         # not a streamed show: the price that was set

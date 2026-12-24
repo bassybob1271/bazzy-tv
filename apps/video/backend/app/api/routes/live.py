@@ -727,7 +727,7 @@ async def playback(
     if current_user is None:
         return await _anon_playback(t)
     if not t.is_free and not await credits_svc.active_access(db, current_user.id, title_id):
-        raise HTTPException(402, f"Ticket required ({t.rent_credits} credits)")
+        raise HTTPException(402, f"Ticket required ({t.price_now} credits)")
 
     if t.live_state == LiveState.ENDED or t.live_state is None:   # a replay, or a past show published from BazzyBox
         return {"live_state": "ended", "hls_url": _replay_url(t, current_user), "token": None,
