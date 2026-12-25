@@ -45,7 +45,7 @@ from app.db.database import AsyncSessionLocal, get_db
 from app.models.models import (ContentStatus, CreditTransaction, FilmmakerProfile, LiveState, MusicAccess,
                                MusicArtist, MusicListen, MusicMessage, MusicPlaylist, MusicPlaylistItem, MusicRelease, MusicReview, MusicTrack, MusicVideo,
                                SplitShare, SplitSheet, Title, TransactionType, User)
-from app.services import storage
+from app.services import song_tags, storage
 from app.services.credit_service import CreditService, creator_share
 from app.services.listening_copies import COPY_TYPE, ensure_copies, make_copies
 from app.services.splits import pay_sale, sheet_for
@@ -1272,6 +1272,7 @@ async def import_mazzy(req: MazzyIn, bg: BackgroundTasks, me: User = Depends(get
 
 async def _copy_mazzy(release_id: str, artist_id: str, base: str, token: str, rows: list[tuple[int, str, str]]):
     import httpx
+    from app.api.routes.music_catalog import fill_release, fill_song
     async with AsyncSessionLocal() as db:
         r = await db.get(MusicRelease, release_id)
         a = await db.get(MusicArtist, artist_id)
@@ -1310,6 +1311,9 @@ async def _copy_mazzy(release_id: str, artist_id: str, base: str, token: str, ro
                                           audio_type=_audio_type(ext), duration_sec=_duration(tmp),
                                           play_credits=settings.MUSIC_PLAY_CREDITS, buy_credits=settings.MUSIC_BUY_CREDITS,
                                           credits=[{"name": a.name, "role": "Primary artist"}])
+                        tags = song_tags.read((await asyncio.to_thread(song_tags.probe, tmp))["tags"])
+                        fill_song(t, tags)
+                        fill_release(r, tags)
                         await make_copies(t, tmp)
                         db.add(t)
                         await db.commit()

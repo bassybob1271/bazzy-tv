@@ -33,7 +33,10 @@ export default function Home() {
           <h1 className="text-4xl md:text-6xl font-black tracking-tight max-w-3xl bz-slide-up">
             Every credit. Every split. <span className="text-[#E8629A]">Paid the moment you press play.</span>
           </h1>
-          <p className="mt-5 max-w-2xl text-[#B9BDD0] md:text-lg bz-fade-in">
+          <p className="mt-5 max-w-3xl text-xl md:text-2xl font-bold leading-snug bz-fade-in">
+            Bring your catalog to Bazzy and earn from the first play. No 3 to 6 month wait.
+          </p>
+          <p className="mt-4 max-w-2xl text-[#B9BDD0] md:text-lg bz-fade-in">
             Artists release finished music with full credits, publishing and splits. Fans listen with their Bazzy wallet: 3 credits a
             song, replays free for a day, and the artist&apos;s share lands in their account right away. No subscription.
           </p>

@@ -82,6 +82,21 @@ earnings: spend them from the wallet, or cash out with Stripe Connect on Bazzy T
 the fraction of a cent stays in earnings until it adds up. Collaborators not on Bazzy get an email and their
 cut waits for them.
 
+## Bring your catalog
+
+Studio → Releases: drop in folders (or pick songs on a phone) and get draft releases back.
+- Files go up in 4 MB pieces (`PUT /music/catalog/uploads/{id}?offset=`), then `POST /music/catalog/songs` makes the song.
+  Unfinished uploads are cleared after a day.
+- The release comes from the title the artist typed, then the file's album tag, then its folder ("CD 1" folders join the
+  album above), then the song title. Title, track order, date, label, UPC, ISRC, ℗/©, credits and the cover are read from
+  the file with ffprobe (`app/services/song_tags.py`). A year with no day becomes January 1.
+- Only drafts are added to, never a published release. The same song (ISRC, or title and length) on a release of the same
+  name is skipped, so an import that stopped can simply be run again.
+- The artist must tick that they own the recordings; files tagged with another artist's name are pointed out.
+- **Credit the whole release** (`POST /music/releases/{id}/credits`) adds people, ℗/© and the master owner to every song
+  without changing anything already filled in. Publishing shares and splits stay song by song.
+- Not included: Spotify (it can't hand over audio), playlists, and songwriter lookup (MusicBrainz needs a commercial agreement).
+
 ## Pushing a release from Mazzy
 
 In BazzyBox, sequence the release as a Mazzy playlist with its cover, and turn on its share link. In the studio,

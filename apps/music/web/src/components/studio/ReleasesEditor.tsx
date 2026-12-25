@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ArtistPage, Release, SplitSheet } from "@/lib/api";
 import { fmtTime } from "@/store/usePlayer";
+import { CatalogImport } from "./CatalogImport";
+import { ReleaseCredits } from "./ReleaseCredits";
 import { TrackEditor } from "./TrackEditor";
 import { Btn, Card, Field, inputCls } from "./ui";
 
@@ -253,6 +255,8 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
         </div>
       </div>
 
+      <ReleaseCredits r={r} artistName={artistName} songOpen={!!open} onSaved={onChange} />
+
       <ol className="mt-6 divide-y divide-white/5 rounded-xl border border-white/8">
         {r.tracks.length > 0 && (
           <li className="px-3 py-2 text-[11px] text-[#7A7F96]">Click a song to fill in its codes, copyright, credits, publishing and splits.</li>
@@ -311,6 +315,7 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
 export function ReleasesEditor({ artist, sheets, onChange, fromMazzy, onSent }: { artist: ArtistPage; sheets: SplitSheet[]; onChange: () => void; fromMazzy?: FromMazzy | null; onSent?: () => void }) {
   return (
     <div className="space-y-6">
+      {!fromMazzy && <CatalogImport onDone={onChange} />}
       <NewRelease releases={artist.releases} onDone={onChange} fromMazzy={fromMazzy} onSent={onSent} />
       {artist.releases.map((r) => <div key={r.id} id={`release-${r.id}`} className="scroll-mt-24"><ReleaseCard key={`${r.id}-${r.tracks.length}-${r.status}`} r={r} sheets={sheets} artistName={artist.name} onChange={onChange} picked={artist.pick?.kind === "release" && artist.pick.id === r.id} /></div>)}
     </div>

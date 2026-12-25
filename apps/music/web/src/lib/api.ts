@@ -115,6 +115,29 @@ export const api = {
     addTrack: (releaseId: string, file: File, title = "") =>
       request<Track>(`/music/releases/${releaseId}/tracks`, { method: "POST", body: form({ file, title }) }),
     editTrack: (id: string, data: Partial<TrackEdit>) => request<Track & { split_sheet_id: string | null }>(`/music/tracks/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    /** Send a song file in pieces (one request can't be over 100 MB). Each answer says how much has arrived, so a
+        dropped connection carries on from there. */
+    catalogUpload: async (id: string, file: File, onSent: (bytes: number) => void) => {
+      const PIECE = 4 * 1024 * 1024;      // small, so slow home internet still gets each one through in time
+      let at = 0;
+      for (let misses = 0; at < file.size; ) {
+        try {
+          const r = await request<{ received: number }>(`/music/catalog/uploads/${id}?offset=${at}`, {
+            method: "PUT", body: file.slice(at, at + PIECE), headers: { "Content-Type": "application/octet-stream" } });
+          misses = r.received > at ? 0 : misses + 1;
+          at = r.received;
+          onSent(Math.min(at, file.size));
+          if (misses > 4) throw new ApiError("The upload got stuck. Try again.", 409, null);
+        } catch (e) {
+          if ((e instanceof ApiError && e.status < 500) || ++misses > 4) throw e;
+          await new Promise((ok) => setTimeout(ok, 1500 * misses));
+        }
+      }
+    },
+    catalogSong: (data: { upload_id: string; name: string; folder: string; size: number; release: string; kind: "auto" | "single"; rights: boolean }) =>
+      request<CatalogSong>("/music/catalog/songs", { method: "POST", body: JSON.stringify(data) }),
+    creditRelease: (id: string, data: { credits: CreditLine[]; p_line?: string; c_line?: string; master_owner?: string }) =>
+      request<Release>(`/music/releases/${id}/credits`, { method: "POST", body: JSON.stringify(data) }),
     deleteTrack: (id: string) => request<void>(`/music/tracks/${id}`, { method: "DELETE" }),
     importMazzy: (url: string, title: string, kind: string) =>
       request<{ release_id: string; status: string; songs: number }>("/music/import/mazzy", { method: "POST", body: JSON.stringify({ url, title, kind }) }),
@@ -412,6 +435,10 @@ export interface LibraryItem { track: Track; artist: ArtistCard; release: { id: 
 export interface ArtistIn {
   name: string; slug?: string; tagline: string; bio: string; hometown: string; genres: string[];
   socials: Record<string, string>; representation: Rep[]; is_published: boolean;
+}
+export interface CatalogSong {
+  status: "added" | "already_here"; release_id: string; release_title: string; track_id: string; title: string;
+  order: number | null; has_artwork: boolean; draft: boolean; tagged_artist: string | null;
 }
 export interface TrackEdit { title: string; isrc: string; iswc: string; p_line: string; c_line: string; explicit: boolean; play_credits: number; buy_credits: number; credits: CreditLine[]; publishing: PublishingLine[]; master: { owner: string; email?: string; percent: number }; publishing_share: number; }
 export interface SplitShareIn { email: string; name?: string; role: string; percent: number; }
