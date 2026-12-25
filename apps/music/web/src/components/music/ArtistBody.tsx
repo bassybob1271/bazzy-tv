@@ -136,7 +136,7 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
                 ) : "video" in pick && pick.video ? (
                   <div>
                     {pick.note && <p className="inline-block rounded-full bg-white text-black text-xs font-semibold px-3 py-1 mb-2">{pick.note}</p>}
-                    <VideoThumb video={pick.video} onClick={() => { setVideo(pick.video!); document.getElementById("videos")?.scrollIntoView({ behavior: "smooth" }); }} />
+                    <VideoThumb video={pick.video} onClick={() => { setVideo({ ...pick.video!, picked: true }); document.getElementById("videos")?.scrollIntoView({ behavior: "smooth" }); }} />
                   </div>
                 ) : null}
               </section>
@@ -191,7 +191,7 @@ export function ArtistBody({ a, card, onChange, sentinel }: { a: ArtistPage; car
             <div className="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
               <VideoStage video={video} />
               <div className="grid grid-cols-2 gap-3 max-h-[420px] overflow-y-auto pr-1">
-                {a.videos.map((v) => <VideoThumb key={v.id} video={v} active={video?.id === v.id} onClick={() => setVideo(v)} />)}
+                {a.videos.map((v) => <VideoThumb key={v.id} video={v} active={video?.id === v.id} onClick={() => setVideo({ ...v, picked: true })} />)}
               </div>
             </div>
           </section>
