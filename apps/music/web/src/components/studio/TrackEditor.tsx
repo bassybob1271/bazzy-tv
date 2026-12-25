@@ -7,7 +7,7 @@ import { useStudioAccess } from "./access";
 type PubRow = Omit<PublishingLine, "percent"> & { percent: number | "" };
 type ShareRow = Omit<SplitShareIn, "percent"> & { percent: number | "" };
 
-const ROLES = ["Primary artist", "Featured artist", "Vocals", "Background vocals", "Guitar", "Bass", "Drums", "Keys", "Piano",
+export const ROLES = ["Primary artist", "Featured artist", "Vocals", "Background vocals", "Guitar", "Bass", "Drums", "Keys", "Piano",
   "Synth", "Horns", "Trumpet", "Saxophone", "Trombone", "Tuba", "Strings", "Percussion", "Producer", "Co-producer",
   "Recording engineer", "Mix engineer", "Mastering engineer", "Songwriter", "Composer", "Lyricist", "Arranger"];
 const PROS = ["ASCAP", "BMI", "SESAC", "GMR", "SOCAN", "PRS", "APRA AMCOS", "GEMA", "SACEM", "JASRAC"];

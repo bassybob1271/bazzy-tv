@@ -58,6 +58,15 @@ export default function Home() {
           </blockquote>
           <figcaption className="mt-6 text-sm uppercase tracking-[0.2em] text-[#B9BDD0]">— An artist on Bazzy Music</figcaption>
         </figure>
+        {/* Bazzy's own line, so it sits outside the artist's quote */}
+        <div className="max-w-6xl mx-auto px-4 md:px-8 pb-14 md:pb-20 -mt-4 md:-mt-8 flex flex-col items-start gap-6">
+          <p className="text-2xl md:text-4xl font-black tracking-tight leading-snug">
+            Bring your catalog to Bazzy and earn from the first play. <span className="text-[#E8629A] md:block">No 3 to 6 month wait.</span>
+          </p>
+          <Link href={isAuthenticated ? "/studio" : "/auth/register?redirect=/studio"} className="rounded-full bg-[#E8629A] px-6 py-3 text-sm font-bold text-black hover:bg-[#F27DB0]">
+            Bring your catalog
+          </Link>
+        </div>
       </section>
 
       <div className="max-w-6xl mx-auto px-4 md:px-8 space-y-16">
