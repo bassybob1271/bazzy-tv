@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { createLocalVideoTrack, LocalVideoTrack, Room } from "livekit-client";
 import type { Meeting } from "@/lib/api";
+import { canFlipCamera, Facing, facingOf } from "@/lib/camera";
 import { copyText } from "@/lib/share";
 import { fromNow, meetingWhen } from "@/lib/invite";
 import { googleCalendarUrl, icsUrl } from "@/lib/calendar";
 
-export interface JoinChoices { name: string; mic: boolean; cam: boolean; micId?: string; camId?: string }
+export interface JoinChoices { name: string; mic: boolean; cam: boolean; micId?: string; camId?: string; camFacing?: Facing }
 
 /** The lobby: check your camera and mic, pick devices, and (as a guest) say who you are. */
 export function PreJoin({
@@ -26,6 +27,9 @@ export function PreJoin({
   const [cams, setCams] = useState<MediaDeviceInfo[]>([]);
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
   const [camId, setCamId] = useState<string>();
+  const [camFacing, setCamFacing] = useState<Facing>();   // set by the flip button, instead of a camera picked by name
+  const [showing, setShowing] = useState<Facing>("user");
+  const [canFlip, setCanFlip] = useState(false);
   const [micId, setMicId] = useState<string>();
   const [camError, setCamError] = useState("");
   const [idCopied, setIdCopied] = useState(false);
@@ -38,11 +42,13 @@ export function PreJoin({
       trackRef.current = null;
       if (!cam) return;
       try {
-        const t = await createLocalVideoTrack({ deviceId: camId, resolution: { width: 1280, height: 720 } });
+        const t = await createLocalVideoTrack({ deviceId: camId, facingMode: camFacing, resolution: { width: 1280, height: 720 } });
         if (cancelled) { t.stop(); return; }
         trackRef.current = t;
         if (videoRef.current) t.attach(videoRef.current);
         setCamError("");
+        setShowing(facingOf(t));
+        canFlipCamera().then((can) => { if (!cancelled) setCanFlip(can); });
         const [v, a] = await Promise.all([Room.getLocalDevices("videoinput"), Room.getLocalDevices("audioinput")]);
         if (!cancelled) { setCams(v); setMics(a); }
       } catch (e: any) {
@@ -60,7 +66,7 @@ export function PreJoin({
       }
     })();
     return () => { cancelled = true; };
-  }, [cam, camId]);
+  }, [cam, camId, camFacing]);
 
   useEffect(() => () => { trackRef.current?.stop(); }, []);
 
@@ -68,7 +74,7 @@ export function PreJoin({
     e.preventDefault();
     trackRef.current?.stop();
     trackRef.current = null;
-    onJoin({ name: name.trim(), mic, cam, micId, camId });
+    onJoin({ name: name.trim(), mic, cam, micId, camId, camFacing });
   };
 
   const guestBlocked = !signedIn && !meeting.guests_allowed;
@@ -101,7 +107,7 @@ export function PreJoin({
         <div>
           <div className="relative aspect-video rounded-2xl overflow-hidden bg-[#111118] ring-1 ring-white/10">
             {cam && !camError ? (
-              <video ref={videoRef} autoPlay playsInline muted className="absolute inset-0 w-full h-full object-cover -scale-x-100" />
+              <video ref={videoRef} autoPlay playsInline muted className={`absolute inset-0 w-full h-full object-cover ${showing === "user" ? "-scale-x-100" : ""}`} />
             ) : (
               <div className="absolute inset-0 grid place-items-center text-sm text-[#B9BDD0] px-6 text-center">
                 {camError || "Camera is off"}
@@ -114,11 +120,16 @@ export function PreJoin({
               <button type="button" onClick={() => setCam((v) => !v)}
                 className={`w-12 h-12 rounded-full grid place-items-center text-lg ${cam ? "bg-white/15 hover:bg-white/25" : "bg-[#E05252]"}`}
                 aria-label={cam ? "Turn camera off" : "Turn camera on"}>{cam ? "🎥" : "🚫"}</button>
+              {canFlip && cam && !camError && (
+                <button type="button" onClick={() => { setCamId(undefined); setCamFacing(showing === "user" ? "environment" : "user"); }}
+                  className="w-12 h-12 rounded-full grid place-items-center text-lg bg-white/15 hover:bg-white/25"
+                  aria-label="Flip camera" title="Flip camera">🔄</button>
+              )}
             </div>
           </div>
           {(cams.length > 0 || mics.length > 0) && (
             <div className="grid sm:grid-cols-2 gap-3 mt-4">
-              <select className={sel} value={camId ?? ""} onChange={(e) => setCamId(e.target.value || undefined)} aria-label="Camera">
+              <select className={sel} value={camId ?? ""} onChange={(e) => { setCamFacing(undefined); setCamId(e.target.value || undefined); }} aria-label="Camera">
                 <option value="">Default camera</option>
                 {cams.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || "Camera"}</option>)}
               </select>

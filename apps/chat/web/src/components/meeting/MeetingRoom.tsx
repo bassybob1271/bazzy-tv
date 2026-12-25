@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AudioPresets, DisconnectReason, LocalParticipant, Participant, RemoteParticipant, RemoteTrack,
+  AudioPresets, DisconnectReason, LocalAudioTrack, LocalParticipant, LocalVideoTrack, Participant, RemoteParticipant, RemoteTrack,
   Room, RoomEvent, Track, VideoPresets,
 } from "livekit-client";
 import { api, JoinPass, Meeting } from "@/lib/api";
+import { canFlipCamera, flipCamera } from "@/lib/camera";
 import { copyText } from "@/lib/share";
 import { shareMeeting } from "@/lib/invite";
 import { Tile, initials, hue, isHost } from "./Tile";
@@ -21,6 +22,18 @@ const dec = new TextDecoder();
 // Normal calls: the browser's echo/noise filters on. Music mode: off, full-band stereo, no packet-saving tricks.
 const VOICE = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 const MUSIC = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 };
+
+/** Turns the call filters on or off without reopening the microphone. False if this browser didn't really
+ *  do it (some accept the change and ignore it, or leave the mic silent), so the caller can reopen it instead. */
+async function setMicFilters(mic: MediaStreamTrack, filters: typeof VOICE): Promise<boolean> {
+  try {
+    await mic.applyConstraints(filters);
+    await new Promise((r) => setTimeout(r, 300));
+    return mic.readyState === "live" && !mic.muted && mic.getSettings().echoCancellation === filters.echoCancellation;
+  } catch {
+    return false;
+  }
+}
 
 function useClock(since: number) {
   const [now, setNow] = useState(Date.now());
@@ -90,6 +103,9 @@ export function MeetingRoom({
   const timeUp = useRef(false);
   timeUp.current = !!time && !time.unlimited && left === 0;
   const [addTime, setAddTime] = useState(false);
+  const [canFlip, setCanFlip] = useState(false);
+  const [flipping, setFlipping] = useState(false);
+  const switchingMusic = useRef(false);
 
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(""), 3500); };
 
@@ -98,7 +114,7 @@ export function MeetingRoom({
     const r = new Room({
       adaptiveStream: true,
       dynacast: true,
-      videoCaptureDefaults: { deviceId: choices.camId, resolution: VideoPresets.h720.resolution },
+      videoCaptureDefaults: { deviceId: choices.camId, facingMode: choices.camFacing, resolution: VideoPresets.h720.resolution },
       audioCaptureDefaults: { deviceId: choices.micId, ...VOICE },
       publishDefaults: { simulcast: true, videoCodec: "vp8" },
     });
@@ -211,6 +227,18 @@ export function MeetingRoom({
     await lp.setCameraEnabled(!lp.isCameraEnabled).catch(() => flash("Camera blocked: allow it in your browser"));
     bump();
   };
+  const camOn = !!lp?.isCameraEnabled;
+  useEffect(() => {
+    if (camOn) canFlipCamera().then(setCanFlip);   // cameras are only listed once one is allowed
+  }, [camOn]);
+  const flip = async () => {
+    const track = lp?.getTrackPublication(Track.Source.Camera)?.track;
+    if (flipping || !(track instanceof LocalVideoTrack)) return;
+    setFlipping(true);
+    await flipCamera(track).catch(() => flash("Couldn't switch cameras. Another app may be using one."));
+    setFlipping(false);
+    bump();
+  };
   const toggleShare = async () => {
     if (!lp) return;
     if (sharer && sharer !== lp) return flash(`${sharer.name} is sharing. Ask them to stop first.`);
@@ -220,18 +248,33 @@ export function MeetingRoom({
     bump();
   };
   const toggleMusic = async () => {
-    if (!lp) return;
+    if (!lp || switchingMusic.current) return;
+    switchingMusic.current = true;
     const next = !musicMode;
+    const filters = next ? MUSIC : VOICE;
+    const publish = next
+      ? { audioPreset: AudioPresets.musicHighQualityStereo, dtx: false, red: false, forceStereo: true }
+      : { dtx: true, red: true };
     const wasOn = lp.isMicrophoneEnabled;
-    const pub = lp.getTrackPublication(Track.Source.Microphone);
-    if (pub?.track) await lp.unpublishTrack(pub.track);
-    await lp.setMicrophoneEnabled(true,
-      { deviceId: choices.micId, ...(next ? MUSIC : VOICE) },
-      next ? { audioPreset: AudioPresets.musicHighQualityStereo, dtx: false, red: false, forceStereo: true } : { dtx: true, red: true },
-    ).catch(() => {});
-    if (!wasOn) await lp.setMicrophoneEnabled(false);
-    setMusicMode(next);
-    flash(next ? "Music mode on: no noise filtering, full-band stereo. Use headphones." : "Music mode off");
+    const track = lp.getTrackPublication(Track.Source.Microphone)?.track;
+    try {
+      // Phones: reopening the mic makes the system pause music playing in another app (Tidal, Spotify),
+      // so change the filters on the open mic and send it again.
+      if (track instanceof LocalAudioTrack && navigator.maxTouchPoints > 0 && (await setMicFilters(track.mediaStreamTrack, filters))) {
+        await lp.unpublishTrack(track, false);
+        await lp.publishTrack(track, { source: Track.Source.Microphone, ...publish });
+      } else {
+        if (track) await lp.unpublishTrack(track);
+        await lp.setMicrophoneEnabled(true, { deviceId: choices.micId, ...filters }, publish);
+        if (!wasOn) await lp.setMicrophoneEnabled(false);
+      }
+      setMusicMode(next);
+      flash(next ? "Music mode on: no noise filtering, full-band stereo. Use headphones." : "Music mode off");
+    } catch {
+      flash("Couldn't switch music mode. Check your microphone, then try again.");
+    } finally {
+      switchingMusic.current = false;
+    }
     bump();
   };
   const toggleHand = () => {
@@ -419,7 +462,8 @@ export function MeetingRoom({
       {/* Controls */}
       <div className="flex-none px-3 py-3 md:py-4 border-t border-white/5 flex items-center justify-center gap-2 md:gap-4 flex-wrap">
         <CtrlButton on={!!lp?.isMicrophoneEnabled} label={lp?.isMicrophoneEnabled ? "Mute" : "Unmute"} icon={lp?.isMicrophoneEnabled ? "🎙" : "🔇"} onClick={toggleMic} disabled={!lp} />
-        <CtrlButton on={!!lp?.isCameraEnabled} label={lp?.isCameraEnabled ? "Stop video" : "Start video"} icon={lp?.isCameraEnabled ? "🎥" : "🚫"} onClick={toggleCam} disabled={!lp} />
+        <CtrlButton on={!!lp?.isCameraEnabled} label={lp?.isCameraEnabled ? "Stop video" : "Start video"} icon={lp?.isCameraEnabled ? "🎥" : "🚫"} onClick={toggleCam} disabled={!lp || flipping} />
+        {canFlip && <CtrlButton label="Flip camera" icon="🔄" onClick={flip} disabled={!camOn || flipping} />}
         <CtrlButton active={!!lp?.isScreenShareEnabled} label={lp?.isScreenShareEnabled ? "Stop sharing" : "Share screen"} icon="🖥" onClick={toggleShare} disabled={!lp} />
         <CtrlButton active={musicMode} label="Music mode" icon="🎚" onClick={toggleMusic} disabled={!lp} />
         <CtrlButton active={!!(lp && hands[lp.identity])} label="Raise hand" icon="✋" onClick={toggleHand} disabled={!lp} />
