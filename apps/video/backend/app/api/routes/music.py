@@ -379,9 +379,15 @@ def live_url(t: Title) -> str:
     return f"{settings.LIVE_SITE_URL.rstrip('/')}/watch/{t.slug}"
 
 
+def live_poster(t: Title) -> str | None:
+    """Show posters are saved as paths on Bazzy Live ("/posters/x.jpg"); other sites need the full address."""
+    p = t.poster_url
+    return f"{settings.LIVE_SITE_URL.rstrip('/')}{p}" if p and p.startswith("/") and not p.startswith("//") else p
+
+
 def show_out(t: Title) -> dict:
     return {"id": f"live-{t.id}", "title": t.title, "kind": "concert", "source": "bazzy_live",
-            "url": live_url(t), "thumbnail": t.poster_url, "performer": t.performer_name, "venue": t.venue,
+            "url": live_url(t), "thumbnail": live_poster(t), "performer": t.performer_name, "venue": t.venue,
             "starts_at": t.starts_at.isoformat() if t.starts_at else None,
             "live_state": t.live_state.value if t.live_state else None,
             "preview_hls_url": t.preview_hls_url if t.live_state == LiveState.ON_AIR else None,
