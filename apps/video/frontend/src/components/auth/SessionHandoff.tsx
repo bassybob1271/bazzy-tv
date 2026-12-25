@@ -20,19 +20,19 @@ export function SessionHandoff() {
   const { hydrated, isAuthenticated } = useStore();
   const path = usePathname();
   useEffect(() => {
-    if (!hydrated || isAuthenticated || path.startsWith("/auth/")) return;
+    if (!hydrated || isAuthenticated || path.startsWith("/auth/") || path.startsWith("/oauth/")) return;   // those pages ask by themselves
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get("sso") === "none") {
-        sessionStorage.setItem(TRIED, "1");
+        sessionStorage.setItem(TRIED, String(Date.now()));
         url.searchParams.delete("sso");
         window.history.replaceState(null, "", url.pathname + url.search + url.hash);
         return;
       }
-      if (sessionStorage.getItem(TRIED)) return;
+      if (Date.now() - Number(sessionStorage.getItem(TRIED) || 0) < 60_000) return;   // asked just now: never loop
       const marker = document.cookie.match(/(?:^|;\s*)bazzy_member=(video|live|box|chat|music)\b/)?.[1];
       if (!marker) return;
-      sessionStorage.setItem(TRIED, "1");
+      sessionStorage.setItem(TRIED, String(Date.now()));
       const next = url.pathname + url.search;
       const peer = marker === "chat" ? CHAT_URL : marker === "music" ? MUSIC_URL : LIVE_URL;
       window.location.replace(`${peer}/auth/handoff?to=${SELF}&next=${encodeURIComponent(next)}`);

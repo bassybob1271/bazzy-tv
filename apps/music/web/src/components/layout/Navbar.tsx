@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useMenuLock } from "@/lib/useMenuLock";
 import { useStore } from "@/store/useStore";
 import { api } from "@/lib/api";
+import { BazzyApps } from "./BazzyApps";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -87,7 +88,7 @@ export function Navbar() {
         scrolled || menuOpen ? "bg-[#07070A]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
       }`}
     >
-      <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-3 xl:gap-6">
+      <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-1.5 sm:gap-3 xl:gap-6">
         {/* Bazzy logo: back to the bazzy.tv home page, on every page of every app */}
         {/* On phones and tablets the logo opens the menu with the other Bazzy apps instead. */}
         <a
@@ -206,12 +207,12 @@ export function Navbar() {
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <Link href="/auth/login" className="text-sm text-[#B9BDD0] hover:text-white transition-colors px-3 py-1.5">
+            <Link href="/auth/login" className="hidden sm:block text-sm text-[#B9BDD0] hover:text-white transition-colors px-3 py-1.5 whitespace-nowrap">
               Sign in
             </Link>
             <Link
               href="/auth/register"
-              className="text-sm px-4 py-1.5 rounded-full bg-[#E8629A] text-black font-semibold hover:bg-[#F27DB0] transition-colors"
+              className="text-sm px-3 sm:px-4 py-1.5 rounded-full bg-[#E8629A] text-black font-semibold hover:bg-[#F27DB0] transition-colors"
             >
               Join
             </Link>
@@ -229,9 +230,12 @@ export function Navbar() {
 
       {menuOpen && (
         <div className="lg:hidden bg-[#07070A] border-t border-white/5 px-4 pb-28 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain">
-          <a href={HOME_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
-            Bazzy home
-          </a>
+          <BazzyApps here="music" />
+          {!isAuthenticated && (
+            <Link href="/auth/login" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
+              Sign in
+            </Link>
+          )}
           {NAV_LINKS.map((l) => (
             <Link
               key={l.href}
@@ -244,11 +248,6 @@ export function Navbar() {
                 <span className="ml-1.5 inline-grid place-items-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#5B9BFF] text-black text-[10px] font-bold align-middle">{unread > 99 ? "99+" : unread}</span>
               )}
             </Link>
-          ))}
-          {SISTER_SITES.map((s) => (
-            <a key={s.label} href={s.href} className="block py-2.5 text-sm text-[#B9BDD0] hover:text-white border-b border-white/5">
-              {s.label} <span className="text-[#7A7F96]">· {s.hint}</span>
-            </a>
           ))}
           <a href={ABOUT_URL} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
             About

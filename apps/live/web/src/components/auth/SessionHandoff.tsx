@@ -23,15 +23,15 @@ export function SessionHandoff() {
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get("sso") === "none") {
-        sessionStorage.setItem(TRIED, "1");
+        sessionStorage.setItem(TRIED, String(Date.now()));
         url.searchParams.delete("sso");
         window.history.replaceState(null, "", url.pathname + url.search + url.hash);
         return;
       }
-      if (sessionStorage.getItem(TRIED)) return;
+      if (Date.now() - Number(sessionStorage.getItem(TRIED) || 0) < 60_000) return;   // asked just now: never loop
       const marker = document.cookie.match(/(?:^|;\s*)bazzy_member=(video|live|box|chat|music)\b/)?.[1];
       if (!marker) return;
-      sessionStorage.setItem(TRIED, "1");
+      sessionStorage.setItem(TRIED, String(Date.now()));
       const next = url.pathname + url.search;
       // signed in on the twin address (live.bazzy.tv ⇄ switcher.bazzy.tv)? ask it; otherwise ask Bazzy TV
       const host = window.location.hostname;

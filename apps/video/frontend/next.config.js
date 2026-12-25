@@ -13,6 +13,8 @@ const nextConfig = {
   },
   async rewrites() {
     return [
+      // show posters saved as "/posters/x.jpg" live on Bazzy Live
+      { source: "/posters/:path*", destination: `${process.env.NEXT_PUBLIC_BAZZY_LIVE_URL || "https://live.bazzy.tv"}/posters/:path*` },
       // keep a trailing slash (FastAPI routes like /api/v1/wallet/ need it)
       { source: "/api/:path*/", destination: `${API_INTERNAL_URL}/api/:path*/` },
       { source: "/api/:path*", destination: `${API_INTERNAL_URL}/api/:path*` },

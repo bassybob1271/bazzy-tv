@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useStore } from "@/store/useStore";
+import { BazzyApps } from "./BazzyApps";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -171,7 +172,7 @@ export function Navbar() {
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <Link href="/auth/login" className="text-sm text-[#B9BDD0] hover:text-white transition-colors px-3 py-1.5">
+            <Link href="/auth/login" className="hidden sm:block text-sm text-[#B9BDD0] hover:text-white transition-colors px-3 py-1.5 whitespace-nowrap">
               Sign in
             </Link>
             <Link
@@ -210,6 +211,12 @@ export function Navbar() {
               className="w-full bg-white/8 border border-white/10 rounded-lg px-4 py-2 text-sm text-white placeholder-[#7A7F96] focus:outline-none focus:border-[#3DCC7E]"
             />
           </form>
+          <BazzyApps here="live" />
+          {!isAuthenticated && (
+            <Link href="/auth/login" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
+              Sign in
+            </Link>
+          )}
           {/* Browse: Home, Discover and the show types as small chips instead of a long list */}
           <div className="flex flex-wrap gap-2 py-3 border-b border-white/5">
             {NAV_LINKS.map((l) => (
@@ -253,15 +260,6 @@ export function Navbar() {
               </a>
             </>
           )}
-          {SISTER_SITES.map((s) => (
-            <a
-              key={s.label}
-              href={s.href}
-              className="block py-2.5 text-sm text-[#B9BDD0] hover:text-white border-b border-white/5"
-            >
-              {s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label}
-            </a>
-          ))}
           {isAuthenticated && wallet && (
             <div className={`pt-3 text-sm font-mono ${creditColor}`}>
               ◈ {creditBalance.toLocaleString()} credits
