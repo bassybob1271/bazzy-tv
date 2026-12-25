@@ -28,6 +28,8 @@ async def send(to: str, subject: str, text: str, html: str | None = None) -> boo
     msg = EmailMessage()
     msg["From"] = settings.EMAIL_FROM
     msg["To"] = to
+    if settings.EMAIL_REPLY_TO:
+        msg["Reply-To"] = settings.EMAIL_REPLY_TO
     msg["Subject"] = subject
     msg.set_content(text)
     if html:

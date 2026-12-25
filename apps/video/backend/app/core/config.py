@@ -164,6 +164,7 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
     EMAIL_FROM: str = "Bazzy TV <hello@bazzy.tv>"
+    EMAIL_REPLY_TO: str = "hello@bazzy.tv"      # where replies go: the sender is a no-reply address
     EMAIL_VERIFY_TTL_HOURS: int = 72
 
     # Sign in with Google (Google Cloud console → OAuth client ID, type "Web application").

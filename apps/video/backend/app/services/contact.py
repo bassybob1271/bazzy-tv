@@ -49,11 +49,12 @@ async def change_mobile(db: AsyncSession, user: User, mobile: Optional[str]) -> 
 
 async def send_welcome(user: User):
     """Once per member, when their email is confirmed (or they join with Google/Apple)."""
-    url = settings.MUSIC_SITE_URL.rstrip("/")
-    head = "Welcome to Bazzy, where the artist always comes first."
-    body = "You just joined the revolution. Every listen pays the people who made the music, the moment you press play."
-    await mailer.send(user.email, "Welcome to Bazzy. You just joined the revolution.", f"{head}\n\n{body}\n\nStart listening: {url}",
-                      mailer.button_html(head, body, "Start listening", html.escape(url)))
+    url = "https://bazzy.tv"
+    head = "Welcome to the revolution."
+    body = ("You're now part of Bazzy, where the artist always comes first. Watch films on Bazzy TV, catch concerts "
+            "on Bazzy Live, and hear new music on Bazzy Music, all with one account.")
+    await mailer.send(user.email, "Welcome to the revolution", f"{head}\n\n{body}\n\nExplore Bazzy: {url}",
+                      mailer.button_html(head, body, "Explore Bazzy", html.escape(url)))
 
 
 async def waitlist_invite(db: AsyncSession, token: Optional[str], email: str) -> Optional[WaitlistEntry]:

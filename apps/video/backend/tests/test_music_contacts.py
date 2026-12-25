@@ -238,6 +238,7 @@ async def test_sign_up_with_optional_mobile_then_welcome():
         for _ in range(2):
             assert (await c.post("/api/v1/auth/verify-email", json={"token": token})).status_code == 200
     assert len([m for m in mailer.OUTBOX if "revolution" in m["Subject"]]) == 1      # once
+    assert [m["Reply-To"] for m in mailer.OUTBOX if "revolution" in m["Subject"]] == ["hello@bazzy.tv"]   # not the no-reply sender
 
 
 async def test_google_sign_up_is_asked_for_a_mobile_once():
