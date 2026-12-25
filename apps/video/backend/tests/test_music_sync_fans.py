@@ -38,6 +38,14 @@ BATON_ROUGE = {"cf-ipcity": "Baton Rouge", "cf-region": "Louisiana", "cf-ipcount
 NYC = {"cf-ipcity": "Brooklyn", "cf-region": "New York", "cf-ipcountry": "US", "cf-iplatitude": "40.65", "cf-iplongitude": "-73.95"}
 
 
+async def own_songs(c, rid):
+    """Answer "who wrote these songs" so the release can go out."""
+    from app.api.routes.music import SONGWRITING_TERMS
+    songs = next(r for r in (await c.get("/api/v1/music/me")).json()["artist"]["releases"] if r["id"] == rid)["tracks"]
+    r = await c.put(f"/api/v1/music/releases/{rid}/songwriting", json={"track_ids": [t["id"] for t in songs], "answer": "own", "terms": SONGWRITING_TERMS})
+    assert r.status_code == 200, r.text
+
+
 @pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
 async def setup():
     async with engine.begin() as conn:
@@ -87,6 +95,7 @@ async def test_setup_song():
         rid = (await c.post("/api/v1/music/releases", json={"title": "Do Whatcha Wanna", "kind": "single"})).json()["id"]
         t = (await c.post(f"/api/v1/music/releases/{rid}/tracks", files={"file": ("Do Whatcha Wanna.wav", wav(), "audio/wav")})).json()
         await c.post(f"/api/v1/music/releases/{rid}/artwork", files={"file": ("c.png", PNG, "image/png")})
+        await own_songs(c, rid)
         assert (await c.post(f"/api/v1/music/releases/{rid}/publish")).json()["status"] == "published"
         state["track"] = t["id"]
         assert t["sync_ready"] is False and "master owner" in t["sync_missing"]

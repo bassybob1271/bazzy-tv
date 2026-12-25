@@ -24,13 +24,13 @@ import sys
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
 from app.core.config import settings
 from app.core.security import verify_password
 from app.db.database import AsyncSessionLocal
 from app.lock_demo import DEMO_PASSWORD, STAFF
-from app.models.models import (ContentAccess, CreditTransaction, FilmmakerEarning, FilmmakerProfile, MusicAccess,
+from app.models.models import (ContentAccess, CreditTransaction, FilmmakerEarning, FilmmakerProfile, MusicAccess, MusicLabelEarning,
                                MusicSyncDeal, MusicTourPledge, MusicTourPresale, MusicTrack, Payout, SplitPayment,
                                TransactionType, User)
 from app.services.demo_people import is_demo
@@ -95,6 +95,9 @@ async def clean(db) -> dict:
         if not is_demo(p.email):
             out["held_cuts"] += mc(p.credits)
             p.credits = 0
+
+    # Label and artist statements list the same pretend sales
+    await db.execute(delete(MusicLabelEarning))
 
     out["payouts"] = (await db.execute(update(Payout).where(Payout.status != "test").values(status="test"))).rowcount
     await db.flush()

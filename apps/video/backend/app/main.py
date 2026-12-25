@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.db.database import engine, Base
 from app.seed import seed_demo_catalog
 from app.seed_live import seed_live_shows, hide_placeholder_replays
-from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_catalog, music_sync, music_fans, music_vip, music_team, music_invites, music_contacts, waitlist, sponsors, prizes, box_publish, team
+from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_catalog, music_labels, music_sync, music_fans, music_vip, music_team, music_invites, music_contacts, waitlist, sponsors, prizes, box_publish, team
 import structlog, os
 
 logger = structlog.get_logger()
@@ -91,6 +91,12 @@ async def lifespan(app: FastAPI):
                   END IF;
                   IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'music_tracks') THEN
                     ALTER TABLE music_tracks ADD COLUMN IF NOT EXISTS master JSON;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema()
+                                   AND table_name = 'music_tracks' AND column_name = 'songwriting') THEN
+                      ALTER TABLE music_tracks ADD COLUMN songwriting JSON;
+                      UPDATE music_tracks t SET songwriting = '{"answer": "earlier"}' FROM music_releases r
+                        WHERE r.id = t.release_id AND r.status = 'published';
+                    END IF;
                     ALTER TABLE music_tracks ADD COLUMN IF NOT EXISTS listen_key VARCHAR(500);
                     ALTER TABLE music_tracks ADD COLUMN IF NOT EXISTS preview_key VARCHAR(500);
                     ALTER TABLE music_access ADD COLUMN IF NOT EXISTS terms_version VARCHAR(20);
@@ -106,6 +112,7 @@ async def lifespan(app: FastAPI):
                     CREATE INDEX IF NOT EXISTS ix_music_messages_blast_id ON music_messages (blast_id);
                   END IF;
                   IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'music_artists') THEN
+                    ALTER TABLE music_artists ALTER COLUMN user_id DROP NOT NULL;
                     ALTER TABLE music_artists ADD COLUMN IF NOT EXISTS vip_paused BOOLEAN NOT NULL DEFAULT false;
                     ALTER TABLE music_artists ADD COLUMN IF NOT EXISTS messages_paused_at TIMESTAMPTZ;
                     ALTER TABLE music_artists ADD COLUMN IF NOT EXISTS messages_cleared_at TIMESTAMPTZ;
@@ -171,13 +178,17 @@ app = FastAPI(
 
 @app.middleware("http")
 async def acting_artist(request, call_next):
-    """Bazzy Music: which artist a team member is working for (their slug), from the X-Bazzy-Artist header."""
+    """Bazzy Music: which artist a team member is working for (their slug), from the X-Bazzy-Artist header, and
+    which label they're doing it for, from X-Bazzy-Label."""
     from app.api.routes.music import acting_artist_slug
+    from app.services.labels import acting_label
+    lab = acting_label.set((request.headers.get("x-bazzy-label") or "").strip()[:36] or None)
     tok = acting_artist_slug.set((request.headers.get("x-bazzy-artist") or "").strip()[:120] or None)
     try:
         return await call_next(request)
     finally:
         acting_artist_slug.reset(tok)
+        acting_label.reset(lab)
 
 
 app.add_middleware(
@@ -207,6 +218,7 @@ app.include_router(vault.router,      prefix="/api/v1")
 app.include_router(team.router,       prefix="/api/v1")
 app.include_router(music.router,      prefix="/api/v1")
 app.include_router(music_catalog.router, prefix="/api/v1")
+app.include_router(music_labels.router, prefix="/api/v1")
 app.include_router(music_sync.router, prefix="/api/v1")
 app.include_router(music_fans.router, prefix="/api/v1")
 app.include_router(music_vip.router,  prefix="/api/v1")

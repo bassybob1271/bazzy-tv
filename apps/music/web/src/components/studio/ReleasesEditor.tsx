@@ -4,7 +4,10 @@ import { api, ArtistPage, Release, SplitSheet } from "@/lib/api";
 import { fmtTime } from "@/store/usePlayer";
 import { CatalogImport } from "./CatalogImport";
 import { ReleaseCredits } from "./ReleaseCredits";
+import { allOwned, ownStatement, SongwriterCheck } from "./SongwriterCheck";
+import { SONGWRITING_TERMS } from "@/lib/terms";
 import { TrackEditor } from "./TrackEditor";
+import { useStudioAccess } from "./access";
 import { Btn, Card, Field, inputCls } from "./ui";
 
 const BOX = process.env.NEXT_PUBLIC_BAZZYBOX_URL ?? "https://box.bazzy.tv";
@@ -84,7 +87,7 @@ function NewRelease({ releases, onDone, fromMazzy, onSent }: { releases: Release
         setSongs([]);
         setArt(null);
         setMsg(failed.length ? `Release created, but some files didn't upload. Add them again below. ${failed.join(" · ")}`
-          : "Release created as a draft, so only you can see it. Add artwork below, then press Release it to put it on your page.");
+          : "Release created as a draft, so only you can see it. Add artwork and say who wrote the songs below, then press Release it.");
       }
       setTitle("");
       setLink("");
@@ -187,6 +190,10 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
   const [meta, setMeta] = useState({ title: r.title, release_date: r.release_date ?? "", label: r.label ?? "", upc: r.upc ?? "", description: r.description ?? "" });
   const [msg, setMsg] = useState("");
 
+  const published = r.status === "published";
+  const access = useStudioAccess();
+  const isLabel = access === "label";
+
   async function run(fn: () => Promise<any>) {
     setMsg("");
     try { await fn(); onChange(); } catch (e: any) { setMsg(e.message); }
@@ -195,9 +202,11 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
   async function addFiles(files: FileList | null) {
     if (!files?.length) return;
     const list = byName(files);
+    // This release is already out, so new songs would be too: ask before they go up
+    if (published && !confirm(`"${r.title}" is out, so ${list.length === 1 ? "this song goes" : "these songs go"} live right away. OK means this is true of ${list.length === 1 ? "it" : "every one"}:\n\n${ownStatement(artistName, access === "owner")}`)) return;
     setUploading(list.length);
     for (const f of list) {
-      try { await api.music.addTrack(r.id, f); } catch (e: any) { setMsg(`${f.name}: ${e.message}`); }
+      try { await api.music.addTrack(r.id, f, "", published ? SONGWRITING_TERMS : ""); } catch (e: any) { setMsg(`${f.name}: ${e.message}`); }
       setUploading((n) => n - 1);
     }
     onChange();
@@ -211,21 +220,23 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
     run(() => api.music.editRelease(r.id, { track_order: ids }));
   }
 
-  const published = r.status === "published";
+  const held = !isLabel && !!r.label_release;                          // the label releases it, takes it down and adds songs
   return (
     <Card
       title={r.title}
       sub={`${r.kind === "ep" ? "EP" : r.kind} · ${r.tracks.length} songs · ${r.status === "importing" ? "importing from Mazzy…" : r.status}`}
       right={
         <div className="flex gap-2">
-          {published && (picked
+          {published && !isLabel && (picked
             ? <Btn kind="ghost" title="Shown as the Artist pick on your page. Click to unpin." onClick={() => run(() => api.music.setPick({}))}>📌 Artist pick ✓</Btn>
             : <Btn kind="ghost" title="Pin this as the Artist pick on your page" onClick={() => {
                 const note = prompt("A short note for your pick (optional), e.g. \"New album out now\"", "") ?? null;
                 if (note !== null) run(() => api.music.setPick({ kind: "release", id: r.id, note }));
               }}>📌 Pin as pick</Btn>)}
-          {published ? <Btn kind="ghost" onClick={() => run(() => api.music.publish(r.id, false))}>Unpublish</Btn>
-            : <Btn onClick={() => run(() => api.music.publish(r.id, true))} disabled={r.status === "importing"}>Release it</Btn>}
+          {held ? <span className="self-center rounded-full bg-[#5B9BFF]/15 px-3 py-1 text-xs font-semibold text-[#8FBBFF]">Released by {r.label_release}</span>
+            : published ? <Btn kind="ghost" onClick={() => run(() => api.music.publish(r.id, false))}>Unpublish</Btn>
+            : <Btn onClick={() => run(() => api.music.publish(r.id, true))} disabled={r.status === "importing" || (r.tracks.length > 0 && !allOwned(r))}
+                   title={r.tracks.length > 0 && !allOwned(r) ? "First say who wrote each song, below" : undefined}>Release it</Btn>}
         </div>
       }
     >
@@ -250,12 +261,14 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
           <Field label="About this release"><textarea className={`${inputCls} min-h-[70px]`} value={meta.description} onChange={(e) => setMeta({ ...meta, description: e.target.value })} /></Field>
           <div className="flex gap-2">
             <Btn kind="ghost" onClick={() => run(() => api.music.editRelease(r.id, meta))}>Save details</Btn>
-            {!published && <Btn kind="danger" onClick={() => confirm(`Delete "${r.title}"?`) && run(() => api.music.deleteRelease(r.id))}>Delete</Btn>}
+            {!published && !held && <Btn kind="danger" onClick={() => confirm(`Delete "${r.title}"?`) && run(() => api.music.deleteRelease(r.id))}>Delete</Btn>}
           </div>
         </div>
       </div>
 
       <ReleaseCredits r={r} artistName={artistName} songOpen={!!open} onSaved={onChange} />
+
+      <SongwriterCheck r={r} artistName={artistName} onSaved={onChange} />
 
       <ol className="mt-6 divide-y divide-white/5 rounded-xl border border-white/8">
         {r.tracks.length > 0 && (
@@ -287,7 +300,7 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
               </span>
               <span className="w-11 text-right text-xs font-mono text-[#7A7F96]">{fmtTime(t.duration_sec)}</span>
               <span className="text-[#B9BDD0] text-xs w-4 text-center">{isOpen ? "▴" : "▾"}</span>
-              {!published && (
+              {!published && !held && (
                 <button onClick={(e) => { e.stopPropagation(); if (confirm(`Remove "${t.title}"?`)) run(() => api.music.deleteTrack(t.id)); }}
                         aria-label="Remove song" className="text-[#7A7F96] hover:text-[#FF8C8C] px-1">✕</button>
               )}
@@ -299,24 +312,24 @@ function ReleaseCard({ r, sheets, artistName, onChange, picked = false }: { r: R
           </li>
           );
         })}
-        <li className="px-3 py-3">
+        {!held && <li className="px-3 py-3">
           <label className="text-sm text-[#E8629A] cursor-pointer hover:underline">
             {uploading ? `Uploading… ${uploading} left` : "+ Add songs (WAV, FLAC, AIFF, MP3, M4A)"}
             <input type="file" multiple accept={AUDIO} className="hidden" disabled={!!uploading}
                    onChange={(e) => addFiles(e.target.files)} />
           </label>
-        </li>
+        </li>}
       </ol>
       {msg && <p className="mt-3 text-sm text-[#FF8C8C]">{msg}</p>}
     </Card>
   );
 }
 
-export function ReleasesEditor({ artist, sheets, onChange, fromMazzy, onSent }: { artist: ArtistPage; sheets: SplitSheet[]; onChange: () => void; fromMazzy?: FromMazzy | null; onSent?: () => void }) {
+export function ReleasesEditor({ artist, sheets, onChange, fromMazzy, onSent, canAdd = true }: { artist: ArtistPage; sheets: SplitSheet[]; onChange: () => void; fromMazzy?: FromMazzy | null; onSent?: () => void; canAdd?: boolean }) {
   return (
     <div className="space-y-6">
-      {!fromMazzy && <CatalogImport onDone={onChange} />}
-      <NewRelease releases={artist.releases} onDone={onChange} fromMazzy={fromMazzy} onSent={onSent} />
+      {!fromMazzy && canAdd && <CatalogImport onDone={onChange} />}
+      {canAdd && <NewRelease releases={artist.releases} onDone={onChange} fromMazzy={fromMazzy} onSent={onSent} />}
       {artist.releases.map((r) => <div key={r.id} id={`release-${r.id}`} className="scroll-mt-24"><ReleaseCard key={`${r.id}-${r.tracks.length}-${r.status}`} r={r} sheets={sheets} artistName={artist.name} onChange={onChange} picked={artist.pick?.kind === "release" && artist.pick.id === r.id} /></div>)}
     </div>
   );

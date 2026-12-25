@@ -16,10 +16,15 @@ export class ApiError extends Error {
   }
 }
 
+/** Set only by the label pages: which label, and which of its artists, the next requests are for. Kept in memory, so
+ *  leaving those pages (or reloading) always goes back to being yourself. */
+let actingLabel: { label: string; artist?: string } | null = null;
+export const workAsLabel = (label: string | null, artist?: string) => { actingLabel = label ? { label, artist } : null; };
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = typeof window !== "undefined" ? localStorage.getItem("bm_token") : null;
   // A team member working for an artist: which one (their slug), picked in the studio
-  const actingFor = typeof window !== "undefined" ? localStorage.getItem("bm_artist") : null;
+  const actingFor = actingLabel ? actingLabel.artist : typeof window !== "undefined" ? localStorage.getItem("bm_artist") : null;
   const isForm = typeof FormData !== "undefined" && init?.body instanceof FormData;
   const res = await fetch(`${BASE}${path}`, {
     ...init,
@@ -27,6 +32,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...(isForm ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(actingFor ? { "X-Bazzy-Artist": actingFor } : {}),
+      ...(actingLabel ? { "X-Bazzy-Label": actingLabel.label } : {}),
       ...(init?.headers ?? {}),
     },
   });
@@ -100,7 +106,7 @@ export const api = {
     library: () => request<LibraryItem[]>("/music/library"),
 
     // Artist studio
-    role: () => request<{ industry: boolean; artist_slug: string | null; teams: TeamOf[]; staff: boolean; demo?: boolean }>("/music/me/role"),
+    role: () => request<{ industry: boolean; artist_slug: string | null; teams: TeamOf[]; staff: boolean; demo?: boolean; label?: boolean }>("/music/me/role"),
     studio: () => request<{ artist: ArtistPage | null; suggested_name?: string; earned_credits?: number; access: TeamAccess | null; teams: TeamOf[]; staff?: boolean; demo?: boolean }>("/music/me"),
     saveArtist: (data: ArtistIn) => request<{ artist: ArtistPage }>("/music/me", { method: "PUT", body: JSON.stringify(data) }),
     artistImage: (which: "photo" | "banner", file: File) =>
@@ -112,8 +118,11 @@ export const api = {
     deleteRelease: (id: string) => request<void>(`/music/releases/${id}`, { method: "DELETE" }),
     artwork: (id: string, file: File) => request<{ artwork_url: string }>(`/music/releases/${id}/artwork`, { method: "POST", body: form({ file }) }),
     publish: (id: string, on = true) => request<{ status: string; artist_published: boolean }>(`/music/releases/${id}/publish?on=${on}`, { method: "POST" }),
-    addTrack: (releaseId: string, file: File, title = "") =>
-      request<Track>(`/music/releases/${releaseId}/tracks`, { method: "POST", body: form({ file, title }) }),
+    addTrack: (releaseId: string, file: File, title = "", songwriting = "") =>
+      request<Track>(`/music/releases/${releaseId}/tracks`, { method: "POST", body: form({ file, title, songwriting }) }),
+    /** Who wrote these songs. Only fully owned songs can be released; "others" also takes a released one down. */
+    songwriting: (releaseId: string, track_ids: string[], answer: "own" | "others", terms: string) =>
+      request<{ status: string; taken_down: boolean }>(`/music/releases/${releaseId}/songwriting`, { method: "PUT", body: JSON.stringify({ track_ids, answer, terms }) }),
     editTrack: (id: string, data: Partial<TrackEdit>) => request<Track & { split_sheet_id: string | null }>(`/music/tracks/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     /** Send a song file in pieces (one request can't be over 100 MB). Each answer says how much has arrived, so a
         dropped connection carries on from there. */
@@ -311,6 +320,28 @@ export const api = {
     platformLive: () => request<PlatformLive>("/music/team/platform/live"),
   },
 
+  // ── Labels and distributors ───────────────────────────────────────────────
+  labels: {
+    me: () => request<LabelHome>("/music/labels/me"),
+    apply: (data: { name: string; kind: LabelKind; website: string; about: string }) => request<LabelInfo>("/music/labels", { method: "POST", body: JSON.stringify(data) }),
+    find: (q: string) => request<FoundArtist[]>(`/music/labels/artists?q=${encodeURIComponent(q)}`),
+    covers: (artistId: string) => request<Coverable[]>(`/music/labels/artists/${artistId}/covers`),
+    offer: (data: DealOffer) => request<LabelDeal>("/music/labels/deals", { method: "POST", body: JSON.stringify(data) }),
+    withdraw: (id: string) => request<{ status: string }>(`/music/labels/deals/${id}/withdraw`, { method: "POST" }),
+    end: (id: string, music: "artist" | "down") => request<{ status: string; taken_down: number }>(`/music/labels/deals/${id}/end`, { method: "POST", body: JSON.stringify({ music }) }),
+    music: (artistId: string) => request<LabelMusic>(`/music/labels/artists/${artistId}/music`),
+    statement: (month: string) => request<LabelStatement>(`/music/labels/statement?month=${month}`),
+    addStaff: (data: { email: string; name: string; access: string }) => request<LabelStaff>("/music/labels/staff", { method: "POST", body: JSON.stringify(data) }),
+    removeStaff: (id: string) => request<void>(`/music/labels/staff/${id}`, { method: "DELETE" }),
+    // the artist's side
+    offers: () => request<{ email: string; confirmed: boolean; deals: ArtistDeal[] }>("/music/labels/offers"),
+    answer: (id: string, yes: boolean) => request<{ status: string; page_public?: boolean }>(`/music/labels/offers/${id}/${yes ? "accept" : "decline"}`, { method: "POST" }),
+    myStatement: (month: string) => request<LabelStatement>(`/music/labels/offers/statement?month=${month}`),
+    // Bazzy's team
+    review: () => request<LabelReview[]>("/music/labels/review"),
+    decide: (id: string, status: "approved" | "declined" | "suspended") => request<LabelInfo>(`/music/labels/review/${id}`, { method: "POST", body: JSON.stringify({ status }) }),
+  },
+
   // ── Split sheets (shared with Bazzy TV and Bazzy Live) ────────────────────
   splits: {
     mine: () => request<SplitSheet[]>("/splits"),
@@ -399,7 +430,9 @@ export interface Track {
   master: MasterRights; sync_ready: boolean;
   instant?: InstantTierKey[];          // instant licenses on sale for this song
   // artist only
+  songwriting?: { answer: "own" | "others" | "earlier"; side?: "artist" | "label" } | null;
   sync_missing?: string[]; publishing_share?: number; publishers_paid?: boolean;
+  deal?: { label: string; kind: LabelKind; label_percent: number; artist_percent: number };   // under a label deal: the money terms are fixed
 }
 export type InstantTierKey = "campaign" | "indie_film";
 export interface LicenseCheck {
@@ -415,6 +448,7 @@ export interface InstantTier {
 export interface Release {
   id: string; title: string; kind: string; release_date: string | null; description?: string | null; label?: string | null; upc?: string | null;
   status: string; artwork_url: string | null; tracks: Track[]; track_count: number; artist?: ArtistCard;
+  label_release?: string | null;   // artist only: the label this release belongs to
 }
 export interface Review { id: string; release_id: string | null; outlet: string; author?: string; headline?: string; excerpt?: string; url?: string; rating?: string; published_on?: string | null; }
 export interface Rep { role: string; name: string; company?: string; email?: string; phone?: string; territory?: string; }
@@ -531,7 +565,33 @@ export interface VipStage {
 }
 
 // ── Team ───────────────────────────────────────────────────────────────────
-export type TeamAccess = "owner" | "full" | "shows" | "sync" | "staff" | "demo";
+export type TeamAccess = "owner" | "full" | "shows" | "sync" | "staff" | "demo" | "label";
+
+// ── Labels and distributors ────────────────────────────────────────────────
+export type LabelKind = "label" | "distributor";
+export type DealScope = "label" | "release" | "track";
+export interface LabelInfo { id: string; name: string; kind: LabelKind; website: string; about: string; status: "pending" | "approved" | "declined" | "suspended"; access?: "owner" | "admin" | "catalog" | "accounting"; }
+export interface LabelTerms { label_percent: number; artist_percent: number; publishing_percent: number; }
+export interface LabelDeal extends LabelTerms {
+  id: string; scope: DealScope; scope_id: string | null; covers: string; status: "offered" | "active" | "declined" | "withdrawn" | "ended"; note: string;
+  existing: { id: string; title: string }[]; before: LabelTerms | null; created_at: string | null; answered_at: string | null; ended_at: string | null;
+}
+export interface ArtistDeal extends LabelDeal { label: { name: string; kind: LabelKind; website: string }; artist_name: string; new_page: boolean; joins_page: string | null; }
+export interface RosterRow {
+  artist: ArtistCard & { id: string }; joined: boolean; email: string; deals: LabelDeal[]; active: boolean; can_add: boolean;
+  releases: number; label_credits: number; artist_credits: number;
+}
+export interface LabelStaff { id: string; email: string; name: string; access: string; joined: boolean; }
+export interface LabelHome { label: LabelInfo | null; labels: { id: string; name: string }[]; roster: RosterRow[]; staff: LabelStaff[]; name: string; }
+export interface Coverable { id: string; title: string; ours: boolean; tracks: { id: string; title: string }[]; }
+export interface FoundArtist extends ArtistCard { id: string; releases: Coverable[]; }
+export interface LabelMusic extends ArtistPage { public: boolean; joined: boolean; }
+export interface DealOffer { artist_id?: string; name?: string; email?: string; scope: DealScope; scope_id?: string; existing?: string[]; label_percent: number; publishing_percent: number; note?: string; }
+export interface LabelStatement {
+  month: string; label_credits: number; artist_credits: number; waiting_credits?: number;
+  lines: { artist: string; release: string; song: string; plays: number; sales: number; licenses: number; label_credits: number; artist_credits: number }[];
+}
+export interface LabelReview extends LabelInfo { owner: { name: string | null; email: string }; artists: number; created_at: string | null; }
 export interface TeamOf { artist: ArtistCard; role: string; access: TeamAccess; access_label: string; }
 export interface TeamMember { id: string; email: string; name: string | null; role: string; access: "full" | "shows" | "sync"; access_label: string; status: "invited" | "active"; }
 export interface PlatformData {

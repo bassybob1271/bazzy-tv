@@ -4,6 +4,7 @@ import { api, PlatformData } from "@/lib/api";
 import { Card } from "./ui";
 import dynamic from "next/dynamic";
 import { WaitlistCard } from "./WaitlistCard";
+import { LabelReviewCard } from "@/components/label/LabelReviewCard";
 
 const SponsorsAdmin = dynamic(() => import("@/components/sponsors/SponsorsAdmin").then((m) => m.SponsorsAdmin), { ssr: false });
 const PlatformMap = dynamic(() => import("./PlatformMap").then((m) => m.PlatformMap), {
@@ -63,6 +64,7 @@ export function PlatformOverview({ onOpen, demoLogin = false, demoArtists = [] }
           </table>
         </div>
       </Card>
+      <LabelReviewCard />
       <WaitlistCard />
       <SponsorsAdmin />
     </div>

@@ -27,6 +27,14 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 ARTIST, OTHER, PRODUCER = (str(uuid.uuid4()) for _ in range(3))
 
 
+async def own_songs(c, rid):
+    """Answer "who wrote these songs" so the release can go out."""
+    from app.api.routes.music import SONGWRITING_TERMS
+    songs = next(r for r in (await c.get("/api/v1/music/me")).json()["artist"]["releases"] if r["id"] == rid)["tracks"]
+    r = await c.put(f"/api/v1/music/releases/{rid}/songwriting", json={"track_ids": [t["id"] for t in songs], "answer": "own", "terms": SONGWRITING_TERMS})
+    assert r.status_code == 200, r.text
+
+
 @pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
 async def setup():
     async with engine.begin() as conn:
@@ -128,6 +136,7 @@ async def test_again_skips_and_never_adds_to_a_published_release():
         rid = again.json()["release_id"]
         art = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=blue:size=300x300", "-frames:v", "1", "-f", "mjpeg", "-"], capture_output=True, check=True).stdout
         assert (await c.post(f"/api/v1/music/releases/{rid}/artwork", files={"file": ("cover.jpg", art, "image/jpeg")})).status_code == 200
+        await own_songs(c, rid)
         assert (await c.post(f"/api/v1/music/releases/{rid}/publish")).status_code == 200
         new = (await send(c, song(), "05 - Fog.wav", "Porch Songs")).json()
         assert new["status"] == "added" and new["release_id"] != rid and new["draft"]

@@ -29,6 +29,14 @@ ARTIST, KIRA, MO, RANDO, SUPER = (str(uuid.uuid4()) for _ in range(5))
 state: dict = {}
 
 
+async def own_songs(c, rid):
+    """Answer "who wrote these songs" so the release can go out."""
+    from app.api.routes.music import SONGWRITING_TERMS
+    songs = next(r for r in (await c.get("/api/v1/music/me")).json()["artist"]["releases"] if r["id"] == rid)["tracks"]
+    r = await c.put(f"/api/v1/music/releases/{rid}/songwriting", json={"track_ids": [t["id"] for t in songs], "answer": "own", "terms": SONGWRITING_TERMS})
+    assert r.status_code == 200, r.text
+
+
 @pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
 async def setup():
     async with engine.begin() as conn:
@@ -62,6 +70,7 @@ async def test_setup():
         rid = (await c.post("/api/v1/music/releases", json={"title": "Green Balloon", "kind": "album"})).json()["id"]
         t = (await c.post(f"/api/v1/music/releases/{rid}/tracks", files={"file": ("Spaceship.wav", wav(), "audio/wav")})).json()
         await c.post(f"/api/v1/music/releases/{rid}/artwork", files={"file": ("c.png", PNG, "image/png")})
+        await own_songs(c, rid)
         await c.post(f"/api/v1/music/releases/{rid}/publish")
         state["track"], state["artist_id"] = t["id"], (await c.get("/api/v1/music/me")).json()["artist"]["id"]
 

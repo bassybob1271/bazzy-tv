@@ -36,6 +36,16 @@ ARTIST, FAN, POOR, PRODUCER = (str(uuid.uuid4()) for _ in range(4))
 state: dict = {}
 
 
+from app.api.routes.music import SONGWRITING_TERMS
+
+
+async def own_songs(c, rid):
+    """Answer "who wrote these songs" so the release can go out."""
+    songs = next(r for r in (await c.get("/api/v1/music/me")).json()["artist"]["releases"] if r["id"] == rid)["tracks"]
+    r = await c.put(f"/api/v1/music/releases/{rid}/songwriting", json={"track_ids": [t["id"] for t in songs], "answer": "own", "terms": SONGWRITING_TERMS})
+    assert r.status_code == 200, r.text
+
+
 @pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
 async def setup():
     async with engine.begin() as conn:
@@ -134,6 +144,7 @@ async def test_release_tracks_and_publish():
         bad = await c.patch(f"/api/v1/music/tracks/{t['id']}", json={"publishing": [
             {"publisher": "A", "percent": 60}, {"publisher": "B", "percent": 60}]})
         assert bad.status_code == 400
+        await own_songs(c, rid)
         assert (await c.post(f"/api/v1/music/releases/{rid}/publish")).json()["status"] == "published"
 
 
@@ -525,7 +536,7 @@ async def test_fans_never_get_the_master(tmp_path):
                                     capture_output=True, text=True, check=True).stdout)
 
     async with client(ARTIST) as c:
-        t = (await c.post(f"/api/v1/music/releases/{state['release']}/tracks", files={"file": ("Long One.wav", wav(45), "audio/wav")})).json()
+        t = (await c.post(f"/api/v1/music/releases/{state['release']}/tracks", data={"songwriting": SONGWRITING_TERMS}, files={"file": ("Long One.wav", wav(45), "audio/wav")})).json()
         assert "listen_key" not in t and "preview_key" not in t
         mine = (await c.post(f"/api/v1/music/tracks/{t['id']}/play")).json()
         assert (await c.get(mine["url"])).content[:4] == b"RIFF"      # the artist hears their own master

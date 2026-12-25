@@ -77,9 +77,10 @@ export function Navbar() {
 
   // Admin is for industry (accounts with an artist page); fans don't see it. Checked once per sign-in.
   const [industry, setIndustry] = useState(false);
+  const [label, setLabel] = useState(false);   // owns or works for a label
   useEffect(() => {
-    if (!isAuthenticated) { setIndustry(false); return; }
-    api.music.role().then((r) => setIndustry(r.industry)).catch(() => setIndustry(false));
+    if (!isAuthenticated) { setIndustry(false); setLabel(false); return; }
+    api.music.role().then((r) => { setIndustry(r.industry); setLabel(!!r.label); }).catch(() => setIndustry(false));
   }, [isAuthenticated]);
 
   return (
@@ -138,6 +139,13 @@ export function Navbar() {
                     pathname === "/studio" ? "text-white bg-white/10" : "text-[#B9BDD0] hover:text-white hover:bg-white/5"}`}>
               {ADMIN.label}
             </a>
+          )}
+          {label && (
+            <Link href="/label"
+                  className={`px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap transition-colors ${
+                    pathname === "/label" ? "text-white bg-white/10" : "text-[#B9BDD0] hover:text-white hover:bg-white/5"}`}>
+              Label
+            </Link>
           )}
         </nav>
 
@@ -263,6 +271,11 @@ export function Navbar() {
               <Link href="/studio" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
                 Artist studio
               </Link>
+              {label && (
+                <Link href="/label" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
+                  Label <span className="text-[#7A7F96] font-normal">· roster, music, statements</span>
+                </Link>
+              )}
               <Link href="/wallet" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-mono text-[#F5C842] border-b border-white/5">
                 ◈ {wallet ? creditBalance.toLocaleString() : "…"} credits
               </Link>
