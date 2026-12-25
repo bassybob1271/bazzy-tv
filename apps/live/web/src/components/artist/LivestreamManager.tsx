@@ -420,9 +420,10 @@ export function LivestreamManager() {
         <div className="space-y-3">
           {shows.map((s) => (
             <div key={s.id} className="p-5 rounded-xl bg-[#111118] border border-white/8">
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-white truncate">{s.title}</p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                {/* Its own line: sharing a row with the buttons squeezed the title down to a few letters */}
+                <div className="basis-full min-w-0">
+                  <p className="font-semibold text-white break-words">{s.title}</p>
                   <p className="text-xs text-[#7A7F96]">
                     {showTime(s.starts_at)}{s.status !== "live" && ` · ${s.status === "review" ? "awaiting approval" : s.status === "takedown" ? "removed from the site" : s.status}`}
                   </p>
