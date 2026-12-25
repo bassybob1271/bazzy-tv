@@ -179,10 +179,11 @@ export function CatalogImport({ onDone }: { onDone: () => void }) {
       {!busy && !groups.length && !result && (
         <details className="mt-4 text-sm text-[#D6D8E2]">
           <summary className="cursor-pointer text-[#E8629A]">Is your music on Spotify or Apple Music?</summary>
-          <p className="mt-2">They only have copies, so get your original files from where you first uploaded them:</p>
+          <p className="mt-2">They can&apos;t hand your songs back, but it works with any distributor. Get your original files from one of these:</p>
           <ul className="mt-2 list-disc pl-5 space-y-1.5">
-            <li><b>DistroKid:</b> open the album and use the download button next to each song. For releases you took down, go to distrokid.com/vault.</li>
-            <li><b>Another distributor:</b> look for a download button on the release page, or ask their support for your files and ISRC codes.</li>
+            <li><b>Any distributor</b> (DistroKid, TuneCore, CD Baby, UnitedMasters and the rest): sign in, open the release and look for a download button. If there isn&apos;t one, ask their support for your original files and ISRC codes.</li>
+            <li><b>On DistroKid:</b> the download button is next to each song on the album page. For releases you took down, go to distrokid.com/vault.</li>
+            <li><b>Your studio or engineer:</b> the finished masters they sent you work too.</li>
             <li><b>Dropbox or Google Drive:</b> download the folder to your computer, then drop it here.</li>
             <li><b>BazzyBox:</b> make a Mazzy playlist and use From Mazzy below.</li>
           </ul>
