@@ -220,7 +220,8 @@ async def link_or_create(db: AsyncSession, provider: str, sub: str, email: str |
             raise HTTPException(451, NOT_OPEN)
         if site == "music" and settings.MUSIC_WAITLIST_ONLY:
             from app.services.contact import was_invited
-            if not await was_invited(db, email):
+            from app.services.labels import label_invited
+            if not await was_invited(db, email) and not await label_invited(db, email):
                 raise HTTPException(403, "Bazzy Music isn't open yet. Join the waitlist and we'll send you an invite.")
         user = User(
             email=email,

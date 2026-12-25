@@ -12,6 +12,7 @@ import { TeamEditor } from "@/components/studio/TeamEditor";
 import { PlatformOverview } from "@/components/studio/PlatformOverview";
 import { StudioAccess } from "@/components/studio/access";
 import { CreditMatches } from "@/components/studio/CreditMatches";
+import { LabelOffers } from "@/components/label/LabelOffers";
 import { CreditInvites } from "@/components/studio/CreditInvites";
 import { Backdrop, Hero, PhotoBackdrop } from "@/components/music/Hero";
 import dynamic from "next/dynamic";
@@ -33,6 +34,7 @@ const ALLOWED: Record<TeamAccess, Tab[]> = {
   sync: ["fans"],
   staff: ["fans", "contacts", "vip", "releases", "profile", "press"],
   demo: ["fans", "contacts"],
+  label: [],   // labels work from /label
 };
 
 /** BazzyBox's "Send to Bazzy Music" opens /studio?mazzy=<share link>&title=…&kind=single|ep|album. */
@@ -167,7 +169,10 @@ export default function Studio() {
           </>
         )
       ) : !artist ? (
-        <ProfileEditor artist={null} suggested={suggested} cfg={cfg} onSaved={load} />
+        <>
+          <LabelOffers brief onAnswered={load} />
+          <ProfileEditor artist={null} suggested={suggested} cfg={cfg} onSaved={load} />
+        </>
       ) : (
         <>
           <div className="flex gap-2 mb-6 border-b border-white/8 overflow-x-auto" role="tablist">
@@ -178,6 +183,7 @@ export default function Studio() {
               </button>
             ))}
           </div>
+          {tab === "releases" && access === "owner" && <LabelOffers brief onAnswered={load} />}
           {tab === "releases" && <CreditMatches onLinked={load} />}
           {tab === "releases" && <CreditInvites onLinked={load} />}
           {tab === "releases" && <ReleasesEditor key={fromMazzy?.link ?? "new"} artist={artist} sheets={sheets} onChange={load} fromMazzy={fromMazzy} onSent={sent} />}

@@ -521,7 +521,8 @@ class MusicArtist(Base):
     __tablename__ = "music_artists"
 
     id             = Column(String(36), primary_key=True, default=gen_uuid)
-    user_id        = Column(String(36), ForeignKey("users.id"), nullable=False, unique=True, index=True)
+    # Empty only on a page a label prepared for an artist who hasn't accepted yet: drafts, never public, never paid
+    user_id        = Column(String(36), ForeignKey("users.id"), nullable=True, unique=True, index=True)
     name           = Column(String(200), nullable=False)
     slug           = Column(String(120), nullable=False, unique=True, index=True)
     tagline        = Column(String(300))
@@ -596,6 +597,9 @@ class MusicTrack(Base):
     # creator share: 1500 = 15%); the rest is the master side, paid by the song's split sheet. Only taken when
     # every publisher has an email to be paid at; a song the artist wrote and publishes keeps it all anyway.
     pub_share_bp  = Column(Integer, nullable=False, default=1500, server_default="1500")
+    # Who wrote it, answered before a release can go out: {"answer": "own" | "others" | "earlier", "side": "artist" | "label",
+    # "by", "at", "terms"}. Only "own" can be released; "earlier" was already out when the question was added.
+    songwriting   = Column(JSON)
     plays         = Column(BigInteger, nullable=False, default=0)
     # Fees and the 80% creator share are worked out on the running total and paid to the millicredit the
     # moment a fan plays (a 3-credit listen pays 2.16), so nothing is lost to rounding over time.
@@ -1016,6 +1020,94 @@ class MusicTeamMember(Base):
     user_id    = Column(String(36), ForeignKey("users.id"), index=True)
     status     = Column(String(10), nullable=False, default="invited")    # invited | active
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicLabel(Base):
+    """A label or distributor on Bazzy Music. Someone applies, Bazzy checks they are who they say, and then they
+    can offer deals to artists. Its share of every sale goes to the owner's Bazzy earnings."""
+    __tablename__ = "music_labels"
+
+    id          = Column(String(36), primary_key=True, default=gen_uuid)
+    owner_id    = Column(String(36), ForeignKey("users.id"), nullable=False, unique=True, index=True)
+    name        = Column(String(200), nullable=False)
+    kind        = Column(String(12), nullable=False, default="label")       # label | distributor
+    website     = Column(String(500))
+    about       = Column(Text)                                              # what they told us when applying
+    status      = Column(String(12), nullable=False, default="pending")     # pending | approved | declined | suspended
+    reviewed_by = Column(String(36), ForeignKey("users.id"))
+    reviewed_at = Column(DateTime(timezone=True))
+    created_at  = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicLabelMember(Base):
+    """Someone who works at the label. access: admin (all but the staff list), catalog (the music) or accounting
+    (statements only). Invited by email, linked when they sign in with that email confirmed."""
+    __tablename__ = "music_label_members"
+    __table_args__ = (UniqueConstraint("label_id", "email", name="uq_music_label_member"),)
+
+    id         = Column(String(36), primary_key=True, default=gen_uuid)
+    label_id   = Column(String(36), ForeignKey("music_labels.id", ondelete="CASCADE"), nullable=False, index=True)
+    email      = Column(String(255), nullable=False, index=True)
+    name       = Column(String(200))
+    access     = Column(String(12), nullable=False, default="catalog")
+    user_id    = Column(String(36), ForeignKey("users.id"), index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicLabelDeal(Base):
+    """The split between a label and an artist. Nothing is paid by it until the artist accepts, and new terms are a
+    new row that replaces the old one when they're accepted. scope: label (everything the label releases for them),
+    release or track."""
+    __tablename__ = "music_label_deals"
+
+    id           = Column(String(36), primary_key=True, default=gen_uuid)
+    label_id     = Column(String(36), ForeignKey("music_labels.id"), nullable=False, index=True)
+    artist_id    = Column(String(36), ForeignKey("music_artists.id", ondelete="CASCADE"), nullable=False, index=True)
+    email        = Column(String(255), index=True)                           # who may claim a page the label prepared
+    scope        = Column(String(10), nullable=False, default="label")
+    scope_id     = Column(String(36), index=True)                           # the release or song
+    existing     = Column(JSON, default=list)                               # scope label: releases already on their page to bring in
+    label_bp     = Column(Integer, nullable=False)                          # of what's left after publishing: 5000 = 50%
+    pub_bp       = Column(Integer, nullable=False, default=1500)            # paid to the song's publishers first
+    note         = Column(Text)
+    status       = Column(String(10), nullable=False, default="offered")    # offered | active | declined | withdrawn | ended
+    replaces_id  = Column(String(36), ForeignKey("music_label_deals.id"))
+    offered_by   = Column(String(36), ForeignKey("users.id"))
+    answered_by  = Column(String(36), ForeignKey("users.id"))
+    answered_at  = Column(DateTime(timezone=True))
+    ended_at     = Column(DateTime(timezone=True))
+    created_at   = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicLabelRelease(Base):
+    """A release that belongs to a label: one it added, or one the artist agreed to bring in."""
+    __tablename__ = "music_label_releases"
+
+    release_id = Column(String(36), ForeignKey("music_releases.id", ondelete="CASCADE"), primary_key=True)
+    label_id   = Column(String(36), ForeignKey("music_labels.id"), nullable=False, index=True)
+    added_by   = Column(String(8), nullable=False, default="label")         # label | deal
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class MusicLabelEarning(Base):
+    """One sale under a deal, for both sides' statements. Titles are kept so a statement never changes. paid is false
+    while a label is suspended: its share waits here and is paid if it's reinstated."""
+    __tablename__ = "music_label_earnings"
+
+    id             = Column(String(36), primary_key=True, default=gen_uuid)
+    label_id       = Column(String(36), ForeignKey("music_labels.id"), nullable=False, index=True)
+    deal_id        = Column(String(36), ForeignKey("music_label_deals.id", ondelete="SET NULL"))
+    artist_id      = Column(String(36), nullable=False, index=True)
+    release_id     = Column(String(36), nullable=False)
+    track_id       = Column(String(36), nullable=False)
+    release_title  = Column(String(300), nullable=False)
+    track_title    = Column(String(300), nullable=False)
+    kind           = Column(String(8), nullable=False)                      # play | buy | sync
+    sale_ref       = Column(String(200), nullable=False)
+    label_credits  = Column(Credits, nullable=False)
+    artist_credits = Column(Credits, nullable=False)
+    paid           = Column(Boolean, nullable=False, default=True)
+    created_at     = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
 
 
 class Sponsor(Base):

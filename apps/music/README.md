@@ -223,3 +223,24 @@ Fans are anonymous by default; the artist lets VIPs in (Studio → **VIP & shows
 - **Bazzy staff** (the upper-level team): accounts with the admin role, or emails in `BAZZY_STAFF_EMAILS` on the
   server (comma-separated, set in the server's `.env`, never in the repo). They get a **Platform** overview (every
   artist's numbers and the totals) and can open any artist's back end.
+
+## Bazzy for Labels
+
+A label or distributor applies at `/label`; Bazzy staff approve it under Studio → Platform. It then offers artists a deal: the split, what it
+covers (everything the label releases for them, one release or one song) and the songwriters' share that comes off the top. Nothing about the
+money changes until the artist accepts at `/label/offers` from their own confirmed account. For an artist who isn't on Bazzy yet, the label can
+prepare a page of drafts that becomes the artist's when they accept.
+
+- Rules: `apps/video/backend/app/services/labels.py`. Endpoints: `app/api/routes/music_labels.py`. Tests: `tests/test_music_labels.py`.
+- A sale pays publishers, then the label, then the artist (whose own split sheet divides the artist's part).
+- Under a deal the publishing share is fixed, the label sets the price and releases or removes the music, and the artist's other music is untouched.
+- A label is listed as master owner and approves sync licenses. A distributor isn't, and only shares listens and purchases.
+- Suspended labels' shares wait and are paid if they're reinstated. Artists are paid throughout.
+- Not here: advances and recoupment, a label and a distributor on the same recording, and tax or legal documents.
+
+## Songwriter check
+
+A release can go out only when every song on it is confirmed as **fully owned**: the artist wrote all of it, owns all of it, and lets Bazzy
+stream and sell it. "Someone else is involved" keeps it a draft, and takes it down if it's already out. Each answer is stored on the song with
+who gave it, when, and the wording version (`SONGWRITING_TERMS`, in both `web/src/lib/terms.ts` and `routes/music.py`). A label can't overrule
+an artist who says someone else is involved. Songs that were out before the check are marked `earlier` and stay up.

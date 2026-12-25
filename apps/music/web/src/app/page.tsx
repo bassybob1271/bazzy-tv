@@ -66,6 +66,9 @@ export default function Home() {
           <Link href={isAuthenticated ? "/studio" : "/auth/register?redirect=/studio"} className="rounded-full bg-[#E8629A] px-6 py-3 text-sm font-bold text-black hover:bg-[#F27DB0]">
             Bring your catalog
           </Link>
+          <Link href={isAuthenticated ? "/label" : "/auth/register?redirect=/label"} className="-mt-2 text-sm text-[#B9BDD0] underline underline-offset-4 hover:text-white">
+            Run a label or distributor? Open a label account
+          </Link>
         </div>
       </section>
 

@@ -43,9 +43,9 @@ from app.core.config import settings
 from app.core.security import create_access_token, get_current_user
 from app.db.database import AsyncSessionLocal, get_db
 from app.models.models import (ContentStatus, CreditTransaction, FilmmakerProfile, LiveState, MusicAccess,
-                               MusicArtist, MusicListen, MusicMessage, MusicPlaylist, MusicPlaylistItem, MusicRelease, MusicReview, MusicTrack, MusicVideo,
+                               MusicArtist, MusicLabel, MusicLabelMember, MusicLabelRelease, MusicListen, MusicMessage, MusicPlaylist, MusicPlaylistItem, MusicRelease, MusicReview, MusicTrack, MusicVideo,
                                SplitShare, SplitSheet, Title, TransactionType, User)
-from app.services import song_tags, storage
+from app.services import labels, song_tags, storage
 from app.services.credit_service import CreditService, creator_share
 from app.services.listening_copies import COPY_TYPE, ensure_copies, make_copies
 from app.services.splits import pay_sale, sheet_for
@@ -57,6 +57,9 @@ PLAY_HOURS = 24
 # The listening terms a fan accepts when they buy a song (music.bazzy.tv/terms). Change this whenever the wording
 # changes, here and in apps/music/web/src/lib/terms.ts: each purchase keeps the version it was made under.
 LISTENING_TERMS = "2026-12-22"
+# What an artist confirms about who wrote a song before it's released (the wording is in apps/music/web/src/lib/terms.ts).
+# Change this whenever the wording changes, here and there: each answer keeps the version it was given under.
+SONGWRITING_TERMS = "2026-12-25"
 AUDIO_EXT = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".aif", ".aiff", ".ogg", ".opus"}
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 LOOP_EXT = {".mp4", ".webm"}  # a short muted loop can stand in for the banner photo
@@ -163,7 +166,7 @@ async def optional_user(authorization: str | None = Header(None), db: AsyncSessi
 import contextvars
 
 acting_artist_slug: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("acting_artist_slug", default=None)
-ACCESS_COVERS = {"full": {"full", "shows", "sync", "insights"}, "staff": {"full", "shows", "sync", "insights"}, "demo": {"insights"},
+ACCESS_COVERS = {"full": {"full", "release", "shows", "sync", "insights"}, "staff": {"full", "release", "shows", "sync", "insights"}, "demo": {"insights"},
                  "shows": {"shows", "insights"}, "sync": {"sync", "insights"}}
 
 
@@ -218,9 +221,16 @@ def covers(access: Optional[str], need: str) -> bool:
 
 async def my_artist(db: AsyncSession, me: User, need: str = "full") -> MusicArtist:
     """The artist page this person is working on: their own, or one whose team they're on with access that
-    covers `need` (full: releases and profile; shows: fans, VIP, stage; sync; insights: the heat map)."""
+    covers `need` (full: profile and the rest; release: releases and songs; shows: fans, VIP, stage; sync; insights: the heat map)."""
     from app.models.models import MusicTeamMember
     slug = acting_artist_slug.get()
+    if labels.acting_label.get():
+        # Working for a label: its own releases for this artist, and nothing else on their page
+        if need != "release":
+            raise HTTPException(403, "Only the artist can change this.")
+        a = (await db.execute(select(MusicArtist).where(MusicArtist.slug == (slug or "")))).scalar_one_or_none()
+        await labels.working_label(db, me, a)
+        return a
     if slug:
         a = (await db.execute(select(MusicArtist).where(MusicArtist.slug == slug))).scalar_one_or_none()
         if a:
@@ -251,18 +261,31 @@ async def my_artist(db: AsyncSession, me: User, need: str = "full") -> MusicArti
 
 
 async def _own_release(db: AsyncSession, me: User, release_id: str) -> tuple[MusicArtist, MusicRelease]:
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "release")
     r = await db.get(MusicRelease, release_id)
-    if not r or r.artist_id != a.id:
+    if not r or r.artist_id != a.id or (labels.acting_label.get() and not await _label_holds(db, a, r)):
         raise HTTPException(404, "No such release")
     return a, r
 
 
+async def _label_holds(db: AsyncSession, a: MusicArtist, r: MusicRelease) -> bool:
+    """Is this release the acting label's to change: its own, under an accepted deal or on a page it's preparing."""
+    lid = labels.acting_label.get()
+    if await labels.release_label(db, r.id) != lid:
+        return False
+    d = await labels.release_deal(db, r)
+    return bool(d and d.label_id == lid) or not a.user_id
+
+
 async def _own_track(db: AsyncSession, me: User, track_id: str) -> tuple[MusicArtist, MusicTrack]:
-    a = await my_artist(db, me)
+    a = await my_artist(db, me, "release")
     t = await db.get(MusicTrack, track_id)
     if not t or t.artist_id != a.id:
         raise HTTPException(404, "No such song")
+    if lid := labels.acting_label.get():
+        d = await labels.deal_for(db, t)
+        if d.label_id != lid if d else not await _label_holds(db, a, await db.get(MusicRelease, t.release_id)):
+            raise HTTPException(404, "No such song")
     return a, t
 
 
@@ -358,6 +381,7 @@ def track_out(t: MusicTrack, sheet: Optional[SplitSheet] = None, access: Optiona
         d["publishers_paid"] = publishers_payable(t)
         d["earned_credits"] = t.paid_credits
         d["gross_credits"] = t.gross_credits
+        d["songwriting"] = {k: t.songwriting[k] for k in ("answer", "side") if k in t.songwriting} if t.songwriting else None
     return d
 
 
@@ -571,9 +595,11 @@ def publishers_payable(t: MusicTrack) -> bool:
     return bool(pub) and all(p.get("email") for p in pub) and round(sum(float(p.get("percent") or 0) for p in pub), 2) == 100
 
 
-async def rebuild_publishing_sheet(db: AsyncSession, t: MusicTrack, artist_user_id: str) -> Optional[SplitSheet]:
+async def rebuild_publishing_sheet(db: AsyncSession, t: MusicTrack, artist_user_id: Optional[str]) -> Optional[SplitSheet]:
     """The song's publishing split ("music-pub"), rebuilt from its publishing lines whenever they change. A
     publisher who isn't on Bazzy yet has their cut held under their email until they join."""
+    if not artist_user_id:   # a page a label is preparing: built when the artist accepts
+        return None
     sheet = await sheet_for(db, artist_user_id, "music-pub", t.id)
     if not publishers_payable(t):
         if sheet:
@@ -601,8 +627,8 @@ async def rebuild_publishing_sheet(db: AsyncSession, t: MusicTrack, artist_user_
 
 async def _pay_artist(db: AsyncSession, t: MusicTrack, a: MusicArtist, gross, sale_ref: str):
     """Pay this sale's creator share now, to the millicredit, rights holders first: the publishing side
-    (pub_share_bp of it) goes to the song's publishers, then the master side to the song's split sheet if it
-    has one, otherwise to the artist's earnings. No one holds anyone else's money. Worked on the song's
+    (pub_share_bp of it) goes to the song's publishers, then the label's part if a deal covers the song, then the
+    rest to the song's split sheet if it has one, otherwise to the artist's earnings. No one holds anyone else's money. Worked on the song's
     running total, so the sub-millicredit remainders add up over time instead of being lost. Doesn't commit."""
     row = (await db.execute(update(MusicTrack).where(MusicTrack.id == t.id)
                             .values(gross_credits=MusicTrack.gross_credits + gross)
@@ -612,13 +638,20 @@ async def _pay_artist(db: AsyncSession, t: MusicTrack, a: MusicArtist, gross, sa
         return 0
     await db.execute(update(MusicTrack).where(MusicTrack.id == t.id).values(paid_credits=MusicTrack.paid_credits + owed))
     paid: list[dict] = []
-    pub_bp = t.pub_share_bp if t.pub_share_bp is not None else 1500
+    deal = await labels.deal_for(db, t)
+    pub_bp = deal.pub_bp if deal else t.pub_share_bp if t.pub_share_bp is not None else 1500
     pub_sheet = await sheet_for(db, a.user_id, "music-pub", t.id) if pub_bp > 0 else None
     if pub_sheet and pub_sheet.shares:
         pub_cut = from_milli(to_milli(owed) * pub_bp // 10_000)
         if pub_cut > 0:
             paid += await pay_sale(db, pub_sheet, pub_cut, sale_ref + ":pub")
             owed -= pub_cut
+    if deal:
+        cut = await labels.pay_label(db, t, deal, owed, sale_ref)
+        paid.append({"email": None, "role": "label", "credits": float(cut), "held": False})
+        owed -= cut
+        if owed <= 0:
+            return paid
     sheet = await sheet_for(db, a.user_id, "music", t.id)
     if sheet:
         return paid + await pay_sale(db, sheet, owed, sale_ref)
@@ -794,7 +827,24 @@ async def my_role(me: User = Depends(get_current_user), db: AsyncSession = Depen
     staff, demo = is_staff(me), is_demo(me)
     if demo and not a:
         teams = [{"artist": artist_card(x), "role": "Demo", "access": "demo", "access_label": "Demo"} for x in await demo_artists(db)]
-    return {"industry": a is not None or bool(teams) or staff or demo, "artist_slug": a, "teams": teams, "staff": staff, "demo": demo}
+    label = (await db.execute(select(MusicLabel.id).where(MusicLabel.owner_id == me.id).union(
+        select(MusicLabelMember.label_id).where(func.lower(MusicLabelMember.email) == me.email.lower())).limit(1))).first() is not None
+    return {"industry": a is not None or bool(teams) or staff or demo, "artist_slug": a, "teams": teams, "staff": staff, "demo": demo, "label": label}
+
+
+async def _show_deals(db: AsyncSession, a: MusicArtist, page: dict):
+    """Mark the songs and releases under a label deal, so the studio can show the split and what's locked."""
+    songs = (await db.execute(select(MusicTrack).where(MusicTrack.artist_id == a.id))).scalars().all()
+    deals = await labels.deals_for(db, songs)
+    marked = dict((await db.execute(select(MusicLabelRelease.release_id, MusicLabel.name).join(MusicLabel, MusicLabel.id == MusicLabelRelease.label_id)
+                                    .where(MusicLabelRelease.release_id.in_([r["id"] for r in page["releases"]])))).all())
+    names = {lb.id: lb for lb in (await db.execute(select(MusicLabel).where(MusicLabel.id.in_({d.label_id for d in deals.values()})))).scalars()}
+    for r in page["releases"]:
+        r["label_release"] = marked.get(r["id"])
+        for t in r["tracks"]:
+            if d := deals.get(t["id"]):
+                t["deal"] = {"label": names[d.label_id].name, "kind": names[d.label_id].kind, "label_percent": d.label_bp / 100,
+                             "artist_percent": (10_000 - d.label_bp) / 100}
 
 
 @router.get("/me")
@@ -815,6 +865,8 @@ async def studio(me: User = Depends(get_current_user), db: AsyncSession = Depend
     acc = await team_access(db, me, a)
     page = await artist_page(a.slug, me, db)
     earned = sum(t.get("earned_credits", 0) for r in page["releases"] for t in r["tracks"])
+    if acc in ("owner", "full", "staff"):
+        await _show_deals(db, a, page)
     return {"artist": page, "earned_credits": earned, "access": acc, "teams": teams, "staff": is_staff(me), "demo": is_demo(me)}
 
 
@@ -875,12 +927,22 @@ class ReleaseEdit(BaseModel):
     track_order: Optional[list[str]] = None
 
 
+async def _may_release(db: AsyncSession, me: User) -> MusicArtist:
+    """The artist new releases go to. A label needs a deal that covers new music."""
+    a = await my_artist(db, me, "release")
+    if labels.acting_label.get():
+        await labels.may_add(db, await labels.working_label(db, me, a), a)
+    return a
+
+
 @router.post("/releases", status_code=201)
 async def create_release(req: ReleaseIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    a = await my_artist(db, me)
-    r = MusicRelease(artist_id=a.id, title=req.title.strip(), kind=req.kind, release_date=req.release_date,
+    a = await _may_release(db, me)
+    r = MusicRelease(id=str(uuid.uuid4()), artist_id=a.id, title=req.title.strip(), kind=req.kind, release_date=req.release_date,
                      description=req.description.strip(), label=req.label.strip(), upc=req.upc.strip(), source="upload")
     db.add(r)
+    await db.flush()
+    await labels.claim(db, r)
     await db.commit()
     return release_out(r, [])
 
@@ -916,9 +978,55 @@ async def release_artwork(release_id: str, file: UploadFile = File(...), me: Use
     return {"artwork_url": file_url(r.artwork_key)}
 
 
+def _songs_owned(r: MusicRelease):
+    """A release goes out only when every song on it is confirmed as fully written and owned by the artist."""
+    said = {t.id: (t.songwriting or {}).get("answer") for t in r.tracks}
+    held = [t.title for t in r.tracks if said[t.id] == "others"]
+    if held:
+        raise HTTPException(400, f"“{held[0]}”{f' and {len(held) - 1} more' if len(held) > 1 else ''} can't be released yet: someone else wrote it or owns part of the song.")
+    ask = [t.title for t in r.tracks if said[t.id] != "own"]
+    if ask:
+        raise HTTPException(400, f"Before releasing, say who wrote “{ask[0]}”{f' and {len(ask) - 1} more' if len(ask) > 1 else ''}.")
+
+
+class SongwritingIn(BaseModel):
+    track_ids: list[str] = Field(..., min_length=1, max_length=60)
+    answer: Literal["own", "others"]
+    terms: str = Field("", max_length=20)
+
+
+@router.put("/releases/{release_id}/songwriting")
+async def set_songwriting(release_id: str, req: SongwritingIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Who wrote these songs. "own": the artist wrote all of it and owns all of it, and lets Bazzy use it. "others": anyone
+    else is involved, so it can't be released, and comes down if it's out. When the artist says so, a label can't change it."""
+    a, r = await _own_release(db, me, release_id)
+    if req.answer == "own" and req.terms != SONGWRITING_TERMS:
+        raise HTTPException(409, "The songwriting terms have been updated. Refresh the page and read them again.")
+    tracks = [t for t in r.tracks if t.id in set(req.track_ids)]
+    if len(tracks) != len(set(req.track_ids)):
+        raise HTTPException(404, "No such song")
+    side = "label" if labels.acting_label.get() else "artist"
+    if side == "label" and a.user_id and req.answer == "own":
+        no = next((t for t in tracks if (t.songwriting or {}).get("answer") == "others" and t.songwriting.get("side") == "artist"), None)
+        if no:
+            raise HTTPException(403, f"{a.name} said someone else wrote or owns part of “{no.title}”. Only {a.name} can change that.")
+    for t in tracks:
+        t.songwriting = {"answer": req.answer, "side": side, "by": me.id, "at": datetime.now(timezone.utc).isoformat(), "terms": req.terms}
+    down = req.answer == "others" and r.status == "published"
+    if down:
+        r.status = "draft"
+    await db.commit()
+    return {"status": r.status, "taken_down": down}
+
+
 @router.post("/releases/{release_id}/publish")
 async def publish(release_id: str, on: bool = True, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     a, r = await _own_release(db, me, release_id)
+    if on and not a.user_id:
+        raise HTTPException(400, f"{a.name} has to accept your deal before this can be released.")
+    await labels.guard(db, r, doing="release it or take it down")
+    if on and await labels.release_label(db, r.id) and not await labels.release_deal(db, r):
+        raise HTTPException(403, "The label took this release down when your deal ended.")
     if on:
         missing = []
         if not r.artwork_key:
@@ -929,6 +1037,7 @@ async def publish(release_id: str, on: bool = True, me: User = Depends(get_curre
             missing.append("the Mazzy import to finish")
         if missing:
             raise HTTPException(400, "Before releasing, add " + " and ".join(missing) + ".")
+        _songs_owned(r)
     r.status = "published" if on else "draft"
     if on and not r.release_date:
         r.release_date = datetime.now(timezone.utc).date().isoformat()
@@ -947,14 +1056,18 @@ async def delete_release(release_id: str, me: User = Depends(get_current_user), 
     a, r = await _own_release(db, me, release_id)
     if await _has_sales(db, [t.id for t in r.tracks]):
         raise HTTPException(409, "Fans have paid for songs on this release, so it stays on their shelves. Unpublish it instead.")
+    await labels.guard(db, r, r.tracks, "delete it")
     await db.delete(r)
     await db.commit()
 
 
 @router.post("/releases/{release_id}/tracks", status_code=201)
-async def add_track(release_id: str, file: UploadFile = File(...), title: str = Form(""),
+async def add_track(release_id: str, file: UploadFile = File(...), title: str = Form(""), songwriting: str = Form(""),
                     me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     a, r = await _own_release(db, me, release_id)
+    await labels.guard(db, r, doing="add songs")
+    if r.status == "published" and songwriting != SONGWRITING_TERMS:     # it would be out the moment it lands
+        raise HTTPException(400, "This release is out, so confirm who wrote the song before adding it.")
     if len(r.tracks) >= 60:
         raise HTTPException(400, "A release can hold up to 60 songs.")
     tmp, ext = await _save_upload(file, AUDIO_EXT | {".qta"}, MAX_AUDIO_BYTES)
@@ -965,12 +1078,16 @@ async def add_track(release_id: str, file: UploadFile = File(...), title: str = 
                    play_credits=settings.MUSIC_PLAY_CREDITS, buy_credits=settings.MUSIC_BUY_CREDITS,
                    audio_type=_audio_type(ext), duration_sec=_duration(tmp),
                    credits=[{"name": a.name, "role": "Primary artist"}])
+    if songwriting == SONGWRITING_TERMS:
+        t.songwriting = {"answer": "own", "side": "label" if labels.acting_label.get() else "artist", "by": me.id,
+                         "at": datetime.now(timezone.utc).isoformat(), "terms": songwriting}
     try:
         t.audio_key = _store(tmp, f"music/{a.id}/{r.id}/{uuid.uuid4().hex[:12]}{ext}")
         await make_copies(t, tmp)   # if it fails, the first play tries again
     finally:
         tmp.unlink(missing_ok=True)
     db.add(t)
+    await labels.stamp(db, [t])
     await db.commit()
     return track_out(t, owner=True)
 
@@ -1085,9 +1202,32 @@ async def _resolve_credits(db: AsyncSession, credits: list["CreditIn"], before: 
     return out
 
 
+async def _keep_the_deal(db: AsyncSession, a: MusicArtist, t: MusicTrack, req: TrackEdit):
+    """On a song under a label deal, the money terms are what the artist accepted. The label sets the price; neither
+    side moves the publishing share or the master; and songwriters already listed are the artist's to change."""
+    deal = await labels.deal_for(db, t)
+    acting = labels.acting_label.get()
+    if acting and a.user_id and req.publishing is not None and t.publishing:
+        now = [(p.publisher.strip(), p.percent, (p.email or "").strip().lower()) for p in req.publishing]
+        if now != [(p["publisher"], p["percent"], p.get("email") or "") for p in t.publishing]:
+            raise HTTPException(403, "The songwriters and publishers are already filled in. Only the artist can change them.")
+    if not deal:
+        return
+    lb = await db.get(MusicLabel, deal.label_id)
+    if not acting and any(getattr(req, f) is not None and Decimal(str(getattr(req, f))) != Decimal(str(getattr(t, f))) for f in ("play_credits", "buy_credits")):
+        raise HTTPException(403, f"{lb.name} sets the price of this song.")
+    if req.publishing_share is not None and int(round(req.publishing_share * 100)) != deal.pub_bp:
+        raise HTTPException(403, f"The publishing share is part of the deal with {lb.name}. It changes when both sides agree new terms.")
+    if req.master is not None and lb.kind == "label":
+        m = t.master or {}
+        if (req.master.owner.strip(), (req.master.email or "").strip().lower(), float(req.master.percent)) != (m.get("owner", ""), m.get("email", ""), float(m.get("percent", 50))):
+            raise HTTPException(403, f"{lb.name} owns this recording under your deal, so the master can't be changed here.")
+
+
 @router.patch("/tracks/{track_id}")
 async def edit_track(track_id: str, req: TrackEdit, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     a, t = await _own_track(db, me, track_id)
+    await _keep_the_deal(db, a, t, req)
     if req.title is not None:
         t.title = req.title.strip()
     if req.isrc is not None:
@@ -1140,6 +1280,7 @@ async def delete_track(track_id: str, me: User = Depends(get_current_user), db: 
     a, t = await _own_track(db, me, track_id)
     if await _has_sales(db, [t.id]):
         raise HTTPException(409, "Fans have paid for this song, so it stays. Unpublish the release instead.")
+    await labels.guard(db, await db.get(MusicRelease, t.release_id), [t], "delete it")
     await db.delete(t)
     await db.commit()
 
@@ -1243,18 +1384,21 @@ async def import_mazzy(req: MazzyIn, bg: BackgroundTasks, me: User = Depends(get
     and its cover as the artwork. Its videos go on the artist page (music videos, or concerts when the name
     says live/concert), playing straight from BazzyBox at full quality. Songs copy in the background; the
     release says "importing" until done."""
-    a = await my_artist(db, me)
+    a = await _may_release(db, me)
     base, token = mazzy_base(req.url)
     rows = await _fetch_tsv(base, token)
     if not rows:
         raise HTTPException(400, "That playlist has no songs in it (Bazzy Music takes the audio; videos stay in Mazzy).")
     if len(rows) > 60:
         raise HTTPException(400, "A release can hold up to 60 songs. Split the playlist.")
-    r = MusicRelease(artist_id=a.id, title=(req.title.strip() or "New release")[:300], kind=req.kind,
+    r = MusicRelease(id=str(uuid.uuid4()), artist_id=a.id, title=(req.title.strip() or "New release")[:300], kind=req.kind,
                      status="importing", source=f"{base}/p/{token}")
     db.add(r)
+    await db.flush()
+    await labels.claim(db, r)
     await db.commit()
-    videos = await _fetch_tsv(base, token, "video")
+    # A label adds the songs. Videos go on the artist's own page, which stays the artist's.
+    videos = [] if labels.acting_label.get() else await _fetch_tsv(base, token, "video")
     if videos:
         top = (await db.execute(select(func.coalesce(func.max(MusicVideo.position), -1)).where(MusicVideo.artist_id == a.id))).scalar_one()
         have = set((await db.execute(select(MusicVideo.url).where(MusicVideo.artist_id == a.id))).scalars())
@@ -1316,6 +1460,7 @@ async def _copy_mazzy(release_id: str, artist_id: str, base: str, token: str, ro
                         fill_release(r, tags)
                         await make_copies(t, tmp)
                         db.add(t)
+                        await labels.stamp(db, [t])
                         await db.commit()
                     finally:
                         tmp.unlink(missing_ok=True)

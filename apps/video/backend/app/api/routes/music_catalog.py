@@ -20,13 +20,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.routes.music import (AUDIO_EXT, MAX_AUDIO_BYTES, MAX_IMAGE_BYTES, CreditIn, _audio_type, _own_release, _resolve_credits,
-                                  _store, _title_from, _tmpdir, _voice_memo_to_m4a, my_artist, release_out, track_out)
+from app.api.routes.music import (AUDIO_EXT, MAX_AUDIO_BYTES, MAX_IMAGE_BYTES, CreditIn, _audio_type, _may_release, _own_release, _resolve_credits,
+                                  _store, _title_from, _tmpdir, _voice_memo_to_m4a, release_out, track_out)
 from app.core.config import settings
 from app.core.security import get_current_user
 from app.db.database import get_db
-from app.models.models import MusicArtist, MusicRelease, MusicTrack, User
-from app.services import song_tags
+from app.models.models import MusicArtist, MusicLabelRelease, MusicRelease, MusicTrack, User
+from app.services import labels, song_tags
 from app.services.listening_copies import make_copies
 from app.services.song_tags import norm
 
@@ -60,7 +60,7 @@ async def upload_piece(upload_id: str, request: Request, offset: int = Query(...
     """Add the next piece of a file. Answers with how much has arrived, so a dropped connection picks up from there."""
     if not re.match(UPLOAD_ID, upload_id):
         raise HTTPException(400, "Bad upload id")
-    await my_artist(db, me)
+    await _may_release(db, me)
     path = _part(me, upload_id)
     if offset == 0 and not path.exists():
         _sweep()
@@ -149,7 +149,7 @@ def _merge(had: list[dict], more: list[dict]) -> list[dict]:
 @router.post("/catalog/songs", status_code=201)
 async def add_song(req: SongIn, me: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Turn an uploaded file into a song on the draft release it belongs to, making the release if needed."""
-    a = await my_artist(db, me)
+    a = await _may_release(db, me)
     if not req.rights:
         raise HTTPException(400, "Confirm that you own these recordings or have permission to release them.")
     part = _part(me, req.upload_id)
@@ -180,6 +180,11 @@ async def _add(db: AsyncSession, a: MusicArtist, req: SongIn, src: Path, ext: st
 
     rows = (await db.execute(select(MusicRelease).where(MusicRelease.artist_id == a.id).order_by(MusicRelease.created_at))).scalars().all()
     same = [r for r in rows if norm(r.title) == norm(album)]
+    # A label fills its own drafts and never the artist's; the artist never adds to a draft the label is putting together.
+    owned = dict((await db.execute(select(MusicLabelRelease.release_id, MusicLabelRelease.label_id).where(
+        MusicLabelRelease.release_id.in_([r.id for r in same])))).all()) if same else {}
+    mine = labels.acting_label.get()
+    same = [r for r in same if owned.get(r.id) == mine or r.status == "published"]
     number = tags.get("track") or (int(m.group(1)) if (m := re.match(r"^\s*(\d{1,2})\s*[-_.) ]", req.name)) else None)
     order = ((tags.get("disc") or folder_disc or 1) * 1000 + number) if number else None
 
@@ -194,11 +199,12 @@ async def _add(db: AsyncSession, a: MusicArtist, req: SongIn, src: Path, ext: st
             if _same_song(t, title, info["duration"], tags.get("isrc")):
                 return answer(r, t, "already_here")
     # Only ever add to a draft: a song must not appear on a release fans can already see.
-    r = None if single else next((r for r in same if r.status == "draft" and len(r.tracks) < MAX_SONGS), None)
+    r = None if single else next((r for r in same if r.status == "draft" and owned.get(r.id) == mine and len(r.tracks) < MAX_SONGS), None)
     if r is None:
         r = MusicRelease(id=str(uuid.uuid4()), artist_id=a.id, title=album, kind="single", status="draft", source="catalog")
         db.add(r)
         await db.flush()
+        await labels.claim(db, r)
         count = 0
     else:
         count = len(r.tracks)
@@ -219,6 +225,7 @@ async def _add(db: AsyncSession, a: MusicArtist, req: SongIn, src: Path, ext: st
         finally:
             art.unlink(missing_ok=True)
     db.add(t)
+    await labels.stamp(db, [t])
     await db.commit()
     log.info("music.catalog_song", artist=a.id, release=r.id, track=t.id, rights_confirmed=True)
     return answer(r, t, "added")

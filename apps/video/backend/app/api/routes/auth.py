@@ -64,7 +64,8 @@ async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
     from app.services.contact import clean_mobile, waitlist_invite
     mobile = clean_mobile(req.mobile)
     entry = await waitlist_invite(db, req.invite, req.email)
-    if settings.MUSIC_WAITLIST_ONLY and req.site == "music" and not entry:
+    from app.services.labels import label_invited
+    if settings.MUSIC_WAITLIST_ONLY and req.site == "music" and not entry and not await label_invited(db, req.email):
         raise HTTPException(403, "Bazzy Music isn't open yet. Join the waitlist and we'll send you an invite.")
 
     user = User(

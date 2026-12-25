@@ -40,10 +40,11 @@ from app.api.routes.music import (_charge, _publishing_view, file_url, instant_t
 from app.core.config import settings
 from app.core.security import get_current_user
 from app.db.database import get_db
-from app.models.models import (CreditTransaction, MusicArtist, MusicMessage, MusicRelease, MusicSyncDeal, MusicTrack,
+from app.models.models import (CreditTransaction, MusicArtist, MusicLabel, MusicLabelEarning, MusicMessage, MusicRelease, MusicSyncDeal, MusicTrack,
                                SplitShare, SplitSheet, TransactionType, User)
 from app.services.credit_service import creator_share
-from app.services.money import num
+from app.services.money import from_milli, num, to_milli
+from app.services import labels
 from app.services.splits import FULL, pay_sale, sheet_for
 
 router = APIRouter(prefix="/music/sync", tags=["music-sync"])
@@ -429,8 +430,13 @@ async def _maybe_close(db: AsyncSession, d: MusicSyncDeal, t: MusicTrack, a: Mus
     if Decimal(str(d.held_credits or 0)) != fee:
         raise HTTPException(409, "The held credits don't match the agreed fee.")
     artist_user = await db.get(User, a.user_id)
+    lb = await _master_label(db, t)
+    if lb and lb.status != "approved":
+        raise HTTPException(409, f"{lb.name}, the label on this song, isn't active on Bazzy right now, so it can't be licensed.")
     sheet = await _sync_sheet(db, t, artist_user)
     paid = await pay_sale(db, sheet, creator_share(fee), f"music:sync:{d.id}")
+    if lb:
+        await _label_statement(db, d, t, lb, creator_share(fee))
     d.held_credits = 0
     d.status, d.licensed_at = "licensed", _now()
     r = await db.get(MusicRelease, t.release_id)
@@ -442,6 +448,26 @@ async def _maybe_close(db: AsyncSession, d: MusicSyncDeal, t: MusicTrack, a: Mus
                 "master are ready to download.")
     await _tell(db, d, t, d.client_id, artist_user,
                 f"Licensed. “{t.title}” for {d.project}: ◈ {num(fee):,} credits, with everyone's share paid to their earnings.")
+
+
+async def _master_label(db: AsyncSession, t: MusicTrack) -> Optional[MusicLabel]:
+    """The label that owns this recording under an accepted deal. A distributor doesn't: it only shares listens and sales."""
+    deal = await labels.deal_for(db, t)
+    lb = await db.get(MusicLabel, deal.label_id) if deal else None
+    return lb if lb and lb.kind == "label" else None
+
+
+async def _label_statement(db: AsyncSession, d: MusicSyncDeal, t: MusicTrack, lb: MusicLabel, share):
+    """The master side of a sync license on the label's and artist's statements."""
+    deal = await labels.deal_for(db, t)
+    r = await db.get(MusicRelease, t.release_id)
+    master_bp = int(round(float((t.master or {}).get("percent", 50)) * 100))
+    label_bp = master_bp * deal.label_bp // FULL
+    label = from_milli(to_milli(share) * label_bp // FULL)
+    artist = from_milli(to_milli(share) * (master_bp - label_bp) // FULL)
+    db.add(MusicLabelEarning(id=str(uuid.uuid4()), label_id=lb.id, deal_id=deal.id, artist_id=t.artist_id, release_id=r.id, track_id=t.id,
+                             release_title=r.title, track_title=t.title, kind="sync", sale_ref=f"music:sync:{d.id}",
+                             label_credits=label, artist_credits=artist))
 
 
 async def _sync_sheet(db: AsyncSession, t: MusicTrack, artist_user: User) -> SplitSheet:
@@ -458,6 +484,12 @@ async def _sync_sheet(db: AsyncSession, t: MusicTrack, artist_user: User) -> Spl
             return
         w = weights.setdefault(email.lower(), [name, role, 0])
         w[2] += bp
+    lb = await _master_label(db, t)
+    if lb:   # the label's part of the master side, then the artist's
+        cut = master_bp * (await labels.deal_for(db, t)).label_bp // FULL
+        add((await db.get(User, lb.owner_id)).email, lb.name, "master · label", cut)
+        master_bp -= cut
+        m = {"owner": artist_user.display_name}
     song_sheet = await sheet_for(db, artist_user.id, "music", t.id)
     if song_sheet and song_sheet.shares:
         for s in song_sheet.shares:
@@ -558,6 +590,8 @@ async def set_instant(track_id: str, req: InstantSetIn, me: User = Depends(get_c
         raise HTTPException(404, "No such song")
     tiers = sorted(set(req.tiers))
     if tiers:
+        if lb := await _master_label(db, t):
+            raise HTTPException(403, f"{lb.name} owns this recording, so each sync license needs their yes. Instant licenses stay off.")
         if sync_missing(t):
             raise HTTPException(409, "Fill in the master and publishing rights first.")
         if not req.confirm:
