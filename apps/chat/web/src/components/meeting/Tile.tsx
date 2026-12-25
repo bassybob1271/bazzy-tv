@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { Participant, Track, VideoTrack } from "livekit-client";
+import { LocalVideoTrack, Participant, Track, VideoTrack } from "livekit-client";
+import { facingOf } from "@/lib/camera";
 
 export function initials(name: string) {
   return name.replace(/\(guest\)/, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
@@ -32,6 +33,8 @@ export function Tile({
   const pub = participant.getTrackPublication(source);
   const track = pub && !pub.isMuted ? (pub.track as VideoTrack | undefined) : undefined;
   const isScreen = source === Track.Source.ScreenShare;
+  // Your own front camera shows like a mirror; the back camera shows the room as it is (signs read right)
+  const mirrored = local && !isScreen && track instanceof LocalVideoTrack && facingOf(track) === "user";
   const micOff = !participant.isMicrophoneEnabled;
   const name = participant.name || participant.identity;
 
@@ -55,7 +58,7 @@ export function Tile({
           autoPlay
           playsInline
           muted
-          className={`absolute inset-0 w-full h-full ${isScreen ? "object-contain bg-black" : "object-cover"} ${local && !isScreen ? "-scale-x-100" : ""}`}
+          className={`absolute inset-0 w-full h-full ${isScreen ? "object-contain bg-black" : "object-cover"} ${mirrored ? "-scale-x-100" : ""}`}
         />
       ) : (
         <div className="absolute inset-0 grid place-items-center">
