@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AudioPresets, DisconnectReason, LocalParticipant, LocalVideoTrack, Participant, RemoteParticipant, RemoteTrack,
+  AudioPresets, DisconnectReason, LocalAudioTrack, LocalParticipant, LocalVideoTrack, Participant, RemoteParticipant, RemoteTrack,
   Room, RoomEvent, Track, VideoPresets,
 } from "livekit-client";
 import { api, JoinPass, Meeting } from "@/lib/api";
@@ -22,6 +22,18 @@ const dec = new TextDecoder();
 // Normal calls: the browser's echo/noise filters on. Music mode: off, full-band stereo, no packet-saving tricks.
 const VOICE = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 const MUSIC = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 };
+
+/** Turns the call filters on or off without reopening the microphone. False if this browser didn't really
+ *  do it (some accept the change and ignore it, or leave the mic silent), so the caller can reopen it instead. */
+async function setMicFilters(mic: MediaStreamTrack, filters: typeof VOICE): Promise<boolean> {
+  try {
+    await mic.applyConstraints(filters);
+    await new Promise((r) => setTimeout(r, 300));
+    return mic.readyState === "live" && !mic.muted && mic.getSettings().echoCancellation === filters.echoCancellation;
+  } catch {
+    return false;
+  }
+}
 
 function useClock(since: number) {
   const [now, setNow] = useState(Date.now());
@@ -93,6 +105,7 @@ export function MeetingRoom({
   const [addTime, setAddTime] = useState(false);
   const [canFlip, setCanFlip] = useState(false);
   const [flipping, setFlipping] = useState(false);
+  const switchingMusic = useRef(false);
 
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(""), 3500); };
 
@@ -235,18 +248,33 @@ export function MeetingRoom({
     bump();
   };
   const toggleMusic = async () => {
-    if (!lp) return;
+    if (!lp || switchingMusic.current) return;
+    switchingMusic.current = true;
     const next = !musicMode;
+    const filters = next ? MUSIC : VOICE;
+    const publish = next
+      ? { audioPreset: AudioPresets.musicHighQualityStereo, dtx: false, red: false, forceStereo: true }
+      : { dtx: true, red: true };
     const wasOn = lp.isMicrophoneEnabled;
-    const pub = lp.getTrackPublication(Track.Source.Microphone);
-    if (pub?.track) await lp.unpublishTrack(pub.track);
-    await lp.setMicrophoneEnabled(true,
-      { deviceId: choices.micId, ...(next ? MUSIC : VOICE) },
-      next ? { audioPreset: AudioPresets.musicHighQualityStereo, dtx: false, red: false, forceStereo: true } : { dtx: true, red: true },
-    ).catch(() => {});
-    if (!wasOn) await lp.setMicrophoneEnabled(false);
-    setMusicMode(next);
-    flash(next ? "Music mode on: no noise filtering, full-band stereo. Use headphones." : "Music mode off");
+    const track = lp.getTrackPublication(Track.Source.Microphone)?.track;
+    try {
+      // Phones: reopening the mic makes the system pause music playing in another app (Tidal, Spotify),
+      // so change the filters on the open mic and send it again.
+      if (track instanceof LocalAudioTrack && navigator.maxTouchPoints > 0 && (await setMicFilters(track.mediaStreamTrack, filters))) {
+        await lp.unpublishTrack(track, false);
+        await lp.publishTrack(track, { source: Track.Source.Microphone, ...publish });
+      } else {
+        if (track) await lp.unpublishTrack(track);
+        await lp.setMicrophoneEnabled(true, { deviceId: choices.micId, ...filters }, publish);
+        if (!wasOn) await lp.setMicrophoneEnabled(false);
+      }
+      setMusicMode(next);
+      flash(next ? "Music mode on: no noise filtering, full-band stereo. Use headphones." : "Music mode off");
+    } catch {
+      flash("Couldn't switch music mode. Check your microphone, then try again.");
+    } finally {
+      switchingMusic.current = false;
+    }
     bump();
   };
   const toggleHand = () => {
