@@ -21,15 +21,15 @@ export function SessionHandoff() {
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get("sso") === "none") {
-        sessionStorage.setItem(TRIED, "1");
+        sessionStorage.setItem(TRIED, String(Date.now()));
         url.searchParams.delete("sso");
         window.history.replaceState(null, "", url.pathname + url.search + url.hash);
         return;
       }
-      if (sessionStorage.getItem(TRIED)) return;
+      if (Date.now() - Number(sessionStorage.getItem(TRIED) || 0) < 60_000) return;   // asked just now: never loop
       const marker = document.cookie.match(/(?:^|;\s*)bazzy_member=(video|live|box|chat|music)\b/)?.[1];
       if (!marker) return;
-      sessionStorage.setItem(TRIED, "1");
+      sessionStorage.setItem(TRIED, String(Date.now()));
       const next = url.pathname + url.search;
       window.location.replace(`${BAZZY_TV_URL}/auth/handoff?to=${SELF}&next=${encodeURIComponent(next)}`);
     } catch {

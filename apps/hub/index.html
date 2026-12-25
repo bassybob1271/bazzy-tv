@@ -124,6 +124,15 @@ h1{font:900 clamp(52px,9vw,118px)/.92 Archivo,Inter,sans-serif;letter-spacing:-.
 .amenu small{grid-column:2;color:var(--mute);font-weight:500;font-size:12.5px}
 .amenu i{grid-row:span 2;width:10px;height:10px;border-radius:50%;background:var(--dot);box-shadow:0 0 12px var(--dot)}
 @media(max-width:600px){.bar nav{display:flex}.bar nav>a{display:none}.amenu{position:fixed;left:12px;right:12px;width:auto;top:72px}}
+.bar nav{align-items:center}.bar nav .join{background:#fff;color:#0a0a0f;font-weight:700;border-radius:999px;padding:10px 18px}.bar nav .join:hover{background:#e6e8f0;color:#0a0a0f}
+[data-guest][hidden]{display:none!important}
+.burger{display:none}
+@media(max-width:600px){.burger{display:block}.burger>summary{list-style:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);cursor:pointer;color:#fff}
+.burger>summary::-webkit-details-marker{display:none}
+.bmenu{position:fixed;left:12px;right:12px;top:72px;z-index:20;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border-radius:16px;background:#12121a;border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 80px -20px rgba(0,0,0,.9)}
+.bmenu a{display:flex!important;align-items:center;gap:10px;padding:13px 12px!important;border-radius:10px;background:rgba(255,255,255,.05);color:#fff!important;font-size:15px!important;font-weight:600!important;text-decoration:none}
+.bmenu i{width:9px;height:9px;border-radius:50%;background:var(--dot);flex:none}
+.bar nav{align-items:center;flex-wrap:nowrap;gap:10px}.bar nav>a.join{display:block!important}.aboutmenu{display:none}.bar nav>[data-bazzy-install]{display:none}}
 /* Bazzy Music spotlight */
 .spot{padding-block:clamp(40px,6vw,80px) 0}
 .spot .card{--c:var(--music);position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(24px,4vw,56px);padding:clamp(28px,5vw,56px);border-radius:28px;background:linear-gradient(150deg,color-mix(in srgb,var(--c) 18%,var(--panel)),var(--panel) 60%);border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
@@ -159,7 +168,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
 <link rel="apple-touch-icon" href="/brand/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bazzy">
-<script src="/brand/icons/bazzy-install.js" defer></script>
+<script src="/brand/icons/bazzy-install.js?v=2" defer></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -172,7 +181,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
       <a href="about/chat/"><i style="--dot:var(--chat)"></i>About Bazzy Chat<small>Meetings for creators</small></a>
       <a href="about/music/"><i style="--dot:var(--music)"></i>About Bazzy Music<small>Releases, credits and splits</small></a>
       <a href="about/black/"><i style="--dot:#d9dce6"></i>About Bazzy Switch<small>Live switcher for iPad</small></a>
-    </div></details><span data-bazzy-install></span></nav>
+    </div></details><span data-bazzy-install></span><a class="signin" data-guest href="https://video.bazzy.tv/auth/handoff?to=home">Sign in</a><a class="join" data-guest href="https://video.bazzy.tv/auth/handoff?to=home&amp;join=1">Join</a><details class="burger"><summary aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary><div class="bmenu"><a href="https://video.bazzy.tv"><i style="--dot:#FF8A3D"></i>Bazzy TV</a><a href="https://live.bazzy.tv"><i style="--dot:#3DCC7E"></i>Bazzy Live</a><a href="https://music.bazzy.tv"><i style="--dot:#E8629A"></i>Bazzy Music</a><a href="https://chat.bazzy.tv"><i style="--dot:#F5C842"></i>Bazzy Chat</a><a href="https://box.bazzy.tv"><i style="--dot:#22E3F0"></i>BazzyBox</a><a href="about/"><i style="--dot:#7A7F96"></i>About</a><a data-guest href="https://video.bazzy.tv/auth/handoff?to=home"><i style="--dot:#7A7F96"></i>Sign in</a></div></details></nav>
 </div></header>
 
 <main id="top">
@@ -306,6 +315,8 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a:hover{color:#fff}
 
 <script>
 {
+  // Already signed in on a Bazzy app (it leaves this marker on .bazzy.tv): no Join or Sign in buttons
+  if (/(^|;\s*)bazzy_member=\w/.test(document.cookie)) for (const el of document.querySelectorAll("[data-guest]")) el.hidden = true;
   const APPS = window.BAZZY_APPS;
   for (const [key, app] of Object.entries(APPS)) {
     for (const a of document.querySelectorAll(`[data-link="${key}"]`)) a.href = app.url;

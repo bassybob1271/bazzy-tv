@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useStore } from "@/store/useStore";
+import { BazzyApps } from "./BazzyApps";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -68,7 +69,7 @@ export function Navbar() {
         scrolled ? "bg-[#07070A]/95 backdrop-blur-md shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
       }`}
     >
-      <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-6">
+      <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-2 sm:gap-6">
         {/* Bazzy logo: back to the bazzy.tv home page, on every page of every app */}
         <a
           href={HOME_URL}
@@ -188,7 +189,7 @@ export function Navbar() {
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <Link href="/auth/login" className="text-sm text-[#B9BDD0] hover:text-white transition-colors px-3 py-1.5">
+            <Link href="/auth/login" className="hidden sm:block text-sm text-[#B9BDD0] hover:text-white transition-colors px-3 py-1.5 whitespace-nowrap">
               Sign in
             </Link>
             <Link
@@ -227,6 +228,12 @@ export function Navbar() {
               className="w-full bg-white/8 border border-white/10 rounded-lg px-4 py-2 text-sm text-white placeholder-[#7A7F96] focus:outline-none focus:border-[#FF8A3D]"
             />
           </form>
+          <BazzyApps here="tv" />
+          {!isAuthenticated && (
+            <Link href="/auth/login" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-semibold text-white border-b border-white/5">
+              Sign in
+            </Link>
+          )}
           {NAV_LINKS.map((l) => (
             <Link
               key={l.href}
@@ -254,16 +261,6 @@ export function Navbar() {
               </Link>
             </>
           )}
-          {SISTER_SITES.map((s) => (
-            <a
-              key={s.label}
-              href={s.href}
-              className="flex items-center gap-2 py-2.5 text-sm text-[#B9BDD0] hover:text-white border-b border-white/5"
-            >
-              {s.live && <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#FF3D5A]" />}
-              {"chat" in s && s.chat ? <span className="font-bold text-[#F5C842]">{s.label}</span> : s.label} <span className="text-[#7A7F96]">· {s.hint}</span>
-            </a>
-          ))}
           {isAuthenticated && wallet && (
             <div className={`pt-3 text-sm font-mono ${creditColor}`}>
               ◈ {creditBalance.toLocaleString()} credits

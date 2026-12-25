@@ -2,11 +2,11 @@
 /**
  * "Continue with Apple / Google" on Bazzy Live. One Bazzy account: the sign-in runs on Bazzy TV
  * (the address registered with Google and Apple) and returns to this site's /auth/callback.
- * Renders nothing until the API says a provider is configured.
+ * Apple and Google show once the API says they are configured; "Sign in with Bazzy TV" is always there.
  */
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { api } from "@/lib/api";
+import { api, BAZZY_TV_URL } from "@/lib/api";
 
 type Session = { access_token: string; user_id: string; role: string };
 
@@ -26,11 +26,19 @@ export function SocialSignIn({
     api.auth.providers().then(setProviders).catch(() => setProviders({ google: false, apple: false }));
   }, []);
 
-  if (!providers || (!providers.apple && !providers.google)) return null;
+  // Already on Bazzy (any app)? This comes straight back signed in. Otherwise it signs you in on Bazzy TV first.
+  const [self, setSelf] = useState("live");
+  useEffect(() => { if (window.location.hostname.startsWith("switcher.")) setSelf("switcher"); }, []);
 
   return (
     <div className="space-y-3 mb-6">
-      {providers.apple && (
+      <a href={`${BAZZY_TV_URL.replace(/\/$/, "")}/auth/handoff?to=${self}&login=1&next=${encodeURIComponent(next)}`}
+        className="w-full flex items-center justify-center gap-3 py-3 rounded-xl bg-[#FF8A3D] text-black font-bold text-sm hover:bg-[#FFA463] transition-colors">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/bazzy-logo.webp" alt="" width={20} height={20} className="w-5 h-5 rounded" />
+        Sign in with Bazzy TV
+      </a>
+      {providers?.apple && (
         <a href={api.auth.socialStartUrl("apple", next)}
           className="w-full flex items-center justify-center gap-3 py-3 rounded-xl bg-white text-black font-semibold text-sm hover:bg-white/90 transition-colors">
           <svg aria-hidden="true" width="16" height="18" viewBox="0 0 16 18" fill="currentColor">
@@ -39,7 +47,7 @@ export function SocialSignIn({
           {verb} with Apple
         </a>
       )}
-      {providers.google && (
+      {providers?.google && (
         <a href={api.auth.socialStartUrl("google", next)}
           className="w-full flex items-center justify-center gap-3 py-3 rounded-xl bg-[#07070A] border border-white/15 text-white font-semibold text-sm hover:border-white/40 transition-colors">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18">

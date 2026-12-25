@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useStore } from "@/store/useStore";
+import { askOtherApp } from "@/lib/otherApps";
 
 /**
  * "Sign in with Bazzy TV": apps like BazzyBox send people here.
@@ -53,6 +54,8 @@ function Authorize() {
   // 2. Not signed in to Bazzy TV yet: sign in, then come straight back here.
   useEffect(() => {
     if (!hydrated || !app || isAuthenticated) return;
+    // Joined on Music, Live or Chat first? Fetch that sign-in and come back here.
+    if (q.get("sso") !== "none" && askOtherApp(window.location.pathname + window.location.search)) return;
     if (silent) { giveBack("login_required"); return; }
     // screen=signup (sent by BazzyBox's "Create account") opens the sign-up page; both pages return here after.
     const screen = new URLSearchParams(window.location.search).get("screen") === "signup" ? "register" : "login";
