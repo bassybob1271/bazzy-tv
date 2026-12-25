@@ -15,6 +15,13 @@ function embedFor(url: string): string | null {
   return null;
 }
 
+/** The video's own picture, or YouTube's still of it. */
+function thumbFor(video: Video): string | null {
+  if (video.thumbnail || !video.url) return video.thumbnail ?? null;
+  const id = embedFor(video.url)?.match(/youtube-nocookie\.com\/embed\/([\w-]+)/)?.[1];
+  return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null;
+}
+
 function Hls({ src, poster }: { src: string; poster?: string | null }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -36,13 +43,28 @@ function Hls({ src, poster }: { src: string; poster?: string | null }) {
   return <video ref={ref} controls playsInline poster={poster ?? undefined} className="w-full h-full bg-black" />;
 }
 
+/** The big player. Nothing plays, or even loads, until someone presses play here or picks a video from the list. */
 export function VideoStage({ video }: { video: Video | null }) {
+  const [started, setStarted] = useState<string | null>(null);
   if (!video) {
     return <div className="aspect-video rounded-xl bg-[#111118] grid place-items-center text-[#7A7F96] text-sm">Pick a video or a show</div>;
   }
   const onAir = video.live_state === "ON_AIR";
+  const playing = video.picked || started === video.id;
+  const canPlay = video.source === "bazzy_live" ? onAir && !!video.preview_hls_url : !!video.url;
+  const poster = thumbFor(video);
   let body: React.ReactNode;
-  if (video.source === "bazzy_live") {
+  if (canPlay && !playing) {
+    body = (
+      <button onClick={() => setStarted(video.id)} aria-label={`Play ${video.title}`} className="relative block w-full h-full group">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {poster && <img src={poster} alt="" className="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:opacity-100 transition" />}
+        <span className="absolute inset-0 grid place-items-center">
+          <span className="w-16 h-16 rounded-full bg-[#E8629A] text-black grid place-items-center text-2xl pl-1 shadow-lg group-hover:scale-105 transition-transform">▶</span>
+        </span>
+      </button>
+    );
+  } else if (video.source === "bazzy_live") {
     body = onAir && video.preview_hls_url ? (
       <Hls src={video.preview_hls_url} poster={video.thumbnail} />
     ) : (
@@ -92,14 +114,7 @@ export function VideoStage({ video }: { video: Video | null }) {
 
 export function VideoThumb({ video, active, onClick }: { video: Video; active?: boolean; onClick: () => void }) {
   const [err, setErr] = useState(false);
-  let thumb = video.thumbnail;
-  if (!thumb && video.url) {
-    try {
-      const u = new URL(video.url);
-      const id = u.hostname.includes("youtu.be") ? u.pathname.slice(1) : u.searchParams.get("v");
-      if (id) thumb = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
-    } catch {}
-  }
+  const thumb = thumbFor(video);
   return (
     <button onClick={onClick} className={`text-left group w-full ${active ? "opacity-100" : "opacity-90 hover:opacity-100"}`}>
       <div className={`aspect-video rounded-lg overflow-hidden bg-[#16161F] relative ring-2 ${active ? "ring-[#E8629A]" : "ring-transparent"}`}>

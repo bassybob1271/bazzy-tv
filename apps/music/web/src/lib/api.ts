@@ -396,6 +396,7 @@ export interface Release {
 export interface Review { id: string; release_id: string | null; outlet: string; author?: string; headline?: string; excerpt?: string; url?: string; rating?: string; published_on?: string | null; }
 export interface Rep { role: string; name: string; company?: string; email?: string; phone?: string; territory?: string; }
 export interface Video {
+  picked?: boolean;   // set in the page when someone clicks it: play straight away
   id: string; title: string; kind: "music_video" | "concert"; source: "link" | "bazzy_live"; url: string | null; thumbnail: string | null;
   performer?: string | null; venue?: string | null; starts_at?: string | null; live_state?: string | null; preview_hls_url?: string | null;
   replay_state?: string | null; artist?: ArtistCard;

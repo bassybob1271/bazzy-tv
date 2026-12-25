@@ -95,7 +95,7 @@ export default function Home() {
             <div className="grid lg:grid-cols-[1fr_340px] gap-6">
               <VideoStage video={video} />
               <div className="grid grid-cols-2 lg:grid-cols-1 gap-3 lg:max-h-[480px] lg:overflow-y-auto pr-1">
-                {watch.slice(0, 10).map((v) => <VideoThumb key={v.id} video={v} active={video?.id === v.id} onClick={() => setVideo(v)} />)}
+                {watch.slice(0, 10).map((v) => <VideoThumb key={v.id} video={v} active={video?.id === v.id} onClick={() => setVideo({ ...v, picked: true })} />)}
               </div>
             </div>
           </section>

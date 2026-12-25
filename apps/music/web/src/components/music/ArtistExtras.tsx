@@ -80,7 +80,7 @@ export function ArtistSidebar({ a, video, setVideo }: { a: ArtistPage; video: Vi
           <VideoStage video={video} />
           {a.videos.length > 1 && (
             <div className="mt-4 grid grid-cols-2 gap-3">
-              {a.videos.map((v) => <VideoThumb key={v.id} video={v} active={video?.id === v.id} onClick={() => setVideo(v)} />)}
+              {a.videos.map((v) => <VideoThumb key={v.id} video={v} active={video?.id === v.id} onClick={() => setVideo({ ...v, picked: true })} />)}
             </div>
           )}
         </section>

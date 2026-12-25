@@ -35,7 +35,7 @@ export default function Videos() {
       </div>
       {list.length === 0 ? <p className="text-[#7A7F96] text-sm">Nothing here yet.</p> : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-          {list.map((v) => <VideoThumb key={v.id} video={v} active={cur?.id === v.id} onClick={() => { setCur(v); window.scrollTo({ top: 0, behavior: "smooth" }); }} />)}
+          {list.map((v) => <VideoThumb key={v.id} video={v} active={cur?.id === v.id} onClick={() => { setCur({ ...v, picked: true }); window.scrollTo({ top: 0, behavior: "smooth" }); }} />)}
         </div>
       )}
       </div>
