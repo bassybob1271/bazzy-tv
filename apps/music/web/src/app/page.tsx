@@ -33,10 +33,7 @@ export default function Home() {
           <h1 className="text-4xl md:text-6xl font-black tracking-tight max-w-3xl bz-slide-up">
             Every credit. Every split. <span className="text-[#E8629A]">Paid the moment you press play.</span>
           </h1>
-          <p className="mt-5 max-w-3xl text-xl md:text-2xl font-bold leading-snug bz-fade-in">
-            Bring your catalog to Bazzy and earn from the first play. No 3 to 6 month wait.
-          </p>
-          <p className="mt-4 max-w-2xl text-[#B9BDD0] md:text-lg bz-fade-in">
+          <p className="mt-5 max-w-2xl text-[#B9BDD0] md:text-lg bz-fade-in">
             Artists release finished music with full credits, publishing and splits. Fans listen with their Bazzy wallet: 3 credits a
             song, replays free for a day, and the artist&apos;s share lands in their account right away. No subscription.
           </p>
@@ -61,6 +58,15 @@ export default function Home() {
           </blockquote>
           <figcaption className="mt-6 text-sm uppercase tracking-[0.2em] text-[#B9BDD0]">— An artist on Bazzy Music</figcaption>
         </figure>
+        {/* Bazzy's own line, so it sits outside the artist's quote */}
+        <div className="max-w-6xl mx-auto px-4 md:px-8 pb-14 md:pb-20 -mt-4 md:-mt-8 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+          <p className="text-xl md:text-2xl font-bold leading-snug">
+            Bring your catalog to Bazzy and earn from the first play. <span className="text-[#E8629A] md:block">No 3 to 6 month wait.</span>
+          </p>
+          <Link href={isAuthenticated ? "/studio" : "/auth/register?redirect=/studio"} className="self-start md:self-auto shrink-0 rounded-full bg-[#E8629A] px-6 py-3 text-sm font-bold text-black hover:bg-[#F27DB0]">
+            Bring your catalog
+          </Link>
+        </div>
       </section>
 
       <div className="max-w-6xl mx-auto px-4 md:px-8 space-y-16">
