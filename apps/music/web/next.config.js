@@ -14,8 +14,9 @@ const nextConfig = {
     ];
   },
   async headers() {
+    // Until Bazzy launches: keep it out of search engines. People with the link get in as usual. Remove at launch.
     // Let meeting pages use the camera, mic and screen; nothing else may.
-    return [{ source: "/:path*", headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(self), display-capture=(self)" }] }];
+    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }, { key: "Permissions-Policy", value: "camera=(self), microphone=(self), display-capture=(self)" }] }];
   },
 };
 module.exports = nextConfig;

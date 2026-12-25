@@ -7,6 +7,10 @@ const nextConfig = {
   output: "standalone",
   reactStrictMode: true,
   skipTrailingSlashRedirect: true, // keep /api/v1/wallet/ intact for FastAPI
+  async headers() {
+    // Until Bazzy launches: keep it out of search engines. People with the link get in as usual. Remove at launch.
+    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] }];
+  },
   async rewrites() {
     return [
       // keep a trailing slash (FastAPI routes like /api/v1/wallet/ need it)
