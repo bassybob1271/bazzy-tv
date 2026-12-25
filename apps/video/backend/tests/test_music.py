@@ -576,3 +576,12 @@ async def test_iphone_voice_memos_become_m4a():
         r = await c.post(f"/api/v1/music/releases/{rid}/tracks", files={"file": ("broken.qta", b"nope", "application/octet-stream")})
         assert r.status_code == 400 and "voice memo" in r.json()["detail"]
         assert (await c.delete(f"/api/v1/music/releases/{rid}")).status_code in (200, 204)
+
+
+def test_show_posters_use_the_full_bazzy_live_address(monkeypatch):
+    from app.api.routes import music
+    from app.models.models import Title
+    monkeypatch.setattr(music.settings, "LIVE_SITE_URL", "https://live.test/")
+    assert music.live_poster(Title(poster_url="/posters/a.jpg")) == "https://live.test/posters/a.jpg"
+    assert music.live_poster(Title(poster_url="https://cdn.test/a.jpg")) == "https://cdn.test/a.jpg"
+    assert music.live_poster(Title(poster_url=None)) is None
