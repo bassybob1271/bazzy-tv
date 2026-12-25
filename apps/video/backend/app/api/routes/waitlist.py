@@ -26,6 +26,13 @@ router = APIRouter(prefix="/waitlist", tags=["waitlist"])
 
 TEXT_WORDING = "Text me when the beta opens. Msg & data rates may apply. Reply HELP for help, STOP to opt out."
 JOINS_AN_HOUR = 20
+# What Bazzy promises, in the invite email. Keep it true: BazzyBox plans do renew monthly, so "no subscription" is Music and TV only.
+PROMISES = (
+    ("Your work stays yours.", "Bazzy is different: we don't sell your data, and we don't scrape your music to copy it. We never will."),
+    ("No subscription fees on Bazzy Music and Bazzy TV.", "Artists use both for free to house their projects, for as long as they want."),
+    ("Pay your way on BazzyBox.", "Pay as you go at a penny a gig per month: delete files and your cost drops the next day. "
+                                  "Or pick a monthly plan: 1 TB for $4.99. Switch or cancel any day."),
+)
 _joins: dict[str, list[float]] = {}
 
 
@@ -93,6 +100,15 @@ async def stats(_: User = Depends(_staff), db: AsyncSession = Depends(get_db)):
     return {"total": total, "waiting": total - invited, "invited": invited, "joined": joined, "want_text": texts}
 
 
+def invite_email(url: str) -> tuple[str, str]:
+    """The invite as plain text and as HTML."""
+    text = (f"Bazzy is open for you. Create your account here: {url}\n\nThis link is just for you.\n\n"
+            + "\n\n".join(f"{head} {body}" for head, body in PROMISES))
+    body = "Bazzy is open for you. Your email is already filled in. This link is just for you." + "".join(
+        f'<br><br><b style="color:#E8ECF7">{html.escape(head)}</b><br>{html.escape(line)}' for head, line in PROMISES)
+    return text, mailer.button_html("You're in", body, "Create your account", html.escape(url))
+
+
 @router.post("/invite")
 async def send_invites(req: InviteIn, _: User = Depends(_staff), db: AsyncSession = Depends(get_db)):
     """Email invites to the next people in line. Anyone whose email couldn't be sent stays in line."""
@@ -101,10 +117,7 @@ async def send_invites(req: InviteIn, _: User = Depends(_staff), db: AsyncSessio
     sent = 0
     for w in rows:
         url = f"{settings.MUSIC_SITE_URL.rstrip('/')}/auth/register?invite={w.token}"
-        ok = await mailer.send(w.email, "You're in: your Bazzy invite",
-                               f"Bazzy is open for you. Create your account here: {url}\n\nThis link is just for you.",
-                               mailer.button_html("You're in", "Bazzy is open for you. Your email is already filled in. This link is just for you.",
-                                                  "Create your account", html.escape(url)))
+        ok = await mailer.send(w.email, "You're in: your Bazzy invite", *invite_email(url))
         if ok:
             w.invited_at = datetime.now(timezone.utc)
             sent += 1
