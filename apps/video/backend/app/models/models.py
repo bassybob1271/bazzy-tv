@@ -848,6 +848,49 @@ class WaitlistEntry(Base):
     created_at   = Column(DateTime(timezone=True), nullable=False)
 
 
+class TextSubscriber(Base):
+    """A mobile number that agreed to Bazzy's own texts. The yes belongs to the number, so a STOP covers every sign-up it's on."""
+    __tablename__ = "text_subscribers"
+
+    mobile      = Column(String(20), primary_key=True)
+    wording     = Column(Text, nullable=False)              # what they ticked, word for word
+    source      = Column(String(40))
+    agreed_at   = Column(DateTime(timezone=True), nullable=False)
+    welcomed_at = Column(DateTime(timezone=True))
+    stopped_at  = Column(DateTime(timezone=True))           # set = never text; only their own START clears it
+    stop_source = Column(String(20))                        # reply | twilio | staff
+
+
+class TextCampaign(Base):
+    """One text from staff to everyone who agreed."""
+    __tablename__ = "text_campaigns"
+
+    id         = Column(String(36), primary_key=True)       # made by the page, so a double tap can't send twice
+    body       = Column(Text, nullable=False)               # exactly what arrives
+    parts      = Column(Integer, nullable=False)
+    status     = Column(String(12), nullable=False)         # sending | paused | stopped | done
+    note       = Column(String(200))                        # why it paused
+    created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"))
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class TextMessage(Base):
+    """Every text in or out."""
+    __tablename__ = "text_messages"
+    __table_args__ = (UniqueConstraint("campaign_id", "mobile", name="uq_text_campaign_mobile"),)
+
+    id          = Column(String(36), primary_key=True, default=gen_uuid)
+    campaign_id = Column(String(36), ForeignKey("text_campaigns.id", ondelete="CASCADE"))
+    kind        = Column(String(10), nullable=False)        # campaign | welcome | test | reply (from them)
+    mobile      = Column(String(20), nullable=False, index=True)
+    body        = Column(Text)                              # welcome, test and reply only; a campaign keeps its own
+    status      = Column(String(12), nullable=False)        # queued | sending | sent | delivered | failed | skipped | unknown | received
+    error       = Column(String(20))
+    twilio_sid  = Column(String(40), unique=True)
+    created_at  = Column(DateTime(timezone=True), nullable=False)
+    claimed_at  = Column(DateTime(timezone=True))
+
+
 class MusicTourVote(Base):
     """A fan tapping "Come to my city" on an artist's message."""
     __tablename__ = "music_tour_votes"

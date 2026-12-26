@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.db.database import engine, Base
 from app.seed import seed_demo_catalog
 from app.seed_live import seed_live_shows, hide_placeholder_replays
-from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_catalog, music_labels, music_sync, music_fans, music_vip, music_team, music_invites, music_contacts, waitlist, sponsors, prizes, box_publish, team
+from app.api.routes import auth, titles, wallet, filmmaker, admin, social, provider, stream, app_wallet, splits, live, chat, switcher, vault, music, music_catalog, music_labels, music_sync, music_fans, music_vip, music_team, music_invites, music_contacts, waitlist, texts, sponsors, prizes, box_publish, team
 import structlog, os
 
 logger = structlog.get_logger()
@@ -161,6 +161,8 @@ async def lifespan(app: FastAPI):
     await resume_replays()
     from app.services.box_import import resume_imports
     await resume_imports()
+    from app.services.texts import resume_campaigns
+    await resume_campaigns()
     # Bazzy Music demo artists: generated audio and artwork upload in the background, so startup doesn't wait.
     import asyncio
     from app.seed_music import seed_music_demo
@@ -230,6 +232,7 @@ app.include_router(music_team.router, prefix="/api/v1")
 app.include_router(music_invites.router, prefix="/api/v1")
 app.include_router(music_contacts.router, prefix="/api/v1")
 app.include_router(waitlist.router,   prefix="/api/v1")
+app.include_router(texts.router,      prefix="/api/v1")
 app.include_router(sponsors.router,   prefix="/api/v1")
 app.include_router(prizes.router,     prefix="/api/v1")
 

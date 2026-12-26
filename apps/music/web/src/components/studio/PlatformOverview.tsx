@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, PlatformData } from "@/lib/api";
 import { Card } from "./ui";
 import dynamic from "next/dynamic";
+import { TextsCard } from "./TextsCard";
 import { WaitlistCard } from "./WaitlistCard";
 import { LabelReviewCard } from "@/components/label/LabelReviewCard";
 
@@ -66,6 +67,7 @@ export function PlatformOverview({ onOpen, demoLogin = false, demoArtists = [] }
       </Card>
       <LabelReviewCard />
       <WaitlistCard />
+      <TextsCard />
       <SponsorsAdmin />
     </div>
   );
