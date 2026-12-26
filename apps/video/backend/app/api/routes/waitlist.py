@@ -31,7 +31,7 @@ router = APIRouter(prefix="/waitlist", tags=["waitlist"])
 
 # Each yes keeps the words it was given for. People who ticked the older "Text me when the beta opens" agreed to that
 # one text only, so check the words in the export before a campaign.
-TEXT_WORDING = ("Text me about Bazzy: invites, shows and news. Recurring automated texts, a few a month. Not required to join or buy "
+TEXT_WORDING = ("Text me about Bazzy: invites, shows and news. Recurring automated marketing texts, message frequency varies. Not required to join or buy "
                 "anything. Msg & data rates may apply. Reply HELP for help, STOP to opt out.")
 JOINS_AN_HOUR = 20
 # What Bazzy promises, in the invite email. Keep it true: BazzyBox plans do renew monthly, so "no subscription" is Music and TV only.

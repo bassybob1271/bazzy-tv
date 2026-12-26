@@ -54,6 +54,7 @@ export default function Waitlist() {
                 <span>{wording}</span>
               </label>
             )}
+            <p className="text-sm text-[#B9BDD0]"><a href="https://bazzy.tv/privacy" className="underline">Privacy policy</a> · <a href="https://bazzy.tv/text-terms" className="underline">Text message terms</a></p>
             {err && <p role="alert" className="text-sm text-[#FF8C8C]">{err}</p>}
             <button disabled={busy} className="w-full rounded-xl py-3 font-bold bg-[#E8629A] hover:bg-[#F27DB0] text-black disabled:opacity-40">{busy ? "Joining…" : "Join the waitlist"}</button>
           </form>
