@@ -39,7 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Navbar />
         <SessionHandoff />
         {/* "Install app" / "Add this app to home screen" button (menu bar, phone menu, or corner pill) */}
-        <Script src="/brand/icons/bazzy-install.js?v=2" strategy="afterInteractive" />
+        <Script src="/brand/icons/bazzy-install.js?v=3" strategy="afterInteractive" />
         <Shell>{children}</Shell>
       </body>
     </html>
