@@ -191,6 +191,10 @@ show link and QR code, `/a/<slug>?stay=show`) offers email, texts (through Bazzy
 
 ### Sign-up and the waitlist
 
+**bazzy.tv/list** (`apps/hub/list`) is the short "Get on the list" page for Instagram: name, email, optional mobile and an
+unticked texts box, no sign-in. It fills the same list as `/waitlist`. `?from=story` on the link is saved as where they came
+from. Staff download the list from Admin → Platform; only rows with "Agreed to texts: yes" may be texted.
+
 Google/Apple first, then email with an optional mobile. New Google/Apple members are asked for a mobile once (`/welcome`).
 The welcome email goes out when the email is confirmed. `/waitlist` collects people before launch; staff send invites from
 Admin → Platform. `MUSIC_WAITLIST_ONLY=true` in the server's `.env` puts the waitlist in place of Bazzy Music sign-up.

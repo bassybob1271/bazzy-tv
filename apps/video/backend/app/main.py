@@ -117,6 +117,10 @@ async def lifespan(app: FastAPI):
                     ALTER TABLE music_artists ADD COLUMN IF NOT EXISTS messages_paused_at TIMESTAMPTZ;
                     ALTER TABLE music_artists ADD COLUMN IF NOT EXISTS messages_cleared_at TIMESTAMPTZ;
                   END IF;
+                  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'waitlist_entries') THEN
+                    ALTER TABLE waitlist_entries ADD COLUMN IF NOT EXISTS name VARCHAR(80);
+                    ALTER TABLE waitlist_entries ADD COLUMN IF NOT EXISTS source VARCHAR(40);
+                  END IF;
                   IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'music_fan_blasts') THEN
                     ALTER TABLE music_fan_blasts ADD COLUMN IF NOT EXISTS allow_replies BOOLEAN NOT NULL DEFAULT false;
                   END IF;

@@ -263,7 +263,8 @@ async def test_waitlist(monkeypatch):
     monkeypatch.setattr(mailer, "send", fake)
     monkeypatch.setattr(settings, "MUSIC_WAITLIST_ONLY", True)
     async with client() as c:
-        assert (await c.post("/api/v1/waitlist", json={"email": "Early@Example.com", "mobile": "504 555 2777", "text_ok": True})).status_code == 202
+        assert (await c.post("/api/v1/waitlist", json={"email": "Early@Example.com", "mobile": "504 555 2777", "text_ok": True,
+                                                       "name": " =Early  Bird ", "source": "Story<b>"})).status_code == 202
         assert (await c.post("/api/v1/waitlist", json={"email": "early@example.com", "mobile": "504 555 2666"})).status_code == 202   # no overwrite
         assert (await c.post("/api/v1/waitlist", json={"email": "x@example.com", "text_ok": True})).status_code == 400
         await c.post("/api/v1/waitlist", json={"email": "bounce@example.com"})
@@ -273,10 +274,17 @@ async def test_waitlist(monkeypatch):
     async with client(FAN) as c:
         assert (await c.post("/api/v1/waitlist/invite", json={})).status_code == 403
         assert (await c.get("/api/v1/waitlist/stats")).status_code == 403
+        assert (await c.get("/api/v1/waitlist/export.csv")).status_code == 403
     async with client(STAFF) as c:
         assert (await c.post("/api/v1/waitlist/invite", json={"count": 10})).json() == {"sent": 1, "failed": 1}
         s = (await c.get("/api/v1/waitlist/stats")).json()
         assert s == {"total": 2, "waiting": 1, "invited": 1, "joined": 0, "want_text": 1}
+        rows = list(csv.reader(io.StringIO((await c.get("/api/v1/waitlist/export.csv")).text.lstrip("\ufeff"))))
+        by = {r[1]: r for r in rows[1:]}
+        early, other = by["early@example.com"], by["bounce@example.com"]
+        assert early[0].endswith("=Early Bird") and not early[0].startswith("=")      # a name can't run as a formula
+        assert "15045552777" in early[2] and early[3] == "yes" and "STOP" in early[4] and early[5] == "storyb" and early[7] == "invited"
+        assert other[3] == "no" and other[4] == "" and other[7] == "waiting"
     token = [t for to, t in sent if to == "early@example.com"][0].split("invite=")[1].split()[0]
     async with client() as c:
         i = (await c.get(f"/api/v1/waitlist/invite/{token}")).json()

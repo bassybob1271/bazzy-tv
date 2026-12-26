@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get on the list · Bazzy TV</title>
+<meta name="description" content="Independent films, live shows and music from Brooklyn. Get on the list and we'll send your invite.">
+<meta property="og:title" content="Get on the Bazzy list">
+<meta property="og:description" content="Independent films, live shows and music from Brooklyn. We'll send your invite.">
+<meta property="og:image" content="https://bazzy.tv/brand/bazzy-neon.jpg">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" type="image/png" sizes="32x32" href="/brand/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/brand/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- No bazzy-install.js here on purpose: this page works inside Instagram, so nobody is asked to leave. -->
+<style>
+:root{color-scheme:dark;--bg:#07070a;--panel:#111118;--ink2:#b9bdd0;--line:rgba(255,255,255,.16)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;min-height:100svh;color:#fff;font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;
+  background:linear-gradient(180deg,rgba(7,7,10,.35),var(--bg) 460px),url(/brand/hero-wave.webp) center top/max(100vw,970px) auto no-repeat var(--bg)}
+a{color:inherit}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.wrap{max-width:480px;margin:0 auto;padding:22px 20px 48px}
+.logo{display:inline-flex;align-items:center;gap:12px;font:800 20px/1 Archivo,Inter,sans-serif;text-decoration:none}
+.logo img{width:40px;height:40px;border-radius:10px}
+h1{font:900 clamp(40px,12vw,56px)/.96 Archivo,Inter,sans-serif;letter-spacing:-.03em;margin:44px 0 14px;text-wrap:balance;text-shadow:0 4px 30px #000a}
+.lede{margin:0 0 26px;font-size:18px;color:#e3e5ee;text-shadow:0 2px 16px #000c}
+form,.done{display:grid;gap:16px;padding:22px;border-radius:20px;background:var(--panel);border:1px solid rgba(255,255,255,.1)}
+label.f{display:grid;gap:6px;font-weight:600;font-size:15px}
+label.f small{font-weight:400;font-size:14px;color:var(--ink2)}
+input:not([type=checkbox]){width:100%;min-height:50px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#07070a;color:#fff;font:16px Inter,system-ui,sans-serif}
+input:focus{border-color:#fff}
+.tick{display:grid;grid-template-columns:24px 1fr;gap:12px;font-size:14px;color:#d6d8e2;cursor:pointer}
+.tick input{width:22px;height:22px;margin:1px 0 0;accent-color:#e8629a}
+button,.btn{display:grid;place-items:center;min-height:52px;border:0;border-radius:99px;background:#fff;color:#0b0b10;font:600 17px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:none}
+button:disabled{opacity:.5}
+.err{margin:0;color:#ff9c9c;font-size:15px}.err:empty{display:none}
+.fine{margin:0;font-size:14px;color:var(--ink2)}
+.done h2{font:900 34px/1 Archivo,Inter,sans-serif;letter-spacing:-.02em;margin:0}.done p{margin:0;color:#d6d8e2}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="logo" href="/"><img src="/brand/bazzy-logo.webp" alt="" width="40" height="40">Bazzy TV</a>
+  <main>
+    <h1>Get on the list.</h1>
+    <p class="lede">Independent films, live shows and music from Brooklyn. Leave your details and we'll send your invite.</p>
+    <form id="f">
+      <label class="f">Name<input name="name" autocomplete="name" maxlength="80" required></label>
+      <label class="f">Email<input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" maxlength="254" required></label>
+      <label class="f"><span>Mobile <small>(optional)</small></span><input name="mobile" type="tel" autocomplete="tel" inputmode="tel" maxlength="40"></label>
+      <label class="tick" id="tick" hidden><input name="text_ok" type="checkbox"><span id="words"></span></label>
+      <p class="err" id="err" role="alert"></p>
+      <button>Get on the list</button>
+      <p class="fine">We'll email your invite and the occasional Bazzy update. We never sell your details. To stop, write to <a href="mailto:hello@bazzy.tv">hello@bazzy.tv</a>.</p>
+    </form>
+    <div class="done" id="done" role="status" tabindex="-1" hidden>
+      <h2>You're on the list.</h2>
+      <p>Watch your email for your invite. If you don't see it, check your spam folder.</p>
+      <a class="btn" href="/">Look around Bazzy</a>
+    </div>
+  </main>
+</div>
+<script>
+(function () {
+  var f = document.getElementById('f'), err = document.getElementById('err'), tick = document.getElementById('tick'), words = document.getElementById('words');
+  var btn = f.querySelector('button'), source = (new URLSearchParams(location.search).get('from') || '').slice(0, 40);
+  // The words come from the server, which saves them with each yes. No words, no box: nobody can agree to something unseen.
+  fetch('/api/v1/waitlist/config').then(function (r) { return r.json(); }).then(function (c) {
+    if (c.text_wording) { words.textContent = c.text_wording; tick.hidden = false; }
+  }).catch(function () {});
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    err.textContent = '';
+    if (f.text_ok.checked && !f.mobile.value.trim()) { err.textContent = 'Add your mobile number to get texts, or untick the box.'; f.mobile.focus(); return; }
+    btn.disabled = true; btn.textContent = 'Adding you…';
+    fetch('/api/v1/waitlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      name: f.elements.name.value, email: f.email.value.trim(), mobile: f.mobile.value, text_ok: f.text_ok.checked, source: source }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.status === 422 ? 'Check your email address.' : '');
+        f.hidden = true; var done = document.getElementById('done'); done.hidden = false; done.focus({ preventScroll: true }); scrollTo(0, 0);
+      }); })
+      .catch(function (x) { err.textContent = x instanceof TypeError || !x.message ? "That didn't go through. Try again in a moment." : x.message; })
+      .then(function () { btn.disabled = false; btn.textContent = 'Get on the list'; });
+  });
+})();
+</script>
+</body>
+</html>

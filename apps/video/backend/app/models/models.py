@@ -837,6 +837,8 @@ class WaitlistEntry(Base):
 
     id           = Column(String(36), primary_key=True, default=gen_uuid)
     email        = Column(String(255), nullable=False, unique=True)
+    name         = Column(String(80))
+    source       = Column(String(40))                       # which link they came from (story, bio, dm…)
     mobile       = Column(String(20))
     text_ok      = Column(Boolean, nullable=False, default=False)
     text_wording = Column(Text)                             # what they ticked, word for word
