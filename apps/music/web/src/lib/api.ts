@@ -280,6 +280,17 @@ export const api = {
     send: (count: number) => request<{ sent: number; failed: number }>("/waitlist/invite", { method: "POST", body: JSON.stringify({ count }) }),
   },
 
+  // ── Bazzy's own texts (staff) ─────────────────────────────────────────────
+  texts: {
+    get: () => request<TextsOverview>("/texts"),
+    preview: (message: string) => request<TextPreview>("/texts/preview", { method: "POST", body: JSON.stringify({ message }) }),
+    test: (message: string) => request<{ sent: boolean }>("/texts/test", { method: "POST", body: JSON.stringify({ message }) }),
+    send: (id: string, message: string, people: number) => request<{ id: string }>("/texts/send", { method: "POST", body: JSON.stringify({ id, message, people }) }),
+    stop: (id: string) => request<{ stopped: boolean }>(`/texts/${encodeURIComponent(id)}/stop`, { method: "POST" }),
+    resume: (id: string) => request<{ resumed: boolean }>(`/texts/${encodeURIComponent(id)}/resume`, { method: "POST" }),
+    optOut: (mobile: string) => request<{ stopped: boolean }>("/texts/opt-out", { method: "POST", body: JSON.stringify({ mobile }) }),
+  },
+
   // ── VIP: an artist's besties ──────────────────────────────────────────────
   vip: {
     redeem: (code: string) => request<{ vip: boolean; artist: ArtistCard; already: boolean }>("/music/vip/redeem", { method: "POST", body: JSON.stringify({ code }) }),
@@ -522,6 +533,15 @@ export interface FanContact {
   email_since: string | null; text_since: string | null; since: string;
 }
 export interface FanContacts { slug: string; total: number; email: number; text: number; matching: number; fans: FanContact[]; }
+export interface TextPreview { text: string; parts: number; people: number; cost_usd: number; }
+export interface TextCampaign {
+  id: string; body: string; status: "sending" | "paused" | "stopped" | "done"; note: string | null; created_at: string;
+  counts: Partial<Record<"queued" | "sending" | "sent" | "delivered" | "failed" | "skipped" | "unknown", number>>;
+}
+export interface TextsOverview {
+  on: boolean; open_now: boolean; people: number; stopped: number; my_mobile: string | null; campaigns: TextCampaign[];
+  replies: { id: string; mobile: string; body: string; at: string; stopped: boolean }[];
+}
 export interface WaitlistStats { total: number; waiting: number; invited: number; joined: number; want_text: number; }
 export interface FanMap {
   hidden?: { cities: number; under: number };

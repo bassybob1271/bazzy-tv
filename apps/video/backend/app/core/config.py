@@ -167,6 +167,15 @@ class Settings(BaseSettings):
     EMAIL_REPLY_TO: str = "hello@bazzy.tv"      # where replies go: the sender is a no-reply address
     EMAIL_VERIFY_TTL_HOURS: int = 72
 
+    # Texts from Bazzy to people who agreed (app/services/texts.py), through a Twilio Messaging Service.
+    # Nothing is sent until TEXTS_ON is true and all three values are set (deploy/mac-mini/set-twilio.sh).
+    TEXTS_ON: bool = False
+    TWILIO_ACCOUNT_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_MESSAGING_SERVICE_SID: str = ""
+    TEXT_COST_USD: float = 0.013          # rough cost of one part, Twilio plus the carrier's fee: only for the estimate staff see
+    TEXT_WELCOMES_A_DAY: int = 300        # a flood of fake sign-ups can't run up the bill
+
     # Sign in with Google (Google Cloud console → OAuth client ID, type "Web application").
     # Authorized redirect URI: {PUBLIC_URL}/api/v1/auth/oauth/google/callback
     GOOGLE_CLIENT_ID: str = ""

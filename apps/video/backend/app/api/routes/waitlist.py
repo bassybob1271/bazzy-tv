@@ -11,7 +11,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -23,14 +23,14 @@ from app.core.regions import open_here
 from app.core.config import settings
 from app.core.security import get_current_user
 from app.db.database import get_db
-from app.models.models import User, WaitlistEntry
-from app.services import mailer
+from app.models.models import TextSubscriber, User, WaitlistEntry
+from app.services import mailer, texts
 from app.services.contact import clean_mobile
 
 router = APIRouter(prefix="/waitlist", tags=["waitlist"])
 
-# Each yes keeps the words it was given for. People who ticked the older "Text me when the beta opens" agreed to that
-# one text only, so check the words in the export before a campaign.
+# Each yes keeps the words it was given for; keep the start the same (texts.py looks for it). People who ticked the older "Text me when the beta opens" agreed to that
+# one text only, so campaigns leave them out.
 TEXT_WORDING = ("Text me about Bazzy: invites, shows and news. Recurring automated marketing texts, message frequency varies. Not required to join or buy "
                 "anything. Msg & data rates may apply. Reply HELP for help, STOP to opt out.")
 JOINS_AN_HOUR = 20
@@ -68,7 +68,7 @@ async def config():
 
 
 @router.post("", status_code=202, dependencies=[Depends(open_here)])
-async def join(req: JoinIn, request: Request, db: AsyncSession = Depends(get_db)):
+async def join(req: JoinIn, request: Request, later: BackgroundTasks, db: AsyncSession = Depends(get_db)):
     """Always answers the same way, so it can't be used to find out who's on the list. Someone already on it
     stays as they were: a stranger can't change their number or tick texts for them."""
     ip = request.headers.get("cf-connecting-ip") or (request.client.host if request.client else "?")
@@ -91,6 +91,9 @@ async def join(req: JoinIn, request: Request, db: AsyncSession = Depends(get_db)
             await db.commit()
         except IntegrityError:      # joined twice at the same moment
             await db.rollback()
+    if req.text_ok:       # the yes is kept per number, so someone already on the list can still add texts
+        if await texts.subscribe(db, mobile, TEXT_WORDING, req.source):
+            later.add_task(texts.welcome, mobile)
     return {"joined": True}
 
 
@@ -114,11 +117,13 @@ async def stats(_: User = Depends(_staff), db: AsyncSession = Depends(get_db)):
 @router.get("/export.csv")
 async def export(_: User = Depends(_staff), db: AsyncSession = Depends(get_db)):
     """The whole list for staff. "Agreed to texts" is the only column that allows a text."""
+    await texts.sync_from_waitlist(db)
+    yes = set((await db.execute(select(TextSubscriber.mobile).where(TextSubscriber.stopped_at.is_(None)))).scalars())
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["Name", "Email", "Mobile", "Agreed to texts", "Words they agreed to", "Came from", "Signed up (UTC)", "Status"])
     for e in (await db.execute(select(WaitlistEntry).order_by(WaitlistEntry.created_at))).scalars():
-        w.writerow([_cell(e.name or ""), _cell(e.email), _cell(e.mobile or ""), "yes" if e.text_ok else "no", e.text_wording or "",
+        w.writerow([_cell(e.name or ""), _cell(e.email), _cell(e.mobile or ""), "yes" if e.text_ok and e.mobile in yes else "no", e.text_wording or "",
                     e.source or "", f"{e.created_at:%Y-%m-%d %H:%M}", "joined" if e.user_id else "invited" if e.invited_at else "waiting"])
     return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8", headers={
         "Content-Disposition": f'attachment; filename="bazzy-list-{datetime.now(timezone.utc):%Y-%m-%d}.csv"', "Cache-Control": "no-store"})
