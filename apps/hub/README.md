@@ -20,17 +20,18 @@ In the Cloudflare account that holds the **bazzy.tv** zone:
 
 Every push to `main` redeploys the page.
 
-## Members skip this page
+## Everyone sees this page
 
-The landing page is for new visitors. When someone signs in to an app, the app sets a marker cookie for the whole
-domain; bazzy.tv sees it and sends them straight to that app (before the page draws). `bazzy.tv/?home` always shows
-the landing page.
+bazzy.tv always shows the landing page with the five apps, signed in or not. (It used to send members straight to the
+app they signed in to last; `?home` was the way around that. Old `?home` links still work and show the same page.)
+When someone signs in to an app, the app sets a marker cookie for the whole domain. The landing page uses it only to
+hide Sign in / Join, and the apps use it to sign people in across Bazzy:
 
 ```
-bazzy_member=<video|live|box>; Domain=.bazzy.tv; Path=/; Max-Age=31536000; SameSite=Lax; Secure
+bazzy_member=<video|live|box|chat|music>; Domain=.bazzy.tv; Path=/; Max-Age=31536000; SameSite=Lax; Secure
 ```
 
 Set it on sign-in, clear it (`Max-Age=0`) on sign-out. It holds no account data. Bazzy TV (the film site) does this already
 (`apps/video/frontend/src/store/useStore.ts`). **It only works for apps on `*.bazzy.tv`**, which is why all three live there:
 video.bazzy.tv (films), live.bazzy.tv and box.bazzy.tv. The old box.bazzy.io / live.bazzy.io addresses should
-301-redirect to their bazzy.tv versions once the bazzy.tv zone sits in the same Cloudflare account as the tunnel. An app that isn't open yet (see `BAZZY_APPS` in `index.html`) never triggers the redirect.
+301-redirect to their bazzy.tv versions once the bazzy.tv zone sits in the same Cloudflare account as the tunnel.

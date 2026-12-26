@@ -10,8 +10,8 @@
 <meta property="og:image" content="https://bazzy.tv/brand/bazzy-neon.jpg">
 <meta name="theme-color" content="#07070a">
 <script>
-/* Members skip the landing page. Each app sets `bazzy_member=<app>` on .bazzy.tv when someone
-   signs in (and clears it on sign-out); it holds no account data. ?home always shows this page. */
+/* Everyone lands here, signed in or not. The apps' `bazzy_member` cookie (set on sign-in, no account
+   data) only hides Sign in / Join below; it must never redirect. */
 // Where each app lives. Flip `open` to true when an address is live.
 window.BAZZY_APPS = {
   video: { url: "https://video.bazzy.tv", open: true },
@@ -20,15 +20,6 @@ window.BAZZY_APPS = {
   chat:  { url: "https://chat.bazzy.tv",  open: true },
   music: { url: "https://music.bazzy.tv", open: true },
 };
-(function () {
-  try {
-    if (/[?&]home\b/.test(location.search)) return;
-    var m = document.cookie.match(/(?:^|;\s*)bazzy_member=(video|live|box|chat|music)\b/);
-    if (!m) return;
-    var app = window.BAZZY_APPS[m[1]];
-    if (app && app.open) location.replace(app.url);
-  } catch (e) {}
-})();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
