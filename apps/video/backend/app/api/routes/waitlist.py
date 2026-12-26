@@ -1,19 +1,24 @@
-"""The waitlist before Bazzy opens. Not a login: staff send invites, and the link in the email signs people up."""
+"""The waitlist before Bazzy opens (bazzy.tv/list and music.bazzy.tv/waitlist). Not a login: staff send invites, and
+the link in the email signs people up."""
 from __future__ import annotations
 
+import csv
 import html
+import io
+import re
 import secrets
 import time
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.routes.music import is_staff
+from app.api.routes.music_contacts import _cell
 from app.core.regions import open_here
 from app.core.config import settings
 from app.core.security import get_current_user
@@ -24,7 +29,10 @@ from app.services.contact import clean_mobile
 
 router = APIRouter(prefix="/waitlist", tags=["waitlist"])
 
-TEXT_WORDING = "Text me when the beta opens. Msg & data rates may apply. Reply HELP for help, STOP to opt out."
+# Each yes keeps the words it was given for. People who ticked the older "Text me when the beta opens" agreed to that
+# one text only, so check the words in the export before a campaign.
+TEXT_WORDING = ("Text me about Bazzy: invites, shows and news. Recurring automated texts, a few a month. Not required to join or buy "
+                "anything. Msg & data rates may apply. Reply HELP for help, STOP to opt out.")
 JOINS_AN_HOUR = 20
 # What Bazzy promises, in the invite email. Keep it true: BazzyBox plans do renew monthly, so "no subscription" is Music and TV only.
 PROMISES = (
@@ -38,6 +46,8 @@ _joins: dict[str, list[float]] = {}
 
 class JoinIn(BaseModel):
     email: EmailStr
+    name: str = Field("", max_length=80)
+    source: str = Field("", max_length=40)     # where the link was: bazzy.tv/list?from=story
     mobile: str = Field("", max_length=40)
     text_ok: bool = False
 
@@ -74,7 +84,8 @@ async def join(req: JoinIn, request: Request, db: AsyncSession = Depends(get_db)
         raise HTTPException(400, "Add your mobile number to get a text, or untick the box.")
     email = req.email.strip().lower()
     if not (await db.execute(select(WaitlistEntry.id).where(WaitlistEntry.email == email))).first():
-        db.add(WaitlistEntry(id=str(uuid.uuid4()), email=email, mobile=mobile, text_ok=req.text_ok,
+        db.add(WaitlistEntry(id=str(uuid.uuid4()), email=email, name=" ".join(req.name.split()) or None,
+                             source=re.sub(r"[^a-z0-9_-]", "", req.source.lower())[:40] or None, mobile=mobile, text_ok=req.text_ok,
                              text_wording=TEXT_WORDING if req.text_ok else None, token=secrets.token_urlsafe(32), created_at=datetime.now(timezone.utc)))
         try:
             await db.commit()
@@ -98,6 +109,19 @@ async def stats(_: User = Depends(_staff), db: AsyncSession = Depends(get_db)):
         func.count(), func.count(WaitlistEntry.invited_at), func.count(WaitlistEntry.user_id),
         func.count(WaitlistEntry.text_wording)))).one()
     return {"total": total, "waiting": total - invited, "invited": invited, "joined": joined, "want_text": texts}
+
+
+@router.get("/export.csv")
+async def export(_: User = Depends(_staff), db: AsyncSession = Depends(get_db)):
+    """The whole list for staff. "Agreed to texts" is the only column that allows a text."""
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["Name", "Email", "Mobile", "Agreed to texts", "Words they agreed to", "Came from", "Signed up (UTC)", "Status"])
+    for e in (await db.execute(select(WaitlistEntry).order_by(WaitlistEntry.created_at))).scalars():
+        w.writerow([_cell(e.name or ""), _cell(e.email), _cell(e.mobile or ""), "yes" if e.text_ok else "no", e.text_wording or "",
+                    e.source or "", f"{e.created_at:%Y-%m-%d %H:%M}", "joined" if e.user_id else "invited" if e.invited_at else "waiting"])
+    return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="bazzy-list-{datetime.now(timezone.utc):%Y-%m-%d}.csv"', "Cache-Control": "no-store"})
 
 
 def invite_email(url: str) -> tuple[str, str]:

@@ -272,6 +272,11 @@ export const api = {
     join: (data: { email: string; mobile: string; text_ok: boolean }) => request<{ joined: boolean }>("/waitlist", { method: "POST", body: JSON.stringify(data) }),
     invite: (token: string) => request<{ email: string; mobile: string | null }>(`/waitlist/invite/${encodeURIComponent(token)}`),
     stats: () => request<WaitlistStats>("/waitlist/stats"),
+    csv: async () => {
+      const res = await fetch(`${BASE}/waitlist/export.csv`, { headers: { Authorization: `Bearer ${localStorage.getItem("bm_token") ?? ""}` } });
+      if (!res.ok) throw new ApiError("The download didn't work. Try again.", res.status, null);
+      return res.blob();
+    },
     send: (count: number) => request<{ sent: number; failed: number }>("/waitlist/invite", { method: "POST", body: JSON.stringify({ count }) }),
   },
 
