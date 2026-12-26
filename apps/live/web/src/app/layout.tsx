@@ -38,8 +38,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </p>
           <p>© {new Date().getFullYear()} Bazzy Live LLC. All rights reserved.</p>
           <div className="flex items-center justify-center gap-6 mt-4">
-            <a href="/terms" className="hover:text-[#B9BDD0] transition-colors">Terms</a>
-            <a href="/privacy" className="hover:text-[#B9BDD0] transition-colors">Privacy</a>
+            <a href="https://bazzy.tv/text-terms" className="hover:text-[#B9BDD0] transition-colors">Text terms</a>
+            <a href="https://bazzy.tv/privacy" className="hover:text-[#B9BDD0] transition-colors">Privacy</a>
             <a href="/filmmaker" className="hover:text-[#3DCC7E] transition-colors">Artists</a>
             <a href={process.env.NEXT_PUBLIC_BAZZY_TV_URL || "http://localhost:3000"} className="hover:text-[#3DCC7E] transition-colors">Bazzy TV films</a>
             <a href="/admin" className="hover:text-[#3DCC7E] transition-colors">Admin</a>
